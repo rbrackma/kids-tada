@@ -1,0 +1,60 @@
+services:
+  backend:
+    image: ghcr.io/rbrackma/kids-tada/backend:latest
+    container_name: backend
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - kids-data:/app/data
+      # Bind-mounted (not just env_file: below) because pydantic-settings only reads
+      # the dynamic CHILD_N_* fields from an actual file on disk, not from the process
+      # environment alone — see KIDS_TADA_ENV_FILE in backend/Dockerfile.
+      - ./.env:/app/.env:ro
+      # OAuth credentials — generate once locally (see docs/how-to/test-locally.md).
+      # Filenames here MUST match whatever CHILD_N_CREDENTIALS_FILE / CHILD_N_TOKEN_FILE
+      # (or the GTASKS_CREDENTIALS_FILE / GTASKS_TOKEN_FILE defaults) are set to in .env —
+      # add one more pair of mount lines per distinct Google account across children.
+      - ./google-api-credentials-account1.json:/app/google-api-credentials-account1.json:ro
+      - ./google-api-token-account1.json:/app/google-api-token-account1.json
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  screen:
+    image: ghcr.io/rbrackma/kids-tada/screen:latest
+    container_name: screen
+    build:
+      context: ./frontend
+      dockerfile: apps/screen/Dockerfile
+    ports:
+      - "12345:80"
+    restart: unless-stopped
+
+  admin:
+    image: ghcr.io/rbrackma/kids-tada/admin:latest
+    container_name: admin
+    build:
+      context: .
+      dockerfile: frontend/apps/admin/Dockerfile
+    ports:
+      - "9999:80"
+    restart: unless-stopped
+
+  # Polls GHCR every 24h and auto-restarts any of the 3 named containers when a newer
+  # image is published — the NAS "updating job". Only watches these 3 by name, not
+  # given free rein over the Docker host. See docs/how-to/deploy-on-synology-nas.md.
+  watchtower:
+    image: containrrr/watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ["--interval", "86400", "backend", "screen", "admin"]
+    restart: unless-stopped
+
+volumes:
+  kids-data:

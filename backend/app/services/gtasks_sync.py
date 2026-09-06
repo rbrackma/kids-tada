@@ -1,0 +1,121 @@
+"""Polls Google Tasks lists and maps them to children by configured title prefix."""
+import logging
+from collections import defaultdict
+from pathlib import Path
+
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+
+from app.core.config import ChildConfig
+from app.utils import parse_list_title
+
+logger = logging.getLogger("uvicorn.error")
+GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
+
+
+def validate_google_tasks_access(token_file: str) -> None:
+    path = Path(token_file)
+    if not path.exists():
+        path = Path("..") / path
+
+    try:
+        credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
+        service = build("tasks", "v1", credentials=credentials, cache_discovery=False)
+        service.tasklists().list(maxResults=1).execute()
+    except Exception:
+        logger.exception("Google Tasks API access failed for %s", path.name)
+    else:
+        logger.info("Google Tasks API access verified for %s", path.name)
+
+
+def group_children_by_token(children: list[ChildConfig]) -> dict[str, list[ChildConfig]]:
+    children_by_token: dict[str, list[ChildConfig]] = defaultdict(list)
+    for child in children:
+        children_by_token[child.token_file].append(child)
+    return dict(children_by_token)
+
+
+def _list_matches_child(list_title: str, child: ChildConfig) -> bool:
+    """A list belongs to a child either via the "Childname - HH:MM - Freetext"
+    convention (child-name segment matched, trimmed, case-insensitive), or — for
+    lists not yet renamed to it — the older plain-prefix convention still applies.
+    """
+    parsed = parse_list_title(list_title)
+    if parsed is not None:
+        configured_name = child.task_list_prefix.strip().rstrip("-").strip()
+        return parsed[0].strip().lower() == configured_name.lower()
+    return bool(child.task_list_prefix) and list_title.startswith(child.task_list_prefix)
+
+
+def map_task_lists_to_children(
+    children: list[ChildConfig], task_lists: list[dict]
+) -> dict[str, list[dict]]:
+    return {
+        child.id: [
+            task_list
+            for task_list in task_lists
+            if _list_matches_child(task_list["title"], child)
+        ]
+        for child in children
+    }
+
+
+def _list_all(resource, **kwargs) -> list[dict]:
+    items: list[dict] = []
+    page_token: str | None = None
+    while True:
+        request_kwargs = {**kwargs, "maxResults": 100}
+        if page_token:
+            request_kwargs["pageToken"] = page_token
+        response = resource.list(**request_kwargs).execute()
+        items.extend(response.get("items", []))
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            return items
+
+
+def fetch_tasks_for_children(service, children: list[ChildConfig]) -> dict[str, list[dict]]:
+    """Fetch incomplete tasks from task lists whose titles match child prefixes.
+
+    Each task dict is tagged with `_list_time` ("HH:MM" from the list's title, or
+    None) and `_list_label` (the list's freetext label, or its raw title if it
+    doesn't follow the "Childname - HH:MM - Freetext" convention) — the list is
+    where scheduling now lives, not the individual task title.
+    """
+    task_lists = _list_all(service.tasklists())
+    child_task_lists = map_task_lists_to_children(children, task_lists)
+    result: dict[str, list[dict]] = {}
+    for child_id, matching_lists in child_task_lists.items():
+        tasks: list[dict] = []
+        for task_list in matching_lists:
+            parsed = parse_list_title(task_list["title"])
+            list_time = parsed[1] if parsed else None
+            list_label = parsed[2] if parsed else task_list["title"]
+            for task in _list_all(service.tasks(), tasklist=task_list["id"]):
+                tasks.append({**task, "_list_time": list_time, "_list_label": list_label})
+        result[child_id] = tasks
+    return result
+
+
+def fetch_tasks_for_token(token_file: str, children: list[ChildConfig]) -> dict[str, list[dict]]:
+    path = Path(token_file)
+    if not path.exists():
+        path = Path("..") / path
+    credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
+    service = build("tasks", "v1", credentials=credentials, cache_discovery=False)
+    return fetch_tasks_for_children(service, children)
+
+
+def complete_google_task(service, task_list_id: str, task_id: str) -> dict:
+    """Mark one Google Task completed without changing its other fields."""
+    return service.tasks().patch(
+        tasklist=task_list_id, task=task_id, body={"status": "completed"}
+    ).execute()
+
+
+def sync_all() -> None:
+    """Fetch matching Google Tasks lists once per OAuth account."""
+    from app.core.config import settings
+
+    for token_file, children in group_children_by_token(settings.children).items():
+        fetch_tasks_for_token(token_file, children)

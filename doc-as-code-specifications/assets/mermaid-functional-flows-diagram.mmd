@@ -1,0 +1,143 @@
+flowchart TD
+%% ============================================================
+%% Diagram : Functional Flows — Kids Tada
+%% Page    : doc-as-code-specifications/index.html  (#functional-flows)
+%% Rendered : http://localhost:9998/doc-as-code-specifications/#functional-flows
+%% Table   : mermaid-functional-flows-table.md
+%% ============================================================
+%%
+%% What this diagram shows:
+%%   The functional flows of the system as actually implemented today:
+%%   (1) parent setup via Google Tasks, (2) on-demand live fetch from
+%%   Google Tasks (no background scheduler yet), (3) kiosk display to
+%%   child, (4) child task ticking with optional strict-mode 30s lock
+%%   and idempotent coin award, (6) admin-granted coin bonuses that a
+%%   child taps to claim and an admin can revoke. Flow 5 is now split:
+%%   task undo is real (a parent can reverse a mistaken completion),
+%%   but the reward catalog and redemption approval are still UI-only
+%%   placeholder — no backend exists for them yet.
+%%
+%% Subgraphs:
+%%   A: Flow 1 — Parent Setup via Google Tasks
+%%   B: Flow 2 — Live Google Tasks fetch (per API request, no scheduler)
+%%   C: Flow 3 — Kiosk display (child reads tasks)
+%%   D: Flow 4 — Child task ticking (completion + strict mode)
+%%   E: Flow 5 — Parent corrections & incentives — ⚠ PARTIAL (undo real, rewards not)
+%%   F: Flow 6 — Coin bonuses (admin grants, child claims, admin can revoke)
+%%
+%% Source:
+%%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py,
+%%   backend/app/api/tasks.py, bonuses.py,
+%%   frontend/apps/screen/src/App.tsx,
+%%   frontend/apps/admin/src/App.tsx,
+%%   docs/adr/0003 0005 0008 0009 0010 0012 0013 0014
+%%
+%% ⚠ Keep in sync: node numbers, click anchors (#flow-stepN)
+%%   and rows in mermaid-functional-flows-table.md must match 1:1.
+%%   Update all files in the same commit when nodes change.
+%% ============================================================
+
+  subgraph A["A: Flow 1 — Parent Task Setup"]
+    PGMAIL([1. Parent — Google account\none account can serve many children])
+    GTASKS_T([2. Child 1 task lists\nprefix configured in .env])
+    GTASKS_P([3. Child 2 task lists\nnot configured in this deployment])
+    PGMAIL -->|creates tasks| GTASKS_T
+    PGMAIL -.->|A.x optional second child| GTASKS_P
+  end
+
+  subgraph B["B: Flow 2 — Live Google Tasks Fetch — no scheduler yet"]
+    ENDPOINT{{4. Task endpoint invoked\nGET or POST /children/id/tasks...}}
+    SYNC{{5. gtasks_sync.fetch_tasks_for_token\nlive call, every invocation}}
+    ENDPOINT -->|B.1 triggers| SYNC
+  end
+
+  subgraph C["C: Flow 3 — Kiosk Display"]
+    KIOSK([6. Screen App\npolls every 60 s])
+    MERGE[[7. Merge with local completions\nfor today's date]]
+    KIOSK -->|C.1 GET /children/id/tasks| ENDPOINT
+    SYNC -->|C.2 needsAction tasks| MERGE
+    MERGE -->|C.3 tasks + coin balance| KIOSK
+  end
+
+  subgraph D["D: Flow 4 — Child Task Ticking"]
+    TAP([8. Child taps task card])
+    STRICT[[9. Strict mode overlay\n30 s countdown ADR-0010]]
+    POST_DONE{{10. POST /children/id/tasks/occ/complete}}
+    OCC_ROW[(11. task_occurrences row\ncompletion log, ADR-0003)]
+    COIN_ADD[(12. coin_transactions +1\nunique per child+occurrence, ADR-0005)]
+    CELEB([13. Celebration animation])
+    TAP --> STRICT -->|D.1 confirm after 30 s| POST_DONE
+    TAP -.->|D.2 strict mode off| POST_DONE
+    POST_DONE -->|D.3 403 if task not assigned to this child ADR-0008| OCC_ROW
+    POST_DONE -->|D.4 409 if already completed| COIN_ADD
+    COIN_ADD -->|D.5 celebrate on success| CELEB
+  end
+
+  subgraph E["E: Flow 5 — Parent Corrections & Incentives — ⚠ Partial"]
+    ADMIN([14. Admin App\nreal tasks/coins/bonuses — rewards still placeholder])
+    UNDO_TAP([16. Parent taps ↩ Annuler\non a completed task])
+    UNDO_POST{{25. POST .../tasks/occ/uncomplete}}
+    UNDO_ROW[(26. task_occurrences.undone_at set\nrow kept, never deleted — ADR-0014)]
+    UNDO_COIN[(27. coin_transactions −N\nreason=task_undo, exact original amount)]
+    REWARDS_BIS(["📄 15bis. NOT impl. — view details"])
+    ADMIN --> UNDO_TAP -->|E.1 403 if wrong child, 409 if already undone| UNDO_POST
+    UNDO_POST -->|E.2 marks undone, row kept| UNDO_ROW
+    UNDO_POST -->|E.3 reverses the exact original amount| UNDO_COIN
+    ADMIN -.->|E.4 not impl. rewards CRUD| REWARDS_BIS
+  end
+
+  subgraph F["F: Flow 6 — Coin Bonuses"]
+    PARENT_ADMIN([17. Parent — Admin App\nchild + amount + timeslot])
+    CREATE_BONUS{{18. POST /children/id/bonuses}}
+    BONUS_ROW[(19. coin_bonuses row\npending, timestamp-derived status)]
+    BONUS_CARD([20. Gold bonus card on kiosk\nin the chosen time band])
+    CHILD_TAP(["21. Child taps — Bravo tu as bien fait !"])
+    CLAIM_BONUS{{22. POST .../bonuses/id/claim}}
+    BONUS_COIN[(23. coin_transactions +N\nreason=bonus)]
+    REVOKE_BONUS{{24. POST /bonuses/id/revoke}}
+    PARENT_ADMIN -->|F.1 creates| CREATE_BONUS --> BONUS_ROW
+    BONUS_ROW -->|F.2 shown to the right child| BONUS_CARD --> CHILD_TAP
+    CHILD_TAP -->|F.3 403 if wrong child, 409 if already claimed/revoked| CLAIM_BONUS
+    CLAIM_BONUS -->|F.4 atomic claimed_at UPDATE| BONUS_ROW
+    CLAIM_BONUS -->|F.5 awards| BONUS_COIN
+    PARENT_ADMIN -.->|F.6 revoke anytime| REVOKE_BONUS
+    REVOKE_BONUS -.->|F.7 reverses with a negative row if already claimed| BONUS_COIN
+  end
+
+  GTASKS_T -->|lists and tasks, live read| SYNC
+
+  click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
+  click GTASKS_T href "#flow-step2" "Child 1 lists must begin with CHILD_1_TASK_LIST_PREFIX — the only child configured in this repo's .env"
+  click GTASKS_P href "#flow-step3" "Supported by the config schema, but CHILD_2_* is commented out in .env.example and not set up here"
+  click ENDPOINT href "#flow-step4" "GET /children/{id}/tasks or POST .../complete — both call gtasks_sync directly, no caching layer"
+  click SYNC href "#flow-step5" "fetch_tasks_for_token() builds a fresh Google API client and lists tasks every single call — see app/services/tasks.py"
+  click KIOSK href "#flow-step6" "React screen app — 60s setInterval poll, see TASKS_POLL_INTERVAL_MS in App.tsx"
+  click MERGE href "#flow-step7" "get_todays_tasks() filters to status=needsAction, then overlays local task_occurrences rows for today"
+  click TAP href "#flow-step8" "Optimistic UI update: task greyed out immediately on tap"
+  click STRICT href "#flow-step9" "Strict mode toggled in Admin; state shared via localStorage storage events (ADR-0010)"
+  click POST_DONE href "#flow-step10" "Re-verifies the task is still assigned to this child by re-fetching Google Tasks before awarding anything (ADR-0008)"
+  click OCC_ROW href "#flow-step11" "Row only created on completion — id = {google_task_id}_{date}, primary key (ADR-0003)"
+  click COIN_ADD href "#flow-step12" "UNIQUE(child_id, task_occurrence_id) is the actual idempotency gate — IntegrityError becomes HTTP 409 (ADR-0005)"
+  click CELEB href "#flow-step13" "Response includes the real balance; screen sets coin count from the server's answer, not a local increment"
+  click ADMIN href "#flow-step14" "Real tasks/coins/bonuses (frontend/apps/admin/src/App.tsx); rewards catalog and redemption queue are still hardcoded placeholder state"
+  click REWARDS_BIS href "#flow-step15" "POST/PATCH/DELETE /rewards have no matching FastAPI route — requests are fired and silently ignored on failure"
+  click UNDO_TAP href "#flow-step16" "The ↩ Annuler button next to a completed task in TodaysTasks — re-enabled once the backend route existed (was disabled with a tooltip before ADR-0014)"
+  click UNDO_POST href "#flow-step25" "app/api/tasks.py::uncomplete — same ownership-check pattern as complete (ADR-0008)"
+  click UNDO_ROW href "#flow-step26" "undone_at mirrors CoinBonus.revoked_at — the completion row is kept for audit, not deleted"
+  click UNDO_COIN href "#flow-step27" "Looks up the original positive CoinTransaction for this occurrence and reverses that exact amount, not the current DEFAULT_COIN_VALUE"
+  click PARENT_ADMIN href "#flow-step17" "BonusManager form in the admin app — child dropdown, coin count, Matin/Après-midi/Soir dropdown, and an optional free-text message ('why')"
+  click CREATE_BONUS href "#flow-step18" "Validates the child exists and amount > 0 — see app/services/bonuses.py create_bonus()"
+  click BONUS_ROW href "#flow-step19" "Status is derived from timestamps, not a separate column: claimed_at and revoked_at both null = pending"
+  click BONUS_CARD href "#flow-step20" "GET /children/{id}/bonuses — gold gradient card, visually distinct from normal white task cards; shows the optional message inline"
+  click CHILD_TAP href "#flow-step21" "Same tap-to-confirm interaction as a normal task — the child must actively claim it"
+  click CLAIM_BONUS href "#flow-step22" "Atomic UPDATE ... WHERE claimed_at IS NULL AND revoked_at IS NULL — same idempotency pattern as ADR-0005"
+  click BONUS_COIN href "#flow-step23" "task_occurrence_id is null — reason='bonus' distinguishes it from a task completion in the ledger"
+  click REVOKE_BONUS href "#flow-step24" "Works whether the bonus is still pending or already claimed — inserts reason='bonus_revoked' -amount row if it was claimed. The child still sees the bonus afterward, shown as cancelled — it doesn't just vanish"
+
+  style A fill:#e8f4ea,stroke:#2a7d46
+  style B fill:#f3e8fc,stroke:#7b2a8f
+  style C fill:#fdf6e3,stroke:#c08a13
+  style D fill:#e8f0fc,stroke:#2a5f8f
+  style E fill:#fdf0e1,stroke:#e67e22
+  style F fill:#fff4d6,stroke:#b8860b
+  style REWARDS_BIS fill:#fdecea,stroke:#c0392b

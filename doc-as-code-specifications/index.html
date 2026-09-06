@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kids Tada - Project Specification</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked@13/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8f9fa;
+      color: #212529;
+      line-height: 1.6;
+    }
+    header {
+      background: #1a3a6b;
+      color: #fff;
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; }
+    header span { font-size: 0.85rem; opacity: 0.7; }
+    nav {
+      background: #fff;
+      border-bottom: 1px solid #dee2e6;
+      padding: 0.5rem 2rem;
+      font-size: 0.85rem;
+      color: #6c757d;
+    }
+    nav a { color: #1a3a6b; text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem; color: #1a3a6b; }
+    h3 { font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 0.5rem; color: #333; }
+    .section-intro {
+      font-size: 0.9rem;
+      color: #555;
+      margin-bottom: 1.25rem;
+      max-width: 720px;
+    }
+    #diagram-container {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      overflow-x: auto;
+      min-height: 120px;
+    }
+    #diagram-container .mermaid svg { max-width: 100%; }
+    #flow-table {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      overflow-x: auto;
+    }
+    #flow-table table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    #flow-table th {
+      background: #f1f3f5;
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 2px solid #dee2e6;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    #flow-table td {
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid #f0f0f0;
+      vertical-align: top;
+    }
+    #flow-table tr:last-child td { border-bottom: none; }
+    #flow-table tr:target td { background: #fffde7; }
+    #flow-table tr:hover td { background: #f8f9fa; }
+    .prose { margin-top: 2rem; }
+    .prose p { margin-bottom: 0.75rem; font-size: 0.9rem; color: #444; }
+    .prose ul { margin: 0.5rem 0 0.75rem 1.25rem; font-size: 0.9rem; color: #444; }
+    .prose li { margin-bottom: 0.35rem; }
+    .prose code {
+      background: #f1f3f5;
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      font-size: 0.82rem;
+      font-family: "SFMono-Regular", Consolas, monospace;
+    }
+    .race-card {
+      background: #fff8e1;
+      border: 1px solid #f9a825;
+      border-left: 4px solid #f9a825;
+      border-radius: 6px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 0.75rem;
+      font-size: 0.87rem;
+    }
+    .race-card strong { display: block; margin-bottom: 0.25rem; color: #e65100; }
+    .race-card .fix { color: #2e7d32; margin-top: 0.35rem; }
+    .race-card code {
+      background: #fff3cd;
+      padding: 0.1rem 0.3rem;
+      border-radius: 3px;
+      font-size: 0.82rem;
+      font-family: "SFMono-Regular", Consolas, monospace;
+    }
+    .error-msg {
+      color: #c0392b;
+      font-style: italic;
+      padding: 1rem;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #aaa;
+      padding: 2rem;
+      border-top: 1px solid #eee;
+      margin-top: 3rem;
+    }
+    footer a { color: #888; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🏠 Kids Tada</h1>
+  <span>doc-as-code-specifications · Functional Flows</span>
+</header>
+
+<nav>
+  <a href="../doc-as-code-architecture/">Doc-as-Code (Technical Architecture)</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/rbrackma/kids-tada" target="_blank">GitHub</a>
+</nav>
+
+<main>
+
+  <section id="functional-flows">
+    <h2>Functional Flows</h2>
+    <p class="section-intro">
+      The system's six operational flows, from the user's point of view.
+      Click a node in the diagram to see its details in the table below,
+      including the race conditions and the idempotency protections in place.
+    </p>
+
+    <h3>Flow diagram</h3>
+    <div id="diagram-container">
+      <div class="mermaid" id="flow-diagram">Loading diagram…</div>
+    </div>
+
+    <h3>Node reference</h3>
+    <div id="flow-table"><p style="padding:1rem;color:#888">Loading table…</p></div>
+  </section>
+
+  <section class="prose">
+    <h2 style="margin-top:2rem">Race Conditions</h2>
+    <p>
+      The system's asynchronous operations (Google Tasks polling, kiosk REST calls,
+      admin actions) can overlap. Here are the identified cases and the protections in place.
+    </p>
+
+    <div class="race-card">
+      <strong>RC-1 — Double completion (two simultaneous POST calls)</strong>
+      Scenario: two tabs or two devices simultaneously send
+      <code>POST /children/{child_id}/tasks/{occurrence_id}/complete</code> for the same task.
+      <div class="fix">
+        ✅ Protection (actually implemented): SQLite <code>UNIQUE(child_id, task_occurrence_id)</code>
+        constraint on <code>coin_transactions</code> — the second INSERT raises an
+        <code>IntegrityError</code>, which the API translates into <code>409 Already completed</code>
+        (ADR-0005, ADR-0008). Only one <code>coin_transactions +1</code> row is ever created; it's the
+        DB constraint itself that prevents the double award, not a check-then-insert in application code.
+      </div>
+    </div>
+
+    <div class="race-card">
+      <strong>RC-2 — Parent undo while the child is completing</strong>
+      Scenario: the parent clicks "↩ Annuler" in Admin at the exact moment a
+      <code>POST .../complete</code> is in flight from the kiosk for the same
+      occurrence. Real since ADR-0014 (this wasn't implemented before).
+      <div class="fix">
+        ✅ Protection (actually implemented): both paths go through separate atomic
+        writes on <code>coin_transactions</code> (an <code>INSERT</code> for the
+        completion, a negative <code>INSERT</code> for the undo) — SQLite serializes
+        the two, so no corruption is possible. The worst case is an unexpected arrival
+        order (e.g. the undo lands before the completion becomes visible), not a loss
+        of consistency: the final balance is always <code>SUM(amount)</code> over the
+        rows that actually got inserted.
+      </div>
+    </div>
+
+    <div class="race-card" style="background:#fdecea;border-color:#c0392b;border-left-color:#c0392b">
+      <strong>🚫 RC-3 — not applicable: reward redemption doesn't exist yet</strong>
+      This scenario (redeeming a reward) assumes <code>/redemptions/*</code> routes
+      that aren't implemented on the backend — see Flow 5 in the diagram above
+      (task undo, on the other hand, is now real). Kept here as a forward-looking
+      note, not as documentation of current behaviour.
+      <div class="fix">
+        📋 Planned: once these routes exist, the balance will still be computed via
+        <code>SUM(amount)</code> over <code>coin_transactions</code> (append-only ledger),
+        which makes this case manageable without an application-level lock — same
+        logic as RC-1/RC-2.
+      </div>
+    </div>
+
+    <h3>Flow 1 — Detail: why one Gmail account per child?</h3>
+    <p>
+      A single Gmail account would technically be enough for the backend.
+      However, for tasks to show up in a distinct colour in the Google Tasks
+      app, lists are categorised by their configured prefix — Google Tasks
+      colours by shared list, not by individual event.
+    </p>
+
+    <h3>Flow 2 — Sync frequency (actual state)</h3>
+    <p>
+      There is <strong>no scheduled job</strong> today — <code>GTASKS_SYNC_INTERVAL_SECONDS</code>
+      exists in the config but nothing reads it (`main.py` still carries a
+      <code>TODO: start APScheduler…</code>). Instead, every call to
+      <code>GET /children/{id}/tasks</code> or <code>POST .../complete</code> re-reads
+      Google Tasks live, with no cache and no <code>syncToken</code> — the backend has no
+      timer of its own, it only ever calls Google exactly when a frontend calls it.
+    </p>
+    <p>
+      Concretely: <strong>yes, this is driven by the frontend's 60-second poll</strong>
+      (<code>TASKS_POLL_INTERVAL_MS</code> in both apps' <code>App.tsx</code>) — every
+      open Screen or Admin tab hits Google Tasks once per child roughly every 60
+      seconds, plus one extra live call whenever a task is completed/undone or a bonus
+      is claimed (those endpoints re-verify against Google Tasks first). Two children
+      with both the Screen and Admin tabs open means up to ~4 Google Tasks calls a
+      minute, not 1 — there's no per-household throttling. So a change a parent makes
+      in Google Tasks shows up on the kiosk within one poll cycle (≤ 60 s), not the
+      5-minute window the unused config value might suggest.
+    </p>
+
+    <h3>Flow 4 — Strict mode: exact timeline</h3>
+    <p>
+      When strict mode is turned on from Admin, the completion flow becomes:
+    </p>
+    <ol style="font-size:0.9rem;color:#444;margin:0.5rem 0 0.75rem 1.5rem">
+      <li>The child taps the task card → an overlay appears</li>
+      <li>Countdown starts: <code>30 → 29 → … → 0</code> (1 s via <code>setInterval</code>)</li>
+      <li>The "Confirm" button stays disabled during the countdown</li>
+      <li>At <code>countdown = 0</code>: button becomes enabled</li>
+      <li>The child taps "Confirm" → <code>POST /children/{id}/tasks/{occurrence_id}/complete</code> is sent</li>
+      <li>Overlay closes → celebration GIF animation → +1 coin shown</li>
+    </ol>
+    <p>
+      If the child closes the overlay before the countdown ends, the task stays incomplete.
+      Strict mode is shared across all tabs/devices via <code>localStorage</code> +
+      the <code>storage</code> event.
+    </p>
+
+    <h3>Flow 5 — Task undo: now real (rewards still not)</h3>
+    <p>
+      Flow 5 used to bundle two unrelated things: the reward economy (catalog,
+      request from the kiosk, parent approval) and undoing a mistaken completion.
+      Only the second is implemented here — the first remains a stub because it
+      also needs a brand-new kiosk screen for the child to browse and request a
+      reward.
+    </p>
+    <p>
+      The "↩ Annuler" button next to a completed task in Admin, previously
+      permanently disabled, now calls
+      <code>POST /children/{id}/tasks/{occurrence_id}/uncomplete</code>. The
+      mechanism follows exactly the same principle as revoking a bonus
+      (ADR-0014): nothing is deleted — <code>task_occurrences.undone_at</code>
+      is simply set (same shape as <code>coin_bonuses.revoked_at</code>), and the
+      exact amount of the original award is looked up and reversed with a new
+      negative row in the coin ledger.
+    </p>
+    <p>
+      <strong>Known limitation, accepted as a trade-off:</strong> because coin
+      idempotency relies on a real SQLite
+      <code>UNIQUE(child_id, task_occurrence_id)</code> constraint (ADR-0005), the
+      same occurrence can't be re-completed for a fresh coin the same day after an
+      undo — the task does become tappable again, but a second attempt silently
+      fails with a <code>409</code>, just like any other double-tap. A coin bonus
+      (Flow 6) is the workaround if a parent wants to reward a genuine second
+      attempt the same day.
+    </p>
+
+    <h3>Flow 6 — Coin bonus: fully implemented</h3>
+    <p>
+      Unlike the rewards part of Flow 5, this flow actually works end to end. A
+      parent picks a child, a coin amount, and a time band (Matin / Après-midi /
+      Soir) in Admin — nothing else, deliberately, no "reason" field. This
+      creates a <strong>pending</strong> bonus: no coins are awarded yet. The
+      child then sees, in that time band's section, a gold card clearly distinct
+      from normal tasks: "⭐ Bravo, tu as bien fait ! +N 🪙 — clique ici". Just
+      like a task, they have to tap it to receive the coins — nothing is
+      automatic.
+    </p>
+    <p>
+      A parent can <strong>revoke</strong> a bonus at any time, whether the child
+      has already claimed it or not — useful after a mistake (wrong child
+      selected, wrong amount). If the bonus was still pending, revoking it just
+      marks it as such. If it had already been claimed, a negative row
+      (<code>reason=bonus_revoked</code>) is inserted into the coin ledger to
+      reverse the award — the same negative-write reversal principle used
+      everywhere else, never a retroactive delete.
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  Generated from <a href="../doc-as-code-specifications/assets/mermaid-functional-flows-diagram.mmd">mermaid-functional-flows-diagram.mmd</a>
+  — edit the <code>.mmd</code> file, never this HTML file.
+</footer>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+  // ELK lays subgraphs out top-to-bottom instead of dagre's tendency to place
+  // sibling subgraphs side by side — falls back to the default layout if the
+  // plugin fails to load (e.g. offline dev).
+  const mermaidConfig = {
+    startOnLoad: false,
+    theme: 'default',
+    securityLevel: 'loose',
+    themeVariables: { fontSize: '14px' },
+    flowchart: { curve: 'basis', useMaxWidth: true }
+  };
+  try {
+    const elkLayouts = (await import('https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.2/dist/mermaid-layout-elk.esm.min.mjs')).default;
+    mermaid.registerLayoutLoaders(elkLayouts);
+    mermaidConfig.layout = 'elk';
+  } catch (err) {
+    console.warn('ELK layout plugin failed to load, using default dagre layout', err);
+  }
+  mermaid.initialize(mermaidConfig);
+
+  function stripMmdHeader(text) {
+    const lines = text.split('\n');
+    const diagramTypeLine = lines[0];
+    let lastHeaderIdx = 0;
+    for (let i = 1; i < lines.length; i++) {
+      if (lines[i].trimStart().startsWith('%%')) lastHeaderIdx = i;
+    }
+    return diagramTypeLine + '\n' + lines.slice(lastHeaderIdx + 1).join('\n');
+  }
+
+  async function initDiagram(mmdPath, elementId) {
+    const el = document.getElementById(elementId);
+    try {
+      const res = await fetch(mmdPath);
+      if (!res.ok) throw new Error(`HTTP ${res.status} — ${res.statusText}`);
+      const text = await res.text();
+      const clean = stripMmdHeader(text);
+      const { svg } = await mermaid.render(`${elementId}-svg`, clean);
+      el.innerHTML = svg;
+    } catch (err) {
+      el.innerHTML = `<span class="error-msg">Error loading diagram: ${err.message}<br>
+        Serve this page over HTTP (e.g. <code>python3 scripts/serve-docs.py</code>).</span>`;
+    }
+  }
+
+  async function initTable(mdPath, containerId, idPrefix) {
+    const container = document.getElementById(containerId);
+    try {
+      const res = await fetch(mdPath);
+      if (!res.ok) throw new Error(`HTTP ${res.status} — ${res.statusText}`);
+      const md = await res.text();
+      container.innerHTML = marked.parse(md);
+      container.querySelectorAll('tbody tr').forEach((row, i) => {
+        row.id = `${idPrefix}-step${i + 1}`;
+      });
+    } catch (err) {
+      container.innerHTML = `<span class="error-msg">Error loading table: ${err.message}</span>`;
+    }
+  }
+
+  initDiagram('./assets/mermaid-functional-flows-diagram.mmd', 'flow-diagram');
+  initTable('./assets/mermaid-functional-flows-table.md', 'flow-table', 'flow');
+</script>
+
+</body>
+</html>

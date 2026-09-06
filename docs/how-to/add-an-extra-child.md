@@ -1,0 +1,121 @@
+# How-To: Add an Extra Child (Task List + Screen Column)
+
+Adding a new child requires two steps: create Google Tasks lists with a dedicated prefix and add a `CHILD_N_*` block to `.env`. No code changes needed.
+
+---
+
+## Step 1 — Create child task lists
+
+1. Open [Google Tasks](https://tasks.google.com) with an OAuth-authorized Google account.
+2. Choose a dedicated prefix, for example `Charlie - `.
+3. Create one or more task lists whose titles begin with that prefix, such as `Charlie - Chores`.
+
+## Alternative: task lists on a separate Google account
+
+If the new child's calendar lives on a **different Google account** (one that cannot be shared to your main OAuth account), use per-child credentials files instead of the sharing approach above.
+
+### 2b-1. Create separate credentials for the second account
+
+Follow steps 1–4 of [test-locally.md](test-locally.md#1-google-tasks-api-credentials) using the second Google account. You can reuse the same GCP project — just download a new OAuth client and save it under a different name, e.g. `google-api-credentials-account2.json`.
+
+### 2b-2. Generate a token for the second account
+
+```bash
+cd backend
+source .venv/bin/activate
+python3 -c "
+from google_auth_oauthlib.flow import InstalledAppFlow
+flow = InstalledAppFlow.from_client_secrets_file(
+    '../google-api-credentials-account2.json',
+    ['https://www.googleapis.com/auth/tasks']
+)
+creds = flow.run_local_server(port=0)
+import json; open('../google-api-token-account2.json','w').write(creds.to_json())
+print('google-api-token-account2.json written')
+"
+```
+
+Log in with the **second** Google account when the browser opens.
+
+### 2b-3. Point the child at its own credentials
+
+Add `CHILD_N_CREDENTIALS_FILE` and `CHILD_N_TOKEN_FILE` to the child's block in `.env`:
+
+```dotenv
+CHILD_3_ID=child3
+CHILD_3_NAME=Charlie
+CHILD_3_TASK_LIST_PREFIX=Charlie - 
+CHILD_3_COLOR=#34a853
+CHILD_3_CREDENTIALS_FILE=google-api-credentials-account2.json
+CHILD_3_TOKEN_FILE=google-api-token-account2.json
+```
+
+Children that **omit** these vars continue to use the global `GTASKS_CREDENTIALS_FILE` / `GTASKS_TOKEN_FILE`.
+
+> Place all credentials and token files in the **repo root** (same directory as `.env`). They are listed in `.gitignore` and must never be committed.
+
+---
+
+## Step 2 — Add a `CHILD_N_*` block to `.env`
+
+Open your `.env` file and add the next numbered block. If you already have two children (`CHILD_1_*` and `CHILD_2_*`), add:
+
+```dotenv
+CHILD_3_ID=child3
+CHILD_3_NAME=Charlie
+CHILD_3_TASK_LIST_PREFIX=Charlie - 
+CHILD_3_COLOR=#34a853
+```
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `CHILD_N_ID` | Yes | URL-safe slug. Used in API paths (`/children/{id}/tasks/…`) and stored in the database. Use lowercase letters and digits only (e.g. `child3`). |
+| `CHILD_N_NAME` | Yes | Display name shown in the UI (stays in `.env` only — never tracked in git). |
+| `CHILD_N_TASK_LIST_PREFIX` | Yes | Exact non-empty prefix of this child's Google Tasks list titles, for example `Charlie - `. |
+| `CHILD_N_COLOR` | Yes | Hex colour for the child's column background. Pick any distinct colour. |
+
+> **ID stability:** Once set, do not change `CHILD_N_ID`. The `child_id` value is stored in the SQLite database for every task occurrence and coin transaction. Changing it would orphan all historical records.
+
+---
+
+## Step 3 — Restart the backend
+
+The backend reads `.env` at startup only.
+
+**Docker / Podman Compose (production):**
+```bash
+docker compose restart backend
+# or: podman compose restart backend
+```
+
+**Direct (dev):**
+```bash
+# Stop the running uvicorn process, then:
+cd backend
+source .venv/bin/activate
+uvicorn app.main:app --reload --port 8000
+```
+
+Verify the new child appears:
+```bash
+curl http://localhost:8000/config
+# → {"children": [..., {"id": "child3", "name": "Charlie", "color": "#34a853"}]}
+```
+
+---
+
+## Step 4 — Reload the frontend
+
+The Screen and Admin apps fetch `GET /config` on every page load. Simply **reload the browser tab** (or restart the kiosk browser) — no frontend rebuild needed.
+
+The new child's column will appear automatically on the Screen app.
+
+---
+
+## Removing a child
+
+1. Delete the `CHILD_N_*` block from `.env`.
+2. Renumber any higher-numbered blocks so the sequence is unbroken (e.g. if you remove `CHILD_2_*`, rename `CHILD_3_*` → `CHILD_2_*`).
+3. Restart the backend.
+
+> Historical task occurrences and coin transactions for the removed child remain in the database for audit purposes. They are simply no longer visible in the UI.

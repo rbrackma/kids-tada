@@ -1,0 +1,840 @@
+import React, { useCallback, useEffect, useState } from 'react'
+
+// Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
+// by IP must reach the backend on the NAS too, not its own localhost.
+const API = `${window.location.protocol}//${window.location.hostname}:8000`
+
+// In production this app is served by the same nginx container that also serves
+// doc-as-code-architecture/ and doc-as-code-specifications/ (see frontend/apps/admin/Dockerfile
+// + nginx.conf), so a relative link is correct. In local dev (`pnpm --filter admin dev`,
+// Vite on :9999) nothing serves those paths on :9999 — only the separate
+// `python3 scripts/serve-docs.py` process does, on :9998.
+const DOCS_ORIGIN = import.meta.env.DEV
+  ? `${window.location.protocol}//${window.location.hostname}:9998`
+  : ''
+
+type ChildSummary = {
+  id: string; name: string; coins: number; coinsToday: number; color: string; coinPool: boolean
+}
+
+// ─── Tasks (today) ────────────────────────────────────────────────────────────
+
+type Task = {
+  id: string
+  childId: string
+  title: string
+  startIso: string | null
+  completed: boolean
+  completedAt: string | null
+}
+
+// GET /children/{id}/tasks response shape (see backend/app/schemas/__init__.py)
+type BackendTask = { id: string; summary: string; completed: boolean; start_iso: string | null }
+
+async function fetchTasksForChild(
+  childId: string
+): Promise<{ tasks: Task[]; coins: number; coinsToday: number }> {
+  const res = await fetch(`${API}/children/${childId}/tasks`)
+  if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
+  const data: { tasks: BackendTask[]; coins: number; coins_today: number } = await res.json()
+  return {
+    tasks: data.tasks.map(t => ({
+      id: t.id, childId, title: t.summary, startIso: t.start_iso,
+      completed: t.completed, completedAt: null,
+    })),
+    coins: data.coins,
+    coinsToday: data.coins_today,
+  }
+}
+
+const TASKS_POLL_INTERVAL_MS = 60_000
+
+// ─── Coin bonuses ─────────────────────────────────────────────────────────────
+
+type TimeBand = 'matin' | 'apres_midi' | 'soir'
+
+const TIME_BAND_LABELS: Record<TimeBand, string> = {
+  matin: 'Matin', apres_midi: 'Après-midi', soir: 'Soir',
+}
+
+type Bonus = {
+  id: number
+  childId: string
+  amount: number
+  timeBand: TimeBand
+  message: string | null
+  claimed: boolean
+  revoked: boolean
+}
+
+// GET /bonuses and POST /children/{id}/bonuses response shape (see backend/app/schemas/__init__.py)
+type BackendBonus = {
+  id: number; child_id: string; amount: number; time_band: TimeBand; message: string | null
+  claimed: boolean; revoked: boolean
+}
+
+function fromBackendBonus(b: BackendBonus): Bonus {
+  return {
+    id: b.id, childId: b.child_id, amount: b.amount, timeBand: b.time_band, message: b.message,
+    claimed: b.claimed, revoked: b.revoked,
+  }
+}
+
+async function fetchBonuses(): Promise<Bonus[]> {
+  const res = await fetch(`${API}/bonuses`)
+  if (!res.ok) throw new Error(`GET bonuses failed: ${res.status}`)
+  const data: BackendBonus[] = await res.json()
+  return data.map(fromBackendBonus)
+}
+
+function BonusManager({ children, bonuses, onCreate, onRevoke }: {
+  children: ChildSummary[]
+  bonuses: Bonus[]
+  onCreate: (childId: string, amount: number, timeBand: TimeBand, message: string) => void
+  onRevoke: (bonusId: number) => void
+}) {
+  const [childId, setChildId] = useState(children[0]?.id ?? '')
+  const [amount, setAmount] = useState('')
+  const [timeBand, setTimeBand] = useState<TimeBand>('matin')
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  // children arrives async from /config after this component's first render,
+  // so the initial useState default above is usually '' — fill it in once it's known.
+  useEffect(() => {
+    if (!childId && children.length > 0) setChildId(children[0].id)
+  }, [children, childId])
+
+  const submit = () => {
+    const value = Number(amount)
+    if (!childId) { setError('Choisis un enfant.'); return }
+    if (!Number.isInteger(value) || value <= 0) { setError('Le nombre de pièces doit être un entier positif.'); return }
+    onCreate(childId, value, timeBand, message.trim())
+    setAmount('')
+    setMessage('')
+    setError('')
+  }
+
+  const sorted = [...bonuses].sort((a, b) => b.id - a.id)
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-gray-600 mb-3">🎁 Bonus de pièces</h2>
+      <p className="text-xs text-gray-400 mb-3">
+        Offre des pièces supplémentaires à un enfant — il devra taper sur la carte spéciale
+        au bon moment de la journée pour les recevoir.
+      </p>
+
+      <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+        <div className="flex gap-2 flex-wrap">
+          <select
+            className="border rounded-lg px-2 py-2 text-sm"
+            value={childId}
+            onChange={e => setChildId(e.target.value)}
+          >
+            {children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <input
+            type="number" min={1}
+            className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
+            placeholder="🪙 nombre"
+            value={amount}
+            onChange={e => setAmount(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && submit()}
+          />
+          <select
+            className="border rounded-lg px-2 py-2 text-sm"
+            value={timeBand}
+            onChange={e => setTimeBand(e.target.value as TimeBand)}
+          >
+            {(Object.keys(TIME_BAND_LABELS) as TimeBand[]).map(b => (
+              <option key={b} value={b}>{TIME_BAND_LABELS[b]}</option>
+            ))}
+          </select>
+          <input
+            type="text"
+            className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
+            placeholder="Pourquoi ? (facultatif)"
+            value={message}
+            onChange={e => setMessage(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && submit()}
+          />
+          <button
+            onClick={submit}
+            className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
+          >
+            + Valider
+          </button>
+        </div>
+      </div>
+
+      {sorted.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {sorted.map(b => {
+            const child = children.find(c => c.id === b.childId)
+            return (
+              <div
+                key={b.id}
+                className={`flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow ${b.revoked ? 'opacity-50' : ''}`}
+              >
+                <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? b.childId}</span>
+                <span className={`flex-1 text-sm ${b.revoked ? 'line-through text-gray-400' : 'text-gray-700'}`}>
+                  🪙 {b.amount} · {TIME_BAND_LABELS[b.timeBand]}
+                  {b.message && <span className="text-gray-400 italic"> — {b.message}</span>}
+                </span>
+                <span className="text-xs text-gray-400 italic">
+                  {b.revoked ? 'révoqué' : b.claimed ? 'réclamé ✓' : 'en attente'}
+                </span>
+                {!b.revoked && (
+                  <button
+                    onClick={() => onRevoke(b.id)}
+                    className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
+                    title="Annuler ce bonus — si déjà réclamé, les pièces seront retirées"
+                  >
+                    ✕ Révoquer
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function TodaysTasks({
+  tasks,
+  children,
+  onUndo,
+}: {
+  tasks: Task[]
+  children: ChildSummary[]
+  onUndo: (task: Task) => void
+}) {
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-gray-600 mb-3">Tâches du jour</h2>
+      <div className="flex flex-col gap-2">
+        {children.map(child => {
+          const childTasks = tasks.filter(t => t.childId === child.id)
+          if (childTasks.length === 0) return null
+          return (
+            <div key={child.id}>
+              <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: child.color }}>
+                {child.name}
+              </p>
+              {childTasks.map(task => (
+                <div
+                  key={task.id}
+                  className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow mb-2"
+                  style={{ borderLeft: `4px solid ${task.completed ? '#10b981' : '#d1d5db'}` }}
+                >
+                  <span className={`flex-1 text-sm ${task.completed ? 'line-through text-gray-400' : 'text-gray-700'}`}>
+                    {task.title}
+                  </span>
+                  {task.completed && (
+                    <span className="text-xs text-green-600 font-medium">✓ +1 🪙</span>
+                  )}
+                  {task.completed ? (
+                    <button
+                      onClick={() => onUndo(task)}
+                      className="text-xs px-3 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-semibold transition-colors"
+                      title="Annuler cette complétion — reprend la pièce gagnée (ADR-0014)"
+                    >
+                      ↩ Annuler
+                    </button>
+                  ) : (
+                    <span className="text-xs text-gray-400 italic">en attente</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+// ─── Settings ─────────────────────────────────────────────────────────────────
+
+function SettingsSection({
+  strictMode,
+  onToggle,
+}: {
+  strictMode: boolean
+  onToggle: (val: boolean) => void
+}) {
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-gray-600 mb-3">Paramètres</h2>
+      <div className="bg-white rounded-2xl px-4 py-4 shadow flex items-center justify-between">
+        <div>
+          <p className="font-medium text-gray-800">Mode strict 🔒</p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Impose un délai de 30 secondes avant confirmation d'une tâche sur le kiosque.
+          </p>
+        </div>
+        <button
+          onClick={() => onToggle(!strictMode)}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+            strictMode ? 'bg-blue-500' : 'bg-gray-200'
+          }`}
+          role="switch"
+          aria-checked={strictMode}
+        >
+          <span
+            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+              strictMode ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+      {strictMode && (
+        <p className="text-xs text-blue-600 mt-2 ml-1">
+          ✓ Mode strict activé — le kiosque affichera un compte à rebours de 30 s.
+        </p>
+      )}
+    </section>
+  )
+}
+
+// ─── Debug ──────────────────────────────────────────────────────────────────
+
+function DebugSection({ onResetTasks, onResetCoins }: {
+  onResetTasks: () => void
+  onResetCoins: () => void
+}) {
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-gray-600 mb-3">🛠️ Debug</h2>
+      <p className="text-xs text-gray-400 mb-3">
+        Outils de réinitialisation — normalement utilisés uniquement pour le débogage,
+        pas dans l'usage quotidien.
+      </p>
+      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="font-medium text-gray-800">Réinitialiser les tâches</p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Remet toutes les tâches de tous les enfants à « non complétée ». Les pièces déjà gagnées ne sont pas touchées.
+            </p>
+          </div>
+          <button
+            onClick={onResetTasks}
+            className="shrink-0 text-xs px-3 py-2 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 font-semibold transition-colors"
+          >
+            🔄 Réinitialiser
+          </button>
+        </div>
+        <div className="flex items-center justify-between gap-4 pt-3 border-t border-gray-100">
+          <div>
+            <p className="font-medium text-gray-800">Réinitialiser le compteur de pièces</p>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Remet le solde de pièces de tous les enfants à zéro. L'état des tâches n'est pas touché.
+            </p>
+          </div>
+          <button
+            onClick={onResetCoins}
+            className="shrink-0 text-xs px-3 py-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 font-semibold transition-colors"
+          >
+            🔄 Réinitialiser
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// ─── Rewards ──────────────────────────────────────────────────────────────────
+
+type Reward = { id: number; name: string; coinCost: number }
+
+const DEFAULT_REWARDS: Reward[] = [
+  { id: 1, name: '1h de jeux vidéo',        coinCost: 5 },
+  { id: 2, name: 'Choisir le film du soir',  coinCost: 3 },
+  { id: 3, name: 'Dessert spécial',          coinCost: 2 },
+  { id: 4, name: 'Rester debout 30 min de plus', coinCost: 4 },
+]
+
+type RewardFormState = { name: string; coinCost: string }
+const EMPTY_FORM: RewardFormState = { name: '', coinCost: '' }
+
+function RewardsManager() {
+  const [rewards, setRewards] = useState<Reward[]>(DEFAULT_REWARDS)
+  const [form, setForm] = useState<RewardFormState>(EMPTY_FORM)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [error, setError] = useState('')
+
+  const validate = (f: RewardFormState): string => {
+    if (!f.name.trim()) return 'Le nom est requis.'
+    const cost = Number(f.coinCost)
+    if (!Number.isInteger(cost) || cost < 1) return 'Le coût doit être un entier ≥ 1.'
+    return ''
+  }
+
+  const saveNew = () => {
+    const err = validate(form)
+    if (err) { setError(err); return }
+    const reward: Reward = { id: Date.now(), name: form.name.trim(), coinCost: Number(form.coinCost) }
+    setRewards(prev => [...prev, reward])
+    fetch(`${API}/rewards`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: reward.name, coin_cost: reward.coinCost }),
+    }).catch(() => {})
+    setForm(EMPTY_FORM); setError('')
+  }
+
+  const saveEdit = () => {
+    const err = validate(form)
+    if (err) { setError(err); return }
+    setRewards(prev => prev.map(r =>
+      r.id === editing ? { ...r, name: form.name.trim(), coinCost: Number(form.coinCost) } : r
+    ))
+    fetch(`${API}/rewards/${editing}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: form.name.trim(), coin_cost: Number(form.coinCost) }),
+    }).catch(() => {})
+    setEditing(null); setForm(EMPTY_FORM); setError('')
+  }
+
+  const startEdit = (r: Reward) => {
+    setEditing(r.id)
+    setForm({ name: r.name, coinCost: String(r.coinCost) })
+    setError('')
+  }
+
+  const cancelEdit = () => { setEditing(null); setForm(EMPTY_FORM); setError('') }
+
+  const remove = (id: number) => {
+    if (!confirm('Supprimer cette récompense ?')) return
+    setRewards(prev => prev.filter(r => r.id !== id))
+    fetch(`${API}/rewards/${id}`, { method: 'DELETE' }).catch(() => {})
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-gray-600 mb-3">Récompenses</h2>
+
+      {/* Reward list */}
+      <div className="flex flex-col gap-2 mb-4">
+        {rewards.map(r => (
+          <div key={r.id} className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
+            {editing === r.id ? (
+              <>
+                <input
+                  className="flex-1 border rounded-lg px-2 py-1 text-sm"
+                  value={form.name}
+                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                />
+                <input
+                  type="number" min={1}
+                  className="w-16 border rounded-lg px-2 py-1 text-sm text-center"
+                  value={form.coinCost}
+                  onChange={e => setForm(f => ({ ...f, coinCost: e.target.value }))}
+                />
+                <span className="text-gray-400 text-sm">🪙</span>
+                <button onClick={saveEdit} className="text-green-600 font-semibold text-sm hover:underline">Sauver</button>
+                <button onClick={cancelEdit} className="text-gray-400 text-sm hover:underline">Annuler</button>
+              </>
+            ) : (
+              <>
+                <span className="flex-1 font-medium">{r.name}</span>
+                <span className="text-sm font-semibold text-gray-600">🪙 {r.coinCost}</span>
+                <button onClick={() => startEdit(r)} className="text-blue-500 text-sm hover:underline">Modifier</button>
+                <button onClick={() => remove(r.id)} className="text-red-400 text-sm hover:underline">Suppr.</button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Add form */}
+      {editing === null && (
+        <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
+          <p className="text-sm font-semibold text-gray-500">Nouvelle récompense</p>
+          {error && <p className="text-red-500 text-xs">{error}</p>}
+          <div className="flex gap-2">
+            <input
+              className="flex-1 border rounded-lg px-3 py-2 text-sm"
+              placeholder="Nom de la récompense"
+              value={form.name}
+              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              onKeyDown={e => e.key === 'Enter' && saveNew()}
+            />
+            <input
+              type="number" min={1}
+              className="w-20 border rounded-lg px-2 py-2 text-sm text-center"
+              placeholder="🪙"
+              value={form.coinCost}
+              onChange={e => setForm(f => ({ ...f, coinCost: e.target.value }))}
+              onKeyDown={e => e.key === 'Enter' && saveNew()}
+            />
+            <button
+              onClick={saveNew}
+              className="px-4 py-2 bg-blue-500 text-white rounded-xl text-sm font-semibold hover:bg-blue-600 active:scale-95 transition-all"
+            >
+              + Ajouter
+            </button>
+          </div>
+        </div>
+      )}
+      {editing !== null && error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+    </section>
+  )
+}
+
+// ─── Redemptions ──────────────────────────────────────────────────────────────
+
+type Redemption = {
+  id: string
+  childId: string
+  childName: string
+  rewardName: string
+  requestedAt: string
+  status: 'pending' | 'approved' | 'denied'
+}
+
+const PLACEHOLDER_REDEMPTIONS: Redemption[] = [
+  {
+    id: 'r1',
+    childId: 'child1',
+    childName: 'Child 1',
+    rewardName: '1h de jeux vidéo',
+    requestedAt: new Date().toISOString(),
+    status: 'pending',
+  },
+  {
+    id: 'r2',
+    childId: 'child2',
+    childName: 'Child 2',
+    rewardName: 'Choisir le film du soir',
+    requestedAt: new Date().toISOString(),
+    status: 'pending',
+  },
+]
+
+function ChildCard({ child }: { child: ChildSummary }) {
+  return (
+    <div
+      className="rounded-2xl p-5 shadow flex flex-col gap-2"
+      style={{ borderLeft: `6px solid ${child.color}`, background: '#fff' }}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xl font-bold">{child.name}</span>
+        <span className="text-2xl font-semibold">🪙 {child.coins}</span>
+      </div>
+      <span className="text-xs text-gray-400">+{child.coinsToday} 🪙 aujourd'hui</span>
+    </div>
+  )
+}
+
+function RedemptionCard({
+  r,
+  children,
+  onApprove,
+  onDeny,
+}: {
+  r: Redemption
+  children: ChildSummary[]
+  onApprove: (id: string) => void
+  onDeny: (id: string) => void
+}) {
+  const child = children.find(c => c.id === r.childId)
+  return (
+    <div
+      className="rounded-2xl p-5 shadow bg-white flex flex-col gap-3"
+      style={{ borderLeft: `6px solid ${child?.color ?? '#888'}` }}
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="font-semibold text-lg">{r.rewardName}</p>
+          <p className="text-sm text-gray-500">
+            {r.childName} · {new Date(r.requestedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+          </p>
+        </div>
+        <span className="text-xs uppercase tracking-wide px-2 py-1 rounded bg-yellow-100 text-yellow-700 font-medium">
+          {r.status}
+        </span>
+      </div>
+      {r.status === 'pending' && (
+        <div className="flex gap-2">
+          <button
+            onClick={() => onApprove(r.id)}
+            className="flex-1 py-2 rounded-xl bg-green-500 text-white font-semibold hover:bg-green-600 active:scale-95 transition-all"
+          >
+            ✅ Approuver
+          </button>
+          <button
+            onClick={() => onDeny(r.id)}
+            className="flex-1 py-2 rounded-xl bg-red-400 text-white font-semibold hover:bg-red-500 active:scale-95 transition-all"
+          >
+            ❌ Refuser
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function App() {
+  const [children, setChildren] = useState<ChildSummary[]>([])
+  const [redemptions, setRedemptions] = useState<Redemption[]>(PLACEHOLDER_REDEMPTIONS)
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [coins, setCoins] = useState<Record<string, number>>({})
+  const [coinsToday, setCoinsToday] = useState<Record<string, number>>({})
+  const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
+  const [health, setHealth] = useState<'checking' | 'ok' | 'down'>('checking')
+
+  useEffect(() => {
+    fetch(`${API}/config`)
+      .then(r => r.json())
+      .then(data => {
+        const loaded: ChildSummary[] = (data.children ?? []).map((c: {
+          id: string; name: string; color: string; coin_pool?: boolean
+        }) => ({
+          id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
+          coins: 0, coinsToday: 0,
+        }))
+        setChildren(loaded)
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    fetch(`${API}/health`)
+      .then(r => r.ok ? setHealth('ok') : setHealth('down'))
+      .catch(() => setHealth('down'))
+  }, [])
+
+  // Real task + coin data, one fetch per child — same endpoint the kiosk screen uses.
+  const refreshTasksAndCoins = useCallback(() => {
+    if (children.length === 0) return
+    Promise.all(
+      children.map(child =>
+        fetchTasksForChild(child.id)
+          .then(result => ({ childId: child.id, ...result }))
+          .catch(() => ({ childId: child.id, tasks: [] as Task[], coins: 0, coinsToday: 0 }))
+      )
+    ).then(results => {
+      setTasks(results.flatMap(r => r.tasks))
+      setCoins(Object.fromEntries(results.map(r => [r.childId, r.coins])))
+      setCoinsToday(Object.fromEntries(results.map(r => [r.childId, r.coinsToday])))
+    })
+  }, [children])
+
+  useEffect(() => {
+    refreshTasksAndCoins()
+    const id = setInterval(refreshTasksAndCoins, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [refreshTasksAndCoins])
+
+  const [bonuses, setBonuses] = useState<Bonus[]>([])
+  const refreshBonuses = useCallback(() => {
+    fetchBonuses().then(setBonuses).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    refreshBonuses()
+    const id = setInterval(refreshBonuses, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [refreshBonuses])
+
+  const handleCreateBonus = (childId: string, amount: number, timeBand: TimeBand, message: string) => {
+    fetch(`${API}/children/${childId}/bonuses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, time_band: timeBand, message: message || null }),
+    }).then(refreshBonuses).catch(() => {})
+  }
+
+  const handleRevokeBonus = (bonusId: number) => {
+    fetch(`${API}/bonuses/${bonusId}/revoke`, { method: 'POST' })
+      .then(() => { refreshBonuses(); refreshTasksAndCoins() })
+      .catch(() => {})
+  }
+
+  const handleApprove = (id: string) => {
+    setRedemptions(prev => prev.map(r => r.id === id ? { ...r, status: 'approved' } : r))
+    fetch(`${API}/redemptions/${id}/approve`, { method: 'POST' }).catch(() => {})
+  }
+
+  const handleDeny = (id: string) => {
+    setRedemptions(prev => prev.map(r => r.id === id ? { ...r, status: 'denied' } : r))
+    fetch(`${API}/redemptions/${id}/deny`, { method: 'POST' }).catch(() => {})
+  }
+
+  // Reverses a mistaken completion — reclaims the coin via a new negative ledger
+  // row, never deletes history (ADR-0014).
+  const handleUndo = (task: Task) => {
+    fetch(`${API}/children/${task.childId}/tasks/${task.id}/uncomplete`, { method: 'POST' })
+      .then(refreshTasksAndCoins)
+      .catch(() => {})
+  }
+
+  const toggleStrictMode = (val: boolean) => {
+    setStrictMode(val)
+    localStorage.setItem('strict_mode', val ? 'true' : 'false')
+  }
+
+  // Debug-only resets (app/api/debug.py) — never used in normal day-to-day use.
+  const handleResetTasks = () => {
+    if (!confirm(
+      'Réinitialiser TOUTES les tâches de TOUS les enfants ? (debug)\n\n' +
+      'Elles redeviendront "non complétées". Les pièces déjà gagnées ne seront pas retirées.'
+    )) return
+    fetch(`${API}/debug/reset-tasks`, { method: 'POST' }).then(refreshTasksAndCoins).catch(() => {})
+  }
+
+  const handleResetCoins = () => {
+    if (!confirm(
+      'Réinitialiser le compteur de pièces de TOUS les enfants à zéro ? (debug)\n\n' +
+      'Cette action est irréversible.'
+    )) return
+    fetch(`${API}/debug/reset-coins`, { method: 'POST' }).then(refreshTasksAndCoins).catch(() => {})
+  }
+
+  const childrenWithCoins: ChildSummary[] = children.map(c => ({
+    ...c, coins: coins[c.id] ?? 0, coinsToday: coinsToday[c.id] ?? 0,
+  }))
+  const pooledChildren = childrenWithCoins.filter(c => c.coinPool)
+  const individualChildren = childrenWithCoins.filter(c => !c.coinPool)
+  const familyCoins = pooledChildren[0]?.coins ?? 0
+  const familyCoinsToday = pooledChildren[0]?.coinsToday ?? 0
+
+  const pending = redemptions.filter(r => r.status === 'pending')
+  const done = redemptions.filter(r => r.status !== 'pending')
+
+  return (
+    <div className="min-h-screen bg-gray-100 p-6 font-sans">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-2">
+        <h1 className="text-2xl font-extrabold text-gray-800">🏠 Kids Tada — Admin</h1>
+        <span
+          className={`text-xs font-medium px-3 py-1 rounded-full ${
+            health === 'ok'
+              ? 'bg-green-100 text-green-700'
+              : health === 'down'
+              ? 'bg-red-100 text-red-600'
+              : 'bg-gray-100 text-gray-500'
+          }`}
+        >
+          Backend: {health === 'checking' ? '…' : health}
+        </span>
+      </div>
+
+      <nav className="flex gap-4 text-xs text-gray-500 mb-8">
+        <a
+          href={`${window.location.protocol}//${window.location.hostname}:12345/`}
+          target="_blank" rel="noreferrer"
+          className="hover:text-gray-800 hover:underline"
+        >
+          📺 Écran kiosque
+        </a>
+        <a
+          href="https://github.com/rbrackma/kids-tada"
+          target="_blank" rel="noreferrer"
+          className="hover:text-gray-800 hover:underline"
+        >
+          💻 Code source
+        </a>
+        <a
+          href={`${DOCS_ORIGIN}/doc-as-code-architecture/`}
+          target="_blank" rel="noreferrer"
+          className="hover:text-gray-800 hover:underline"
+        >
+          📐 Architecture technique
+        </a>
+        <a
+          href={`${DOCS_ORIGIN}/doc-as-code-specifications/`}
+          target="_blank" rel="noreferrer"
+          className="hover:text-gray-800 hover:underline"
+        >
+          📋 Flux fonctionnels
+        </a>
+      </nav>
+
+      {/* Children overview — pooled children share one card (ADR-0013) */}
+      <section className="mb-8">
+        <h2 className="text-lg font-semibold text-gray-600 mb-3">Solde des pièces</h2>
+        <div className="grid grid-cols-2 gap-4">
+          {pooledChildren.length > 0 && (
+            <div
+              className="rounded-2xl p-5 shadow flex flex-col gap-2 col-span-2"
+              style={{ borderLeft: '6px solid #a855f7', background: '#fff' }}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xl font-bold">
+                  👨‍👩‍👧‍👦 Cagnotte familiale
+                  <span className="ml-2 text-xs font-normal text-gray-400">
+                    ({pooledChildren.map(c => c.name).join(', ')})
+                  </span>
+                </span>
+                <span className="text-2xl font-semibold">🪙 {familyCoins}</span>
+              </div>
+              <span className="text-xs text-gray-400">+{familyCoinsToday} 🪙 aujourd'hui</span>
+            </div>
+          )}
+          {individualChildren.map(c => <ChildCard key={c.id} child={c} />)}
+        </div>
+      </section>
+
+      {/* Coin bonuses */}
+      <BonusManager
+        children={childrenWithCoins}
+        bonuses={bonuses}
+        onCreate={handleCreateBonus}
+        onRevoke={handleRevokeBonus}
+      />
+
+      {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
+      <TodaysTasks tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} />
+
+      {/* Rewards management */}
+      <RewardsManager />
+
+      {/* Pending redemptions */}
+      <section className="mb-8">
+        <h2 className="text-lg font-semibold text-gray-600 mb-3">
+          Demandes en attente{' '}
+          {pending.length > 0 && (
+            <span className="ml-1 bg-orange-400 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+              {pending.length}
+            </span>
+          )}
+        </h2>
+        {pending.length === 0 ? (
+          <p className="text-gray-400 text-sm">Aucune demande en attente.</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {pending.map(r => (
+              <RedemptionCard key={r.id} r={r} children={childrenWithCoins} onApprove={handleApprove} onDeny={handleDeny} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* History */}
+      {done.length > 0 && (
+        <section className="mb-8">
+          <h2 className="text-lg font-semibold text-gray-600 mb-3">Historique</h2>
+          <div className="flex flex-col gap-3">
+            {done.map(r => (
+              <RedemptionCard key={r.id} r={r} children={childrenWithCoins} onApprove={handleApprove} onDeny={handleDeny} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Settings */}
+      <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+
+      {/* Debug */}
+      <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} />
+    </div>
+  )
+}

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+*.db
+.env
+google-api-credentials.json
+google-api-credentials-*.json
+google-api-token.json
+google-api-token-*.json
+
+# Node / pnpm
+node_modules/
+dist/
+.pnpm-store/
+.vite/
+
+# Downloaded celebration GIFs — regenerate with scripts/download-gifs.py,
+# only the manifest is committed
+frontend/apps/screen/public/gifs/*.gif
+
+# Local dev server logs/pids (nohup-style, from running services outside Docker)
+*.out.log
+*.err.log
+*.pid.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/settings.json
+.idea/
+
+# Claude Code — personal permission preferences, not shared with the team
+.claude/settings.local.json
