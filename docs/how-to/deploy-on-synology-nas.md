@@ -245,7 +245,7 @@ to swap — it has no bootstrap capability at all, by design (it deliberately do
 That's *why* step 3's one `docker compose up -d` has to bring up all four containers
 together, including `watchtower` itself: a human has to do that once, on every
 from-scratch deployment, no way around it. After that one-time step, Watchtower takes
-over completely for `backend`/`screen`/`admin` — polling GHCR every 24h and
+over completely for `backend`/`screen`/`admin` — polling GHCR every 5 min and
 auto-restarting whichever of those three has a newer image published, with **no further
 SSH session ever required** for routine updates. (`watchtower` doesn't watch itself —
 updating Watchtower's own image, if ever needed, is a manual `docker compose pull

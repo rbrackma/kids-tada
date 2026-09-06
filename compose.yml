@@ -46,14 +46,14 @@ services:
       - "9999:80"
     restart: unless-stopped
 
-  # Polls GHCR every 24h and auto-restarts any of the 3 named containers when a newer
+  # Polls GHCR every 5 min and auto-restarts any of the 3 named containers when a newer
   # image is published — the NAS "updating job". Only watches these 3 by name, not
   # given free rein over the Docker host. See docs/how-to/deploy-on-synology-nas.md.
   watchtower:
     image: containrrr/watchtower
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    command: ["--interval", "86400", "backend", "screen", "admin"]
+    command: ["--interval", "300", "backend", "screen", "admin"]
     restart: unless-stopped
 
 volumes:
