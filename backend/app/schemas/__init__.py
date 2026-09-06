@@ -15,6 +15,7 @@ class TaskOut(BaseModel):
     completed: bool
     start_iso: str | None = None
     section_label: str | None = None
+    section_time: str | None = None
 
 
 class TasksResponse(BaseModel):

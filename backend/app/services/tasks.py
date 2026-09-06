@@ -73,6 +73,7 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
             "completed": occurrence_id in completed_ids,
             "start_iso": _start_iso(task, today),
             "section_label": task.get("_list_label"),
+            "section_time": task.get("_list_time"),
         }
         for task in google_tasks
         for occurrence_id in [make_occurrence_id(task["id"], today.isoformat())]
@@ -81,23 +82,27 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
 
 
 def _start_iso(task: dict, today: date) -> str | None:
-    """This task's effective start time, as a synthetic start_iso.
+    """This task's own effective start time, as a synthetic start_iso — used for its
+    displayed time badge and for ordering it against sibling tasks in the same
+    section, not for which section it belongs to (see `section_time`).
 
-    Google Tasks itself carries no time-of-day (ADR-0009). Scheduling now lives on
-    the containing *list*'s title ("Childname - HH:MM - Freetext", tagged onto the
-    task dict as `_list_time` by gtasks_sync.fetch_tasks_for_children) — that takes
-    priority. Falls back to the older per-task-title heuristic (e.g. "après 21h")
-    for tasks in a list that doesn't follow the new convention.
+    Google Tasks itself carries no time-of-day (ADR-0009). A task's own title
+    (e.g. "Se coucher à 19h25") takes priority when present — a parent grouping
+    several tasks under one list time (e.g. "Lina - 20:00 - Coucher") still wants
+    an individually-timed task within it to show and sort by its own precise time,
+    not the list's blanket one. Falls back to the containing list's title-derived
+    `_list_time` (tagged on by gtasks_sync.fetch_tasks_for_children) when the task's
+    own title carries no hint.
     """
+    hint = extract_time_hint(task["title"])
+    if hint is not None:
+        hour, minute = hint
+        return f"{today.isoformat()}T{hour:02d}:{minute:02d}:00"
+
     list_time = task.get("_list_time")
     if list_time:
         return f"{today.isoformat()}T{list_time}:00"
-
-    hint = extract_time_hint(task["title"])
-    if hint is None:
-        return None
-    hour, minute = hint
-    return f"{today.isoformat()}T{hour:02d}:{minute:02d}:00"
+    return None
 
 
 def complete_task(

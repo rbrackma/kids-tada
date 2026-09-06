@@ -62,8 +62,9 @@ type Task = {
   id: string
   childId: string
   title: string
-  startIso: string | null
+  startIso: string | null       // this task's own time — its own title if it has one, else the list's
   sectionLabel: string | null
+  sectionTime: string | null    // the containing list's own "HH:MM" — which section this task groups into
   completed: boolean
   completedAt: string | null
 }
@@ -71,7 +72,7 @@ type Task = {
 // GET /children/{id}/tasks response shape (see backend/app/schemas/__init__.py)
 type BackendTask = {
   id: string; summary: string; completed: boolean
-  start_iso: string | null; section_label: string | null
+  start_iso: string | null; section_label: string | null; section_time: string | null
 }
 
 async function fetchTasksForChild(
@@ -83,7 +84,8 @@ async function fetchTasksForChild(
   return {
     tasks: data.tasks.map(t => ({
       id: t.id, childId, title: t.summary, startIso: t.start_iso,
-      sectionLabel: t.section_label, completed: t.completed, completedAt: null,
+      sectionLabel: t.section_label, sectionTime: t.section_time,
+      completed: t.completed, completedAt: null,
     })),
     coins: data.coins,
     coinsToday: data.coins_today,
@@ -249,20 +251,38 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
 type TaskSection = { key: string; time: string | null; label: string; tasks: Task[] }
 
+// Returns Infinity for anything that isn't a real "HH:MM" — sorts deterministically
+// to the end instead of poisoning comparisons with NaN.
 function taskTimeToMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm)
+  if (!match) return Infinity
+  return Number(match[1]) * 60 + Number(match[2])
 }
 
 function buildTaskSections(tasks: Task[]): TaskSection[] {
   const byKey = new Map<string, TaskSection>()
   for (const t of tasks) {
-    const time = t.startIso ? t.startIso.slice(11, 16) : null
+    // Group by the containing LIST's own time (sectionTime) — not this task's own
+    // possibly-overridden startIso — so an individually-timed task still lands in
+    // its list's section instead of fragmenting into its own.
+    const time = t.sectionTime ?? (t.startIso ? t.startIso.slice(11, 16) : null)
     const label = time ? (t.sectionLabel ?? '') : 'Autres'
     const key = time ? `${time}|${label}` : 'autres'
     if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [] })
     byKey.get(key)!.tasks.push(t)
   }
+
+  // Within a section, a task's own resolved time can differ from the section's
+  // declared time (e.g. "Se coucher à 19h25" inside a "20:00 · Coucher" list) — sort
+  // so it still appears before a 19:30 sibling, even though both share one header.
+  for (const section of byKey.values()) {
+    section.tasks.sort((a, b) => {
+      const am = a.startIso ? taskTimeToMinutes(a.startIso.slice(11, 16)) : Infinity
+      const bm = b.startIso ? taskTimeToMinutes(b.startIso.slice(11, 16)) : Infinity
+      return am - bm
+    })
+  }
+
   return [...byKey.values()].sort((a, b) => {
     if (a.time === null) return 1
     if (b.time === null) return -1
