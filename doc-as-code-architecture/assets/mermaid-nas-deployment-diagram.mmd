@@ -1,0 +1,118 @@
+flowchart TD
+%% ============================================================
+%% Diagram : NAS Deployment — Kids Tada
+%% Page    : doc-as-code-architecture/index.html  (#nas-deployment)
+%% Rendered : http://localhost:9998/doc-as-code-architecture/#nas-deployment
+%% Table   : mermaid-nas-deployment-table.md
+%% ============================================================
+%%
+%% What this diagram shows:
+%%   How the system is actually deployed on a Synology NAS today. All three
+%%   app images (backend, screen, admin) are built and pushed to GitHub
+%%   Container Registry by CI on every push to main; the NAS only ever pulls
+%%   pre-built images, never builds from source. The docs pages (doc-as-code-architecture,
+%%   doc-as-code-specifications) are served by the Admin container itself, not a separate
+%%   service. Watchtower polls GHCR and auto-restarts containers on a new
+%%   image — but ONLY containers that already exist: a human must run
+%%   `docker compose up -d` once, for all four containers together (including
+%%   Watchtower itself), before any of this becomes automatic. Every docker/
+%%   compose command needs `sudo` on stock DSM (no separate docker group).
+%%
+%% Subgraphs:
+%%   A: NAS Host              — Synology DSM 7.2+, Container Manager, SSH
+%%   B: Backend Container     — Dockerized: image, compose service, volume, mounts
+%%   C: Frontend Containers   — Screen + Admin (docs folded in), Watchtower auto-update
+%%   D: LAN Access            — kiosk tablet, parent browser, optional reverse proxy
+%%   E: External Cloud        — Google Tasks API and OAuth 2.0
+%%   F: CI & Registry         — GitHub Actions build, GitHub Container Registry
+%%
+%% Source:
+%%   compose.yml, backend/Dockerfile, frontend/apps/screen/Dockerfile,
+%%   frontend/apps/admin/Dockerfile, .github/workflows/build-and-publish.yml,
+%%   docs/how-to/deploy-on-synology-nas.md
+%%
+%% ⚠ Keep in sync: node numbers, click anchors (#deploy-stepN)
+%%   and rows in mermaid-nas-deployment-table.md must match 1:1.
+%%   Update all files in the same commit when nodes change.
+%% ============================================================
+
+  subgraph A["A: NAS Host"]
+    DSM{{1. Synology DSM 7.2+\nContainer Manager}}
+    SSHACC([2. SSH access\ndeploy and update channel])
+  end
+
+  subgraph B["B: Backend Container — Dockerized"]
+    DOCKERFILE[[3. Dockerfile\npython:3.11-slim]]
+    COMPOSE{{4. compose.yml\nbackend service · :8000}}
+    VOL[(5. kids-data volume\nSQLite persistence)]
+    CREDS[(6. Credential and token mounts\ngoogle-api-*.json)]
+    ENVCFG([7. .env config\nenv_file])
+  end
+
+  subgraph C["C: Frontend Containers — Dockerized"]
+    SCREEN([8. Screen container · :12345])
+    ADMIN([9. Admin container · :9999\ndoc-as-code-architecture + doc-as-code-specifications folded in])
+    WATCHTOWER{{10. Watchtower\npolls GHCR every 24h}}
+  end
+
+  subgraph D["D: LAN Access"]
+    KIOSK([11. Kiosk tablet browser])
+    PARENT([12. Parent browser])
+    PROXY{{13. Reverse proxy\noptional, friendly hostname}}
+  end
+
+  subgraph E["E: External Cloud"]
+    GTASKS([14. Google Tasks API])
+    GAUTH([15. Google OAuth 2.0\ntokens])
+  end
+
+  subgraph F["F: CI and Registry"]
+    GHACTIONS{{16. GitHub Actions\nbuild-and-publish.yml}}
+    GHCR[(17. GitHub Container Registry\nghcr.io)]
+  end
+
+  DSM -->|hosts, Container Manager engine| DOCKERFILE
+  SSHACC -->|sudo docker compose up -d, once, all 4 containers| COMPOSE
+  DOCKERFILE -->|built on every push to main| GHACTIONS
+  GHACTIONS -->|pushes backend/screen/admin :latest and :sha| GHCR
+  GHCR -.->|image: pulled by compose.yml| COMPOSE
+  GHCR -.->|image: pulled by compose.yml| SCREEN
+  GHCR -.->|image: pulled by compose.yml| ADMIN
+  VOL -->|mounted for SQLite persistence| COMPOSE
+  CREDS -->|bind-mounted read-only / read-write| COMPOSE
+  ENVCFG -->|env_file| COMPOSE
+  COMPOSE -->|live per-request reads, OAuth-authorized| GTASKS
+  GAUTH -->|authorizes| GTASKS
+  WATCHTOWER -.->|auto-restarts on newer image| COMPOSE
+  WATCHTOWER -.->|auto-restarts on newer image| SCREEN
+  WATCHTOWER -.->|auto-restarts on newer image| ADMIN
+  KIOSK -->|HTTP, polls every 60s| SCREEN
+  PARENT -->|HTTP| ADMIN
+  SCREEN -->|REST :8000, CORS-restricted| COMPOSE
+  ADMIN -->|REST :8000| COMPOSE
+  PROXY -.->|optional friendly hostname| ADMIN
+
+  click DSM href "#deploy-step1" "Synology DSM 7.2+ with Container Manager (Docker-compatible) installed from Package Center"
+  click SSHACC href "#deploy-step2" "Human-driven, one-time bootstrap: sudo docker compose up -d creates and starts all 4 containers. Account needs DSM's administrators group for shell access; sudo needed for every docker command (no separate docker group on stock DSM)"
+  click DOCKERFILE href "#deploy-step3" "Single-stage build, python:3.11-slim base image, installs via pip install -e ."
+  click COMPOSE href "#deploy-step4" "Defines the backend service — restart: unless-stopped, healthcheck against /health, both image: and build: set"
+  click VOL href "#deploy-step5" "Named Docker/Podman volume — kids-tasks.db survives container rebuilds and image upgrades"
+  click CREDS href "#deploy-step6" "One mount pair per Google account, named to match CHILD_N_CREDENTIALS_FILE/CHILD_N_TOKEN_FILE in .env — never baked into the image"
+  click ENVCFG href "#deploy-step7" "All CHILD_N_* and other settings loaded from .env at container startup via pydantic-settings"
+  click SCREEN href "#deploy-step8" "nginx-served React kiosk build — frontend/apps/screen/Dockerfile, multi-stage node build + nginx:alpine"
+  click ADMIN href "#deploy-step9" "nginx-served React admin build — frontend/apps/admin/Dockerfile also bundles doc-as-code-architecture/, doc-as-code-specifications/ and docs/ into the same image"
+  click WATCHTOWER href "#deploy-step10" "containrrr/watchtower — polls GHCR every 24h, restarts backend/screen/admin by container_name on a new image. Cannot create containers that don't exist yet — the initial docker compose up -d (node 2) is what starts it and everything else the first time"
+  click KIOSK href "#deploy-step11" "Wall-mounted tablet or Chromebook in kiosk mode — see docs/how-to/setup-chromebook.md"
+  click PARENT href "#deploy-step12" "Any browser on the home LAN"
+  click PROXY href "#deploy-step13" "Synology DSM built-in reverse proxy — Control Panel → Login Portal → Advanced → Reverse Proxy"
+  click GTASKS href "#deploy-step14" "Read-only source of task lists and tasks (ADR-0012)"
+  click GAUTH href "#deploy-step15" "OAuth 2.0 — server-only, never client-side (ADR-0002)"
+  click GHACTIONS href "#deploy-step16" "Matrix job builds backend/screen/admin, linux/amd64 only — see .github/workflows/build-and-publish.yml"
+  click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/{backend,screen,admin} — recommended public so the NAS needs no docker login"
+
+  style A fill:#e8f0fc,stroke:#2a5f8f
+  style B fill:#e8f4ea,stroke:#2a7d46
+  style C fill:#fdf6e3,stroke:#c08a13
+  style D fill:#f3e8fc,stroke:#7b2a8f
+  style E fill:#fce8e8,stroke:#8f2a2a
+  style F fill:#fff4d6,stroke:#b8860b

@@ -1,0 +1,74 @@
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic.fields import PrivateAttr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+# pydantic-settings only captures undeclared CHILD_N_* fields into model_extra when it
+# reads an actual .env FILE — real process env vars alone (e.g. Docker Compose's
+# `env_file:` directive, which never puts a physical file on disk) are not enough.
+# Local dev: repo root, two levels above backend/. Containers: KIDS_TADA_ENV_FILE
+# is set explicitly (see backend/Dockerfile) to wherever the bind-mounted .env lands.
+ENV_FILE = Path(
+    os.environ.get("KIDS_TADA_ENV_FILE")
+    or Path(__file__).resolve().parents[3] / ".env"
+)
+
+
+@dataclass
+class ChildConfig:
+    id: str
+    name: str
+    task_list_prefix: str
+    color: str
+    credentials_file: str
+    token_file: str
+    coin_pool: bool = False  # resolved at load time from CHILD_N_COIN_POOL or COIN_MODE (ADR-0013)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow"
+    )
+
+    gtasks_credentials_file: str = "google-api-credentials.json"
+    gtasks_token_file: str = "google-api-token.json"
+    gtasks_sync_interval_seconds: int = 300
+
+    database_url: str = "sqlite:///./kids-tasks.db"
+    timezone: str = "Europe/Paris"
+
+    default_coin_value: int = 1
+    screen_sleep_after_seconds: int = 60
+
+    # Family-wide default for whether children's coins pool together (ADR-0013).
+    # Any child can override this individually via CHILD_N_COIN_POOL.
+    coin_mode: Literal["individual", "shared"] = "individual"
+
+    _children: list[ChildConfig] = PrivateAttr(default_factory=list)
+
+    def model_post_init(self, __context: Any) -> None:
+        extra = self.model_extra or {}
+        i = 1
+        while child_id := extra.get(f"child_{i}_id"):
+            coin_pool_override = extra.get(f"child_{i}_coin_pool", self.coin_mode)
+            self._children.append(ChildConfig(
+                id=child_id,
+                name=extra.get(f"child_{i}_name", child_id),
+                task_list_prefix=extra.get(f"child_{i}_task_list_prefix", ""),
+                color=extra.get(f"child_{i}_color", "#888888"),
+                credentials_file=extra.get(f"child_{i}_credentials_file", self.gtasks_credentials_file),
+                token_file=extra.get(f"child_{i}_token_file", self.gtasks_token_file),
+                coin_pool=str(coin_pool_override).strip().lower() == "shared",
+            ))
+            i += 1
+
+    @property
+    def children(self) -> list[ChildConfig]:
+        return self._children
+
+
+settings = Settings()

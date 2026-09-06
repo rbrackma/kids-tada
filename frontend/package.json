@@ -1,0 +1,16 @@
+{
+  "name": "kids-tada-frontend",
+  "private": true,
+  "scripts": {
+    "dev:screen": "pnpm --filter screen dev",
+    "dev:admin": "pnpm --filter admin dev",
+    "build:all": "pnpm --filter './packages/*' build && pnpm --filter './apps/*' build",
+    "lint": "pnpm --recursive lint"
+  },
+  "devDependencies": {
+    "typescript": "^5.7"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
+}

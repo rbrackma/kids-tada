@@ -1,0 +1,200 @@
+# Kids-tada
+
+Kids-tada a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to motivate the children to tick themselves there task on a mural touchscreen & an extremly simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, display happy GIFs, and manages rewards for the coins to trade in.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph cloud["☁️ Google Cloud"]
+        gtasks["Google Tasks<br/>lists, prefix-mapped per child"]
+    end
+
+    subgraph server["🖥️ FastAPI backend · :8000"]
+        api["REST API"]
+        db[("SQLite<br/>tasks · coins · bonuses")]
+        api <--> db
+    end
+
+    subgraph clients["Frontends"]
+        screen["📺 Screen<br/>kiosk display"]
+        admin["📱 Admin<br/>home network, no auth"]
+    end
+
+    gtasks <-->|"live read + write<br/>on every request"| api
+    screen -->|"poll every 60s<br/>+ tap to complete"| api
+    admin -->|"poll every 60s<br/>+ manage bonuses/undo"| api
+```
+
+No background sync job — every request to the backend reads Google Tasks live (and
+writes back on completion), so there's no cache to go stale. See
+[Technical Architecture](#interactive-documentation-pages) below for the full,
+clickable breakdown of every component.
+
+## Docs
+
+| Doc | What it covers |
+|---|---|
+| [Architecture decisions](docs/adr/README.md) | All 15 ADRs — the *why* behind every non-obvious design choice |
+| [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
+| [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
+| [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
+| [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) | One-time repo config for the image-publishing workflow, plus the image download table |
+| [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) | Full walkthrough: SSH/Docker access, credentials, Watchtower, backups, troubleshooting |
+| [Migrate/rename a NAS deployment](docs/how-to/migrate-nas-deployment.md) | Move to a new directory/project name **without losing the database** — the volume-rename gotcha and its fix |
+| [Set up a Chromebook kiosk](docs/how-to/setup-chromebook.md) | Thin-client kiosk display, no Linux needed |
+| [Early design notes](docs/mindmap/) | Raw brainstorming that shaped ADR-0001–0004 — **historical**, describes a Google Calendar-based design later superseded by Google Tasks (ADR-0012); kept for context, not as current architecture |
+
+### Interactive documentation pages
+
+Two self-contained HTML pages describe the project visually with clickable Mermaid diagrams.
+They must be served over HTTP (not opened as `file://`) so the browser can fetch the `.mmd` files.
+
+```bash
+# From the repo root — defaults to port 9998, or pass any free port
+python3 scripts/serve-docs.py
+```
+
+> Don't use plain `python3 -m http.server` from the repo root for this — it serves
+> every file in the working directory, including `.env` and the gitignored Google
+> credential/token JSON files, with a raw directory listing at `/`.
+> `scripts/serve-docs.py` only ever serves `doc-as-code-architecture/`, `doc-as-code-specifications/` and `docs/`
+> (the last one so the ADR/how-to links inside the tables resolve).
+
+Then open in a browser:
+
+| Page | URL | What it shows |
+|------|-----|---------------|
+| **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests |
+| **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today |
+| **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 6 user flows + race conditions + strict mode detail |
+
+Click any node in a diagram to jump to its description in the table below the diagram.  
+To change a diagram, edit the `.mmd` file in the corresponding `assets/` folder — never the HTML shell.
+
+## Repository Structure
+
+```
+kids-tada/
+├── doc-as-code-architecture/                         # Interactive architecture + deployment diagrams (serve with scripts/serve-docs.py)
+│   ├── index.html                       # Diagram shell — do not edit the MMD here
+│   └── assets/
+│       ├── mermaid-tech-architecture-diagram.mmd
+│       ├── mermaid-tech-architecture-table.md
+│       ├── mermaid-nas-deployment-diagram.mmd
+│       └── mermaid-nas-deployment-table.md
+├── doc-as-code-specifications/                        # Interactive functional spec (6 flows, race conditions)
+│   ├── index.html
+│   └── assets/
+│       ├── mermaid-functional-flows-diagram.mmd
+│       └── mermaid-functional-flows-table.md
+├── backend/
+│   ├── app/
+│   │   ├── main.py                      # FastAPI app + CORS + health
+│   │   ├── utils.py                     # Pure helpers with doctests
+│   │   └── services/                    # gtasks_sync, tasks, coins, rewards (stubs)
+│   ├── tests/
+│   ├── Dockerfile                       # python:3.11-slim, single-stage
+│   └── pyproject.toml
+├── frontend/
+│   ├── apps/
+│   │   ├── screen/                      # Child kiosk UI — localhost:12345
+│   │   │   ├── Dockerfile               # node:20-alpine build → nginx:1.27-alpine
+│   │   │   └── nginx.conf
+│   │   └── admin/                       # Parent admin panel — localhost:9999 (also serves the docs pages)
+│   │       ├── Dockerfile               # build context is the REPO ROOT — bundles doc-as-code-architecture/, doc-as-code-specifications/, docs/
+│   │       └── nginx.conf
+│   └── packages/
+│       ├── types/                       # Shared TypeScript interfaces
+│       └── ui/                          # Shared React components
+├── docs/
+│   ├── adr/                             # Architecture Decision Records (0001–0015)
+│   ├── how-to/
+│   │   ├── test-locally.md              # Run backend + frontend without containers
+│   │   ├── add-an-extra-child.md        # New Google Tasks lists + one .env block
+│   │   ├── setup-ci-on-github.md        # One-time GitHub repo config for the CI workflow
+│   │   ├── deploy-on-synology-nas.md    # NAS deployment — pulls pre-built images from GHCR by default
+│   │   ├── migrate-nas-deployment.md    # Rename/move a deployment without losing the DB
+│   │   └── setup-chromebook.md          # Chromebook kiosk setup (Option A: thin client, no Linux)
+│   ├── mindmap/                         # Historical — early Calendar-based brainstorming, superseded by ADR-0012
+│   └── spec/
+│       └── functional-spec.md           # Static spec — living version is doc-as-code-specifications/
+├── scripts/
+│   └── download-gifs.py                 # Downloads reward GIFs from Giphy for offline use
+├── .github/
+│   └── workflows/
+│       └── build-and-publish.yml        # Builds backend/screen/admin, pushes to ghcr.io on push to main
+├── compose.yml                          # backend + screen + admin + watchtower — pulls from GHCR by default, --build for local source
+├── .dockerignore                        # Repo-root build context (used by the admin service)
+├── .env.example                         # All config vars documented inline
+└── README.md
+```
+
+## Development
+
+```bash
+# Backend
+cd backend
+pip install -e ".[dev]"
+uvicorn app.main:app --reload
+
+# Frontend
+cd frontend
+pnpm install
+pnpm --filter screen dev   # kiosk UI — one column per child
+pnpm --filter admin dev    # parent admin
+```
+
+## Deployment
+
+### Continuous Integration
+
+[`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml)
+builds and publishes three images to GitHub Container Registry on every push to `main`
+(or manually via `workflow_dispatch`), using the built-in `GITHUB_TOKEN` — no secrets to
+configure. Each image also gets a version tag — a minor-only counter starting at
+`1.0.0` (see [ADR-0015](docs/adr/0015-minor-only-version-tagging.md)), no changelog
+semantics, just an ordered, human-readable name alongside `:latest`/`:<sha>`. Repository
+setup (Actions permissions, workflow permissions, package visibility) and the full image
+download table are documented in
+[docs/how-to/setup-ci-on-github.md](docs/how-to/setup-ci-on-github.md).
+
+| Image | Registry | Pull latest |
+|---|---|---|
+| `backend` | [ghcr.io/rbrackma/kids-tada/backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend) | `docker pull ghcr.io/rbrackma/kids-tada/backend:latest` |
+| `screen` | [ghcr.io/rbrackma/kids-tada/screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` |
+| `admin` | [ghcr.io/rbrackma/kids-tada/admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` |
+
+(Just three — `compose.yml`'s fourth service, `watchtower`, is a third-party image
+pulled from Docker Hub, not something this repo builds or publishes.) This repo is
+**private**, so these packages default to private too — see the how-to above for making
+them public, which is what lets the NAS `docker compose pull` without a `docker login`.
+The links above go live after the first successful workflow run.
+
+### Running It
+
+`compose.yml` sets both `image:` (pulled from GHCR by default) and `build:` (local
+source, via `docker compose up -d --build`) for each of the three services above, plus
+a `watchtower` service that auto-updates containers when a newer image is published.
+
+```bash
+docker compose pull && docker compose up -d   # pull pre-built images (default)
+# or
+docker compose up -d --build                  # build from local source instead
+```
+
+**Watchtower only updates containers that already exist** — the command above (a
+human, once) is what creates and starts all four containers together, including
+Watchtower itself; there's no way to skip straight to "just start Watchtower and let
+it install the rest." After that one-time bootstrap, Watchtower alone handles routine
+updates with no further manual step. On Synology DSM specifically, this also needs
+`sudo` on every `docker`/`docker compose` command (no separate `docker` group by
+default) and an SSH account in DSM's `administrators` group — see the how-to below.
+
+Full NAS walkthrough (SSH/Docker access setup, OAuth setup, credentials, auto-start,
+Watchtower, backups, troubleshooting):
+[docs/how-to/deploy-on-synology-nas.md](docs/how-to/deploy-on-synology-nas.md).
+
+## Hardware
+
+Raspberry Pi 4 + 10–13" touchscreen + PIR sensor. See [hardware/README.md](hardware/README.md).

@@ -1,0 +1,584 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Celebration from './Celebration'
+
+// Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
+// by IP must reach the backend on the NAS too, not its own localhost.
+const API = `${window.location.protocol}//${window.location.hostname}:8000`
+
+// ─── Timeline sections ──────────────────────────────────────────────────────
+//
+// Scheduling now lives on the Google Tasks *list* title ("Childname - HH:MM -
+// Freetext", parsed backend-side — see backend/app/utils.py::parse_list_title),
+// not on fixed 6-hour bands. Every task in the same list shares that list's time
+// and label, so the screen groups tasks into a real chronological timeline
+// instead of Matin/Après-midi/Soir/Nuit buckets.
+//
+// Admin-granted coin bonuses (ADR-0013) are unrelated to Google Tasks lists and
+// still only carry a coarse band chosen from a fixed dropdown — BAND_ANCHOR maps
+// each band to a representative time purely so bonuses can be slotted into the
+// same timeline, alongside real task sections.
+
+type Band = 'matin' | 'apres_midi' | 'soir' | 'nuit'
+
+const BAND_ANCHOR: Record<Band, string> = {
+  matin: '08:00', apres_midi: '14:00', soir: '19:00', nuit: '23:00',
+}
+const BAND_LABEL: Record<Band, string> = {
+  matin: 'Matin', apres_midi: 'Après-midi', soir: 'Soir', nuit: 'Nuit',
+}
+
+type VisualState = 'active' | 'upcoming' | 'overdue' | 'done'
+
+// ─── Task type ────────────────────────────────────────────────────────────────
+
+type Task = {
+  id: string
+  summary: string
+  completed: boolean
+  startIso: string | null       // ISO8601 datetime, or null if no time is known
+  sectionLabel: string | null   // the containing list's freetext label, or null
+}
+
+// ─── Backend sync ─────────────────────────────────────────────────────────────
+
+type TasksResponse = {
+  tasks: {
+    id: string; summary: string; completed: boolean
+    start_iso: string | null; section_label: string | null
+  }[]
+  coins: number
+  coins_today: number
+}
+
+async function fetchTasks(childId: string): Promise<{ tasks: Task[]; coins: number; coinsToday: number }> {
+  const res = await fetch(`${API}/children/${childId}/tasks`)
+  if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
+  const data: TasksResponse = await res.json()
+  return {
+    tasks: data.tasks.map(t => ({
+      id: t.id, summary: t.summary, completed: t.completed,
+      startIso: t.start_iso, sectionLabel: t.section_label,
+    })),
+    coins: data.coins,
+    coinsToday: data.coins_today,
+  }
+}
+
+const TASKS_POLL_INTERVAL_MS = 60_000
+
+// ─── Coin bonuses (admin-granted, tap-to-claim) ────────────────────────────────
+
+type Bonus = { id: number; amount: number; timeBand: Band; message: string | null; claimed: boolean; revoked: boolean }
+
+type BackendBonus = {
+  id: number; amount: number; time_band: Band; message: string | null; claimed: boolean; revoked: boolean
+}
+
+async function fetchBonuses(childId: string): Promise<Bonus[]> {
+  const res = await fetch(`${API}/children/${childId}/bonuses`)
+  if (!res.ok) throw new Error(`GET bonuses failed: ${res.status}`)
+  const data: BackendBonus[] = await res.json()
+  return data.map(b => ({
+    id: b.id, amount: b.amount, timeBand: b.time_band, message: b.message,
+    claimed: b.claimed, revoked: b.revoked,
+  }))
+}
+
+function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => void }) {
+  // Revoked wins even if it was already claimed first — the child must see it no longer counts,
+  // not the normal "claimed" success state.
+  if (bonus.revoked) {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/10 opacity-50 border-2 border-dashed border-gray-300">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">🚫</span>
+          <span className="flex-1 text-base line-through text-white/70">
+            Bonus annulé{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} 🪙 ne comptent plus)
+          </span>
+        </div>
+      </div>
+    )
+  }
+  if (bonus.claimed) {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/20 opacity-40 border-2 border-dashed border-yellow-200">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">🎉</span>
+          <span className="flex-1 text-base line-through">
+            Maman & Papa sont contents{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} 🪙)
+          </span>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <button
+      onClick={() => onClaim(bonus.id)}
+      className="w-full text-left px-4 py-3 rounded-2xl font-bold transition-all
+        bg-gradient-to-r from-yellow-300 via-amber-300 to-yellow-400 text-amber-900
+        border-2 border-yellow-500 shadow-lg hover:scale-[1.02] active:scale-95 animate-pulse"
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-2xl shrink-0">⭐</span>
+        <span className="flex-1 text-base">
+          Bravo, tu as bien fait{bonus.message ? ` — ${bonus.message}` : ''} ! +{bonus.amount} 🪙 — clique ici
+        </span>
+      </div>
+    </button>
+  )
+}
+
+// ─── Task card ────────────────────────────────────────────────────────────────
+
+const STATE_OPACITY: Record<VisualState, string> = {
+  active:   'opacity-100',
+  upcoming: 'opacity-65',
+  overdue:  'opacity-100',
+  done:     'opacity-35',
+}
+
+function TaskCard({ task, state, accent, onComplete }: {
+  task: Task; state: VisualState; accent: string; onComplete: (id: string) => void
+}) {
+  const timeLabel = task.startIso
+    ? new Date(task.startIso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : null
+
+  const borderStyle =
+    state === 'active'  ? { border: `3px solid ${accent}` } :
+    state === 'overdue' ? { border: '3px solid #f59e0b' }   :
+    state === 'done'    ? {}                                  :
+                          { border: '1px dashed #9ca3af' }
+
+  return (
+    <button
+      disabled={task.completed}
+      onClick={() => !task.completed && onComplete(task.id)}
+      className={`w-full text-left px-4 py-3 rounded-2xl font-medium transition-all bg-white/30
+        ${STATE_OPACITY[state]}
+        ${task.completed ? 'line-through cursor-default' : ''}
+        ${state === 'active' ? 'hover:bg-white/50 active:scale-95 cursor-pointer shadow-md' : ''}
+      `}
+      style={borderStyle}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-xl shrink-0">
+          {task.completed ? '✅' : state === 'overdue' ? '⚠️' : '⬜'}
+        </span>
+        <span className="flex-1 text-base">{task.summary}</span>
+        {timeLabel && <span className="text-sm font-semibold text-amber-300 shrink-0">{timeLabel}</span>}
+      </div>
+    </button>
+  )
+}
+
+// ─── Timeline sections ──────────────────────────────────────────────────────
+//
+// Each section is either a Google Tasks list's (time, freetext label) pair, a
+// bonus's coarse band anchored to a representative time (BAND_ANCHOR), or the
+// trailing "Autres" catch-all for tasks with no time information at all.
+
+type Section = { key: string; time: string | null; label: string; tasks: Task[]; bonuses: Bonus[] }
+
+function timeToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+function buildSections(tasks: Task[], bonuses: Bonus[]): Section[] {
+  const byKey = new Map<string, Section>()
+
+  for (const t of tasks) {
+    const time = t.startIso ? t.startIso.slice(11, 16) : null
+    const label = time ? (t.sectionLabel ?? '') : 'Autres'
+    const key = time ? `${time}|${label}` : 'autres'
+    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [], bonuses: [] })
+    byKey.get(key)!.tasks.push(t)
+  }
+
+  for (const b of bonuses) {
+    const time = BAND_ANCHOR[b.timeBand]
+    const label = BAND_LABEL[b.timeBand]
+    const key = `${time}|${label}`
+    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [], bonuses: [] })
+    byKey.get(key)!.bonuses.push(b)
+  }
+
+  return [...byKey.values()].sort((a, b) => {
+    if (a.time === null) return 1
+    if (b.time === null) return -1
+    return timeToMinutes(a.time) - timeToMinutes(b.time)
+  })
+}
+
+// The last section whose time has already arrived is "current"; earlier
+// incomplete sections read as overdue, later ones as upcoming. -1 means it's
+// still before the day's first scheduled section (e.g. early morning).
+function currentSectionIndex(sections: Section[], nowMinutes: number): number {
+  let idx = -1
+  sections.forEach((s, i) => {
+    if (s.time !== null && timeToMinutes(s.time) <= nowMinutes) idx = i
+  })
+  return idx
+}
+
+function sectionVisualState(sectionIndex: number, currentIndex: number): VisualState {
+  if (sectionIndex === currentIndex) return 'active'
+  if (currentIndex === -1) return 'upcoming'
+  return sectionIndex < currentIndex ? 'overdue' : 'upcoming'
+}
+
+function taskVisualState(task: Task, secState: VisualState): VisualState {
+  return task.completed ? 'done' : secState
+}
+
+// ─── Timeline strip ───────────────────────────────────────────────────────────
+// Slim, non-interactive: a tick per timed section plus a "now" marker, spanning
+// the day's first to last scheduled time — not a fixed 24h axis.
+
+function TimelineStrip({ sections, currentIndex, nowMinutes, accent }: {
+  sections: Section[]; currentIndex: number; nowMinutes: number; accent: string
+}) {
+  const timed = sections.filter(s => s.time !== null)
+  if (timed.length < 2) return null
+
+  const minM = timeToMinutes(timed[0].time!)
+  const maxM = timeToMinutes(timed[timed.length - 1].time!)
+  const span = Math.max(maxM - minM, 1)
+  const nowPct = Math.min(100, Math.max(0, ((nowMinutes - minM) / span) * 100))
+
+  return (
+    <div className="relative h-5 mx-1">
+      <div className="absolute inset-x-0 top-1/2 h-0.5 bg-white/25 -translate-y-1/2" />
+      {timed.map(s => {
+        const idx = sections.indexOf(s)
+        const pct = ((timeToMinutes(s.time!) - minM) / span) * 100
+        const allDone = s.tasks.length > 0 && s.tasks.every(t => t.completed)
+        const dotState = sectionVisualState(idx, currentIndex)
+        const color =
+          allDone           ? 'rgba(255,255,255,0.4)' :
+          dotState === 'active'   ? accent :
+          dotState === 'overdue'  ? '#f59e0b' :
+                                     'rgba(255,255,255,0.4)'
+        return (
+          <div
+            key={s.key}
+            title={`${s.time} · ${s.label}`}
+            className="absolute top-1/2 w-2.5 h-2.5 rounded-full border border-white/60"
+            style={{ left: `${pct}%`, background: color, transform: 'translate(-50%, -50%)' }}
+          />
+        )
+      })}
+      <div
+        className="absolute top-1/2 w-0.5 h-4 bg-white"
+        style={{ left: `${nowPct}%`, transform: 'translate(-50%, -50%)' }}
+      />
+    </div>
+  )
+}
+
+// ─── Timeline section ─────────────────────────────────────────────────────────
+
+function TimelineSection({ section, secState, accent, onComplete, onClaimBonus, registerRef }: {
+  section: Section; secState: VisualState; accent: string
+  onComplete: (id: string) => void; onClaimBonus: (id: number) => void
+  registerRef: (key: string, el: HTMLDivElement | null) => void
+}) {
+  const isCurrent = secState === 'active'
+  const headerLabel = section.time
+    ? `${section.time}${section.label ? ' · ' + section.label : ''}`
+    : section.label
+
+  return (
+    <div ref={el => registerRef(section.key, el)} className="flex flex-col gap-2">
+      <div className={`flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
+        ${isCurrent ? 'bg-white/30 text-white' : 'text-white/50'}`}>
+        <span>{headerLabel}</span>
+        {isCurrent && (
+          <span className="ml-1 text-xs bg-white/20 px-2 py-0.5 rounded-full">maintenant</span>
+        )}
+      </div>
+      {section.bonuses.map(b => (
+        <BonusCard key={`bonus-${b.id}`} bonus={b} onClaim={onClaimBonus} />
+      ))}
+      {section.tasks.map(t => (
+        <TaskCard
+          key={t.id} task={t} state={taskVisualState(t, secState)}
+          accent={accent} onComplete={onComplete}
+        />
+      ))}
+    </div>
+  )
+}
+
+// ─── Child panel ──────────────────────────────────────────────────────────────
+
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
+  childId: string; name: string; bg: string; accent: string
+  coinPool: boolean; onCoinsChange: (childId: string, coins: number, coinsToday: number) => void
+}) {
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [bonuses, setBonuses] = useState<Bonus[]>([])
+  const [coins, setCoins] = useState(0)
+  const [coinsToday, setCoinsToday] = useState(0)
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const now = new Date()
+    return now.getHours() * 60 + now.getMinutes()
+  })
+  const [celebrating, setCelebrating] = useState(false)
+  const sectionRefs = useRef(new Map<string, HTMLDivElement>())
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const registerSectionRef = useCallback((key: string, el: HTMLDivElement | null) => {
+    if (el) sectionRefs.current.set(key, el)
+    else sectionRefs.current.delete(key)
+  }, [])
+
+  const updateCoins = useCallback((value: number, todayValue: number) => {
+    setCoins(value)
+    setCoinsToday(todayValue)
+    onCoinsChange(childId, value, todayValue)
+  }, [childId, onCoinsChange])
+
+  const refresh = useCallback(() => {
+    Promise.all([fetchTasks(childId), fetchBonuses(childId)])
+      .then(([{ tasks, coins, coinsToday }, bonuses]) => {
+        setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses)
+      })
+      .catch(() => { /* keep showing the last known state until the next poll succeeds */ })
+  }, [childId, updateCoins])
+
+  useEffect(() => {
+    refresh()
+    const id = setInterval(refresh, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [refresh])
+
+  // ── Strict mode (ADR-0010) ──
+  const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
+  const [pendingTask, setPendingTask] = useState<Task | null>(null)
+  const [countdown, setCountdown] = useState(30)
+  const [confirmReady, setConfirmReady] = useState(false)
+
+  // Keep strict mode in sync when Admin toggles it in another tab/window
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'strict_mode') setStrictMode(e.newValue === 'true')
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  // 30-second countdown — starts fresh each time a task is tapped
+  useEffect(() => {
+    if (!pendingTask) return
+    setCountdown(30)
+    setConfirmReady(false)
+    const id = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) { clearInterval(id); setConfirmReady(true); return 0 }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [pendingTask])
+
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date()
+      setNowMinutes(now.getHours() * 60 + now.getMinutes())
+    }
+    const id = setInterval(tick, 60_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const handleComplete = useCallback(async (occurrenceId: string) => {
+    setTasks(prev => prev.map(t => t.id === occurrenceId ? { ...t, completed: true } : t))
+    setCelebrating(true)
+    try {
+      const res = await fetch(`${API}/children/${childId}/tasks/${occurrenceId}/complete`, { method: 'POST' })
+      if (res.ok) {
+        const { balance, coins_today } = await res.json()
+        updateCoins(balance, coins_today)
+      } else if (res.status !== 409) {
+        // Rejected (e.g. 403 stale/foreign task) — re-sync with the server's view.
+        refresh()
+      }
+    } catch {
+      refresh()
+    }
+  }, [childId, refresh, updateCoins])
+
+  const handleClaimBonus = useCallback(async (bonusId: number) => {
+    setBonuses(prev => prev.map(b => b.id === bonusId ? { ...b, claimed: true } : b))
+    setCelebrating(true)
+    try {
+      const res = await fetch(`${API}/children/${childId}/bonuses/${bonusId}/claim`, { method: 'POST' })
+      if (res.ok) {
+        const { balance, coins_today } = await res.json()
+        updateCoins(balance, coins_today)
+      } else if (res.status !== 409) {
+        // Rejected (e.g. revoked in the meantime) — re-sync with the server's view.
+        refresh()
+      }
+    } catch {
+      refresh()
+    }
+  }, [childId, refresh, updateCoins])
+
+  // In strict mode: tap shows the 30s overlay; otherwise complete immediately
+  const handlePress = useCallback((taskId: string) => {
+    if (strictMode) {
+      const task = tasks.find(t => t.id === taskId)
+      if (task && !task.completed) setPendingTask(task)
+    } else {
+      handleComplete(taskId)
+    }
+  }, [strictMode, tasks, handleComplete])
+
+  const handleConfirm = useCallback(async () => {
+    if (!pendingTask) return
+    const id = pendingTask.id
+    setPendingTask(null)
+    await handleComplete(id)
+  }, [pendingTask, handleComplete])
+
+  const sections = useMemo(() => buildSections(tasks, bonuses), [tasks, bonuses])
+  const currentIndex = currentSectionIndex(sections, nowMinutes)
+
+  // Locked auto-scroll: re-applied on every tick and every refresh, not just on
+  // first load, so the view always settles back on "now."
+  useEffect(() => {
+    const target = currentIndex >= 0 ? sections[currentIndex] : sections.find(s => s.time !== null)
+    if (!target) return
+    sectionRefs.current.get(target.key)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [sections, currentIndex])
+
+  return (
+    <div className="relative flex flex-col h-full p-5 gap-3" style={{ background: bg }}>
+      <div className="flex items-center justify-between pb-2 border-b border-white/30">
+        <h1 className="text-3xl font-extrabold text-white drop-shadow">{name}</h1>
+        {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
+        {!coinPool && (
+          <div className="flex flex-col items-end">
+            <div className="flex items-center gap-1 text-2xl font-bold text-white">🪙 {coins}</div>
+            <span className="text-xs text-white/60">+{coinsToday} aujourd'hui</span>
+          </div>
+        )}
+      </div>
+
+      <TimelineStrip sections={sections} currentIndex={currentIndex} nowMinutes={nowMinutes} accent={accent} />
+
+      <div ref={scrollContainerRef} className="flex-1 flex flex-col gap-4 overflow-y-auto">
+        {sections.map((section, i) => (
+          <TimelineSection
+            key={section.key} section={section} secState={sectionVisualState(i, currentIndex)}
+            accent={accent} onComplete={handlePress} onClaimBonus={handleClaimBonus}
+            registerRef={registerSectionRef}
+          />
+        ))}
+      </div>
+
+      <div className="text-center text-white/50 text-xs pt-2 border-t border-white/20">
+        {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+        {strictMode && <span className="ml-2 opacity-60">🔒</span>}
+      </div>
+
+      {/* Strict mode confirmation overlay (ADR-0010) */}
+      {pendingTask && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-50">
+          <div className="bg-white rounded-3xl p-8 shadow-2xl flex flex-col items-center gap-5 mx-6 text-center">
+            <p className="text-sm font-semibold uppercase tracking-wide text-gray-400">Confirmer la tâche</p>
+            <p className="text-xl font-bold text-gray-800">{pendingTask.summary}</p>
+            {confirmReady ? (
+              <p className="text-green-600 font-semibold text-sm">Prêt à confirmer !</p>
+            ) : (
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-5xl font-extrabold text-blue-500">{countdown}</span>
+                <span className="text-xs text-gray-400">secondes</span>
+              </div>
+            )}
+            <button
+              disabled={!confirmReady}
+              onClick={handleConfirm}
+              className={`w-full py-4 rounded-2xl font-bold text-lg transition-all ${
+                confirmReady
+                  ? 'bg-green-500 text-white hover:bg-green-600 active:scale-95 shadow-md'
+                  : 'bg-gray-100 text-gray-300 cursor-not-allowed'
+              }`}
+            >
+              {confirmReady ? '✅ Confirmer' : `Confirmer dans ${countdown}s`}
+            </button>
+            <button
+              onClick={() => setPendingTask(null)}
+              className="text-sm text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Celebration visible={celebrating} onDone={() => setCelebrating(false)} />
+    </div>
+  )
+}
+
+// ─── App ──────────────────────────────────────────────────────────────────────
+
+type ChildConfig = { id: string; name: string; color: string; coinPool: boolean }
+
+export default function App() {
+  const [children, setChildren] = useState<ChildConfig[]>([])
+  const [familyCoins, setFamilyCoins] = useState(0)
+  const [familyCoinsToday, setFamilyCoinsToday] = useState(0)
+
+  useEffect(() => {
+    fetch(`${API}/config`)
+      .then(r => r.json())
+      .then(data => setChildren((data.children ?? []).map((c: {
+        id: string; name: string; color: string; coin_pool?: boolean
+      }) => ({ id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false }))))
+      .catch(() => {})
+  }, [])
+
+  const pooledIds = useMemo(
+    () => new Set(children.filter(c => c.coinPool).map(c => c.id)),
+    [children]
+  )
+  const hasPool = pooledIds.size > 0
+
+  // Every pooled child's balance is already the same family total (ADR-0013) —
+  // whichever one reports last is correct, and self-corrects within one poll cycle.
+  const handleCoinsChange = useCallback((childId: string, coins: number, coinsToday: number) => {
+    if (pooledIds.has(childId)) { setFamilyCoins(coins); setFamilyCoinsToday(coinsToday) }
+  }, [pooledIds])
+
+  return (
+    <div className="flex flex-col h-full w-full">
+      {hasPool && (
+        <div className="flex items-center justify-center gap-2 py-2 text-xl font-bold text-white bg-black/20">
+          <span>👨‍👩‍👧‍👦 Cagnotte familiale</span>
+          <span>🪙 {familyCoins}</span>
+          <span className="text-sm font-normal text-white/60">(+{familyCoinsToday} aujourd'hui)</span>
+        </div>
+      )}
+      <div className="flex flex-1 min-h-0">
+        {children.map((child, i) => (
+          <React.Fragment key={child.id}>
+            {i > 0 && <div className="w-px bg-white/40" />}
+            <div className="h-full" style={{ width: `${100 / children.length}%` }}>
+              <ChildPanel
+                childId={child.id}
+                name={child.name}
+                bg={`${child.color}88`}
+                accent={child.color}
+                coinPool={child.coinPool}
+                onCoinsChange={handleCoinsChange}
+              />
+            </div>
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  )
+}

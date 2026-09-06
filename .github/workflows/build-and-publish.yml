@@ -1,0 +1,103 @@
+name: Build and publish images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "doc-as-code-architecture/**"
+      - "doc-as-code-specifications/**"
+      - "docs/**"
+      - "compose.yml"
+      - ".github/workflows/build-and-publish.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # write is needed here, not just read — this job pushes a new git tag
+  packages: write
+
+jobs:
+  # Minor-only version bump (ADR-0015): no tags yet -> v1.0.0, otherwise vX.(Y+1).0.
+  # Runs on every trigger of this workflow, including a manual workflow_dispatch rerun
+  # — kept simple on purpose rather than special-casing reruns; see ADR-0015.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - name: Checkout (full history, for tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next version
+        id: bump
+        run: |
+          git fetch --tags --quiet
+          latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+          if [ -z "$latest" ]; then
+            version="1.0.0"
+          else
+            ver="${latest#v}"
+            major="${ver%%.*}"
+            rest="${ver#*.}"
+            minor="${rest%%.*}"
+            version="${major}.$((minor + 1)).0"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Next version: v$version (latest existing tag: ${latest:-none})"
+
+      - name: Tag and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "v${{ steps.bump.outputs.version }}"
+          git push origin "v${{ steps.bump.outputs.version }}"
+
+  build-and-push:
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - service: backend
+            context: ./backend
+            dockerfile: ./backend/Dockerfile
+          - service: screen
+            context: ./frontend
+            dockerfile: ./frontend/apps/screen/Dockerfile
+          - service: admin
+            context: .
+            dockerfile: ./frontend/apps/admin/Dockerfile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # This repository is private — GHCR packages inherit that visibility by default,
+      # so only the GitHub user who pushed here (or anyone explicitly granted access to
+      # this repo) can pull these images. See docs/how-to/setup-ci-on-github.md for how
+      # to change that (e.g. making a package public so the NAS needs no docker login).
+      - name: Build and push ${{ matrix.service }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:latest
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ needs.version.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}

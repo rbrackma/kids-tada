@@ -1,0 +1,44 @@
+[project]
+name = "kids-tada-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "sqlalchemy>=2.0",
+    "alembic>=1.14",
+    "google-api-python-client>=2.150",
+    "google-auth-httplib2>=0.2",
+    "google-auth-oauthlib>=1.2",
+    "apscheduler>=3.10",
+    "pydantic-settings>=2.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+# Run doctests embedded in app/ modules alongside unit/integration tests.
+# Pattern: Jose Morales Aragon — "Pipelines need tests too" (S26E03).
+# Pure functions in app/utils.py carry doctest examples; --doctest-modules picks them up.
+addopts = "--doctest-modules"
+testpaths = ["tests", "app"]
+doctest_optionflags = ["NORMALIZE_WHITESPACE", "ELLIPSIS"]

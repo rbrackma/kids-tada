@@ -1,0 +1,13 @@
+{
+  "name": "@kids-tada/types",
+  "private": true,
+  "version": "0.1.0",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint src"
+  },
+  "devDependencies": {
+    "typescript": "^5.7"
+  }
+}

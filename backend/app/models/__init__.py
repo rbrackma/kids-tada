@@ -1,0 +1,91 @@
+"""SQLAlchemy models — the local completion/coin ledger (ADR-0003).
+
+Google Tasks stays the source of truth for task titles and list ownership;
+these tables only ever record what happened locally, so parents can read or
+back up the whole state with a plain SQLite client (`sqlite3 data/kids-tasks.db`).
+"""
+from datetime import date, datetime
+
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.session import Base
+
+
+class TaskOccurrence(Base):
+    """One completed task, for one child, on one day (ADR-0003).
+
+    A row only exists once the task has been completed — there is no
+    "pending" row to create up front, since the pending list always comes
+    live from Google Tasks. `id` is the deterministic occurrence key
+    `{google_task_id}_{YYYY-MM-DD}` (see app.utils.make_occurrence_id).
+
+    `undone_at` mirrors `CoinBonus.revoked_at`: the row stays (full audit
+    trail — who completed it and when is never lost), but once set, this
+    occurrence no longer counts as completed (ADR-0014).
+    """
+
+    __tablename__ = "task_occurrences"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    google_task_id: Mapped[str] = mapped_column(String, nullable=False)
+    occurrence_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class CoinTransaction(Base):
+    """Append-only coin ledger. Balance = SUM(amount) for a child.
+
+    `task_occurrence_id` is unique per child (when set), which is what makes
+    coin awards idempotent under retries/double-taps (ADR-0005). Manual
+    adjustments (future admin feature) leave it null.
+    """
+
+    __tablename__ = "coin_transactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    task_occurrence_id: Mapped[str | None] = mapped_column(
+        String, ForeignKey("task_occurrences.id"), nullable=True
+    )
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("child_id", "task_occurrence_id", name="uq_coin_award_per_occurrence"),
+    )
+
+
+class CoinBonus(Base):
+    """A manual bonus award an admin grants a child, that the child taps to claim.
+
+    Status is derived from timestamps rather than a separate enum column, so it
+    can never drift out of sync: `claimed_at is None and revoked_at is None` is
+    pending, `claimed_at is not None and revoked_at is None` is claimed, and any
+    `revoked_at` set means revoked — whether that happened before or after the
+    child claimed it. Revoking a claimed bonus reverses its CoinTransaction with
+    a new negative row (same append-only ledger pattern as everything else);
+    revoking a still-pending one just marks it revoked, since no coins were ever
+    granted for it.
+    """
+
+    __tablename__ = "coin_bonuses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    time_band: Mapped[str] = mapped_column(String, nullable=False)  # matin | apres_midi | soir
+    message: Mapped[str | None] = mapped_column(String, nullable=True)  # optional "why" shown to the child
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

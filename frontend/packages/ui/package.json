@@ -1,0 +1,17 @@
+{
+  "name": "@kids-tada/ui",
+  "private": true,
+  "version": "0.1.0",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint src"
+  },
+  "peerDependencies": {
+    "react": "^19.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0",
+    "typescript": "^5.7"
+  }
+}

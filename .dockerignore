@@ -1,0 +1,18 @@
+# Keeps build contexts small and guarantees secrets can never end up in an image
+# layer — defense in depth alongside the runtime volume-mount pattern already used
+# for backend credentials.
+.git/
+.venv/
+venv/
+node_modules/
+dist/
+.pnpm-store/
+__pycache__/
+*.db
+.env
+.env.*
+!.env.example
+google-api-credentials.json
+google-api-credentials-*.json
+google-api-token.json
+google-api-token-*.json

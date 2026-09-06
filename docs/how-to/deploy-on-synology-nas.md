@@ -1,0 +1,380 @@
+# How-To: Deploy on Synology NAS
+
+Synology's **Container Manager** is Docker-compatible. All commands use standard Docker/Compose syntax over SSH.
+
+Three images (`backend`, `screen`, `admin` — the docs pages are folded into `admin`, not
+a separate image) are built and published to GitHub Container Registry (GHCR) by
+[`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
+on every push to `main`. Once that's run at least once, the NAS just pulls these
+pre-built images — it never needs the source tree or a build toolchain. One-time GitHub
+repo setup for this workflow (Actions permissions, package visibility, etc.) is covered
+separately in [setup-ci-on-github.md](setup-ci-on-github.md).
+
+> **Deploying for the very first time, before anything has been pushed to GitHub?**
+> `docker compose pull` (step 3) and `git clone` (the Build-from-source section) both
+> need CI to have already run at least once — neither works yet. Use
+> [Build from source via rsync](#build-from-source-advanced) instead for this one
+> initial deployment; switch to the pull-based flow above once you've pushed and CI
+> has published images.
+
+> **Already deployed, and moving to a new directory or project name instead?** Don't
+> just copy files — see [migrate-nas-deployment.md](migrate-nas-deployment.md) first.
+> Docker Compose derives the data volume's name from the directory name, so a plain
+> copy silently starts you on a brand-new, empty database.
+
+## Prerequisites
+
+| Requirement | Notes |
+|-------------|-------|
+| Synology DSM 7.2+ | Container Manager package installed from Package Center — during installation, leave the **bridge network subnet on its default** (`172.17.0.0/16`); changing it can break inter-container routing |
+| SSH enabled | DSM → Control Panel → Terminal & SNMP |
+| `docker` in PATH | Available automatically with Container Manager |
+
+---
+
+## 0. SSH Account and Docker Access (once, before step 1)
+
+If you're using a dedicated account rather than your everyday DSM admin login for
+deployment (recommended — keep it separate from your personal login), two DSM
+behaviors will otherwise cost you real debugging time:
+
+- **The account needs to be in the `administrators` group.** DSM only grants a real
+  login shell to `administrators`-group accounts by default — a regular user can log
+  into the DSM *web portal* fine with the exact same password and still get bounced
+  from SSH with `Permission denied`, which looks exactly like a wrong password but
+  isn't. Control Panel → User & Group → your account → Edit → Group tab.
+- **Every `docker` / `docker compose` command needs `sudo`.** On stock DSM,
+  `/var/run/docker.sock` is owned by `root:root` with mode `660` — there's no separate
+  `docker` group to add a user to, even in `administrators`. Every command from here on
+  assumes `sudo docker ...` / `sudo docker compose ...`; if you get
+  `permission denied while trying to connect to the Docker daemon socket`, that's why.
+  (`sudo` asks for **that account's own password** — the same one you SSH in with, not
+  a different admin account's password.)
+
+> **Want passwordless SSH (a key instead of typing the password every time)?** It's
+> possible but fights DSM here: the home-service resets `/var/services/homes/<user>` to
+> `777` (world-writable), and OpenSSH's default `StrictModes` then silently refuses to
+> trust that account's `authorized_keys` no matter how correctly it's set up — a plain
+> `chmod` fix won't stick since DSM re-applies `777`. The real fix (`StrictModes no` in
+> `/etc/ssh/sshd_config`, restart `sshd`) is a **global** setting affecting every DSM
+> user's SSH, not just this account — reasonable to skip for a personal NAS and just
+> type the password each time, which is what this guide assumes throughout.
+
+---
+
+## 1. Copy the Deployment Files to the NAS
+
+Only `compose.yml` is needed to start — no `git clone`, no `node_modules`, no Python venv:
+
+```bash
+ssh your-user@nas-ip "mkdir -p /volume1/docker/kids-tada"
+scp compose.yml your-user@nas-ip:/volume1/docker/kids-tada/
+```
+
+---
+
+## 2. Set Up Credentials and Environment
+
+### 2a. Google Tasks API credentials
+
+You need OAuth2 credentials for a Google Cloud project with the Google Tasks API enabled. Do this **on a machine with a browser** (your dev machine, not the NAS).
+
+> **Already have a project with the Google Tasks API and an OAuth consent screen?** Skip to
+> "**Step 4 — Create an OAuth 2.0 Client ID**" below (not the top-level guide section 4).
+> **Already have working `google-api-credentials-*.json` / `google-api-token-*.json` files
+> from local dev?** Skip this whole section 2a/2b — just copy those exact files in step 2c.
+
+**Step 1 — Create a Google Cloud project**
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com).
+2. Click the project selector (top-left) → **"New Project"**.
+3. Give it a name (e.g. `Kids Tada`) and click **Create**.
+4. Make sure the new project is selected.
+
+**Step 2 — Enable the Google Tasks API**
+
+1. Go to **APIs & Services → Library**.
+2. Search for `Google Tasks API` and click **Enable**.
+3. Wait a few minutes for Google to apply the change before generating or testing an OAuth token.
+
+> If this API is disabled, a valid token will still fail with `Error 403: accessNotConfigured`.
+
+**Step 3 — Configure the OAuth consent screen**
+
+1. Go to **APIs & Services → OAuth consent screen**.
+2. User type: **External** → **Create**.
+3. Fill in **App name** (e.g. `Kids Tada`), **User support email**, and **Developer contact**.
+4. Click **Save and Continue** through Scopes and Optional Info (no changes needed).
+5. On **Test users**, add the Google account(s) that own the children's task lists.
+6. Click **Save and Continue**, then **Back to Dashboard**.
+
+**Choose an access mode**
+
+- **Testing (recommended for one household):** Every Google account that authorizes this app must be listed as a test user. This fixes the `Error 403: access_denied` message for those accounts.
+- **Production:** In **Google Auth Platform → Audience** (or **APIs & Services → OAuth consent screen**), find **Publishing status** and click **Publish app** / **Push to production**, then confirm. External production apps can be used by any Google account, but Google may show an unverified-app warning. To remove that warning for the sensitive Tasks scope, submit the app for Google's verification process and provide the requested app details, privacy policy, and domain verification.
+
+**Step 4 — Create an OAuth 2.0 Client ID**
+
+1. Go to **APIs & Services → Credentials → Create Credentials → OAuth 2.0 Client ID**.
+2. Application type: **Desktop app** → give it any name → **Create**.
+3. Click **Download JSON** and save it. If every child shares one Google account, the
+   generic `google-api-credentials.json` (matching `GTASKS_CREDENTIALS_FILE`'s default)
+   is fine. If different children use different Google accounts, name it per-account
+   instead — e.g. `google-api-credentials-account1.json` — and point that child's
+   `CHILD_N_CREDENTIALS_FILE` at it in `.env` (see `.env.example`). Whatever name you
+   pick, `compose.yml`'s volume mounts must reference that exact filename (step 3).
+
+### 2b. Generate the OAuth token (one-time, on your dev machine)
+
+Replace `google-api-credentials.json` / `google-api-token.json` below with whatever
+filenames you chose in step 4 above (e.g. the `-account1` suffixed form) — the
+credentials file must already exist at the repo root before running this.
+
+**Windows (PowerShell):**
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+python -c "from google_auth_oauthlib.flow import InstalledAppFlow; flow = InstalledAppFlow.from_client_secrets_file('../google-api-credentials.json', ['https://www.googleapis.com/auth/tasks']); creds = flow.run_local_server(port=0); import json; open('../google-api-token.json','w').write(creds.to_json()); print('google-api-token.json written')"
+```
+
+**macOS/Linux:**
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+python -c "
+from google_auth_oauthlib.flow import InstalledAppFlow
+flow = InstalledAppFlow.from_client_secrets_file('../google-api-credentials.json', ['https://www.googleapis.com/auth/tasks'])
+creds = flow.run_local_server(port=0)
+import json; open('../google-api-token.json','w').write(creds.to_json())
+print('google-api-token.json written')
+"
+```
+
+A browser window opens — log in with the Google account that owns the children's task lists.
+This writes `google-api-token.json` next to `google-api-credentials.json` at the repo root.
+Keep both files safe; they grant read access to the task lists. Repeat this whole step once
+per distinct Google account if different children use different accounts.
+
+### 2c. Copy credentials and environment to the NAS
+
+```bash
+# From your dev machine — repeat for every credentials/token file pair you have
+scp google-api-credentials-account1.json google-api-token-account1.json your-user@nas-ip:/volume1/docker/kids-tada/
+
+ssh your-user@nas-ip
+cd /volume1/docker/kids-tada
+nano .env   # paste the contents of this repo's .env.example, then fill it in
+```
+
+Fill in at minimum one `CHILD_N_*` block per child. Set `CHILD_N_TASK_LIST_PREFIX` to the exact prefix
+used by that child's Google Tasks list titles, for example `Child 1 - `. Empty prefixes match no lists.
+
+See `.env.example` in the repo for the full list of available variables.
+
+---
+
+## 3. Pull and Start Everything
+
+This one `docker compose up -d` creates and starts **all four** containers
+(`backend`, `screen`, `admin`, `watchtower`) — see step 6 for why this first run can't
+be skipped or narrowed down to just one of them, even though only `watchtower` runs
+continuously "watching" afterward.
+
+```bash
+cd /volume1/docker/kids-tada
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+Verify all containers are running:
+```bash
+sudo docker compose ps
+sudo docker compose logs backend
+curl http://localhost:8000/health   # from within the NAS
+```
+
+> The images are public on GHCR, so `docker compose pull` needs no `docker login`. If
+> the GHCR packages are ever switched to private instead, run
+> `docker login ghcr.io -u <github-username>` with a personal access token
+> (`read:packages` scope) first.
+
+---
+
+## 4. Verify from Your Browser
+
+Open these from any device on your home network:
+
+| App | URL |
+|-----|-----|
+| Admin dashboard | `http://nas-ip:9999/` |
+| Technical docs (doc-as-code-architecture / doc-as-code-specifications) | `http://nas-ip:9999/doc-as-code-architecture/` |
+| Screen kiosk | `http://nas-ip:12345/` |
+| Backend health check | `http://nas-ip:8000/health` |
+
+> If the Admin dashboard's header shows **"Backend: down"** but `curl http://nas-ip:8000/health`
+> works fine from your machine, check for a browser extension (ad blocker, privacy/VPN
+> shield) blocking requests to private/local IP addresses — some block this by default
+> as an anti-SSRF measure. Try a different browser or disable the extension for this site.
+
+---
+
+## 5. Auto-Start on NAS Reboot
+
+The `compose.yml` already includes `restart: unless-stopped` on every service. Containers start automatically when the Docker daemon starts, which happens automatically with Container Manager after a NAS reboot.
+
+To confirm auto-restart is enabled:
+```bash
+sudo docker inspect backend | grep RestartPolicy
+# Should show: "Name": "unless-stopped"
+```
+
+---
+
+## 6. Automatic Updates (Watchtower)
+
+**Watchtower only *updates* containers that already exist — it never creates the first
+one.** It works by polling GHCR and, when it finds a newer image than the one a running
+container is using, swapping that container to the new image and restarting it. If
+`backend`/`screen`/`admin` were never started in the first place, there's nothing for it
+to swap — it has no bootstrap capability at all, by design (it deliberately doesn't have
+`docker compose`'s own privileges to create new services from a compose file).
+
+That's *why* step 3's one `docker compose up -d` has to bring up all four containers
+together, including `watchtower` itself: a human has to do that once, on every
+from-scratch deployment, no way around it. After that one-time step, Watchtower takes
+over completely for `backend`/`screen`/`admin` — polling GHCR every 24h and
+auto-restarting whichever of those three has a newer image published, with **no further
+SSH session ever required** for routine updates. (`watchtower` doesn't watch itself —
+updating Watchtower's own image, if ever needed, is a manual `docker compose pull
+watchtower && docker compose up -d watchtower`.)
+
+Check it's working:
+```bash
+sudo docker compose logs watchtower
+```
+
+To change the poll interval, edit the `--interval` value (seconds) in `compose.yml`'s
+`watchtower` service and re-run `sudo docker compose up -d`. To update immediately
+instead of waiting for the next poll, see step 8 below.
+
+---
+
+## 7. Optional: Reverse Proxy for a Clean URL
+
+If you want `http://tasks.local` instead of `http://nas-ip:9999`, use Synology's built-in reverse proxy:
+
+1. DSM → **Control Panel → Login Portal → Advanced → Reverse Proxy**.
+2. Click **Create**:
+   - Source: `http`, hostname `tasks.local`, port `80`
+   - Destination: `http`, hostname `localhost`, port `9999`
+3. Add `tasks.local` to your router's DNS or to `/etc/hosts` on devices that need it.
+
+---
+
+## 8. Manual Update or Rollback
+
+Watchtower updates automatically (step 6), but you can also do it by hand:
+
+```bash
+ssh your-user@nas-ip
+cd /volume1/docker/kids-tada
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+To roll back to a specific previous build, every image is also tagged with the git
+commit SHA that built it — pull that tag instead of `:latest`:
+```bash
+sudo docker pull ghcr.io/rbrackma/kids-tada/backend:<commit-sha>
+```
+then point that service's `image:` line in `compose.yml` at the same tag and run
+`sudo docker compose up -d`.
+
+---
+
+## 9. Backup
+
+The SQLite database lives in the `kids-data` Docker volume:
+
+```bash
+# Locate the volume on disk — the exact path depends on your deployment directory
+# name (Docker Compose derives the volume's full name from it), so look it up
+# rather than guessing:
+mountpoint="$(sudo docker volume inspect kids-data --format '{{ .Mountpoint }}')"
+
+# Back it up, using that discovered path
+mkdir -p "/volume1/backup/kids-tada/$(date +%Y%m%d)"
+sudo cp -r "$mountpoint/" "/volume1/backup/kids-tada/$(date +%Y%m%d)/"
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| SSH `Permission denied` with a password you're sure is correct | The account isn't in DSM's `administrators` group — DSM only grants a real login shell to that group by default, even though the same password works fine for the web portal. See [step 0](#0-ssh-account-and-docker-access-once-before-step-1). |
+| `permission denied while trying to connect to the Docker daemon socket` | Prefix the command with `sudo` — stock DSM has no separate `docker` group, `docker.sock` is `root:root` only. See [step 0](#0-ssh-account-and-docker-access-once-before-step-1). |
+| SSH key auth rejected even though `authorized_keys` looks correct | DSM's home-service resets the home directory to `777`, and OpenSSH's `StrictModes` then refuses to trust it — a `chmod` fix won't stick. See the callout in [step 0](#0-ssh-account-and-docker-access-once-before-step-1); simplest is to just use password auth. |
+| Admin dashboard shows "Backend: down" but `curl .../health` works | A browser extension (ad blocker, privacy/VPN shield) is blocking requests to the private NAS IP — see the note under [step 4](#4-verify-from-your-browser). |
+| `/config` returns `{"children": []}` despite a filled-in `.env` | `.env` isn't reaching the container as an actual file — confirm `compose.yml`'s backend service still has the `./.env:/app/.env:ro` volume mount (pydantic-settings only reads the dynamic `CHILD_N_*` fields from a real file, not from `env_file:`-injected process env vars alone). |
+| Port 8000, 9999 or 12345 already in use | Change the left-hand port in `compose.yml`, e.g. `"8080:8000"` |
+| Container exits immediately | `sudo docker compose logs <service>` — usually a missing `.env` or bad credentials path |
+| `permission denied` on volume | `sudo chown -R your-user:users /volume1/docker/kids-tada` |
+| Task sync not working | Verify your `google-api-token-*.json` file is present in the deployment directory and not expired — regenerate on your dev machine and re-copy |
+| `docker compose pull` fails with `unauthorized` | The GHCR packages are private — `sudo docker login ghcr.io` first (see step 3), or make them public from the package's GitHub Settings page |
+| Watchtower isn't picking up a new image | `sudo docker compose logs watchtower` — confirm it lists `backend`/`screen`/`admin` by the exact `container_name` set in `compose.yml` |
+
+---
+
+## Build from Source (Advanced)
+
+Prefer to build on the NAS instead of pulling from GHCR — e.g. testing an unpushed
+change, working fully offline, or this is your **very first** deployment and nothing
+has been pushed to GitHub yet (so there's nothing to `git clone` or pull either)?
+
+**Option A — `git clone` (once something has been pushed to `main`):**
+```bash
+ssh your-user@nas-ip
+git clone https://github.com/rbrackma/kids-tada.git /volume1/docker/kids-tada
+cd /volume1/docker/kids-tada
+```
+
+Both options below deliberately exclude `.env` and the Google credential/token files —
+copy those separately in step 2c, once you've reviewed exactly what's being sent, rather
+than as a side effect of copying the code.
+
+**Option B — `rsync` the local working tree (works even with nothing pushed yet):**
+```bash
+# From your dev machine, repo root
+ssh your-user@nas-ip "mkdir -p /volume1/docker/kids-tada"
+rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.venv' --exclude='dist' \
+  --exclude='.env' --exclude='google-api-credentials*.json' --exclude='google-api-token*.json' \
+  ./ your-user@nas-ip:/volume1/docker/kids-tada/
+```
+
+**Option B (no `rsync`, e.g. stock Windows/Git Bash) — `tar` piped over SSH:**
+```bash
+# From your dev machine, repo root
+ssh your-user@nas-ip "mkdir -p /volume1/docker/kids-tada"
+tar czf - --exclude=.git --exclude=node_modules --exclude=.venv --exclude=dist --exclude=.pnpm-store \
+  --exclude='.env' --exclude='google-api-credentials*.json' --exclude='google-api-token*.json' . \
+  | ssh your-user@nas-ip "tar xzf - -C /volume1/docker/kids-tada"
+```
+
+Either way, finish with:
+```bash
+ssh your-user@nas-ip
+cd /volume1/docker/kids-tada
+# ...complete steps 2a-2c above, copying credentials and filling in .env...
+sudo docker compose up -d --build
+```
+
+`compose.yml` defines a `build:` alongside every `image:`, so `--build` always builds
+from the local source tree instead of pulling — the rest of this guide (verifying,
+auto-start, updating) works the same way either way. Once you've pushed to `main` and
+CI has published images at least once, switch back to the pull-based flow (step 3) for
+future updates — Watchtower only watches for new *images*, not new commits.

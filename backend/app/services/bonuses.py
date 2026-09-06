@@ -1,0 +1,120 @@
+"""Manual coin bonuses — an admin grants extra coins that a child taps to claim.
+
+Unlike task completion, a bonus doesn't come from Google Tasks at all; it's
+created directly by a parent (e.g. "Child 1 was extra helpful this morning").
+The child still has to tap it to actually receive the coins — the same
+tap-to-confirm interaction as a normal task — and a parent can revoke a
+mistaken bonus at any point, before or after it's been claimed.
+"""
+from datetime import UTC, datetime
+
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models import CoinBonus, CoinTransaction
+from app.services.coins import get_balance, get_todays_earned
+from app.services.tasks import UnknownChildError
+
+
+class BonusNotFoundError(Exception):
+    """No CoinBonus row matches this id."""
+
+
+class BonusNotOwnedError(Exception):
+    """This bonus belongs to a different child (ADR-0008-style ownership check)."""
+
+
+class BonusUnavailableError(Exception):
+    """Already claimed, or already revoked — can't be claimed (again)."""
+
+
+class BonusAlreadyRevokedError(Exception):
+    """Revoke called twice on the same bonus."""
+
+
+def create_bonus(
+    db: Session, child_id: str, amount: int, time_band: str, message: str | None = None
+) -> CoinBonus:
+    if not any(c.id == child_id for c in settings.children):
+        raise UnknownChildError(child_id)
+    if amount <= 0:
+        raise ValueError("Bonus amount must be positive")
+
+    bonus = CoinBonus(child_id=child_id, amount=amount, time_band=time_band, message=message or None)
+    db.add(bonus)
+    db.commit()
+    db.refresh(bonus)
+    return bonus
+
+
+def list_bonuses(db: Session) -> list[CoinBonus]:
+    """Every bonus ever created, newest first — the admin view (includes revoked)."""
+    return db.query(CoinBonus).order_by(CoinBonus.created_at.desc()).all()
+
+
+def list_bonuses_for_child(db: Session, child_id: str) -> list[CoinBonus]:
+    """Every bonus for one child, including revoked — the kiosk view.
+
+    A revoked bonus stays visible (rather than silently vanishing) so a child
+    who already saw or claimed it can see it was cancelled and doesn't count —
+    the frontend renders it in a clearly "cancelled" style, distinct from both
+    the pending and claimed states.
+    """
+    return (
+        db.query(CoinBonus)
+        .filter(CoinBonus.child_id == child_id)
+        .order_by(CoinBonus.created_at)
+        .all()
+    )
+
+
+def claim_bonus(db: Session, child_id: str, bonus_id: int) -> tuple[int, int, int]:
+    """Child taps to claim a bonus. Returns (coins_awarded, new_balance, coins_today)."""
+    bonus = db.query(CoinBonus).filter(CoinBonus.id == bonus_id).first()
+    if bonus is None:
+        raise BonusNotFoundError(bonus_id)
+    if bonus.child_id != child_id:
+        raise BonusNotOwnedError(bonus_id)
+    if bonus.revoked_at is not None:
+        raise BonusUnavailableError(bonus_id)
+
+    # Atomic claim: only succeeds if still pending at the moment of the UPDATE,
+    # so two simultaneous taps can't both award coins (same idea as ADR-0005).
+    claimed = (
+        db.query(CoinBonus)
+        .filter(
+            CoinBonus.id == bonus_id,
+            CoinBonus.claimed_at.is_(None),
+            CoinBonus.revoked_at.is_(None),
+        )
+        .update({"claimed_at": datetime.now(UTC)}, synchronize_session=False)
+    )
+    if claimed == 0:
+        raise BonusUnavailableError(bonus_id)
+
+    db.add(CoinTransaction(
+        child_id=child_id, task_occurrence_id=None, amount=bonus.amount, reason="bonus",
+    ))
+    db.commit()
+    return bonus.amount, get_balance(db, child_id), get_todays_earned(db, child_id)
+
+
+def revoke_bonus(db: Session, bonus_id: int) -> CoinBonus:
+    """Cancel a bonus — reverses its coin award if it was already claimed."""
+    bonus = db.query(CoinBonus).filter(CoinBonus.id == bonus_id).first()
+    if bonus is None:
+        raise BonusNotFoundError(bonus_id)
+    if bonus.revoked_at is not None:
+        raise BonusAlreadyRevokedError(bonus_id)
+
+    was_claimed = bonus.claimed_at is not None
+    bonus.revoked_at = datetime.now(UTC)
+    if was_claimed:
+        # Append-only ledger: reverse with a new row, never touch the original (ADR-0005 style).
+        db.add(CoinTransaction(
+            child_id=bonus.child_id, task_occurrence_id=None,
+            amount=-bonus.amount, reason="bonus_revoked",
+        ))
+    db.commit()
+    db.refresh(bonus)
+    return bonus

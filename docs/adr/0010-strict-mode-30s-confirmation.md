@@ -1,0 +1,43 @@
+# ADR-0010 — Strict Mode: 30-second Confirmation Lock
+
+**Status:** Accepted  
+**Date:** 2025-07-14
+
+## Context
+
+Children can rapid-tap all task buttons to collect coins without actually completing the tasks.
+The kiosk is designed to make completing tasks rewarding, but the interaction needs to be intentional.
+
+## Decision
+
+Add a **Strict Mode** feature:
+
+- An admin toggle enables/disables strict mode (stored in `localStorage('strict_mode')`).
+- In strict mode, tapping a task card does **not** immediately complete it.
+- Instead, a confirmation overlay appears showing the task name and a **countdown from 30 seconds**.
+- The "Confirm completion" button is **disabled** while the countdown runs.
+- After 30 seconds, the button unlocks and the child can tap it to confirm.
+- If the child dismisses the overlay, the task remains incomplete — no coin awarded.
+
+## Rationale
+
+- 30 seconds is enough to deter rapid-fire tapping but short enough not to be punitive.
+- The countdown is per-task: only one task lock runs at a time.
+- Strict mode is opt-in — parents enable it when they want more intentional behaviour.
+- No server changes needed: the delay is purely client-side. The actual completion POST is unchanged.
+
+## Implementation
+
+- `admin App.tsx`: toggle in Settings section, writes `localStorage.setItem('strict_mode', 'true')`.
+- `screen App.tsx`:
+  - `const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')`.
+  - `window.addEventListener('storage', ...)` keeps in sync when admin changes it.
+  - Per-task state: `pendingTaskId: string | null`, `countdown: number`.
+  - `useEffect` decrements countdown every second; at 0, sets `confirmReady: true`.
+  - `handleComplete` only called after explicit confirm tap.
+
+## Consequences
+
+- Race condition eliminated: a single task can only have one confirmation in-flight at a time (pendingTaskId lock).
+- Strict mode can be toggled mid-session without page reload (storage event listener).
+- Strict mode state is local to the browser — not persisted in DB (acceptable for an opt-in parent setting).

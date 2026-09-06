@@ -1,0 +1,178 @@
+"""
+Unit tests for the coin bonus service (app/services/bonuses.py).
+
+Each test builds its own explicit children list via monkeypatch rather than
+relying on the real .env, same pattern as tests/unit/test_coins.py.
+
+To run just this file:
+    pytest tests/unit/test_bonuses.py -v
+"""
+import pytest
+
+
+def _children(monkeypatch):
+    from app.core.config import ChildConfig, settings
+    monkeypatch.setattr(settings, "_children", [
+        ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", coin_pool=False),
+        ChildConfig("child2", "child2", "", "#000000", "c.json", "t.json", coin_pool=False),
+    ])
+
+
+class TestCreateBonus:
+    def test_creates_pending_bonus(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="soir")
+
+        assert bonus.child_id == "child1"
+        assert bonus.amount == 5
+        assert bonus.time_band == "soir"
+        assert bonus.claimed_at is None
+        assert bonus.revoked_at is None
+
+    def test_unknown_child_raises(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus
+        from app.services.tasks import UnknownChildError
+
+        with pytest.raises(UnknownChildError):
+            create_bonus(db, "ghost", amount=5, time_band="soir")
+
+    def test_non_positive_amount_raises(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus
+
+        with pytest.raises(ValueError):
+            create_bonus(db, "child1", amount=0, time_band="soir")
+
+
+class TestClaimBonus:
+    def test_claim_awards_coins(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import claim_bonus, create_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        coins_awarded, balance, coins_today = claim_bonus(db, "child1", bonus.id)
+
+        assert coins_awarded == 5
+        assert balance == 5
+        assert coins_today == 5
+
+    def test_double_claim_raises(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import BonusUnavailableError, claim_bonus, create_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        claim_bonus(db, "child1", bonus.id)
+
+        with pytest.raises(BonusUnavailableError):
+            claim_bonus(db, "child1", bonus.id)
+
+    def test_wrong_child_cannot_claim(self, db, monkeypatch):
+        """ADR-0008-style ownership check — a bonus can only be claimed by its own child."""
+        _children(monkeypatch)
+        from app.services.bonuses import BonusNotOwnedError, claim_bonus, create_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+
+        with pytest.raises(BonusNotOwnedError):
+            claim_bonus(db, "child2", bonus.id)
+
+    def test_revoked_bonus_cannot_be_claimed(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import (
+            BonusUnavailableError,
+            claim_bonus,
+            create_bonus,
+            revoke_bonus,
+        )
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        revoke_bonus(db, bonus.id)
+
+        with pytest.raises(BonusUnavailableError):
+            claim_bonus(db, "child1", bonus.id)
+
+
+class TestRevokeBonus:
+    def test_revoke_pending_bonus_awards_nothing(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus, revoke_bonus
+        from app.services.coins import get_balance
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        revoke_bonus(db, bonus.id)
+
+        assert get_balance(db, "child1") == 0
+
+    def test_revoke_claimed_bonus_reverses_the_coins(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import claim_bonus, create_bonus, revoke_bonus
+        from app.services.coins import get_balance
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        claim_bonus(db, "child1", bonus.id)
+        assert get_balance(db, "child1") == 5
+
+        revoke_bonus(db, bonus.id)
+
+        assert get_balance(db, "child1") == 0
+
+    def test_double_revoke_raises(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import BonusAlreadyRevokedError, create_bonus, revoke_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        revoke_bonus(db, bonus.id)
+
+        with pytest.raises(BonusAlreadyRevokedError):
+            revoke_bonus(db, bonus.id)
+
+
+class TestListBonusesForChild:
+    def test_includes_pending_claimed_and_revoked(self, db, monkeypatch):
+        """Revoked bonuses stay visible to the child (styled as cancelled), not hidden."""
+        _children(monkeypatch)
+        from app.services.bonuses import (
+            claim_bonus,
+            create_bonus,
+            list_bonuses_for_child,
+            revoke_bonus,
+        )
+
+        pending = create_bonus(db, "child1", amount=1, time_band="matin")
+        claimed = create_bonus(db, "child1", amount=2, time_band="soir")
+        claim_bonus(db, "child1", claimed.id)
+        revoked = create_bonus(db, "child1", amount=3, time_band="apres_midi")
+        revoke_bonus(db, revoked.id)
+
+        ids = {b.id for b in list_bonuses_for_child(db, "child1")}
+
+        assert ids == {pending.id, claimed.id, revoked.id}
+
+    def test_does_not_include_other_childs_bonuses(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus, list_bonuses_for_child
+
+        create_bonus(db, "child2", amount=1, time_band="matin")
+
+        assert list_bonuses_for_child(db, "child1") == []
+
+
+class TestBonusMessage:
+    def test_optional_message_is_stored(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin", message="for being extra helpful")
+
+        assert bonus.message == "for being extra helpful"
+
+    def test_message_defaults_to_none(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.bonuses import create_bonus
+
+        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+
+        assert bonus.message is None

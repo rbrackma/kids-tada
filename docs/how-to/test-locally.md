@@ -1,0 +1,218 @@
+# How-To: Test the Setup Locally
+
+The primary dev workflow runs everything directly in a venv + pnpm — no container required.
+Podman / Docker Compose is available as an alternative if you prefer an isolated container for the backend.
+
+## Prerequisites
+
+| Tool | Version | Install |
+|------|---------|---------|
+| Python | 3.11+ | `brew install python@3.11` |
+| pnpm | 9+ | `npm install -g pnpm` |
+| Podman *(optional)* | 4.0+ | `brew install podman` |
+| Podman Compose *(optional)* | any | bundled in Podman 4.4+, or `pip install podman-compose` |
+
+> **Podman vs Docker:** `compose.yml` works with both. Replace `podman` with `docker` if you prefer Docker Desktop.
+
+---
+
+## 1. Google Tasks API Credentials
+
+This is the only non-trivial setup step. You need OAuth2 credentials for a Google Cloud project that has the Google Tasks API enabled.
+
+> **Already have a project with the Google Tasks API and an OAuth consent screen?** Skip to step 4.
+
+**Step 1 — Create a Google Cloud project**
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com).
+2. Click the project selector (top-left) → **"New Project"**.
+3. Give it a name (e.g. `Kids Tada`) and click **Create**.
+4. Make sure the new project is selected in the project selector.
+
+**Step 2 — Enable the Google Tasks API**
+
+1. Go to **APIs & Services → Library**.
+2. Search for `Google Tasks API` and click it.
+3. Click **Enable**.
+4. Wait a few minutes for Google to apply the change before generating or testing an OAuth token.
+
+> If this API is disabled, a valid token will still fail with `Error 403: accessNotConfigured`.
+
+**Step 3 — Configure the OAuth consent screen**
+
+Google requires this before you can create an OAuth client.
+
+1. Go to **APIs & Services → OAuth consent screen**.
+2. User type: **External** → **Create**.
+3. Fill in:
+   - **App name**: anything (e.g. `Kids Tada`)
+   - **User support email**: your Google account
+   - **Developer contact information**: your email
+4. Click **Save and Continue** through the Scopes and Optional Info screens (no changes needed).
+5. On the **Test users** screen, click **Add users** and add the Google account(s) that own the children's task lists.
+6. Click **Save and Continue**, then **Back to Dashboard**.
+
+**Choose an access mode**
+
+- **Testing (recommended for one household):** Every Google account that authorizes this app must be listed as a test user. This fixes the `Error 403: access_denied` message for those accounts.
+- **Production:** In **Google Auth Platform → Audience** (or **APIs & Services → OAuth consent screen**), find **Publishing status** and click **Publish app** / **Push to production**, then confirm. External production apps can be used by any Google account, but Google may show an unverified-app warning. To remove that warning for the sensitive Tasks scope, submit the app for Google's verification process and provide the requested app details, privacy policy, and domain verification.
+
+**Step 4 — Create an OAuth 2.0 Client ID**
+
+1. Go to **APIs & Services → Credentials → Create Credentials → OAuth 2.0 Client ID**.
+2. Application type: **Desktop app**.
+3. Name: anything (e.g. `Kids Tada CLI`).
+4. Click **Create**, then **Download JSON**.
+5. Save the downloaded file as **`google-api-credentials.json`** in the repo root.
+
+**Step 5 — Create and name task lists**
+
+- Open [Google Tasks](https://tasks.google.com) with the authorized account.
+- Create one or more lists for each child. Name each list with that child's chosen prefix, such as `Child 1 - Chores` and `Child 1 - School`.
+- Record the exact common prefix, including its delimiter, for example `Child 1 - `.
+
+---
+
+## 2. Environment Variables
+
+Copy the example file and fill in each child's task-list prefix from step 5:
+
+```bash
+cp .env.example .env
+# Edit .env with your task-list prefixes
+```
+
+### Reloading after .env changes
+
+`.env` is read once, into a single `Settings` object, when the backend process starts
+(`backend/app/core/config.py`) — there is no file watcher on it, even when `uvicorn`
+itself is running with `--reload`. `--reload` only restarts the process when a **Python
+source file** changes; it does not know to watch `.env` too. So after editing `.env`
+(adding a `CHILD_N_*` block, changing a prefix, changing `DEFAULT_COIN_VALUE`, etc.)
+you must **fully restart the backend process** — stop `uvicorn` (`Ctrl+C`) and run it
+again, or `podman compose restart backend` / `docker compose restart backend` if you're
+running in a container. A plain page refresh in the browser is not enough on its own,
+since it's the backend process — not the frontend — that's holding the stale config.
+
+The frontend apps don't need a restart for `.env` child changes: they always read the
+current child list from `GET /config` at runtime, so once the backend is restarted with
+the new config, reloading the Screen or Admin page in the browser is enough to pick it up.
+
+---
+
+## 3. First-Time OAuth Token
+
+The backend needs a one-time interactive OAuth flow to generate `google-api-token.json`:
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+python -c "
+from google_auth_oauthlib.flow import InstalledAppFlow
+flow = InstalledAppFlow.from_client_secrets_file('google-api-credentials.json', ['https://www.googleapis.com/auth/tasks'])
+creds = flow.run_local_server(port=0)
+import json; open('../google-api-token.json','w').write(creds.to_json())
+print('google-api-token.json written')
+"
+```
+
+This opens a browser window. Log in with the Google account that owns the children's task lists.
+
+---
+
+## 4. Run the Backend
+
+**Direct (recommended for dev — faster, no container build):**
+
+```bash
+cd backend
+source .venv/bin/activate
+uvicorn app.main:app --reload --port 8000
+```
+
+**With Podman / Docker (optional — closer to production):**
+
+```bash
+# From repo root
+podman compose up --build backend
+# or: docker compose up --build backend
+```
+
+Verify it's up:
+```bash
+curl http://localhost:8000/health
+# → {"status":"ok"}
+```
+
+---
+
+## 5. Run the Frontend Apps
+
+In two separate terminals:
+
+```bash
+# Terminal 1 — child kiosk screen
+cd frontend && pnpm install
+pnpm --filter screen dev
+# → http://localhost:12345
+
+# Terminal 2 — parent admin
+pnpm --filter admin dev
+# → http://localhost:9999
+```
+
+---
+
+## 6. Run the Test Suite
+
+```bash
+cd backend
+source .venv/bin/activate
+
+# All tests
+pytest
+
+# With coverage report
+pytest --cov=app --cov-report=term-missing
+
+# Unit tests only
+pytest tests/unit/
+
+# Integration tests only
+pytest tests/integration/
+
+# A specific test file
+pytest tests/unit/test_coins.py -v
+```
+
+Tests that require unimplemented models are marked `skip` — they will appear as `s` in the output and will automatically un-skip as you implement the services.
+
+---
+
+## 7. Useful Shortcuts
+
+```bash
+# Tail backend logs
+podman compose logs -f backend
+
+# Open a shell inside the container
+podman compose exec backend bash
+
+# Stop everything
+podman compose down
+
+# Rebuild after code changes
+podman compose up --build
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| `google-api-credentials.json not found` | Place it in the repo root, not inside `backend/` |
+| `google-api-token.json expired` | Delete `google-api-token.json` and re-run the OAuth flow (step 3) |
+| No child tasks appear | Verify the list title begins with the configured non-empty `CHILD_N_TASK_LIST_PREFIX` and re-authorize the account with the Tasks readonly scope |
+| `pnpm: command not found` | `npm install -g pnpm` |

@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+| # | Title | Status | Date |
+|---|-------|--------|------|
+| [0001](0001-google-calendar-source-of-truth.md) | Google Calendar as source of truth | Superseded | 2026-08-31 |
+| [0002](0002-server-intermediary-pattern.md) | Server intermediary pattern | Accepted | 2026-08-31 |
+| [0003](0003-task-completion-state-separation.md) | Task completion state separation | Accepted | 2026-08-31 |
+| [0004](0004-per-child-calendars.md) | Per-child Google Calendars | Superseded | 2026-08-31 |
+| [0005](0005-coin-reward-idempotency.md) | Coin reward idempotency | Accepted | 2026-08-31 |
+| [0006](0006-split-screen-column-authorization.md) | Split-screen column authorization | Accepted | 2026-08-31 |
+| [0007](0007-pir-sensor-screen-wake.md) | PIR sensor for screen wake | Accepted | 2026-08-31 |
+| [0008](0008-server-side-permission-enforcement.md) | Server-side permission enforcement | Accepted | 2026-08-31 |
+| [0012](0012-google-tasks-list-prefix-mapping.md) | Google Tasks list-prefix mapping | Accepted | 2026-09-05 |
+| [0013](0013-configurable-coin-pooling.md) | Configurable coin pooling (shared vs. per-child) | Accepted | 2026-09-06 |
+| [0014](0014-task-undo.md) | Task undo (parent correction) | Accepted | 2026-09-06 |
+| [0015](0015-minor-only-version-tagging.md) | Minor-only version tagging | Accepted | 2026-09-06 |
+
+## Format
+
+ADRs use [Michael Nygard's format](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions):
+`Status` → `Context` → `Decision` → `Consequences`
+
+To propose a new ADR, copy an existing file, increment the number, and set Status to **Proposed**.
