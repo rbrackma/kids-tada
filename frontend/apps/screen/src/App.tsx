@@ -31,6 +31,17 @@ function formatRelativeTime(iso: string): string {
   return `il y a ${Math.round(hours / 24)} j`
 }
 
+function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
+  if (!info) return <span className="text-white/40">{label} : —</span>
+  return (
+    <span className="text-white/50">
+      {label} : <span className="font-mono text-white/75">v{info.version}</span>
+      {' '}<span className="font-mono">({info.gitSha.slice(0, 7)})</span>
+      {' '}· déployé {formatRelativeTime(info.startedAt)}
+    </span>
+  )
+}
+
 // ─── Timeline sections ──────────────────────────────────────────────────────
 //
 // Scheduling now lives on the Google Tasks *list* title ("Childname - HH:MM -
@@ -361,10 +372,9 @@ function TimelineSection({ section, secState, accent, onComplete, onClaimBonus, 
 
 // ─── Child panel ──────────────────────────────────────────────────────────────
 
-function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, version }: {
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean; onCoinsChange: (childId: string, coins: number, coinsToday: number) => void
-  version: VersionInfo | null
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [bonuses, setBonuses] = useState<Bonus[]>([])
@@ -532,11 +542,6 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, versio
       <div className="text-center text-white/85 text-xs py-1.5 rounded-xl bg-black/25">
         {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
         {strictMode && <span className="ml-2 opacity-80">🔒</span>}
-        {version && (
-          <span className="ml-2 opacity-80">
-            · v{version.version} · déployé {formatRelativeTime(version.startedAt)}
-          </span>
-        )}
       </div>
 
       {/* Strict mode confirmation overlay (ADR-0010) */}
@@ -587,7 +592,8 @@ export default function App() {
   const [children, setChildren] = useState<ChildConfig[]>([])
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsToday, setFamilyCoinsToday] = useState(0)
-  const [version, setVersion] = useState<VersionInfo | null>(null)
+  const [screenVersion, setScreenVersion] = useState<VersionInfo | null>(null)
+  const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
 
   useEffect(() => {
     fetch(`${API}/config`)
@@ -599,7 +605,8 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    fetchVersion('/version.json').then(setVersion)
+    fetchVersion('/version.json').then(setScreenVersion)
+    fetchVersion(`${API}/version`).then(setBackendVersion)
   }, [])
 
   const pooledIds = useMemo(
@@ -635,11 +642,16 @@ export default function App() {
                 accent={child.color}
                 coinPool={child.coinPool}
                 onCoinsChange={handleCoinsChange}
-                version={version}
               />
             </div>
           </React.Fragment>
         ))}
+      </div>
+
+      {/* Deployment info — confirms which image/version Watchtower actually deployed */}
+      <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 py-1.5 text-xs bg-black/60">
+        <DeploymentBadge label="Backend" info={backendVersion} />
+        <DeploymentBadge label="Screen" info={screenVersion} />
       </div>
     </div>
   )
