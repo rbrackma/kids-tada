@@ -196,10 +196,18 @@ sudo docker compose logs backend
 curl http://localhost:8000/health   # from within the NAS
 ```
 
-> The images are public on GHCR, so `docker compose pull` needs no `docker login`. If
-> the GHCR packages are ever switched to private instead, run
-> `docker login ghcr.io -u <github-username>` with a personal access token
-> (`read:packages` scope) first.
+> This repository is private, and GHCR packages inherit that visibility by default
+> (see `docs/how-to/setup-ci-on-github.md`) — so `docker compose pull` fails with
+> `unauthorized` until the NAS logs in once:
+> ```bash
+> sudo docker login ghcr.io -u <github-username>
+> ```
+> Password: a GitHub personal access token (classic) with the `read:packages` scope —
+> [github.com/settings/tokens](https://github.com/settings/tokens) → **Generate new
+> token (classic)** → check `read:packages` → generate, then paste the token as the
+> password (not your GitHub password). This is a one-time step; Watchtower reuses the
+> same stored Docker credentials for its own pulls afterward. Alternatively, make the
+> packages public from each package's GitHub Settings page and skip login entirely.
 
 ---
 

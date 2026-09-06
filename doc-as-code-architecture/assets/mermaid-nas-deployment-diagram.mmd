@@ -108,7 +108,7 @@ flowchart TD
   click GTASKS href "#deploy-step14" "Read-only source of task lists and tasks (ADR-0012)"
   click GAUTH href "#deploy-step15" "OAuth 2.0 — server-only, never client-side (ADR-0002)"
   click GHACTIONS href "#deploy-step16" "Matrix job builds backend/screen/admin, linux/amd64 only — see .github/workflows/build-and-publish.yml"
-  click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/{backend,screen,admin} — recommended public so the NAS needs no docker login"
+  click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/{backend,screen,admin} — private by default (inherited from the private repo), so the NAS needs a one-time sudo docker login ghcr.io before docker compose pull works"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46
