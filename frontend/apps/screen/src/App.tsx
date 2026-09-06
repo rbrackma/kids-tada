@@ -5,6 +5,32 @@ import Celebration from './Celebration'
 // by IP must reach the backend on the NAS too, not its own localhost.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
+// ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─
+// Written by docker-entrypoint.d/write-version.sh at container start, from the
+// version/sha baked in at Docker build time (ADR-0015) — same-origin static file.
+
+type VersionInfo = { version: string; gitSha: string; startedAt: string }
+
+async function fetchVersion(url: string): Promise<VersionInfo | null> {
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const data = await res.json()
+    return { version: data.version, gitSha: data.git_sha, startedAt: data.started_at }
+  } catch {
+    return null
+  }
+}
+
+function formatRelativeTime(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return "à l'instant"
+  if (minutes < 60) return `il y a ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `il y a ${hours} h`
+  return `il y a ${Math.round(hours / 24)} j`
+}
+
 // ─── Timeline sections ──────────────────────────────────────────────────────
 //
 // Scheduling now lives on the Google Tasks *list* title ("Childname - HH:MM -
@@ -313,9 +339,10 @@ function TimelineSection({ section, secState, accent, onComplete, onClaimBonus, 
 
 // ─── Child panel ──────────────────────────────────────────────────────────────
 
-function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, version }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean; onCoinsChange: (childId: string, coins: number, coinsToday: number) => void
+  version: VersionInfo | null
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [bonuses, setBonuses] = useState<Bonus[]>([])
@@ -481,6 +508,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       <div className="text-center text-white/50 text-xs pt-2 border-t border-white/20">
         {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
         {strictMode && <span className="ml-2 opacity-60">🔒</span>}
+        {version && (
+          <span className="ml-2 opacity-70">
+            · v{version.version} · déployé {formatRelativeTime(version.startedAt)}
+          </span>
+        )}
       </div>
 
       {/* Strict mode confirmation overlay (ADR-0010) */}
@@ -531,6 +563,7 @@ export default function App() {
   const [children, setChildren] = useState<ChildConfig[]>([])
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsToday, setFamilyCoinsToday] = useState(0)
+  const [version, setVersion] = useState<VersionInfo | null>(null)
 
   useEffect(() => {
     fetch(`${API}/config`)
@@ -539,6 +572,10 @@ export default function App() {
         id: string; name: string; color: string; coin_pool?: boolean
       }) => ({ id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false }))))
       .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    fetchVersion('/version.json').then(setVersion)
   }, [])
 
   const pooledIds = useMemo(
@@ -574,6 +611,7 @@ export default function App() {
                 accent={child.color}
                 coinPool={child.coinPool}
                 onCoinsChange={handleCoinsChange}
+                version={version}
               />
             </div>
           </React.Fragment>

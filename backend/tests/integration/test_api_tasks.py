@@ -28,6 +28,18 @@ class TestHealthEndpoint:
         assert response.json() == {"status": "ok"}
 
 
+class TestVersionEndpoint:
+    """Works immediately — no models required."""
+
+    def test_version_returns_200(self, client):
+        response = client.get("/version")
+        assert response.status_code == 200
+
+    def test_version_body_has_expected_keys(self, client):
+        body = client.get("/version").json()
+        assert set(body) == {"version", "git_sha", "started_at"}
+
+
 class TestCompleteTaskEndpoint:
     """POST /children/{child_id}/tasks/{occurrence_id}/complete"""
 

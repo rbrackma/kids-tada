@@ -21,4 +21,15 @@ COPY doc-as-code-architecture/ /usr/share/nginx/html/doc-as-code-architecture/
 COPY doc-as-code-specifications/ /usr/share/nginx/html/doc-as-code-specifications/
 COPY docs/ /usr/share/nginx/html/docs/
 COPY frontend/apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
+
+# Baked in at build time by CI (ADR-0015); write-version.sh turns them into a
+# static /version.json at container start, once nginx is actually serving —
+# see docker-entrypoint.d/write-version.sh.
+ARG VERSION=dev
+ARG GIT_SHA=unknown
+ENV APP_VERSION=$VERSION
+ENV GIT_SHA=$GIT_SHA
+COPY frontend/apps/admin/docker-entrypoint.d/write-version.sh /docker-entrypoint.d/20-write-version.sh
+RUN chmod +x /docker-entrypoint.d/20-write-version.sh
+
 EXPOSE 80
