@@ -52,7 +52,7 @@ flowchart TD
   subgraph C["C: Frontend Containers — Dockerized"]
     SCREEN([8. Screen container · :12345])
     ADMIN([9. Admin container · :9999\ndoc-as-code-architecture + doc-as-code-specifications folded in])
-    WATCHTOWER{{10. Watchtower\npolls GHCR every 24h}}
+    WATCHTOWER{{10. Watchtower\npolls GHCR every 5 min}}
   end
 
   subgraph D["D: LAN Access"]
@@ -101,7 +101,7 @@ flowchart TD
   click ENVCFG href "#deploy-step7" "All CHILD_N_* and other settings loaded from .env at container startup via pydantic-settings"
   click SCREEN href "#deploy-step8" "nginx-served React kiosk build — frontend/apps/screen/Dockerfile, multi-stage node build + nginx:alpine"
   click ADMIN href "#deploy-step9" "nginx-served React admin build — frontend/apps/admin/Dockerfile also bundles doc-as-code-architecture/, doc-as-code-specifications/ and docs/ into the same image"
-  click WATCHTOWER href "#deploy-step10" "containrrr/watchtower — polls GHCR every 24h, restarts backend/screen/admin by container_name on a new image. Cannot create containers that don't exist yet — the initial docker compose up -d (node 2) is what starts it and everything else the first time"
+  click WATCHTOWER href "#deploy-step10" "containrrr/watchtower — polls GHCR every 5 min, restarts backend/screen/admin by container_name on a new image. Cannot create containers that don't exist yet — the initial docker compose up -d (node 2) is what starts it and everything else the first time"
   click KIOSK href "#deploy-step11" "Wall-mounted tablet or Chromebook in kiosk mode — see docs/how-to/setup-chromebook.md"
   click PARENT href "#deploy-step12" "Any browser on the home LAN"
   click PROXY href "#deploy-step13" "Synology DSM built-in reverse proxy — Control Panel → Login Portal → Advanced → Reverse Proxy"
