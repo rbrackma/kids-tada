@@ -50,7 +50,10 @@ CHILD_3_CREDENTIALS_FILE=google-api-credentials-account2.json
 CHILD_3_TOKEN_FILE=google-api-token-account2.json
 ```
 
-Children that **omit** these vars continue to use the global `GTASKS_CREDENTIALS_FILE` / `GTASKS_TOKEN_FILE`.
+These two vars are **required for every child**, not just this alternative path — there's
+no shared/global default to fall back to. If this child shares an account with an
+existing one instead, just point `CHILD_N_CREDENTIALS_FILE`/`CHILD_N_TOKEN_FILE` at that
+same existing filename rather than generating a new pair.
 
 > Place all credentials and token files in the **repo root** (same directory as `.env`). They are listed in `.gitignore` and must never be committed.
 
@@ -65,7 +68,15 @@ CHILD_3_ID=child3
 CHILD_3_NAME=Charlie
 CHILD_3_TASK_LIST_PREFIX=Charlie - 
 CHILD_3_COLOR=#34a853
+CHILD_3_CREDENTIALS_FILE=google-api-credentials.json
+CHILD_3_TOKEN_FILE=google-api-token.json
 ```
+
+`CHILD_3_CREDENTIALS_FILE`/`CHILD_3_TOKEN_FILE` above assume Charlie shares the same
+Google account (and so the same credentials/token files) as an existing child — point
+them at whatever filenames that child already uses. Using a **separate** Google account
+instead? See "Alternative: task lists on a separate Google account" above first, then
+use the filenames from that section here.
 
 | Variable | Required | Description |
 |----------|----------|-------------|
@@ -73,6 +84,8 @@ CHILD_3_COLOR=#34a853
 | `CHILD_N_NAME` | Yes | Display name shown in the UI (stays in `.env` only — never tracked in git). |
 | `CHILD_N_TASK_LIST_PREFIX` | Yes | Exact non-empty prefix of this child's Google Tasks list titles, for example `Charlie - `. |
 | `CHILD_N_COLOR` | Yes | Hex colour for the child's column background. Pick any distinct colour. |
+| `CHILD_N_CREDENTIALS_FILE` | Yes | Path to this child's Google OAuth credentials file — no shared/global default. |
+| `CHILD_N_TOKEN_FILE` | Yes | Path to this child's Google OAuth token file — no shared/global default. |
 
 > **ID stability:** Once set, do not change `CHILD_N_ID`. The `child_id` value is stored in the SQLite database for every task occurrence and coin transaction. Changing it would orphan all historical records.
 
