@@ -19,9 +19,9 @@ of scope here.
 ## Decision
 
 Undo reuses the exact pattern already established for coin bonus revocation
-(ADR-0013): mark state on a nullable timestamp rather than deleting anything,
-and reverse coins with a new negative ledger row rather than touching the
-original.
+(`CoinBonus.revoked_at`): mark state on a nullable timestamp rather than
+deleting anything, and reverse coins with a new negative ledger row rather
+than touching the original.
 
 `task_occurrences` gains `undone_at: datetime | None` — mirrors
 `coin_bonuses.revoked_at`. A row still means "this was completed" for audit
@@ -52,7 +52,7 @@ again immediately.
   any other duplicate tap. Solving this properly would need a
   generation/versioning scheme on the occurrence id, which is real added
   complexity for a rare case (undo, then a genuine same-day redo). If a
-  parent wants to reward a real same-day redo, a coin bonus (ADR-0013) is the
+  parent wants to reward a real same-day redo, a coin bonus (ADR-0016) is the
   workaround — it isn't tied to a Google Tasks occurrence at all.
 - Nothing is ever deleted — `task_occurrences` keeps the full history of every
   completion and every undo, same as the coin ledger keeps every award and

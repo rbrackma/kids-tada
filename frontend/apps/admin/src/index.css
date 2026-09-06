@@ -4,3 +4,8 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
+
+/* Same dark canvas as the Screen kiosk (frontend/apps/screen/src/index.css) —
+   existing cards are already opaque white with dark text, so they gain the
+   contrast they were missing once the page behind them stops being white too. */
+body { background: #0a0e17; }

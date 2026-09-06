@@ -14,6 +14,7 @@
 | [0013](0013-configurable-coin-pooling.md) | Configurable coin pooling (shared vs. per-child) | Accepted | 2026-09-06 |
 | [0014](0014-task-undo.md) | Task undo (parent correction) | Accepted | 2026-09-06 |
 | [0015](0015-minor-only-version-tagging.md) | Minor-only version tagging | Accepted | 2026-09-06 |
+| [0016](0016-hourly-bonus-time.md) | Hourly bonus time instead of fixed bands | Accepted | 2026-09-06 |
 
 ## Format
 

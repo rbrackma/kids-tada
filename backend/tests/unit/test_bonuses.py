@@ -7,6 +7,7 @@ relying on the real .env, same pattern as tests/unit/test_coins.py.
 To run just this file:
     pytest tests/unit/test_bonuses.py -v
 """
+import pydantic
 import pytest
 
 
@@ -23,11 +24,11 @@ class TestCreateBonus:
         _children(monkeypatch)
         from app.services.bonuses import create_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="soir")
+        bonus = create_bonus(db, "child1", amount=5, time_band="19:00")
 
         assert bonus.child_id == "child1"
         assert bonus.amount == 5
-        assert bonus.time_band == "soir"
+        assert bonus.time_band == "19:00"
         assert bonus.claimed_at is None
         assert bonus.revoked_at is None
 
@@ -37,14 +38,14 @@ class TestCreateBonus:
         from app.services.tasks import UnknownChildError
 
         with pytest.raises(UnknownChildError):
-            create_bonus(db, "ghost", amount=5, time_band="soir")
+            create_bonus(db, "ghost", amount=5, time_band="19:00")
 
     def test_non_positive_amount_raises(self, db, monkeypatch):
         _children(monkeypatch)
         from app.services.bonuses import create_bonus
 
         with pytest.raises(ValueError):
-            create_bonus(db, "child1", amount=0, time_band="soir")
+            create_bonus(db, "child1", amount=0, time_band="19:00")
 
 
 class TestClaimBonus:
@@ -52,7 +53,7 @@ class TestClaimBonus:
         _children(monkeypatch)
         from app.services.bonuses import claim_bonus, create_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
         coins_awarded, balance, coins_today = claim_bonus(db, "child1", bonus.id)
 
         assert coins_awarded == 5
@@ -63,7 +64,7 @@ class TestClaimBonus:
         _children(monkeypatch)
         from app.services.bonuses import BonusUnavailableError, claim_bonus, create_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
         claim_bonus(db, "child1", bonus.id)
 
         with pytest.raises(BonusUnavailableError):
@@ -74,7 +75,7 @@ class TestClaimBonus:
         _children(monkeypatch)
         from app.services.bonuses import BonusNotOwnedError, claim_bonus, create_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
 
         with pytest.raises(BonusNotOwnedError):
             claim_bonus(db, "child2", bonus.id)
@@ -88,7 +89,7 @@ class TestClaimBonus:
             revoke_bonus,
         )
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
         revoke_bonus(db, bonus.id)
 
         with pytest.raises(BonusUnavailableError):
@@ -101,7 +102,7 @@ class TestRevokeBonus:
         from app.services.bonuses import create_bonus, revoke_bonus
         from app.services.coins import get_balance
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
         revoke_bonus(db, bonus.id)
 
         assert get_balance(db, "child1") == 0
@@ -111,7 +112,7 @@ class TestRevokeBonus:
         from app.services.bonuses import claim_bonus, create_bonus, revoke_bonus
         from app.services.coins import get_balance
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
         claim_bonus(db, "child1", bonus.id)
         assert get_balance(db, "child1") == 5
 
@@ -123,7 +124,7 @@ class TestRevokeBonus:
         _children(monkeypatch)
         from app.services.bonuses import BonusAlreadyRevokedError, create_bonus, revoke_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
         revoke_bonus(db, bonus.id)
 
         with pytest.raises(BonusAlreadyRevokedError):
@@ -141,10 +142,10 @@ class TestListBonusesForChild:
             revoke_bonus,
         )
 
-        pending = create_bonus(db, "child1", amount=1, time_band="matin")
-        claimed = create_bonus(db, "child1", amount=2, time_band="soir")
+        pending = create_bonus(db, "child1", amount=1, time_band="08:00")
+        claimed = create_bonus(db, "child1", amount=2, time_band="19:00")
         claim_bonus(db, "child1", claimed.id)
-        revoked = create_bonus(db, "child1", amount=3, time_band="apres_midi")
+        revoked = create_bonus(db, "child1", amount=3, time_band="14:00")
         revoke_bonus(db, revoked.id)
 
         ids = {b.id for b in list_bonuses_for_child(db, "child1")}
@@ -155,7 +156,7 @@ class TestListBonusesForChild:
         _children(monkeypatch)
         from app.services.bonuses import create_bonus, list_bonuses_for_child
 
-        create_bonus(db, "child2", amount=1, time_band="matin")
+        create_bonus(db, "child2", amount=1, time_band="08:00")
 
         assert list_bonuses_for_child(db, "child1") == []
 
@@ -165,7 +166,7 @@ class TestBonusMessage:
         _children(monkeypatch)
         from app.services.bonuses import create_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin", message="for being extra helpful")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00", message="for being extra helpful")
 
         assert bonus.message == "for being extra helpful"
 
@@ -173,6 +174,36 @@ class TestBonusMessage:
         _children(monkeypatch)
         from app.services.bonuses import create_bonus
 
-        bonus = create_bonus(db, "child1", amount=5, time_band="matin")
+        bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
 
         assert bonus.message is None
+
+
+class TestCreateBonusRequestTimeBand:
+    """CreateBonusRequest is the actual validation boundary (ADR-0016) — the
+    service layer above treats time_band as an opaque string with no checks."""
+
+    def test_accepts_valid_hourly_time(self):
+        from app.schemas import CreateBonusRequest
+
+        request = CreateBonusRequest(amount=5, time_band="14:00")
+
+        assert request.time_band == "14:00"
+
+    def test_rejects_time_outside_06_to_22(self):
+        from app.schemas import CreateBonusRequest
+
+        with pytest.raises(pydantic.ValidationError):
+            CreateBonusRequest(amount=5, time_band="05:00")
+
+    def test_rejects_non_hourly_time(self):
+        from app.schemas import CreateBonusRequest
+
+        with pytest.raises(pydantic.ValidationError):
+            CreateBonusRequest(amount=5, time_band="14:30")
+
+    def test_rejects_old_band_word(self):
+        from app.schemas import CreateBonusRequest
+
+        with pytest.raises(pydantic.ValidationError):
+            CreateBonusRequest(amount=5, time_band="matin")

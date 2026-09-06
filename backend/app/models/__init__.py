@@ -82,7 +82,7 @@ class CoinBonus(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
-    time_band: Mapped[str] = mapped_column(String, nullable=False)  # matin | apres_midi | soir
+    time_band: Mapped[str] = mapped_column(String, nullable=False)  # "HH:00", 06:00-22:00 (ADR-0016) — opaque to this model
     message: Mapped[str | None] = mapped_column(String, nullable=True)  # optional "why" shown to the child
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()

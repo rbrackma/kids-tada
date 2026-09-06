@@ -50,19 +50,9 @@ function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | n
 // and label, so the screen groups tasks into a real chronological timeline
 // instead of Matin/Après-midi/Soir/Nuit buckets.
 //
-// Admin-granted coin bonuses (ADR-0013) are unrelated to Google Tasks lists and
-// still only carry a coarse band chosen from a fixed dropdown — BAND_ANCHOR maps
-// each band to a representative time purely so bonuses can be slotted into the
-// same timeline, alongside real task sections.
-
-type Band = 'matin' | 'apres_midi' | 'soir' | 'nuit'
-
-const BAND_ANCHOR: Record<Band, string> = {
-  matin: '08:00', apres_midi: '14:00', soir: '19:00', nuit: '23:00',
-}
-const BAND_LABEL: Record<Band, string> = {
-  matin: 'Matin', apres_midi: 'Après-midi', soir: 'Soir', nuit: 'Nuit',
-}
+// Admin-granted coin bonuses (ADR-0016) carry a real "HH:MM" directly (an hourly
+// dropdown in Admin, not a coarse band) — a bonus joins an existing task section
+// at the same clock hour if one exists, or gets its own bare-time section if not.
 
 type VisualState = 'active' | 'upcoming' | 'overdue' | 'done'
 
@@ -72,8 +62,9 @@ type Task = {
   id: string
   summary: string
   completed: boolean
-  startIso: string | null       // ISO8601 datetime, or null if no time is known
+  startIso: string | null       // this task's own time — its own title if it has one, else the list's
   sectionLabel: string | null   // the containing list's freetext label, or null
+  sectionTime: string | null    // the containing list's own "HH:MM", or null — which section this task groups into
 }
 
 // ─── Backend sync ─────────────────────────────────────────────────────────────
@@ -81,7 +72,7 @@ type Task = {
 type TasksResponse = {
   tasks: {
     id: string; summary: string; completed: boolean
-    start_iso: string | null; section_label: string | null
+    start_iso: string | null; section_label: string | null; section_time: string | null
   }[]
   coins: number
   coins_today: number
@@ -94,7 +85,7 @@ async function fetchTasks(childId: string): Promise<{ tasks: Task[]; coins: numb
   return {
     tasks: data.tasks.map(t => ({
       id: t.id, summary: t.summary, completed: t.completed,
-      startIso: t.start_iso, sectionLabel: t.section_label,
+      startIso: t.start_iso, sectionLabel: t.section_label, sectionTime: t.section_time,
     })),
     coins: data.coins,
     coinsToday: data.coins_today,
@@ -105,10 +96,10 @@ const TASKS_POLL_INTERVAL_MS = 60_000
 
 // ─── Coin bonuses (admin-granted, tap-to-claim) ────────────────────────────────
 
-type Bonus = { id: number; amount: number; timeBand: Band; message: string | null; claimed: boolean; revoked: boolean }
+type Bonus = { id: number; amount: number; timeBand: string; message: string | null; claimed: boolean; revoked: boolean }
 
 type BackendBonus = {
-  id: number; amount: number; time_band: Band; message: string | null; claimed: boolean; revoked: boolean
+  id: number; amount: number; time_band: string; message: string | null; claimed: boolean; revoked: boolean
 }
 
 async function fetchBonuses(childId: string): Promise<Bonus[]> {
@@ -212,33 +203,62 @@ function TaskCard({ task, state, accent, onComplete }: {
 // ─── Timeline sections ──────────────────────────────────────────────────────
 //
 // Each section is either a Google Tasks list's (time, freetext label) pair, a
-// bonus's coarse band anchored to a representative time (BAND_ANCHOR), or the
-// trailing "Autres" catch-all for tasks with no time information at all.
+// bonus joining an existing section at the same clock hour (or getting its own
+// bare-time section if none exists yet — ADR-0016), or the trailing "Autres"
+// catch-all for tasks with no time information at all.
 
 type Section = { key: string; time: string | null; label: string; tasks: Task[]; bonuses: Bonus[] }
 
+// Returns Infinity for anything that isn't a real "HH:MM" — sorts deterministically
+// to the end instead of poisoning comparisons with NaN. Needed because a bonus's
+// timeBand can still hold a pre-ADR-0016 band word ("matin", "soir", ...) for
+// historical records created before the hourly-time change.
 function timeToMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm)
+  if (!match) return Infinity
+  return Number(match[1]) * 60 + Number(match[2])
 }
 
 function buildSections(tasks: Task[], bonuses: Bonus[]): Section[] {
   const byKey = new Map<string, Section>()
+  const byTime = new Map<string, Section>()  // first section at a given time wins the lookup, for bonus-joining
 
   for (const t of tasks) {
-    const time = t.startIso ? t.startIso.slice(11, 16) : null
+    // Group by the containing LIST's own time (sectionTime) — not this task's own
+    // possibly-overridden startIso — so an individually-timed task still lands in
+    // its list's section instead of fragmenting into its own. Old-format lists with
+    // no declared time (sectionTime null) fall back to the task's own resolved time.
+    const time = t.sectionTime ?? (t.startIso ? t.startIso.slice(11, 16) : null)
     const label = time ? (t.sectionLabel ?? '') : 'Autres'
     const key = time ? `${time}|${label}` : 'autres'
-    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [], bonuses: [] })
+    if (!byKey.has(key)) {
+      const section: Section = { key, time, label, tasks: [], bonuses: [] }
+      byKey.set(key, section)
+      if (time && !byTime.has(time)) byTime.set(time, section)
+    }
     byKey.get(key)!.tasks.push(t)
   }
 
   for (const b of bonuses) {
-    const time = BAND_ANCHOR[b.timeBand]
-    const label = BAND_LABEL[b.timeBand]
-    const key = `${time}|${label}`
-    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [], bonuses: [] })
-    byKey.get(key)!.bonuses.push(b)
+    const time = b.timeBand
+    let section = byTime.get(time)
+    if (!section) {
+      section = { key: `${time}|bonus`, time, label: '', tasks: [], bonuses: [] }
+      byKey.set(section.key, section)
+      byTime.set(time, section)
+    }
+    section.bonuses.push(b)
+  }
+
+  // Within a section, a task's own resolved time can differ from the section's
+  // declared time (e.g. "Se coucher à 19h25" inside a "20:00 · Coucher" list) — sort
+  // so it still appears before a 19:30 sibling, even though both share one header.
+  for (const section of byKey.values()) {
+    section.tasks.sort((a, b) => {
+      const am = a.startIso ? timeToMinutes(a.startIso.slice(11, 16)) : Infinity
+      const bm = b.startIso ? timeToMinutes(b.startIso.slice(11, 16)) : Infinity
+      return am - bm
+    })
   }
 
   return [...byKey.values()].sort((a, b) => {
@@ -278,7 +298,9 @@ function taskVisualState(task: Task, secState: VisualState): VisualState {
 function TimelineRail({ sections, currentIndex, nowMinutes, accent }: {
   sections: Section[]; currentIndex: number; nowMinutes: number; accent: string
 }) {
-  const timed = sections.filter(s => s.time !== null)
+  // Excludes legacy pre-ADR-0016 bonus sections (a bare band word, not "HH:MM") —
+  // they'd otherwise poison the rail's min/max span via timeToMinutes' Infinity.
+  const timed = sections.filter(s => s.time !== null && /^\d{2}:\d{2}$/.test(s.time))
   if (timed.length < 2) return null
 
   // Ticks are spaced evenly by index, not by actual clock distance — two events
@@ -594,6 +616,8 @@ export default function App() {
   const [familyCoinsToday, setFamilyCoinsToday] = useState(0)
   const [screenVersion, setScreenVersion] = useState<VersionInfo | null>(null)
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
+  const [networkIssue, setNetworkIssue] = useState(false)
+  const screenVersionRef = useRef<VersionInfo | null>(null)
 
   useEffect(() => {
     fetch(`${API}/config`)
@@ -607,6 +631,38 @@ export default function App() {
   useEffect(() => {
     fetchVersion('/version.json').then(setScreenVersion)
     fetchVersion(`${API}/version`).then(setBackendVersion)
+  }, [])
+
+  useEffect(() => {
+    screenVersionRef.current = screenVersion
+  }, [screenVersion])
+
+  // Every minute: confirm the backend is actually reachable (surfaced as a
+  // "Problème réseau" badge, rather than letting per-child polling keep failing
+  // silently) and reload the page automatically once a new deploy is detected.
+  // Cheap — one small fetch each, no reload unless something actually changed —
+  // and never reloads while the network looks down, so a connectivity blip can't
+  // turn into a blank/broken page.
+  useEffect(() => {
+    const tick = async () => {
+      let healthy = true
+      try {
+        const res = await fetch(`${API}/health`)
+        healthy = res.ok
+      } catch {
+        healthy = false
+      }
+      setNetworkIssue(!healthy)
+      if (!healthy) return
+
+      const latest = await fetchVersion('/version.json')
+      const current = screenVersionRef.current
+      if (latest && current && (latest.gitSha !== current.gitSha || latest.version !== current.version)) {
+        window.location.reload()
+      }
+    }
+    const id = setInterval(tick, 60_000)
+    return () => clearInterval(id)
   }, [])
 
   const pooledIds = useMemo(
@@ -623,13 +679,27 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-full w-full">
-      {hasPool && (
-        <div className="flex items-center justify-center gap-2 py-2 text-xl font-bold text-white bg-black/50">
-          <span>👨‍👩‍👧‍👦 Cagnotte familiale</span>
-          <span>🪙 {familyCoins}</span>
-          <span className="text-sm font-normal text-white/75">(+{familyCoinsToday} aujourd'hui)</span>
-        </div>
-      )}
+      <div className="flex items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
+        {hasPool && (
+          <>
+            <span>👨‍👩‍👧‍👦 Cagnotte familiale</span>
+            <span>🪙 {familyCoins}</span>
+            <span className="text-sm font-normal text-white/75">(+{familyCoinsToday} aujourd'hui)</span>
+          </>
+        )}
+        <button
+          onClick={() => window.location.reload()}
+          className="text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
+          title="Rafraîchir la page — utile après une mise à jour"
+        >
+          🔄 Rafraîchir
+        </button>
+        {networkIssue && (
+          <span className="text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse">
+            ⚠️ Problème réseau
+          </span>
+        )}
+      </div>
       <div className="flex flex-1 min-h-0">
         {children.map((child, i) => (
           <React.Fragment key={child.id}>
