@@ -12,7 +12,10 @@ The script writes:
   frontend/apps/screen/public/gifs/<slug>.gif   — downloaded files
   frontend/apps/screen/public/gifs/manifest.json — metadata array for the frontend
 
-Run once, commit the manifest (not the GIFs — add *.gif to .gitignore for that folder).
+Run once, commit both the GIFs and the manifest — the screen Docker image only
+contains what's checked into git (built from a fresh `git checkout`, no Giphy API
+access at build/run time), so an ignored *.gif here means broken celebration
+images in production, not just locally.
 """
 from __future__ import annotations
 
