@@ -64,11 +64,13 @@ from this repo). Decide per package:
 - **Keep private (default):** only accounts with access to this repo can `docker pull`
   them, and pulling requires `docker login ghcr.io` with a personal access token
   (`read:packages` scope) even for the account that already has repo access.
-- **Make public (what [the NAS deploy guide](deploy-on-synology-nas.md) assumes):** the
-  NAS's `docker compose pull` needs no `docker login` at all. Since no secrets are ever
-  baked into any of these images (credentials/`.env` are always runtime volume mounts,
-  never part of the build — see `.dockerignore`), there's nothing sensitive a public
-  image would expose.
+- **Make public (recommended for Watchtower):** the NAS's `docker compose pull` needs no
+  `docker login` at all, and there's no long-lived credential on the NAS that could
+  expire and silently stop Watchtower's auto-updates. Since no secrets are ever baked
+  into any of these images (credentials/`.env` are always runtime volume mounts, never
+  part of the build — see `.dockerignore`), there's nothing sensitive a public image
+  would expose. See [the NAS deploy guide](deploy-on-synology-nas.md#3-pull-and-start-everything)
+  for both options.
 
 To change it, **after the first push has actually created the package** (an unpublished
 package has no settings page yet): open the package from this repo's **Packages**
