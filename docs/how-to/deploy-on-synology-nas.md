@@ -211,8 +211,12 @@ curl http://localhost:8000/health   # from within the NAS
 > **Option B — keep them private, log in from the NAS:**
 > 1. Create a token at [github.com/settings/tokens](https://github.com/settings/tokens)
 >    → **Generate new token (classic)** → check `read:packages` → generate.
-> 2. On the NAS: `sudo docker login ghcr.io -u <github-username>` and paste the token
->    as the password (not your GitHub password) when prompted.
+> 2. On the NAS: `sudo docker login ghcr.io -u <github-username>`. This prompts for
+>    **two** passwords in a row, both just labeled `Password:` with no other hint —
+>    the first is `sudo`'s own prompt for **your NAS account's login password**, the
+>    second is `docker login`'s prompt for the **GitHub token** you just generated.
+>    Typing the token into the first prompt (easy to do, since both look identical)
+>    fails `sudo` itself before `docker login` even runs.
 > 3. Retry `sudo docker compose pull`. This login is a one-time step — Watchtower
 >    reuses the same stored Docker credentials for its own pulls afterward, so it
 >    keeps working unattended unless the token is later revoked or expires.
@@ -342,6 +346,7 @@ sudo cp -r "$mountpoint/" "/volume1/backup/kids-tada/$(date +%Y%m%d)/"
 | `permission denied` on volume | `sudo chown -R your-user:users /volume1/docker/kids-tada` |
 | Task sync not working | Verify your `google-api-token-*.json` file is present in the deployment directory and not expired — regenerate on your dev machine and re-copy |
 | `docker compose pull` fails with `unauthorized` | The GHCR packages are private — `sudo docker login ghcr.io` first (see step 3), or make them public from the package's GitHub Settings page |
+| `sudo docker login ghcr.io` fails even with a correct token | It prompts for two passwords in a row, both labeled just `Password:` — the first is `sudo`'s prompt for your NAS login password, the second is `docker login`'s prompt for the token. Typing the token into the first one fails silently before Docker ever sees it. |
 | Watchtower isn't picking up a new image | `sudo docker compose logs watchtower` — confirm it lists `backend`/`screen`/`admin` by the exact `container_name` set in `compose.yml` |
 
 ---
