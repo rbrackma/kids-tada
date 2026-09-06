@@ -4,3 +4,9 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
+
+/* Dark canvas behind the child panels — previously unset (browser default white),
+   which washed out each panel's translucent accent color into a pale pastel and
+   made white text on top of it nearly unreadable, especially on a low-DPI Android
+   kiosk screen. */
+body { background: #0a0e17; }

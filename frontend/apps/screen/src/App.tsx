@@ -115,10 +115,10 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
   // not the normal "claimed" success state.
   if (bonus.revoked) {
     return (
-      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/10 opacity-50 border-2 border-dashed border-gray-300">
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/50 border-2 border-dashed border-gray-400">
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🚫</span>
-          <span className="flex-1 text-base line-through text-white/70">
+          <span className="flex-1 text-base line-through text-gray-600">
             Bonus annulé{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} 🪙 ne comptent plus)
           </span>
         </div>
@@ -127,10 +127,10 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
   }
   if (bonus.claimed) {
     return (
-      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/20 opacity-40 border-2 border-dashed border-yellow-200">
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-yellow-500">
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🎉</span>
-          <span className="flex-1 text-base line-through">
+          <span className="flex-1 text-base line-through text-gray-700">
             Maman & Papa sont contents{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} 🪙)
           </span>
         </div>
@@ -180,10 +180,10 @@ function TaskCard({ task, state, accent, onComplete }: {
     <button
       disabled={task.completed}
       onClick={() => !task.completed && onComplete(task.id)}
-      className={`w-full text-left px-4 py-3 rounded-2xl font-medium transition-all bg-white/30
+      className={`w-full text-left px-4 py-3 rounded-2xl font-medium transition-all bg-white/95 text-gray-900
         ${STATE_OPACITY[state]}
         ${task.completed ? 'line-through cursor-default' : ''}
-        ${state === 'active' ? 'hover:bg-white/50 active:scale-95 cursor-pointer shadow-md' : ''}
+        ${state === 'active' ? 'hover:bg-white active:scale-95 cursor-pointer shadow-md' : ''}
       `}
       style={borderStyle}
     >
@@ -192,7 +192,7 @@ function TaskCard({ task, state, accent, onComplete }: {
           {task.completed ? '✅' : state === 'overdue' ? '⚠️' : '⬜'}
         </span>
         <span className="flex-1 text-base">{task.summary}</span>
-        {timeLabel && <span className="text-sm font-semibold text-amber-300 shrink-0">{timeLabel}</span>}
+        {timeLabel && <span className="text-sm font-bold text-orange-700 shrink-0">{timeLabel}</span>}
       </div>
     </button>
   )
@@ -318,10 +318,10 @@ function TimelineSection({ section, secState, accent, onComplete, onClaimBonus, 
   return (
     <div ref={el => registerRef(section.key, el)} className="flex flex-col gap-2">
       <div className={`flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
-        ${isCurrent ? 'bg-white/30 text-white' : 'text-white/50'}`}>
+        ${isCurrent ? 'bg-black/45 text-white' : 'bg-black/20 text-white/80'}`}>
         <span>{headerLabel}</span>
         {isCurrent && (
-          <span className="ml-1 text-xs bg-white/20 px-2 py-0.5 rounded-full">maintenant</span>
+          <span className="ml-1 text-xs bg-white/25 px-2 py-0.5 rounded-full">maintenant</span>
         )}
       </div>
       {section.bonuses.map(b => (
@@ -482,13 +482,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, versio
 
   return (
     <div className="relative flex flex-col h-full p-5 gap-3" style={{ background: bg }}>
-      <div className="flex items-center justify-between pb-2 border-b border-white/30">
-        <h1 className="text-3xl font-extrabold text-white drop-shadow">{name}</h1>
+      <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
+        <h1 className="text-3xl font-extrabold text-white">{name}</h1>
         {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
         {!coinPool && (
           <div className="flex flex-col items-end">
             <div className="flex items-center gap-1 text-2xl font-bold text-white">🪙 {coins}</div>
-            <span className="text-xs text-white/60">+{coinsToday} aujourd'hui</span>
+            <span className="text-xs text-white/80">+{coinsToday} aujourd'hui</span>
           </div>
         )}
       </div>
@@ -505,11 +505,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, versio
         ))}
       </div>
 
-      <div className="text-center text-white/50 text-xs pt-2 border-t border-white/20">
+      <div className="text-center text-white/85 text-xs py-1.5 rounded-xl bg-black/25">
         {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
-        {strictMode && <span className="ml-2 opacity-60">🔒</span>}
+        {strictMode && <span className="ml-2 opacity-80">🔒</span>}
         {version && (
-          <span className="ml-2 opacity-70">
+          <span className="ml-2 opacity-80">
             · v{version.version} · déployé {formatRelativeTime(version.startedAt)}
           </span>
         )}
@@ -593,10 +593,10 @@ export default function App() {
   return (
     <div className="flex flex-col h-full w-full">
       {hasPool && (
-        <div className="flex items-center justify-center gap-2 py-2 text-xl font-bold text-white bg-black/20">
+        <div className="flex items-center justify-center gap-2 py-2 text-xl font-bold text-white bg-black/50">
           <span>👨‍👩‍👧‍👦 Cagnotte familiale</span>
           <span>🪙 {familyCoins}</span>
-          <span className="text-sm font-normal text-white/60">(+{familyCoinsToday} aujourd'hui)</span>
+          <span className="text-sm font-normal text-white/75">(+{familyCoinsToday} aujourd'hui)</span>
         </div>
       )}
       <div className="flex flex-1 min-h-0">
@@ -607,7 +607,7 @@ export default function App() {
               <ChildPanel
                 childId={child.id}
                 name={child.name}
-                bg={`${child.color}88`}
+                bg={`linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), ${child.color}`}
                 accent={child.color}
                 coinPool={child.coinPool}
                 onCoinsChange={handleCoinsChange}
