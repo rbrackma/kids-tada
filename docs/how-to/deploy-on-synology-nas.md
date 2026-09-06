@@ -11,11 +11,11 @@ repo setup for this workflow (Actions permissions, package visibility, etc.) is 
 separately in [setup-ci-on-github.md](setup-ci-on-github.md).
 
 > **Deploying for the very first time, before anything has been pushed to GitHub?**
-> `docker compose pull` (step 3) and `git clone` (the Build-from-source section) both
-> need CI to have already run at least once — neither works yet. Use
+> `git clone` (step 1) needs the code pushed to GitHub at all, and `docker compose pull`
+> (step 3) needs CI to have actually run and published images — neither works yet. Use
 > [Build from source via rsync](#build-from-source-advanced) instead for this one
-> initial deployment; switch to the pull-based flow above once you've pushed and CI
-> has published images.
+> initial deployment; switch to the git-clone-then-pull flow above once you've pushed
+> and CI has published images.
 
 > **Already deployed, and moving to a new directory or project name instead?** Don't
 > just copy files — see [migrate-nas-deployment.md](migrate-nas-deployment.md) first.
@@ -29,6 +29,7 @@ separately in [setup-ci-on-github.md](setup-ci-on-github.md).
 | Synology DSM 7.2+ | Container Manager package installed from Package Center — during installation, leave the **bridge network subnet on its default** (`172.17.0.0/16`); changing it can break inter-container routing |
 | SSH enabled | DSM → Control Panel → Terminal & SNMP |
 | `docker` in PATH | Available automatically with Container Manager |
+| `git` in PATH | Package Center → search **Git Server** → install. This also installs the plain `git` command line tool used in step 1 below — if `git: command not found` right after installing, just reconnect the SSH session (a fresh login picks up the updated `PATH`). |
 
 ---
 
@@ -62,14 +63,21 @@ behaviors will otherwise cost you real debugging time:
 
 ---
 
-## 1. Copy the Deployment Files to the NAS
-
-Only `compose.yml` is needed to start — no `git clone`, no `node_modules`, no Python venv:
+## 1. Get the Repository onto the NAS
 
 ```bash
-ssh your-user@nas-ip "mkdir -p /volume1/docker/kids-tada"
-scp compose.yml your-user@nas-ip:/volume1/docker/kids-tada/
+ssh your-user@nas-ip
+mkdir -p /volume1/docker
+cd /volume1/docker
+git clone https://github.com/rbrackma/kids-tada.git kids-tada
+cd kids-tada
 ```
+
+This is a normal `git clone` — it gets `compose.yml` and everything else (docs, scripts)
+in one step, no need to `scp` individual files. The NAS still only ever *pulls* the
+pre-built images in step 3 below (`node_modules`, a Python venv, etc. are never needed
+here) — cloning the source tree is just the simplest way to get `compose.yml` onto the
+NAS, not a switch to building from source. Needs the `git` command — see Prerequisites.
 
 ---
 
@@ -166,7 +174,8 @@ scp google-api-credentials-account1.json google-api-token-account1.json your-use
 
 ssh your-user@nas-ip
 cd /volume1/docker/kids-tada
-nano .env   # paste the contents of this repo's .env.example, then fill it in
+cp .env.example .env
+nano .env   # fill in the CHILD_N_* blocks and anything else you need
 ```
 
 Fill in at minimum one `CHILD_N_*` block per child. Set `CHILD_N_TASK_LIST_PREFIX` to the exact prefix
@@ -357,18 +366,16 @@ Prefer to build on the NAS instead of pulling from GHCR — e.g. testing an unpu
 change, working fully offline, or this is your **very first** deployment and nothing
 has been pushed to GitHub yet (so there's nothing to `git clone` or pull either)?
 
-**Option A — `git clone` (once something has been pushed to `main`):**
-```bash
-ssh your-user@nas-ip
-git clone https://github.com/rbrackma/kids-tada.git /volume1/docker/kids-tada
-cd /volume1/docker/kids-tada
-```
+**Already have the repo cloned from step 1?** You already have the source — skip
+straight to the "Either way, finish with" block below.
 
-Both options below deliberately exclude `.env` and the Google credential/token files —
-copy those separately in step 2c, once you've reviewed exactly what's being sent, rather
-than as a side effect of copying the code.
+**Nothing pushed to GitHub yet, so step 1's `git clone` isn't an option either?** Copy
+your local working tree directly instead. Both options below deliberately exclude
+`.env` and the Google credential/token files — copy those separately in step 2c, once
+you've reviewed exactly what's being sent, rather than as a side effect of copying the
+code.
 
-**Option B — `rsync` the local working tree (works even with nothing pushed yet):**
+**Option A — `rsync` the local working tree (works even with nothing pushed yet):**
 ```bash
 # From your dev machine, repo root
 ssh your-user@nas-ip "mkdir -p /volume1/docker/kids-tada"
@@ -377,7 +384,7 @@ rsync -avz --exclude='.git' --exclude='node_modules' --exclude='.venv' --exclude
   ./ your-user@nas-ip:/volume1/docker/kids-tada/
 ```
 
-**Option B (no `rsync`, e.g. stock Windows/Git Bash) — `tar` piped over SSH:**
+**Option A (no `rsync`, e.g. stock Windows/Git Bash) — `tar` piped over SSH:**
 ```bash
 # From your dev machine, repo root
 ssh your-user@nas-ip "mkdir -p /volume1/docker/kids-tada"
