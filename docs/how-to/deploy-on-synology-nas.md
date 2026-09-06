@@ -197,17 +197,25 @@ curl http://localhost:8000/health   # from within the NAS
 ```
 
 > This repository is private, and GHCR packages inherit that visibility by default
-> (see `docs/how-to/setup-ci-on-github.md`) — so `docker compose pull` fails with
-> `unauthorized` until the NAS logs in once:
-> ```bash
-> sudo docker login ghcr.io -u <github-username>
-> ```
-> Password: a GitHub personal access token (classic) with the `read:packages` scope —
-> [github.com/settings/tokens](https://github.com/settings/tokens) → **Generate new
-> token (classic)** → check `read:packages` → generate, then paste the token as the
-> password (not your GitHub password). This is a one-time step; Watchtower reuses the
-> same stored Docker credentials for its own pulls afterward. Alternatively, make the
-> packages public from each package's GitHub Settings page and skip login entirely.
+> (see `docs/how-to/setup-ci-on-github.md`) — so the very first `docker compose pull`
+> fails with `unauthorized` until you pick one of these:
+>
+> **Option A — make the packages public (recommended for Watchtower):** open each
+> package's GitHub Settings page — [`backend`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend),
+> [`screen`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen),
+> [`admin`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) —
+> → **Package settings** → **Change visibility** → **Public**, for all three. No
+> secrets are ever baked into an image, so this is safe, and it avoids a login token
+> on the NAS that could later expire and silently stop Watchtower's auto-updates.
+>
+> **Option B — keep them private, log in from the NAS:**
+> 1. Create a token at [github.com/settings/tokens](https://github.com/settings/tokens)
+>    → **Generate new token (classic)** → check `read:packages` → generate.
+> 2. On the NAS: `sudo docker login ghcr.io -u <github-username>` and paste the token
+>    as the password (not your GitHub password) when prompted.
+> 3. Retry `sudo docker compose pull`. This login is a one-time step — Watchtower
+>    reuses the same stored Docker credentials for its own pulls afterward, so it
+>    keeps working unattended unless the token is later revoked or expires.
 
 ---
 
