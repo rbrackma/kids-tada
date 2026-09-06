@@ -145,6 +145,14 @@ pnpm --filter screen dev   # kiosk UI — one column per child
 pnpm --filter admin dev    # parent admin
 ```
 
+## GitHub repository setup
+
+**Automatically delete head branches** — enabled under repo Settings → General →
+Pull Requests. When a PR merges, GitHub deletes its source branch automatically
+(the commits already live on via the merge commit, so nothing is lost). Keeps the
+branch list free of stale one-off branches like `claude/*` task branches after
+their PRs merge.
+
 ## Deployment
 
 ### Continuous Integration
