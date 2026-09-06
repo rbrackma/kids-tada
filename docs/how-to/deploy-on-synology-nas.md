@@ -227,9 +227,17 @@ curl http://localhost:8000/health   # from within the NAS
 >    second is `docker login`'s prompt for the **GitHub token** you just generated.
 >    Typing the token into the first prompt (easy to do, since both look identical)
 >    fails `sudo` itself before `docker login` even runs.
-> 3. Retry `sudo docker compose pull`. This login is a one-time step — Watchtower
->    reuses the same stored Docker credentials for its own pulls afterward, so it
->    keeps working unattended unless the token is later revoked or expires.
+> 3. Retry `sudo docker compose pull`.
+> 4. **Watchtower needs this too, separately.** `docker login` only writes
+>    credentials to `/root/.docker/config.json` on the NAS host — Watchtower runs in
+>    its own container and never sees that file unless it's mounted in, which is why
+>    `compose.yml`'s `watchtower` service already bind-mounts
+>    `/root/.docker/config.json:/config.json:ro`. If Watchtower was already running
+>    *before* you pulled this `compose.yml`, apply the new mount once:
+>    `sudo docker compose up -d watchtower` — otherwise it keeps failing every check
+>    with `unauthorized`/`403` in its logs even though `docker pull` on the host
+>    works fine. This login is then a one-time step for both; it keeps working
+>    unattended unless the token is later revoked or expires.
 
 ---
 
@@ -358,6 +366,7 @@ sudo cp -r "$mountpoint/" "/volume1/backup/kids-tada/$(date +%Y%m%d)/"
 | `docker compose pull` fails with `unauthorized` | The GHCR packages are private — `sudo docker login ghcr.io` first (see step 3), or make them public from the package's GitHub Settings page |
 | `sudo docker login ghcr.io` fails even with a correct token | It prompts for two passwords in a row, both labeled just `Password:` — the first is `sudo`'s prompt for your NAS login password, the second is `docker login`'s prompt for the token. Typing the token into the first one fails silently before Docker ever sees it. |
 | Watchtower isn't picking up a new image | `sudo docker compose logs watchtower` — confirm it lists `backend`/`screen`/`admin` by the exact `container_name` set in `compose.yml` |
+| Watchtower logs `unauthorized`/`403 Forbidden` on every check, but `sudo docker pull <image>` works fine on the host | The GHCR packages are private and Watchtower isn't sharing the host's login — see step 3, Option B, point 4. `sudo docker compose up -d watchtower` to apply `compose.yml`'s `/root/.docker/config.json` mount if it was added after Watchtower was already running. |
 
 ---
 

@@ -14,8 +14,8 @@ services:
       - ./.env:/app/.env:ro
       # OAuth credentials — generate once locally (see docs/how-to/test-locally.md).
       # Filenames here MUST match whatever CHILD_N_CREDENTIALS_FILE / CHILD_N_TOKEN_FILE
-      # (or the GTASKS_CREDENTIALS_FILE / GTASKS_TOKEN_FILE defaults) are set to in .env —
-      # add one more pair of mount lines per distinct Google account across children.
+      # is set to in .env for each child — add one more pair of mount lines per
+      # distinct Google account across children.
       - ./google-api-credentials-account1.json:/app/google-api-credentials-account1.json:ro
       - ./google-api-token-account1.json:/app/google-api-token-account1.json
     env_file: .env
@@ -53,6 +53,14 @@ services:
     image: containrrr/watchtower
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      # Watchtower talks to the Docker daemon over the socket above, but has its own
+      # container filesystem — `sudo docker login` on the NAS host only writes
+      # credentials to /root/.docker/config.json, which Watchtower never sees unless
+      # mounted in explicitly. Without this, Watchtower fails every check with
+      # "unauthorized"/403 even though `docker pull` on the host itself works fine.
+      # Only needed if the GHCR packages are private (deploy guide step 3, Option B) —
+      # remove this line if you make the packages public (Option A) instead.
+      - /root/.docker/config.json:/config.json:ro
     command: ["--interval", "300", "backend", "screen", "admin"]
     restart: unless-stopped
 
