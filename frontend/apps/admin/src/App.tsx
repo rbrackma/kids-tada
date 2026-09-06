@@ -17,6 +17,45 @@ type ChildSummary = {
   id: string; name: string; coins: number; coinsToday: number; color: string; coinPool: boolean
 }
 
+// ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─
+
+type VersionInfo = { version: string; gitSha: string; startedAt: string }
+
+// Backend's /version is baked at Docker build time + written at container start
+// (ADR-0015). Admin's own /version.json is written the same way, by
+// docker-entrypoint.d/write-version.sh, at container start — same-origin static
+// file, so no CORS wiring needed the way a cross-origin fetch would.
+async function fetchVersion(url: string): Promise<VersionInfo | null> {
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    const data = await res.json()
+    return { version: data.version, gitSha: data.git_sha, startedAt: data.started_at }
+  } catch {
+    return null
+  }
+}
+
+function formatRelativeTime(iso: string): string {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return "à l'instant"
+  if (minutes < 60) return `il y a ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `il y a ${hours} h`
+  return `il y a ${Math.round(hours / 24)} j`
+}
+
+function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
+  if (!info) return <span className="text-gray-400">{label} : —</span>
+  return (
+    <span className="text-gray-400">
+      {label} : <span className="font-mono text-gray-600">v{info.version}</span>
+      {' '}<span className="font-mono">({info.gitSha.slice(0, 7)})</span>
+      {' '}· déployé {formatRelativeTime(info.startedAt)}
+    </span>
+  )
+}
+
 // ─── Tasks (today) ────────────────────────────────────────────────────────────
 
 type Task = {
@@ -589,6 +628,13 @@ export default function App() {
   const [coinsToday, setCoinsToday] = useState<Record<string, number>>({})
   const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
   const [health, setHealth] = useState<'checking' | 'ok' | 'down'>('checking')
+  const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
+  const [adminVersion, setAdminVersion] = useState<VersionInfo | null>(null)
+
+  useEffect(() => {
+    fetchVersion(`${API}/version`).then(setBackendVersion)
+    fetchVersion('/version.json').then(setAdminVersion)
+  }, [])
 
   useEffect(() => {
     fetch(`${API}/config`)
@@ -835,6 +881,12 @@ export default function App() {
 
       {/* Debug */}
       <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} />
+
+      {/* Deployment info — confirms which image/version Watchtower actually deployed */}
+      <footer className="mt-8 pt-4 border-t border-gray-200 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+        <DeploymentBadge label="Backend" info={backendVersion} />
+        <DeploymentBadge label="Admin" info={adminVersion} />
+      </footer>
     </div>
   )
 }

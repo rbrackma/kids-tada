@@ -1,5 +1,5 @@
-from contextlib import asynccontextmanager
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,9 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.bonuses import router as bonuses_router
 from app.api.debug import router as debug_router
 from app.api.tasks import router as tasks_router
-from app.core.config import ChildConfig, ENV_FILE
+from app.core.config import ENV_FILE, ChildConfig
+from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import init_db
-
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
     # TODO: shutdown scheduler
 
 
-app = FastAPI(title="kids-tada", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="kids-tada", version=VERSION, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -69,6 +69,11 @@ app.include_router(debug_router)
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/version")
+def get_version() -> dict:
+    return {"version": VERSION, "git_sha": GIT_SHA, "started_at": STARTED_AT}
 
 
 @app.get("/config")
