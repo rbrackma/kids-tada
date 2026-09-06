@@ -1,6 +1,6 @@
-# Kids-tada
+# Kids-TaDa
 
-Kids-tada a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to motivate the children to tick themselves there task on a mural touchscreen & an extremly simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, display happy GIFs, and manages rewards for the coins to trade in.
+Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to motivate the children to tick themselves there task on a mural touchscreen & an extremly simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, display happy GIFs, and manages rewards for the coins to trade in.
 
 ## Architecture
 
