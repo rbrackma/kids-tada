@@ -125,12 +125,13 @@ You need OAuth2 credentials for a Google Cloud project with the Google Tasks API
 
 1. Go to **APIs & Services → Credentials → Create Credentials → OAuth 2.0 Client ID**.
 2. Application type: **Desktop app** → give it any name → **Create**.
-3. Click **Download JSON** and save it. If every child shares one Google account, the
-   generic `google-api-credentials.json` (matching `GTASKS_CREDENTIALS_FILE`'s default)
-   is fine. If different children use different Google accounts, name it per-account
-   instead — e.g. `google-api-credentials-account1.json` — and point that child's
-   `CHILD_N_CREDENTIALS_FILE` at it in `.env` (see `.env.example`). Whatever name you
-   pick, `compose.yml`'s volume mounts must reference that exact filename (step 3).
+3. Click **Download JSON** and save it. Every child needs `CHILD_N_CREDENTIALS_FILE` set
+   explicitly in `.env` — there's no shared/global default (see `.env.example`). If every
+   child shares one Google account, the generic `google-api-credentials.json` is fine —
+   just point every child's `CHILD_N_CREDENTIALS_FILE` at that same filename. If
+   different children use different Google accounts, name it per-account instead — e.g.
+   `google-api-credentials-account1.json`. Whatever name(s) you pick, `compose.yml`'s
+   volume mounts must reference the exact same filename(s) (step 3).
 
 ### 2b. Generate the OAuth token (one-time, on your dev machine)
 

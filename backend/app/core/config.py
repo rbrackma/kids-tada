@@ -34,8 +34,6 @@ class Settings(BaseSettings):
         env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow"
     )
 
-    gtasks_credentials_file: str = "google-api-credentials.json"
-    gtasks_token_file: str = "google-api-token.json"
     gtasks_sync_interval_seconds: int = 300
 
     database_url: str = "sqlite:///./kids-tasks.db"
@@ -54,14 +52,22 @@ class Settings(BaseSettings):
         extra = self.model_extra or {}
         i = 1
         while child_id := extra.get(f"child_{i}_id"):
+            credentials_file = extra.get(f"child_{i}_credentials_file")
+            token_file = extra.get(f"child_{i}_token_file")
+            if not credentials_file or not token_file:
+                raise ValueError(
+                    f"CHILD_{i}_CREDENTIALS_FILE and CHILD_{i}_TOKEN_FILE are both "
+                    f"required (child '{child_id}') — there is no shared/global "
+                    f"default; set them explicitly in .env."
+                )
             coin_pool_override = extra.get(f"child_{i}_coin_pool", self.coin_mode)
             self._children.append(ChildConfig(
                 id=child_id,
                 name=extra.get(f"child_{i}_name", child_id),
                 task_list_prefix=extra.get(f"child_{i}_task_list_prefix", ""),
                 color=extra.get(f"child_{i}_color", "#888888"),
-                credentials_file=extra.get(f"child_{i}_credentials_file", self.gtasks_credentials_file),
-                token_file=extra.get(f"child_{i}_token_file", self.gtasks_token_file),
+                credentials_file=credentials_file,
+                token_file=token_file,
                 coin_pool=str(coin_pool_override).strip().lower() == "shared",
             ))
             i += 1
