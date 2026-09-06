@@ -286,10 +286,10 @@
     <h3>Flow 6 — Coin bonus: fully implemented</h3>
     <p>
       Unlike the rewards part of Flow 5, this flow actually works end to end. A
-      parent picks a child, a coin amount, and a time band (Matin / Après-midi /
-      Soir) in Admin — nothing else, deliberately, no "reason" field. This
+      parent picks a child, a coin amount, an hourly time (06:00–22:00,
+      ADR-0016), and an optional free-text "why" message in Admin. This
       creates a <strong>pending</strong> bonus: no coins are awarded yet. The
-      child then sees, in that time band's section, a gold card clearly distinct
+      child then sees, in that hour's section, a gold card clearly distinct
       from normal tasks: "⭐ Bravo, tu as bien fait ! +N 🪙 — clique ici". Just
       like a task, they have to tap it to receive the coins — nothing is
       automatic.

@@ -50,19 +50,9 @@ function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | n
 // and label, so the screen groups tasks into a real chronological timeline
 // instead of Matin/Après-midi/Soir/Nuit buckets.
 //
-// Admin-granted coin bonuses (ADR-0013) are unrelated to Google Tasks lists and
-// still only carry a coarse band chosen from a fixed dropdown — BAND_ANCHOR maps
-// each band to a representative time purely so bonuses can be slotted into the
-// same timeline, alongside real task sections.
-
-type Band = 'matin' | 'apres_midi' | 'soir' | 'nuit'
-
-const BAND_ANCHOR: Record<Band, string> = {
-  matin: '08:00', apres_midi: '14:00', soir: '19:00', nuit: '23:00',
-}
-const BAND_LABEL: Record<Band, string> = {
-  matin: 'Matin', apres_midi: 'Après-midi', soir: 'Soir', nuit: 'Nuit',
-}
+// Admin-granted coin bonuses (ADR-0016) carry a real "HH:MM" directly (an hourly
+// dropdown in Admin, not a coarse band) — a bonus joins an existing task section
+// at the same clock hour if one exists, or gets its own bare-time section if not.
 
 type VisualState = 'active' | 'upcoming' | 'overdue' | 'done'
 
@@ -105,10 +95,10 @@ const TASKS_POLL_INTERVAL_MS = 60_000
 
 // ─── Coin bonuses (admin-granted, tap-to-claim) ────────────────────────────────
 
-type Bonus = { id: number; amount: number; timeBand: Band; message: string | null; claimed: boolean; revoked: boolean }
+type Bonus = { id: number; amount: number; timeBand: string; message: string | null; claimed: boolean; revoked: boolean }
 
 type BackendBonus = {
-  id: number; amount: number; time_band: Band; message: string | null; claimed: boolean; revoked: boolean
+  id: number; amount: number; time_band: string; message: string | null; claimed: boolean; revoked: boolean
 }
 
 async function fetchBonuses(childId: string): Promise<Bonus[]> {
@@ -212,33 +202,47 @@ function TaskCard({ task, state, accent, onComplete }: {
 // ─── Timeline sections ──────────────────────────────────────────────────────
 //
 // Each section is either a Google Tasks list's (time, freetext label) pair, a
-// bonus's coarse band anchored to a representative time (BAND_ANCHOR), or the
-// trailing "Autres" catch-all for tasks with no time information at all.
+// bonus joining an existing section at the same clock hour (or getting its own
+// bare-time section if none exists yet — ADR-0016), or the trailing "Autres"
+// catch-all for tasks with no time information at all.
 
 type Section = { key: string; time: string | null; label: string; tasks: Task[]; bonuses: Bonus[] }
 
+// Returns Infinity for anything that isn't a real "HH:MM" — sorts deterministically
+// to the end instead of poisoning comparisons with NaN. Needed because a bonus's
+// timeBand can still hold a pre-ADR-0016 band word ("matin", "soir", ...) for
+// historical records created before the hourly-time change.
 function timeToMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm)
+  if (!match) return Infinity
+  return Number(match[1]) * 60 + Number(match[2])
 }
 
 function buildSections(tasks: Task[], bonuses: Bonus[]): Section[] {
   const byKey = new Map<string, Section>()
+  const byTime = new Map<string, Section>()  // first section at a given time wins the lookup, for bonus-joining
 
   for (const t of tasks) {
     const time = t.startIso ? t.startIso.slice(11, 16) : null
     const label = time ? (t.sectionLabel ?? '') : 'Autres'
     const key = time ? `${time}|${label}` : 'autres'
-    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [], bonuses: [] })
+    if (!byKey.has(key)) {
+      const section: Section = { key, time, label, tasks: [], bonuses: [] }
+      byKey.set(key, section)
+      if (time && !byTime.has(time)) byTime.set(time, section)
+    }
     byKey.get(key)!.tasks.push(t)
   }
 
   for (const b of bonuses) {
-    const time = BAND_ANCHOR[b.timeBand]
-    const label = BAND_LABEL[b.timeBand]
-    const key = `${time}|${label}`
-    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [], bonuses: [] })
-    byKey.get(key)!.bonuses.push(b)
+    const time = b.timeBand
+    let section = byTime.get(time)
+    if (!section) {
+      section = { key: `${time}|bonus`, time, label: '', tasks: [], bonuses: [] }
+      byKey.set(section.key, section)
+      byTime.set(time, section)
+    }
+    section.bonuses.push(b)
   }
 
   return [...byKey.values()].sort((a, b) => {
@@ -278,7 +282,9 @@ function taskVisualState(task: Task, secState: VisualState): VisualState {
 function TimelineRail({ sections, currentIndex, nowMinutes, accent }: {
   sections: Section[]; currentIndex: number; nowMinutes: number; accent: string
 }) {
-  const timed = sections.filter(s => s.time !== null)
+  // Excludes legacy pre-ADR-0016 bonus sections (a bare band word, not "HH:MM") —
+  // they'd otherwise poison the rail's min/max span via timeToMinutes' Infinity.
+  const timed = sections.filter(s => s.time !== null && /^\d{2}:\d{2}$/.test(s.time))
   if (timed.length < 2) return null
 
   // Ticks are spaced evenly by index, not by actual clock distance — two events

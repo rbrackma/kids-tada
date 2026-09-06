@@ -46,10 +46,10 @@ function formatRelativeTime(iso: string): string {
 }
 
 function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
-  if (!info) return <span className="text-gray-400">{label} : —</span>
+  if (!info) return <span className="text-white/40">{label} : —</span>
   return (
-    <span className="text-gray-400">
-      {label} : <span className="font-mono text-gray-600">v{info.version}</span>
+    <span className="text-white/50">
+      {label} : <span className="font-mono text-white/75">v{info.version}</span>
       {' '}<span className="font-mono">({info.gitSha.slice(0, 7)})</span>
       {' '}· déployé {formatRelativeTime(info.startedAt)}
     </span>
@@ -63,12 +63,16 @@ type Task = {
   childId: string
   title: string
   startIso: string | null
+  sectionLabel: string | null
   completed: boolean
   completedAt: string | null
 }
 
 // GET /children/{id}/tasks response shape (see backend/app/schemas/__init__.py)
-type BackendTask = { id: string; summary: string; completed: boolean; start_iso: string | null }
+type BackendTask = {
+  id: string; summary: string; completed: boolean
+  start_iso: string | null; section_label: string | null
+}
 
 async function fetchTasksForChild(
   childId: string
@@ -79,7 +83,7 @@ async function fetchTasksForChild(
   return {
     tasks: data.tasks.map(t => ({
       id: t.id, childId, title: t.summary, startIso: t.start_iso,
-      completed: t.completed, completedAt: null,
+      sectionLabel: t.section_label, completed: t.completed, completedAt: null,
     })),
     coins: data.coins,
     coinsToday: data.coins_today,
@@ -90,17 +94,14 @@ const TASKS_POLL_INTERVAL_MS = 60_000
 
 // ─── Coin bonuses ─────────────────────────────────────────────────────────────
 
-type TimeBand = 'matin' | 'apres_midi' | 'soir'
-
-const TIME_BAND_LABELS: Record<TimeBand, string> = {
-  matin: 'Matin', apres_midi: 'Après-midi', soir: 'Soir',
-}
+// Hourly, 06:00 through 22:00 — matches the backend's TimeBand Literal (ADR-0016).
+const BONUS_TIME_OPTIONS = Array.from({ length: 17 }, (_, i) => `${String(6 + i).padStart(2, '0')}:00`)
 
 type Bonus = {
   id: number
   childId: string
   amount: number
-  timeBand: TimeBand
+  timeBand: string
   message: string | null
   claimed: boolean
   revoked: boolean
@@ -108,7 +109,7 @@ type Bonus = {
 
 // GET /bonuses and POST /children/{id}/bonuses response shape (see backend/app/schemas/__init__.py)
 type BackendBonus = {
-  id: number; child_id: string; amount: number; time_band: TimeBand; message: string | null
+  id: number; child_id: string; amount: number; time_band: string; message: string | null
   claimed: boolean; revoked: boolean
 }
 
@@ -129,12 +130,12 @@ async function fetchBonuses(): Promise<Bonus[]> {
 function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   children: ChildSummary[]
   bonuses: Bonus[]
-  onCreate: (childId: string, amount: number, timeBand: TimeBand, message: string) => void
+  onCreate: (childId: string, amount: number, timeBand: string, message: string) => void
   onRevoke: (bonusId: number) => void
 }) {
   const [childId, setChildId] = useState(children[0]?.id ?? '')
   const [amount, setAmount] = useState('')
-  const [timeBand, setTimeBand] = useState<TimeBand>('matin')
+  const [timeBand, setTimeBand] = useState(BONUS_TIME_OPTIONS[0])
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -158,8 +159,8 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-gray-600 mb-3">🎁 Bonus de pièces</h2>
-      <p className="text-xs text-gray-400 mb-3">
+      <h2 className="text-lg font-semibold text-white mb-3">🎁 Bonus de pièces</h2>
+      <p className="text-xs text-white/50 mb-3">
         Offre des pièces supplémentaires à un enfant — il devra taper sur la carte spéciale
         au bon moment de la journée pour les recevoir.
       </p>
@@ -185,10 +186,10 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
           <select
             className="border rounded-lg px-2 py-2 text-sm"
             value={timeBand}
-            onChange={e => setTimeBand(e.target.value as TimeBand)}
+            onChange={e => setTimeBand(e.target.value)}
           >
-            {(Object.keys(TIME_BAND_LABELS) as TimeBand[]).map(b => (
-              <option key={b} value={b}>{TIME_BAND_LABELS[b]}</option>
+            {BONUS_TIME_OPTIONS.map(t => (
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
           <input
@@ -219,7 +220,7 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
               >
                 <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? b.childId}</span>
                 <span className={`flex-1 text-sm ${b.revoked ? 'line-through text-gray-400' : 'text-gray-700'}`}>
-                  🪙 {b.amount} · {TIME_BAND_LABELS[b.timeBand]}
+                  🪙 {b.amount} · {b.timeBand}
                   {b.message && <span className="text-gray-400 italic"> — {b.message}</span>}
                 </span>
                 <span className="text-xs text-gray-400 italic">
@@ -243,6 +244,41 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   )
 }
 
+// ─── Task sections (mirrors the kiosk's own grouping — frontend/apps/screen/src/App.tsx —
+// so a parent can match this list up against what the kiosk currently shows) ───────
+
+type TaskSection = { key: string; time: string | null; label: string; tasks: Task[] }
+
+function taskTimeToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+function buildTaskSections(tasks: Task[]): TaskSection[] {
+  const byKey = new Map<string, TaskSection>()
+  for (const t of tasks) {
+    const time = t.startIso ? t.startIso.slice(11, 16) : null
+    const label = time ? (t.sectionLabel ?? '') : 'Autres'
+    const key = time ? `${time}|${label}` : 'autres'
+    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [] })
+    byKey.get(key)!.tasks.push(t)
+  }
+  return [...byKey.values()].sort((a, b) => {
+    if (a.time === null) return 1
+    if (b.time === null) return -1
+    return taskTimeToMinutes(a.time) - taskTimeToMinutes(b.time)
+  })
+}
+
+// The last section whose time has already arrived is "current" — same rule as the kiosk.
+function currentTaskSectionIndex(sections: TaskSection[], nowMinutes: number): number {
+  let idx = -1
+  sections.forEach((s, i) => {
+    if (s.time !== null && taskTimeToMinutes(s.time) <= nowMinutes) idx = i
+  })
+  return idx
+}
+
 function TodaysTasks({
   tasks,
   children,
@@ -252,43 +288,78 @@ function TodaysTasks({
   children: ChildSummary[]
   onUndo: (task: Task) => void
 }) {
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const now = new Date()
+    return now.getHours() * 60 + now.getMinutes()
+  })
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const now = new Date()
+      setNowMinutes(now.getHours() * 60 + now.getMinutes())
+    }, 60_000)
+    return () => clearInterval(id)
+  }, [])
+
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-gray-600 mb-3">Tâches du jour</h2>
-      <div className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold text-white mb-3">Tâches du jour</h2>
+      <div className="flex flex-col gap-4">
         {children.map(child => {
           const childTasks = tasks.filter(t => t.childId === child.id)
           if (childTasks.length === 0) return null
+          const sections = buildTaskSections(childTasks)
+          const currentIndex = currentTaskSectionIndex(sections, nowMinutes)
           return (
-            <div key={child.id}>
-              <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: child.color }}>
+            <div key={child.id} className="flex flex-col gap-2">
+              <p className="text-xs font-bold uppercase tracking-wide" style={{ color: child.color }}>
                 {child.name}
               </p>
-              {childTasks.map(task => (
-                <div
-                  key={task.id}
-                  className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow mb-2"
-                  style={{ borderLeft: `4px solid ${task.completed ? '#10b981' : '#d1d5db'}` }}
-                >
-                  <span className={`flex-1 text-sm ${task.completed ? 'line-through text-gray-400' : 'text-gray-700'}`}>
-                    {task.title}
-                  </span>
-                  {task.completed && (
-                    <span className="text-xs text-green-600 font-medium">✓ +1 🪙</span>
-                  )}
-                  {task.completed ? (
-                    <button
-                      onClick={() => onUndo(task)}
-                      className="text-xs px-3 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-semibold transition-colors"
-                      title="Annuler cette complétion — reprend la pièce gagnée (ADR-0014)"
-                    >
-                      ↩ Annuler
-                    </button>
-                  ) : (
-                    <span className="text-xs text-gray-400 italic">en attente</span>
-                  )}
-                </div>
-              ))}
+              {sections.map((section, i) => {
+                const isCurrent = i === currentIndex
+                const headerLabel = section.time
+                  ? `${section.time}${section.label ? ' · ' + section.label : ''}`
+                  : section.label
+                return (
+                  <div key={section.key} className="flex flex-col gap-2">
+                    <div className={`flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
+                      ${isCurrent ? 'bg-black/45 text-white' : 'bg-black/20 text-white/80'}`}>
+                      <span>{headerLabel}</span>
+                      {isCurrent && (
+                        <span className="ml-1 text-xs bg-white/25 px-2 py-0.5 rounded-full">maintenant</span>
+                      )}
+                    </div>
+                    {section.tasks.map(task => (
+                      <div
+                        key={task.id}
+                        className="flex items-center gap-2 bg-white/95 rounded-2xl px-4 py-3 shadow-md"
+                      >
+                        <span className="text-xl shrink-0">{task.completed ? '✅' : '⬜'}</span>
+                        <span className={`flex-1 text-sm ${task.completed ? 'line-through text-gray-500' : 'text-gray-900'}`}>
+                          {task.title}
+                        </span>
+                        {section.time && (
+                          <span className="text-sm font-bold text-orange-700 shrink-0">{section.time}</span>
+                        )}
+                        {task.completed && (
+                          <span className="text-xs text-green-600 font-medium shrink-0">+1 🪙</span>
+                        )}
+                        {task.completed ? (
+                          <button
+                            onClick={() => onUndo(task)}
+                            className="text-xs px-3 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-semibold transition-colors shrink-0"
+                            title="Annuler cette complétion — reprend la pièce gagnée (ADR-0014)"
+                          >
+                            ↩ Annuler
+                          </button>
+                        ) : (
+                          <span className="text-xs text-gray-400 italic shrink-0">en attente</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )
+              })}
             </div>
           )
         })}
@@ -308,7 +379,7 @@ function SettingsSection({
 }) {
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-gray-600 mb-3">Paramètres</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">Paramètres</h2>
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex items-center justify-between">
         <div>
           <p className="font-medium text-gray-800">Mode strict 🔒</p>
@@ -332,7 +403,7 @@ function SettingsSection({
         </button>
       </div>
       {strictMode && (
-        <p className="text-xs text-blue-600 mt-2 ml-1">
+        <p className="text-xs text-blue-400 mt-2 ml-1">
           ✓ Mode strict activé — le kiosque affichera un compte à rebours de 30 s.
         </p>
       )}
@@ -348,8 +419,8 @@ function DebugSection({ onResetTasks, onResetCoins }: {
 }) {
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-gray-600 mb-3">🛠️ Debug</h2>
-      <p className="text-xs text-gray-400 mb-3">
+      <h2 className="text-lg font-semibold text-white mb-3">🛠️ Debug</h2>
+      <p className="text-xs text-white/50 mb-3">
         Outils de réinitialisation — normalement utilisés uniquement pour le débogage,
         pas dans l'usage quotidien.
       </p>
@@ -457,7 +528,7 @@ function RewardsManager() {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-gray-600 mb-3">Récompenses</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">Récompenses</h2>
 
       {/* Reward list */}
       <div className="flex flex-col gap-2 mb-4">
@@ -690,7 +761,7 @@ export default function App() {
     return () => clearInterval(id)
   }, [refreshBonuses])
 
-  const handleCreateBonus = (childId: string, amount: number, timeBand: TimeBand, message: string) => {
+  const handleCreateBonus = (childId: string, amount: number, timeBand: string, message: string) => {
     fetch(`${API}/children/${childId}/bonuses`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -756,10 +827,10 @@ export default function App() {
   const done = redemptions.filter(r => r.status !== 'pending')
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6 font-sans">
+    <div className="min-h-screen p-6 font-sans">
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-extrabold text-gray-800">🏠 Kids Tada — Admin</h1>
+        <h1 className="text-2xl font-extrabold text-white">🏠 Kids Tada — Admin</h1>
         <span
           className={`text-xs font-medium px-3 py-1 rounded-full ${
             health === 'ok'
@@ -773,32 +844,32 @@ export default function App() {
         </span>
       </div>
 
-      <nav className="flex gap-4 text-xs text-gray-500 mb-8">
+      <nav className="flex gap-4 text-xs text-white/70 mb-8">
         <a
           href={`${window.location.protocol}//${window.location.hostname}:12345/`}
           target="_blank" rel="noreferrer"
-          className="hover:text-gray-800 hover:underline"
+          className="hover:text-white hover:underline"
         >
           📺 Écran kiosque
         </a>
         <a
           href="https://github.com/rbrackma/kids-tada"
           target="_blank" rel="noreferrer"
-          className="hover:text-gray-800 hover:underline"
+          className="hover:text-white hover:underline"
         >
           💻 Code source
         </a>
         <a
           href={`${DOCS_ORIGIN}/doc-as-code-architecture/`}
           target="_blank" rel="noreferrer"
-          className="hover:text-gray-800 hover:underline"
+          className="hover:text-white hover:underline"
         >
           📐 Architecture technique
         </a>
         <a
           href={`${DOCS_ORIGIN}/doc-as-code-specifications/`}
           target="_blank" rel="noreferrer"
-          className="hover:text-gray-800 hover:underline"
+          className="hover:text-white hover:underline"
         >
           📋 Flux fonctionnels
         </a>
@@ -806,7 +877,7 @@ export default function App() {
 
       {/* Children overview — pooled children share one card (ADR-0013) */}
       <section className="mb-8">
-        <h2 className="text-lg font-semibold text-gray-600 mb-3">Solde des pièces</h2>
+        <h2 className="text-lg font-semibold text-white mb-3">Solde des pièces</h2>
         <div className="grid grid-cols-2 gap-4">
           {pooledChildren.length > 0 && (
             <div
@@ -845,7 +916,7 @@ export default function App() {
 
       {/* Pending redemptions */}
       <section className="mb-8">
-        <h2 className="text-lg font-semibold text-gray-600 mb-3">
+        <h2 className="text-lg font-semibold text-white mb-3">
           Demandes en attente{' '}
           {pending.length > 0 && (
             <span className="ml-1 bg-orange-400 text-white text-xs font-bold px-2 py-0.5 rounded-full">
@@ -854,7 +925,7 @@ export default function App() {
           )}
         </h2>
         {pending.length === 0 ? (
-          <p className="text-gray-400 text-sm">Aucune demande en attente.</p>
+          <p className="text-white/50 text-sm">Aucune demande en attente.</p>
         ) : (
           <div className="flex flex-col gap-3">
             {pending.map(r => (
@@ -867,7 +938,7 @@ export default function App() {
       {/* History */}
       {done.length > 0 && (
         <section className="mb-8">
-          <h2 className="text-lg font-semibold text-gray-600 mb-3">Historique</h2>
+          <h2 className="text-lg font-semibold text-white mb-3">Historique</h2>
           <div className="flex flex-col gap-3">
             {done.map(r => (
               <RedemptionCard key={r.id} r={r} children={childrenWithCoins} onApprove={handleApprove} onDeny={handleDeny} />
@@ -883,7 +954,7 @@ export default function App() {
       <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} />
 
       {/* Deployment info — confirms which image/version Watchtower actually deployed */}
-      <footer className="mt-8 pt-4 border-t border-gray-200 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+      <footer className="mt-8 pt-4 border-t border-white/15 flex flex-wrap gap-x-6 gap-y-1 text-xs">
         <DeploymentBadge label="Backend" info={backendVersion} />
         <DeploymentBadge label="Admin" info={adminVersion} />
       </footer>

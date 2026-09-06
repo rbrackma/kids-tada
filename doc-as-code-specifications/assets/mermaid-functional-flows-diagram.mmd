@@ -125,7 +125,7 @@ flowchart TD
   click UNDO_POST href "#flow-step25" "app/api/tasks.py::uncomplete — same ownership-check pattern as complete (ADR-0008)"
   click UNDO_ROW href "#flow-step26" "undone_at mirrors CoinBonus.revoked_at — the completion row is kept for audit, not deleted"
   click UNDO_COIN href "#flow-step27" "Looks up the original positive CoinTransaction for this occurrence and reverses that exact amount, not the current DEFAULT_COIN_VALUE"
-  click PARENT_ADMIN href "#flow-step17" "BonusManager form in the admin app — child dropdown, coin count, Matin/Après-midi/Soir dropdown, and an optional free-text message ('why')"
+  click PARENT_ADMIN href "#flow-step17" "BonusManager form in the admin app — child dropdown, coin count, hourly dropdown (06:00-22:00, ADR-0016), and an optional free-text message ('why')"
   click CREATE_BONUS href "#flow-step18" "Validates the child exists and amount > 0 — see app/services/bonuses.py create_bonus()"
   click BONUS_ROW href "#flow-step19" "Status is derived from timestamps, not a separate column: claimed_at and revoked_at both null = pending"
   click BONUS_CARD href "#flow-step20" "GET /children/{id}/bonuses — gold gradient card, visually distinct from normal white task cards; shows the optional message inline"
