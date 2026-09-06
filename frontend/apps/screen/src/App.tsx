@@ -258,27 +258,42 @@ function taskVisualState(task: Task, secState: VisualState): VisualState {
   return task.completed ? 'done' : secState
 }
 
-// ─── Timeline strip ───────────────────────────────────────────────────────────
-// Slim, non-interactive: a tick per timed section plus a "now" marker, spanning
-// the day's first to last scheduled time — not a fixed 24h axis.
+// ─── Timeline rail ────────────────────────────────────────────────────────────
+// A calendar-style vertical axis along the left edge of the scrollable task list:
+// a labeled tick per timed section, top-to-bottom in chronological order, plus a
+// "now" marker — spans the day's first to last scheduled time, not a fixed 24h
+// axis. Non-interactive (the view is already locked to "now" via auto-scroll).
 
-function TimelineStrip({ sections, currentIndex, nowMinutes, accent }: {
+function TimelineRail({ sections, currentIndex, nowMinutes, accent }: {
   sections: Section[]; currentIndex: number; nowMinutes: number; accent: string
 }) {
   const timed = sections.filter(s => s.time !== null)
   if (timed.length < 2) return null
 
-  const minM = timeToMinutes(timed[0].time!)
-  const maxM = timeToMinutes(timed[timed.length - 1].time!)
-  const span = Math.max(maxM - minM, 1)
-  const nowPct = Math.min(100, Math.max(0, ((nowMinutes - minM) / span) * 100))
+  // Ticks are spaced evenly by index, not by actual clock distance — two events
+  // 15 minutes apart would otherwise land close enough to overlap their labels.
+  // The "now" marker instead interpolates within whichever pair of ticks it falls
+  // between, so it still reflects real progress through that gap.
+  const evenPct = (i: number) => (i / (timed.length - 1)) * 100
+  const bracketIdx = timed.findIndex(s => timeToMinutes(s.time!) > nowMinutes)
+  let nowPct: number
+  if (bracketIdx === -1) {
+    nowPct = 100
+  } else if (bracketIdx === 0) {
+    nowPct = 0
+  } else {
+    const prevM = timeToMinutes(timed[bracketIdx - 1].time!)
+    const nextM = timeToMinutes(timed[bracketIdx].time!)
+    const frac = Math.min(1, Math.max(0, (nowMinutes - prevM) / Math.max(nextM - prevM, 1)))
+    nowPct = evenPct(bracketIdx - 1) + frac * (evenPct(bracketIdx) - evenPct(bracketIdx - 1))
+  }
 
   return (
-    <div className="relative h-5 mx-1">
-      <div className="absolute inset-x-0 top-1/2 h-0.5 bg-white/25 -translate-y-1/2" />
-      {timed.map(s => {
+    <div className="relative w-16 shrink-0 py-3">
+      <div className="absolute inset-y-0 right-1.5 w-0.5 bg-white/25" />
+      {timed.map((s, i) => {
         const idx = sections.indexOf(s)
-        const pct = ((timeToMinutes(s.time!) - minM) / span) * 100
+        const pct = evenPct(i)
         const allDone = s.tasks.length > 0 && s.tasks.every(t => t.completed)
         const dotState = sectionVisualState(idx, currentIndex)
         const color =
@@ -290,14 +305,21 @@ function TimelineStrip({ sections, currentIndex, nowMinutes, accent }: {
           <div
             key={s.key}
             title={`${s.time} · ${s.label}`}
-            className="absolute top-1/2 w-2.5 h-2.5 rounded-full border border-white/60"
-            style={{ left: `${pct}%`, background: color, transform: 'translate(-50%, -50%)' }}
-          />
+            className="absolute right-0 flex items-center gap-1 -translate-y-1/2"
+            style={{ top: `${pct}%` }}
+          >
+            <span className="text-[10px] font-semibold text-white/75 tabular-nums">{s.time}</span>
+            <div
+              className="w-3 h-3 rounded-full border border-white/70 shrink-0"
+              style={{ background: color }}
+            />
+          </div>
         )
       })}
+      {/* "now" marker — juts past the dots toward the task list, like a calendar's current-time line */}
       <div
-        className="absolute top-1/2 w-0.5 h-4 bg-white"
-        style={{ left: `${nowPct}%`, transform: 'translate(-50%, -50%)' }}
+        className="absolute -right-2 w-6 h-0.5 bg-white -translate-y-1/2"
+        style={{ top: `${nowPct}%` }}
       />
     </div>
   )
@@ -493,16 +515,18 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, versio
         )}
       </div>
 
-      <TimelineStrip sections={sections} currentIndex={currentIndex} nowMinutes={nowMinutes} accent={accent} />
+      <div className="flex-1 flex gap-1 min-h-0">
+        <TimelineRail sections={sections} currentIndex={currentIndex} nowMinutes={nowMinutes} accent={accent} />
 
-      <div ref={scrollContainerRef} className="flex-1 flex flex-col gap-4 overflow-y-auto">
-        {sections.map((section, i) => (
-          <TimelineSection
-            key={section.key} section={section} secState={sectionVisualState(i, currentIndex)}
-            accent={accent} onComplete={handlePress} onClaimBonus={handleClaimBonus}
-            registerRef={registerSectionRef}
-          />
-        ))}
+        <div ref={scrollContainerRef} className="flex-1 flex flex-col gap-4 overflow-y-auto">
+          {sections.map((section, i) => (
+            <TimelineSection
+              key={section.key} section={section} secState={sectionVisualState(i, currentIndex)}
+              accent={accent} onComplete={handlePress} onClaimBonus={handleClaimBonus}
+              registerRef={registerSectionRef}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="text-center text-white/85 text-xs py-1.5 rounded-xl bg-black/25">
