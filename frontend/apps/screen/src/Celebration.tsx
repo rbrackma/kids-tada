@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 type GifEntry = { id: string; file: string; title: string; duration_ms?: number }
 
@@ -29,6 +29,18 @@ type Props = {
 export default function Celebration({ visible, onDone, durationMs = 3000 }: Props) {
   const [gif, setGif] = useState<GifEntry | null>(null)
 
+  // ChildPanel passes an inline `onDone` (`() => setCelebrating(false)`), a fresh
+  // function identity on every one of its re-renders — e.g. when the coin-balance
+  // response for this same completion arrives after the network await. Reading
+  // both through refs, updated on every render but NOT in the effect's dependency
+  // array, keeps the effect keyed only to `visible` actually flipping — otherwise
+  // that unrelated re-render would tear down and restart this effect mid-celebration,
+  // picking a second random GIF while the first was still playing.
+  const onDoneRef = useRef(onDone)
+  const durationMsRef = useRef(durationMs)
+  onDoneRef.current = onDone
+  durationMsRef.current = durationMs
+
   useEffect(() => {
     if (!visible) return
     let cancelled = false
@@ -39,14 +51,14 @@ export default function Celebration({ visible, onDone, durationMs = 3000 }: Prop
       setGif(picked)
       // One loop through the GIF, never more than durationMs — a short GIF
       // looping 2-3 times inside a flat window reads as chaotic.
-      const effective = Math.min(picked?.duration_ms ?? durationMs, durationMs)
-      timer = setTimeout(onDone, effective)
+      const effective = Math.min(picked?.duration_ms ?? durationMsRef.current, durationMsRef.current)
+      timer = setTimeout(() => onDoneRef.current(), effective)
     })
     return () => {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [visible, durationMs, onDone])
+  }, [visible])
 
   if (!visible) return null
 
