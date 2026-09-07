@@ -437,6 +437,117 @@ function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onDecided 
   )
 }
 
+// ─── Giphy keywords — per-child, admin-editable (survives a container restart,
+// unlike .env which is bind-mounted read-only into the backend — see
+// backend/app/services/child_settings.py) ──────────────────────────────────
+
+type GiphyKeywords = { childId: string; keywords: string[]; isOverride: boolean }
+
+// GET/PUT/DELETE /children/{id}/giphy-keywords response shape (see backend/app/schemas/__init__.py)
+type BackendGiphyKeywords = { child_id: string; keywords: string[]; is_override: boolean }
+
+function fromBackendGiphyKeywords(d: BackendGiphyKeywords): GiphyKeywords {
+  return { childId: d.child_id, keywords: d.keywords, isOverride: d.is_override }
+}
+
+async function fetchGiphyKeywords(childId: string): Promise<GiphyKeywords> {
+  const res = await fetch(`${API}/children/${childId}/giphy-keywords`)
+  if (!res.ok) throw new Error(`GET giphy-keywords failed: ${res.status}`)
+  return fromBackendGiphyKeywords(await res.json())
+}
+
+function saveGiphyKeywords(childId: string, keywords: string[]): Promise<Response> {
+  return fetch(`${API}/children/${childId}/giphy-keywords`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keywords }),
+  })
+}
+
+function resetGiphyKeywords(childId: string): Promise<Response> {
+  return fetch(`${API}/children/${childId}/giphy-keywords`, { method: 'DELETE' })
+}
+
+function GiphyKeywordsRow({ child, data, onSave, onReset }: {
+  child: ChildSummary
+  data: GiphyKeywords | undefined
+  onSave: (childId: string, text: string) => void
+  onReset: (childId: string) => void
+}) {
+  const [text, setText] = useState('')
+
+  // data arrives async after the initial per-child fetch — sync the input once
+  // it's known, and again whenever a save/reset changes it server-side.
+  useEffect(() => {
+    if (data) setText(data.keywords.join(' '))
+  }, [data])
+
+  if (!data) return null
+
+  return (
+    <div className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
+      <span
+        className="text-sm font-semibold w-20 shrink-0 truncate"
+        style={{ color: child.color }}
+      >
+        {child.name}
+      </span>
+      <input
+        type="text"
+        className="flex-1 border rounded-lg px-3 py-2 text-sm"
+        placeholder="mots-clés séparés par des espaces"
+        value={text}
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => e.key === 'Enter' && onSave(child.id, text)}
+      />
+      <button
+        onClick={() => onSave(child.id, text)}
+        className="shrink-0 text-xs px-3 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold transition-colors"
+      >
+        💾 Sauver
+      </button>
+      {data.isOverride && (
+        <button
+          onClick={() => onReset(child.id)}
+          className="shrink-0 text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
+          title="Revenir aux mots-clés définis dans .env"
+        >
+          ↺ Défaut
+        </button>
+      )}
+    </div>
+  )
+}
+
+function GiphyKeywordsManager({ children, keywordsByChild, onSave, onReset }: {
+  children: ChildSummary[]
+  keywordsByChild: Record<string, GiphyKeywords>
+  onSave: (childId: string, text: string) => void
+  onReset: (childId: string) => void
+}) {
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">🔎 Mots-clés Giphy</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Mots-clés utilisés pour chercher les GIFs de célébration de chaque enfant.
+        Une modification ici est enregistrée en base de données et survit à un
+        redémarrage du serveur — contrairement à .env, qui n'est relu qu'au démarrage.
+      </p>
+      <div className="flex flex-col gap-2">
+        {children.map(child => (
+          <GiphyKeywordsRow
+            key={child.id}
+            child={child}
+            data={keywordsByChild[child.id]}
+            onSave={onSave}
+            onReset={onReset}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 // ─── Task sections (mirrors the kiosk's own grouping — frontend/apps/screen/src/App.tsx —
 // so a parent can match this list up against what the kiosk currently shows) ───────
 
@@ -985,6 +1096,30 @@ export default function App() {
     return () => clearInterval(id)
   }, [refreshGifStats])
 
+  // Giphy keywords — one fetch per child, same pattern as refreshTasksAndCoins.
+  const [giphyKeywords, setGiphyKeywords] = useState<Record<string, GiphyKeywords>>({})
+  const refreshGiphyKeywords = useCallback(() => {
+    if (children.length === 0) return
+    Promise.all(children.map(child => fetchGiphyKeywords(child.id).catch(() => null))).then(results => {
+      setGiphyKeywords(Object.fromEntries(
+        results.filter((r): r is GiphyKeywords => r !== null).map(r => [r.childId, r])
+      ))
+    })
+  }, [children])
+
+  useEffect(() => {
+    refreshGiphyKeywords()
+  }, [refreshGiphyKeywords])
+
+  const handleSaveGiphyKeywords = (childId: string, text: string) => {
+    const keywords = text.split(/\s+/).filter(Boolean)
+    saveGiphyKeywords(childId, keywords).then(refreshGiphyKeywords).catch(() => {})
+  }
+
+  const handleResetGiphyKeywords = (childId: string) => {
+    resetGiphyKeywords(childId).then(refreshGiphyKeywords).catch(() => {})
+  }
+
   const handleCreateBonus = (childId: string, amount: number, timeBand: string, message: string) => {
     fetch(`${API}/children/${childId}/bonuses`, {
       method: 'POST',
@@ -1130,6 +1265,14 @@ export default function App() {
         bonuses={bonuses}
         onCreate={handleCreateBonus}
         onRevoke={handleRevokeBonus}
+      />
+
+      {/* Giphy keywords — per-child, admin-editable, DB-backed so it survives a restart */}
+      <GiphyKeywordsManager
+        children={childrenWithCoins}
+        keywordsByChild={giphyKeywords}
+        onSave={handleSaveGiphyKeywords}
+        onReset={handleResetGiphyKeywords}
       />
 
       {/* Celebration GIFs — daily download + parent review (keep/discard) */}

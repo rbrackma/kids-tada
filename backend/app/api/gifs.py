@@ -2,13 +2,41 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import ChildConfig, settings
 from app.db.session import get_db
 from app.models import GifCandidate
-from app.schemas import ApprovedGifOut, DecideGifRequest, GifCandidateOut, GifStatsOut
+from app.schemas import (
+    ApprovedGifOut,
+    DecideGifRequest,
+    GifCandidateOut,
+    GifStatsOut,
+    GiphyKeywordsOut,
+    UpdateGiphyKeywordsRequest,
+)
+from app.services.child_settings import (
+    clear_giphy_keywords_override,
+    get_giphy_keywords_override,
+    set_giphy_keywords_override,
+)
 from app.services.gifs import GifNotFoundError, decide_gif, pending_path
 
 router = APIRouter(tags=["gifs"])
+
+
+def _child_config_or_404(child_id: str) -> ChildConfig:
+    for child in settings.children:
+        if child.id == child_id:
+            return child
+    raise HTTPException(status_code=404, detail="Unknown child")
+
+
+def _giphy_keywords_out(db: Session, child: ChildConfig) -> GiphyKeywordsOut:
+    override = get_giphy_keywords_override(db, child.id)
+    return GiphyKeywordsOut(
+        child_id=child.id,
+        keywords=child.giphy_keywords if override is None else override,
+        is_override=override is not None,
+    )
 
 
 @router.get("/gifs/pending", response_model=list[GifCandidateOut])
@@ -80,3 +108,25 @@ def list_child_gifs(child_id: str, db: Session = Depends(get_db)) -> list[Approv
         )
         for r in rows
     ]
+
+
+@router.get("/children/{child_id}/giphy-keywords", response_model=GiphyKeywordsOut)
+def get_child_giphy_keywords(child_id: str, db: Session = Depends(get_db)) -> GiphyKeywordsOut:  # noqa: B008 - FastAPI DI idiom
+    child = _child_config_or_404(child_id)
+    return _giphy_keywords_out(db, child)
+
+
+@router.put("/children/{child_id}/giphy-keywords", response_model=GiphyKeywordsOut)
+def update_child_giphy_keywords(
+    child_id: str, body: UpdateGiphyKeywordsRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> GiphyKeywordsOut:
+    child = _child_config_or_404(child_id)
+    set_giphy_keywords_override(db, child.id, body.keywords)
+    return _giphy_keywords_out(db, child)
+
+
+@router.delete("/children/{child_id}/giphy-keywords", response_model=GiphyKeywordsOut)
+def reset_child_giphy_keywords(child_id: str, db: Session = Depends(get_db)) -> GiphyKeywordsOut:  # noqa: B008 - FastAPI DI idiom
+    child = _child_config_or_404(child_id)
+    clear_giphy_keywords_override(db, child.id)
+    return _giphy_keywords_out(db, child)
