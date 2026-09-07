@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import CoinBonus, CoinTransaction
-from app.services.coins import get_balance, get_todays_earned
+from app.services.coins import get_balance, get_todays_earned, start_of_today_utc_naive
 from app.services.tasks import UnknownChildError
 
 
@@ -53,16 +53,22 @@ def list_bonuses(db: Session) -> list[CoinBonus]:
 
 
 def list_bonuses_for_child(db: Session, child_id: str) -> list[CoinBonus]:
-    """Every bonus for one child, including revoked — the kiosk view.
+    """Today's bonuses for one child, including revoked — the kiosk view.
 
     A revoked bonus stays visible (rather than silently vanishing) so a child
     who already saw or claimed it can see it was cancelled and doesn't count —
     the frontend renders it in a clearly "cancelled" style, distinct from both
-    the pending and claimed states.
+    the pending and claimed states. Scoped to the household's current day
+    (like task occurrences) so a bonus doesn't linger on the kiosk screen
+    forever once the day it was granted for has passed; the admin's full
+    history (list_bonuses) is unaffected.
     """
     return (
         db.query(CoinBonus)
-        .filter(CoinBonus.child_id == child_id)
+        .filter(
+            CoinBonus.child_id == child_id,
+            CoinBonus.created_at >= start_of_today_utc_naive(),
+        )
         .order_by(CoinBonus.created_at)
         .all()
     )
