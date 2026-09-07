@@ -601,7 +601,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         </div>
       )}
 
-      <Celebration visible={celebrating} onDone={() => setCelebrating(false)} />
+      <Celebration childId={childId} visible={celebrating} onDone={() => setCelebrating(false)} />
     </div>
   )
 }

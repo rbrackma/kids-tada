@@ -1,0 +1,82 @@
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.session import get_db
+from app.models import GifCandidate
+from app.schemas import ApprovedGifOut, DecideGifRequest, GifCandidateOut, GifStatsOut
+from app.services.gifs import GifNotFoundError, decide_gif, pending_path
+
+router = APIRouter(tags=["gifs"])
+
+
+@router.get("/gifs/pending", response_model=list[GifCandidateOut])
+def list_pending(db: Session = Depends(get_db)) -> list[GifCandidateOut]:  # noqa: B008 - FastAPI DI idiom
+    rows = db.query(GifCandidate).filter_by(status="pending").order_by(GifCandidate.downloaded_at).all()
+    return [
+        GifCandidateOut(
+            id=r.id, child_id=r.child_id, title=r.title, keyword=r.keyword,
+            downloaded_at=r.downloaded_at.isoformat(),
+        )
+        for r in rows
+    ]
+
+
+@router.get("/gifs/pending/{candidate_id}/file")
+def get_pending_file(candidate_id: int, db: Session = Depends(get_db)):  # noqa: B008 - FastAPI DI idiom
+    row = db.get(GifCandidate, candidate_id)
+    if row is None or row.status != "pending":
+        raise HTTPException(status_code=404, detail="Unknown pending GIF")
+    path = pending_path(row.child_id, row.giphy_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="GIF file missing on disk")
+    return FileResponse(path, media_type="image/gif")
+
+
+@router.get("/gifs/approved", response_model=list[ApprovedGifOut])
+def list_approved(db: Session = Depends(get_db)) -> list[ApprovedGifOut]:  # noqa: B008 - FastAPI DI idiom
+    rows = db.query(GifCandidate).filter_by(status="approved").order_by(GifCandidate.decided_at).all()
+    return [
+        ApprovedGifOut(
+            id=r.id, child_id=r.child_id, title=r.title, keyword=r.keyword,
+            url=f"/gif-files/{r.child_id}/{r.giphy_id}.gif",
+        )
+        for r in rows
+    ]
+
+
+@router.get("/gifs/stats", response_model=GifStatsOut)
+def gif_stats(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - FastAPI DI idiom
+    pending_count = db.query(GifCandidate).filter_by(status="pending").count()
+    approved_count = db.query(GifCandidate).filter_by(status="approved").count()
+    return GifStatsOut(
+        pending_count=pending_count, approved_count=approved_count,
+        gif_max_kept_on_disk=settings.gif_max_kept_on_disk,
+    )
+
+
+@router.post("/gifs/{candidate_id}/decide", response_model=GifCandidateOut)
+def decide(
+    candidate_id: int, body: DecideGifRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> GifCandidateOut:
+    try:
+        row = decide_gif(db, candidate_id, body.decision)
+    except GifNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown or already-discarded GIF")
+    return GifCandidateOut(
+        id=row.id, child_id=row.child_id, title=row.title, keyword=row.keyword,
+        downloaded_at=row.downloaded_at.isoformat(),
+    )
+
+
+@router.get("/children/{child_id}/gifs", response_model=list[ApprovedGifOut])
+def list_child_gifs(child_id: str, db: Session = Depends(get_db)) -> list[ApprovedGifOut]:  # noqa: B008 - FastAPI DI idiom
+    rows = db.query(GifCandidate).filter_by(status="approved", child_id=child_id).all()
+    return [
+        ApprovedGifOut(
+            id=r.id, child_id=r.child_id, title=r.title, keyword=r.keyword,
+            url=f"/gif-files/{r.child_id}/{r.giphy_id}.gif",
+        )
+        for r in rows
+    ]

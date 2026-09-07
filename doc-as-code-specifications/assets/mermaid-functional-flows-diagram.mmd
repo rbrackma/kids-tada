@@ -12,10 +12,12 @@ flowchart TD
 %%   Google Tasks (no background scheduler yet), (3) kiosk display to
 %%   child, (4) child task ticking with optional strict-mode 30s lock
 %%   and idempotent coin award, (6) admin-granted coin bonuses that a
-%%   child taps to claim and an admin can revoke. Flow 5 is now split:
-%%   task undo is real (a parent can reverse a mistaken completion),
-%%   but the reward catalog and redemption approval are still UI-only
-%%   placeholder — no backend exists for them yet.
+%%   child taps to claim and an admin can revoke, and (7) the daily
+%%   celebration-GIF download + parent review pipeline that feeds the
+%%   Flow 4 celebration animation. Flow 5 is now split: task undo is real
+%%   (a parent can reverse a mistaken completion), but the reward catalog
+%%   and redemption approval are still UI-only placeholder — no backend
+%%   exists for them yet.
 %%
 %% Subgraphs:
 %%   A: Flow 1 — Parent Setup via Google Tasks
@@ -24,11 +26,12 @@ flowchart TD
 %%   D: Flow 4 — Child task ticking (completion + strict mode)
 %%   E: Flow 5 — Parent corrections & incentives — ⚠ PARTIAL (undo real, rewards not)
 %%   F: Flow 6 — Coin bonuses (admin grants, child claims, admin can revoke)
+%%   G: Flow 7 — Celebration GIF pipeline (daily download → parent review → kiosk)
 %%
 %% Source:
-%%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py,
-%%   backend/app/api/tasks.py, bonuses.py,
-%%   frontend/apps/screen/src/App.tsx,
+%%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py, gifs.py,
+%%   backend/app/api/tasks.py, bonuses.py, gifs.py,
+%%   frontend/apps/screen/src/App.tsx, Celebration.tsx,
 %%   frontend/apps/admin/src/App.tsx,
 %%   docs/adr/0003 0005 0008 0009 0010 0012 0013 0014
 %%
@@ -104,6 +107,24 @@ flowchart TD
     REVOKE_BONUS -.->|F.7 reverses with a negative row if already claimed| BONUS_COIN
   end
 
+  subgraph G["G: Flow 7 — Celebration GIF Pipeline"]
+    SCHED{{28. Scheduler\nAPScheduler daily cron, 03:00}}
+    GIFSEARCH[[29. Giphy search per child keyword\ndedup by giphy_id]]
+    GIFROW[(30. gif_candidates row\nstatus=pending)]
+    PARENT_GIF([31. Parent — Admin App\n'GIFs à valider' / 'GIFs gardés'])
+    GIFDECIDE{{32. POST /gifs/id/decide\nkeep or discard}}
+    GIFAPPROVED[(33. Approved GIF file\ndata/gifs/approved/)]
+    GIFCELEB(["34. Celebration overlay\nGET /children/id/gifs — same overlay as node 13"])
+    SCHED -->|G.1 runs 03:00 daily, skipped if GIF_MAX_KEPT_ON_DISK already reached| GIFSEARCH
+    GIFSEARCH -->|G.2 new giphy_id only, quota split evenly across children with keywords| GIFROW
+    GIFROW -->|G.3 shown in 'Charger les GIFs à valider'| PARENT_GIF
+    PARENT_GIF -->|G.4 keep or discard| GIFDECIDE
+    GIFDECIDE -->|G.5 keep moves the file to approved/ — row stays either way| GIFAPPROVED
+    GIFDECIDE -.->|G.6 discard: id blocked forever, never re-downloaded| GIFROW
+    GIFAPPROVED -->|G.7 fetched on task completion| GIFCELEB
+    PARENT_GIF -.->|G.8 re-review via 'GIFs gardés' — retire to free the disk cap| GIFAPPROVED
+  end
+
   GTASKS_T -->|lists and tasks, live read| SYNC
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
@@ -133,6 +154,13 @@ flowchart TD
   click CLAIM_BONUS href "#flow-step22" "Atomic UPDATE ... WHERE claimed_at IS NULL AND revoked_at IS NULL — same idempotency pattern as ADR-0005"
   click BONUS_COIN href "#flow-step23" "task_occurrence_id is null — reason='bonus' distinguishes it from a task completion in the ledger"
   click REVOKE_BONUS href "#flow-step24" "Works whether the bonus is still pending or already claimed — inserts reason='bonus_revoked' -amount row if it was claimed. The child still sees the bonus afterward, shown as cancelled — it doesn't just vanish"
+  click SCHED href "#flow-step28" "AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0, timezone=settings.timezone) — app/services/gifs.py::run_daily_gif_download"
+  click GIFSEARCH href "#flow-step29" "Round-robins through a child's CHILD_N_GIF_KEYWORDS, paginating the Giphy search API via offset until quota new GIFs are found or a safety attempt-cap is hit"
+  click GIFROW href "#flow-step30" "UNIQUE(child_id, giphy_id) — the row is never deleted, even once discarded, so a rejected id is never re-downloaded"
+  click PARENT_GIF href "#flow-step31" "Both sections are click-to-load (GIFs are heavy) — 'GIFs à valider' for the first pass, 'GIFs gardés' to re-review already-approved GIFs and free room under GIF_MAX_KEPT_ON_DISK"
+  click GIFDECIDE href "#flow-step32" "Single endpoint for both review sections — app/services/gifs.py::decide_gif. A decided GIF is filtered out of the Admin list client-side immediately"
+  click GIFAPPROVED href "#flow-step33" "Served to the kiosk via a StaticFiles mount at /gif-files/<child_id>/<giphy_id>.gif"
+  click GIFCELEB href "#flow-step34" "Celebration.tsx fetches GET /children/{id}/gifs and picks one at random — falls back to a static ⭐️ if the child has no approved GIFs yet"
 
   style A fill:#e8f4ea,stroke:#2a7d46
   style B fill:#f3e8fc,stroke:#7b2a8f
@@ -140,4 +168,5 @@ flowchart TD
   style D fill:#e8f0fc,stroke:#2a5f8f
   style E fill:#fdf0e1,stroke:#e67e22
   style F fill:#fff4d6,stroke:#b8860b
+  style G fill:#e0f7f4,stroke:#0f766e
   style REWARDS_BIS fill:#fdecea,stroke:#c0392b

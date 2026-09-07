@@ -9,20 +9,25 @@ flowchart TD
 %% What this diagram shows:
 %%   Full technical building blocks of kids-tada, as actually
 %%   implemented today. Google Tasks is fetched live on every API request
-%%   (no background scheduler, no Alembic migrations yet — schema is created
+%%   (still no scheduler for gtasks_sync specifically — no Alembic migrations yet, schema is created
 %%   by SQLAlchemy's create_all() at startup). Both the Screen kiosk and the
-%%   Admin panel are wired to real tasks/coins/bonus data — only the rewards
-%%   catalog and redemption queue in Admin remain hardcoded placeholder state.
+%%   Admin panel are wired to real tasks/coins/bonus/GIF-review data — only
+%%   the rewards catalog and redemption queue in Admin remain hardcoded
+%%   placeholder state. Celebration GIFs are now downloaded daily by an
+%%   APScheduler cron in the backend and held on persistent disk pending a
+%%   parent's keep/discard review from Admin, not a one-time script plus a
+%%   git-committed asset.
 %%
 %% Subgraphs:
 %%   A: External Systems  — Google Tasks API and OAuth 2.0 tokens
-%%   B: Backend           — FastAPI app, gtasks_sync (on-demand), .env config
-%%   C: Data Layer        — SQLite, 3 tables, no migration tool wired up
-%%   D: Frontend          — Screen kiosk (real data), Admin panel (placeholder)
+%%   B: Backend           — FastAPI app, gtasks_sync (on-demand), .env config, GIF download scheduler
+%%   C: Data Layer        — SQLite (4 tables), GIF Store, no migration tool wired up
+%%   D: Frontend          — Screen kiosk (real data), Admin panel (mostly real, GIF review real)
 %%   E: Infrastructure    — Dockerfiles (all 3 app services), compose.yml, pytest suite
 %%
 %% Source:
 %%   backend/pyproject.toml, backend/app/main.py, backend/app/models/,
+%%   backend/app/services/gifs.py, backend/app/api/gifs.py,
 %%   frontend/pnpm-workspace.yaml, compose.yml, docs/adr/
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#arch-stepN)
@@ -39,19 +44,20 @@ flowchart TD
     SYNC[[3. gtasks_sync\nlive call per API request — no scheduler]]
     API{{4. FastAPI REST API\nuvicorn · :8000}}
     CFG([5. pydantic-settings\n.env config])
+    GIFSCHED{{17. GIF download scheduler\nAPScheduler daily cron · 03:00}}
   end
 
   subgraph C["C: Data Layer"]
-    DB[(6. SQLite\nkids-tasks.db — 3 tables)]
+    DB[(6. SQLite\nkids-tasks.db — 4 tables)]
     MIGRATE(["📄 7bis. NOT impl. — view details"])
+    GIFS[(12. GIF Store\ndata/gifs/ — not in git)]
   end
 
   subgraph D["D: Frontend — React / Vite / Tailwind CSS"]
-    SCREEN([8. Screen App · :12345\nKiosk — real task/coin data])
+    SCREEN([8. Screen App · :12345\nKiosk — real task/coin/GIF data])
     ADMIN(["9. Admin App · :9999\n⚠ rewards/redemptions still placeholder"])
     TYPES([10. types package\nShared TS interfaces])
     UI([11. ui package\nShared React components])
-    GIFS[(12. GIF Store\npublic/gifs/)]
   end
 
   subgraph E["E: Infrastructure & Testing"]
@@ -65,15 +71,18 @@ flowchart TD
   GAUTH --> SYNC
   CFG --> SYNC
   CFG --> API
+  CFG --> GIFSCHED
   API -->|invokes on every request| SYNC
   API -->|completion log + coin ledger| DB
+  API -->|candidate rows + approved files| GIFS
+  GIFSCHED -->|downloads new candidates, dedup by giphy_id| GIFS
   MIGRATE -.->|schema created via create_all\nat FastAPI startup instead| DB
-  SCREEN -->|HTTP REST, real data| API
-  ADMIN -.->|HTTP REST, mostly ignored responses| API
+  SCREEN -->|HTTP REST — tasks, coins, bonuses, approved GIFs| API
+  ADMIN -.->|HTTP REST, mostly ignored responses (rewards)| API
+  ADMIN -->|GIF review: keep/discard, real| API
   TYPES --> SCREEN
   TYPES --> ADMIN
   UI --> SCREEN
-  GIFS -->|local GIFs on task complete| SCREEN
   DOCK --> COMP
   VOL --> COMP
   COMP -->|runs| API
@@ -84,17 +93,18 @@ flowchart TD
   click SYNC href "#arch-step3" "fetch_tasks_for_token() builds a fresh Google API client and lists tasks on every call — see app/services/tasks.py"
   click API href "#arch-step4" "FastAPI + uvicorn, CORS enabled for :12345 and :9999. Routes: /health, /config, GET+POST /children/{id}/tasks..."
   click CFG href "#arch-step5" "pydantic-settings reads .env at startup"
-  click DB href "#arch-step6" "SQLite via SQLAlchemy — task_occurrences (completion log), coin_transactions (append-only ledger), coin_bonuses (admin-granted, tap-to-claim). No Reward/Redemption tables exist yet"
+  click DB href "#arch-step6" "SQLite via SQLAlchemy — task_occurrences (completion log), coin_transactions (append-only ledger), coin_bonuses (admin-granted, tap-to-claim), gif_candidates (one Giphy result per child, status pending/approved/discarded — drives both the daily download's dedupe and the Admin review queues). No Reward/Redemption tables exist yet"
   click MIGRATE href "#arch-step7" "alembic is a listed dependency but nothing calls it — Base.metadata.create_all() runs at startup instead (app/db/session.py)"
-  click SCREEN href "#arch-step8" "React kiosk — polls GET /children/{id}/tasks every 60s, tap-to-complete posts real coin awards"
-  click ADMIN href "#arch-step9" "React admin — real /config, tasks, coins, and bonuses; rewards catalog and redemption queue are still hardcoded local state (frontend/apps/admin/src/App.tsx)"
+  click SCREEN href "#arch-step8" "React kiosk — polls GET /children/{id}/tasks every 60s, tap-to-complete posts real coin awards; fetches GET /children/{id}/gifs for its own approved celebration GIFs"
+  click ADMIN href "#arch-step9" "React admin — real /config, tasks, coins, bonuses, and GIF review (keep/discard pending candidates, re-review/retire already-kept ones); rewards catalog and redemption queue are still hardcoded local state (frontend/apps/admin/src/App.tsx)"
   click TYPES href "#arch-step10" "Shared TypeScript types package (frontend/packages/types)"
   click UI href "#arch-step11" "Shared React components via pnpm workspace (frontend/packages/ui)"
-  click GIFS href "#arch-step12" "~100 offline GIFs; scripts/download-gifs.py generates manifest.json"
+  click GIFS href "#arch-step12" "data/gifs/{pending,approved}/<child_id>/<giphy_id>.gif — persisted in the kids-data volume, gitignored, never committed. Approved files are served to the kiosk via a StaticFiles mount at /gif-files"
   click DOCK href "#arch-step13" "backend/Dockerfile (single-stage python:3.11-slim); frontend/apps/{screen,admin}/Dockerfile (multi-stage node:20-alpine build -> nginx:1.27-alpine)"
   click COMP href "#arch-step14" "All 3 app services containerised, plus watchtower for auto-updates — see the NAS Deployment diagram"
-  click VOL href "#arch-step15" "Named volume ensures SQLite DB survives container rebuilds"
-  click PYTEST href "#arch-step16" "53 passed, 21 skipped (rewards/children-list endpoints not built yet); doctests in app/utils.py"
+  click VOL href "#arch-step15" "Named volume ensures SQLite DB and the GIF store both survive container rebuilds — data/gifs/ lives alongside data/kids-tasks.db"
+  click PYTEST href "#arch-step16" "53 passed, 21 skipped (rewards/children-list endpoints not built yet); doctests in app/utils.py and app/services/gifs.py"
+  click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIF_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIF_KEYWORDS set, skips the run entirely once GIF_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46

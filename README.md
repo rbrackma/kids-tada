@@ -26,9 +26,12 @@ flowchart TD
     admin -->|"poll every 60s<br/>+ manage bonuses/undo"| api
 ```
 
-No background sync job — every request to the backend reads Google Tasks live (and
-writes back on completion), so there's no cache to go stale. See
-[Technical Architecture](#interactive-documentation-pages) below for the full,
+No background sync job for tasks — every request to the backend reads Google Tasks live
+(and writes back on completion), so there's no cache to go stale. The one background job
+that does exist is unrelated: an APScheduler cron in the backend downloads new celebration
+GIFs from Giphy once a day, per child, based on `CHILD_N_GIF_KEYWORDS` in `.env` — a parent
+reviews each new GIF (keep/discard) from the Admin app before it's ever shown on the kiosk.
+See [Technical Architecture](#interactive-documentation-pages) below for the full,
 clickable breakdown of every component.
 
 ## Docs
@@ -119,8 +122,6 @@ kids-tada/
 │   ├── mindmap/                         # Historical — early Calendar-based brainstorming, superseded by ADR-0012
 │   └── spec/
 │       └── functional-spec.md           # Static spec — living version is doc-as-code-specifications/
-├── scripts/
-│   └── download-gifs.py                 # Downloads reward GIFs from Giphy for offline use
 ├── .github/
 │   └── workflows/
 │       └── build-and-publish.yml        # Builds backend/screen/admin, pushes to ghcr.io on push to main

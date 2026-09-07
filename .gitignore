@@ -8,6 +8,11 @@ dist/
 build/
 *.db
 .env
+
+# Celebration GIFs downloaded daily from Giphy — never committed, must survive
+# a container reboot instead (backend/data/gifs/, see app/services/gifs.py)
+backend/data/gifs/
+
 google-api-credentials.json
 google-api-credentials-*.json
 google-api-token.json

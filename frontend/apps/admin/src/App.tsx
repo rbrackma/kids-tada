@@ -246,6 +246,197 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   )
 }
 
+// ─── Celebration GIFs — daily download + parent review (keep/discard) ─────────
+//
+// Two independent review queues, both gated behind an explicit "load" click
+// since GIFs are heavy: GifPendingReview is the first pass on freshly
+// downloaded candidates, GifKeptReview lets a parent re-open already-approved
+// GIFs at any time to free room under GIF_MAX_KEPT_ON_DISK. A decided GIF is
+// removed from whichever list it came from immediately (client-side filter),
+// so the dashboard never accumulates already-handled items.
+
+type GifCandidate = { id: number; childId: string; title: string; keyword: string }
+type ApprovedGif = { id: number; childId: string; title: string; keyword: string; url: string }
+type GifStats = { pendingCount: number; approvedCount: number; gifMaxKeptOnDisk: number }
+
+// GET /gifs/pending, /gifs/approved, /gifs/stats response shapes (see backend/app/schemas/__init__.py)
+type BackendGifCandidate = { id: number; child_id: string; title: string; keyword: string; downloaded_at: string }
+type BackendApprovedGif = { id: number; child_id: string; title: string; keyword: string; url: string }
+type BackendGifStats = { pending_count: number; approved_count: number; gif_max_kept_on_disk: number }
+
+async function fetchGifStats(): Promise<GifStats> {
+  const res = await fetch(`${API}/gifs/stats`)
+  if (!res.ok) throw new Error(`GET gifs/stats failed: ${res.status}`)
+  const d: BackendGifStats = await res.json()
+  return { pendingCount: d.pending_count, approvedCount: d.approved_count, gifMaxKeptOnDisk: d.gif_max_kept_on_disk }
+}
+
+async function fetchPendingGifs(): Promise<GifCandidate[]> {
+  const res = await fetch(`${API}/gifs/pending`)
+  if (!res.ok) throw new Error(`GET gifs/pending failed: ${res.status}`)
+  const d: BackendGifCandidate[] = await res.json()
+  return d.map(g => ({ id: g.id, childId: g.child_id, title: g.title, keyword: g.keyword }))
+}
+
+async function fetchApprovedGifs(): Promise<ApprovedGif[]> {
+  const res = await fetch(`${API}/gifs/approved`)
+  if (!res.ok) throw new Error(`GET gifs/approved failed: ${res.status}`)
+  const d: BackendApprovedGif[] = await res.json()
+  return d.map(g => ({ id: g.id, childId: g.child_id, title: g.title, keyword: g.keyword, url: g.url }))
+}
+
+function decideGif(id: number, decision: 'keep' | 'discard'): Promise<Response> {
+  return fetch(`${API}/gifs/${id}/decide`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision }),
+  })
+}
+
+function GifCard({ gif, children, imgSrc, actions }: {
+  gif: { childId: string; title: string }
+  children: ChildSummary[]
+  imgSrc: string
+  actions: React.ReactNode
+}) {
+  const child = children.find(c => c.id === gif.childId)
+  return (
+    <div className="bg-white rounded-2xl p-3 shadow flex flex-col gap-2">
+      <img src={imgSrc} alt={gif.title} className="w-full h-32 object-contain rounded-xl bg-gray-50" />
+      <span className="text-xs font-semibold truncate" style={{ color: child?.color }}>
+        {child?.name ?? gif.childId}
+      </span>
+      <div className="flex gap-2">{actions}</div>
+    </div>
+  )
+}
+
+function GifPendingReview({ children, pendingCount, onDecided }: {
+  children: ChildSummary[]
+  pendingCount: number
+  onDecided: () => void
+}) {
+  const [loaded, setLoaded] = useState(false)
+  const [gifs, setGifs] = useState<GifCandidate[]>([])
+
+  const load = () => { fetchPendingGifs().then(g => { setGifs(g); setLoaded(true) }).catch(() => {}) }
+
+  const decide = (id: number, decision: 'keep' | 'discard') => {
+    decideGif(id, decision)
+      .then(() => { setGifs(prev => prev.filter(g => g.id !== id)); onDecided() })
+      .catch(() => {})
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">
+        🎬 GIFs à valider{' '}
+        {pendingCount > 0 && (
+          <span className="ml-1 bg-orange-400 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+            {pendingCount}
+          </span>
+        )}
+      </h2>
+      {!loaded ? (
+        <button
+          onClick={load}
+          className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
+        >
+          📥 Charger les GIFs à valider
+        </button>
+      ) : gifs.length === 0 ? (
+        <p className="text-white/50 text-sm">Aucun GIF en attente de validation.</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          {gifs.map(g => (
+            <GifCard
+              key={g.id}
+              gif={g}
+              children={children}
+              imgSrc={`${API}/gifs/pending/${g.id}/file`}
+              actions={<>
+                <button
+                  onClick={() => decide(g.id, 'keep')}
+                  className="flex-1 py-1.5 rounded-lg bg-green-500 text-white text-xs font-semibold hover:bg-green-600 active:scale-95 transition-all"
+                >
+                  ✅ Garder
+                </button>
+                <button
+                  onClick={() => decide(g.id, 'discard')}
+                  className="flex-1 py-1.5 rounded-lg bg-red-400 text-white text-xs font-semibold hover:bg-red-500 active:scale-95 transition-all"
+                >
+                  ❌ Ignorer
+                </button>
+              </>}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function GifKeptReview({ children, approvedCount, gifMaxKeptOnDisk, onDecided }: {
+  children: ChildSummary[]
+  approvedCount: number
+  gifMaxKeptOnDisk: number
+  onDecided: () => void
+}) {
+  const [loaded, setLoaded] = useState(false)
+  const [gifs, setGifs] = useState<ApprovedGif[]>([])
+
+  const load = () => { fetchApprovedGifs().then(g => { setGifs(g); setLoaded(true) }).catch(() => {}) }
+
+  const retire = (id: number) => {
+    decideGif(id, 'discard')
+      .then(() => { setGifs(prev => prev.filter(g => g.id !== id)); onDecided() })
+      .catch(() => {})
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">
+        🗂️ GIFs gardés{' '}
+        <span className="ml-1 text-xs font-normal text-white/50">
+          ({approvedCount} / {gifMaxKeptOnDisk})
+        </span>
+      </h2>
+      <p className="text-xs text-white/50 mb-3">
+        Retire un GIF déjà gardé pour libérer de la place — utile si la limite sur disque est atteinte.
+      </p>
+      {!loaded ? (
+        <button
+          onClick={load}
+          className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
+        >
+          🗂️ Charger les GIFs gardés
+        </button>
+      ) : gifs.length === 0 ? (
+        <p className="text-white/50 text-sm">Aucun GIF gardé pour l'instant.</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          {gifs.map(g => (
+            <GifCard
+              key={g.id}
+              gif={g}
+              children={children}
+              imgSrc={`${API}${g.url}`}
+              actions={
+                <button
+                  onClick={() => retire(g.id)}
+                  className="flex-1 py-1.5 rounded-lg bg-red-400 text-white text-xs font-semibold hover:bg-red-500 active:scale-95 transition-all"
+                >
+                  ❌ Retirer
+                </button>
+              }
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // ─── Task sections (mirrors the kiosk's own grouping — frontend/apps/screen/src/App.tsx —
 // so a parent can match this list up against what the kiosk currently shows) ───────
 
@@ -781,6 +972,19 @@ export default function App() {
     return () => clearInterval(id)
   }, [refreshBonuses])
 
+  // Cheap counts only (no image bytes) — feeds the badges on both GIF review
+  // section headers even before either section's own click-to-load happens.
+  const [gifStats, setGifStats] = useState<GifStats>({ pendingCount: 0, approvedCount: 0, gifMaxKeptOnDisk: 300 })
+  const refreshGifStats = useCallback(() => {
+    fetchGifStats().then(setGifStats).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    refreshGifStats()
+    const id = setInterval(refreshGifStats, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [refreshGifStats])
+
   const handleCreateBonus = (childId: string, amount: number, timeBand: string, message: string) => {
     fetch(`${API}/children/${childId}/bonuses`, {
       method: 'POST',
@@ -926,6 +1130,19 @@ export default function App() {
         bonuses={bonuses}
         onCreate={handleCreateBonus}
         onRevoke={handleRevokeBonus}
+      />
+
+      {/* Celebration GIFs — daily download + parent review (keep/discard) */}
+      <GifPendingReview
+        children={childrenWithCoins}
+        pendingCount={gifStats.pendingCount}
+        onDecided={refreshGifStats}
+      />
+      <GifKeptReview
+        children={childrenWithCoins}
+        approvedCount={gifStats.approvedCount}
+        gifMaxKeptOnDisk={gifStats.gifMaxKeptOnDisk}
+        onDecided={refreshGifStats}
       />
 
       {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
