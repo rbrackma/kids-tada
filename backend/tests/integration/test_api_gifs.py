@@ -1,0 +1,188 @@
+"""
+Integration tests for the GIF review API endpoints (app/api/gifs.py).
+
+Uses the FastAPI TestClient (see conftest.py for the `client` fixture) with an
+overridden get_db (same pattern as test_api_tasks.py::mocked_children) and the
+GIF storage roots monkeypatched to a tmp_path — no real network, no writes
+under backend/data/gifs/.
+
+To run just this file:
+    pytest tests/integration/test_api_gifs.py -v
+"""
+import pytest
+
+
+@pytest.fixture
+def gif_db(monkeypatch, tmp_path):
+    """Overrides get_db with an isolated in-memory SQLite DB and redirects the
+    GIF storage roots to tmp_path. Yields a session factory for direct setup."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.services.gifs as gifs_module
+    from app import models  # noqa: F401 — register models on Base before create_all
+    from app.db.session import Base, get_db
+    from app.main import app
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    TestSession = sessionmaker(bind=engine)
+
+    def override_get_db():
+        session = TestSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr(gifs_module, "GIF_PENDING_ROOT", tmp_path / "pending")
+    monkeypatch.setattr(gifs_module, "GIF_APPROVED_ROOT", tmp_path / "approved")
+
+    yield TestSession
+
+    app.dependency_overrides.clear()
+
+
+def _add_candidate(session_factory, **kwargs):
+    from app.models import GifCandidate
+
+    defaults = {"giphy_id": "g1", "child_id": "child1", "keyword": "ferrari", "title": "A GIF"}
+    defaults.update(kwargs)
+    session = session_factory()
+    try:
+        row = GifCandidate(**defaults)
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        return row.id
+    finally:
+        session.close()
+
+
+def _write_pending_file(child_id: str, giphy_id: str) -> None:
+    import app.services.gifs as gifs_module
+
+    path = gifs_module.pending_path(child_id, giphy_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"gif-bytes")
+
+
+class TestListPending:
+    def test_returns_only_pending(self, client, gif_db):
+        _add_candidate(gif_db, giphy_id="g1", status="pending")
+        _add_candidate(gif_db, giphy_id="g2", status="approved")
+
+        response = client.get("/gifs/pending")
+
+        assert response.status_code == 200
+        ids = {row["id"] for row in response.json()}
+        assert len(ids) == 1
+
+
+class TestGetPendingFile:
+    def test_returns_file_bytes(self, client, gif_db):
+        candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="pending")
+        _write_pending_file("child1", "g1")
+
+        response = client.get(f"/gifs/pending/{candidate_id}/file")
+
+        assert response.status_code == 200
+        assert response.content == b"gif-bytes"
+
+    def test_missing_file_returns_404(self, client, gif_db):
+        candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="pending")
+
+        response = client.get(f"/gifs/pending/{candidate_id}/file")
+
+        assert response.status_code == 404
+
+    def test_unknown_id_returns_404(self, client, gif_db):
+        response = client.get("/gifs/pending/999/file")
+        assert response.status_code == 404
+
+
+class TestDecide:
+    def test_keep_moves_to_approved(self, client, gif_db):
+        candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="pending")
+        _write_pending_file("child1", "g1")
+
+        response = client.post(f"/gifs/{candidate_id}/decide", json={"decision": "keep"})
+
+        assert response.status_code == 200
+        assert client.get("/gifs/pending").json() == []
+        approved_ids = {row["id"] for row in client.get("/gifs/approved").json()}
+        assert candidate_id in approved_ids
+
+    def test_discard_removes_from_pending_and_blocks_redownload(self, client, gif_db):
+        candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="pending")
+        _write_pending_file("child1", "g1")
+
+        response = client.post(f"/gifs/{candidate_id}/decide", json={"decision": "discard"})
+
+        assert response.status_code == 200
+        assert client.get("/gifs/pending").json() == []
+        assert client.get("/gifs/approved").json() == []
+        # The row must still exist (blocks re-download) — verify via stats, not a
+        # public listing endpoint, since discarded GIFs are never listed anywhere.
+        session = gif_db()
+        try:
+            from app.models import GifCandidate
+
+            row = session.get(GifCandidate, candidate_id)
+            assert row is not None
+            assert row.status == "discarded"
+        finally:
+            session.close()
+
+    def test_re_review_discard_from_approved(self, client, gif_db):
+        """The GIPHY_MAX_KEPT_ON_DISK recovery path — retiring an already-kept GIF."""
+        candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="approved")
+        import app.services.gifs as gifs_module
+
+        approved_path = gifs_module.approved_path("child1", "g1")
+        approved_path.parent.mkdir(parents=True, exist_ok=True)
+        approved_path.write_bytes(b"gif-bytes")
+
+        response = client.post(f"/gifs/{candidate_id}/decide", json={"decision": "discard"})
+
+        assert response.status_code == 200
+        assert client.get("/gifs/approved").json() == []
+        assert not approved_path.exists()
+
+    def test_unknown_id_returns_404(self, client, gif_db):
+        response = client.post("/gifs/999/decide", json={"decision": "keep"})
+        assert response.status_code == 404
+
+    def test_invalid_decision_returns_422(self, client, gif_db):
+        candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="pending")
+        response = client.post(f"/gifs/{candidate_id}/decide", json={"decision": "maybe"})
+        assert response.status_code == 422
+
+
+class TestStats:
+    def test_counts_match(self, client, gif_db):
+        _add_candidate(gif_db, giphy_id="g1", status="pending")
+        _add_candidate(gif_db, giphy_id="g2", status="pending")
+        _add_candidate(gif_db, giphy_id="g3", status="approved")
+        _add_candidate(gif_db, giphy_id="g4", status="discarded")
+
+        body = client.get("/gifs/stats").json()
+
+        assert body["pending_count"] == 2
+        assert body["approved_count"] == 1
+
+
+class TestChildGifs:
+    def test_only_returns_this_childs_approved_gifs(self, client, gif_db):
+        _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="approved")
+        _add_candidate(gif_db, giphy_id="g2", child_id="child2", status="approved")
+        _add_candidate(gif_db, giphy_id="g3", child_id="child1", status="pending")
+
+        response = client.get("/children/child1/gifs")
+
+        assert response.status_code == 200
+        assert [row["child_id"] for row in response.json()] == ["child1"]

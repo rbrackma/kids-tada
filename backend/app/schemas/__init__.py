@@ -57,3 +57,29 @@ class ClaimBonusResponse(BaseModel):
     coins_awarded: int
     balance: int
     coins_today: int
+
+
+class GifCandidateOut(BaseModel):
+    id: int
+    child_id: str
+    title: str
+    keyword: str
+    downloaded_at: str
+
+
+class ApprovedGifOut(BaseModel):
+    id: int
+    child_id: str
+    title: str
+    keyword: str
+    url: str
+
+
+class GifStatsOut(BaseModel):
+    pending_count: int
+    approved_count: int
+    giphy_max_kept_on_disk: int
+
+
+class DecideGifRequest(BaseModel):
+    decision: Literal["keep", "discard"]
