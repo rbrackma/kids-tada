@@ -57,10 +57,10 @@ def get_balance(db: Session, child_id: str) -> int:
     return int(_scoped_to_child(query, child_id).scalar())
 
 
-def _start_of_today_utc_naive() -> datetime:
+def start_of_today_utc_naive() -> datetime:
     """Midnight in the household's local timezone (TIMEZONE setting), as a naive
-    UTC datetime — matching how CoinTransaction.created_at is stored (SQLite's
-    CURRENT_TIMESTAMP is naive UTC, not local time).
+    UTC datetime — matching how CoinTransaction.created_at and CoinBonus.created_at
+    are stored (SQLite's CURRENT_TIMESTAMP is naive UTC, not local time).
     """
     local_midnight = datetime.now(ZoneInfo(settings.timezone)).replace(
         hour=0, minute=0, second=0, microsecond=0
@@ -75,6 +75,6 @@ def get_todays_earned(db: Session, child_id: str) -> int:
     total for the whole pool.
     """
     query = db.query(func.coalesce(func.sum(CoinTransaction.amount), 0)).filter(
-        CoinTransaction.created_at >= _start_of_today_utc_naive()
+        CoinTransaction.created_at >= start_of_today_utc_naive()
     )
     return int(_scoped_to_child(query, child_id).scalar())

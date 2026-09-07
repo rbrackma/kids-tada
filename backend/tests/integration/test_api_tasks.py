@@ -101,7 +101,7 @@ class TestCompleteTaskEndpoint:
         with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
-            yield
+            yield TestSession
 
         app.dependency_overrides.clear()
 
@@ -122,3 +122,22 @@ class TestCompleteTaskEndpoint:
         client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         assert response.status_code == 409
+
+    def test_completion_writes_occurrence_and_coin_together(self, client, mocked_children):
+        """Regression test: completing a task used to be two separate commits (the
+        coin transaction, then the task_occurrence row) — a child could end up with
+        the coin but no occurrence row, which made the kiosk show the task reverting
+        to not-done a moment later even though the coin had already been paid out.
+        Both rows must land in the same transaction."""
+        from app.models import CoinTransaction, TaskOccurrence
+
+        occurrence_id = f"evt_a_{TODAY}"
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+        assert response.status_code == 200
+
+        session = mocked_children()
+        try:
+            assert session.query(TaskOccurrence).filter_by(id=occurrence_id).count() == 1
+            assert session.query(CoinTransaction).filter_by(task_occurrence_id=occurrence_id).count() == 1
+        finally:
+            session.close()

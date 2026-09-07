@@ -160,6 +160,27 @@ class TestListBonusesForChild:
 
         assert list_bonuses_for_child(db, "child1") == []
 
+    def test_does_not_include_yesterdays_bonus(self, db, monkeypatch):
+        """A bonus granted (and possibly revoked) on a previous day shouldn't linger
+        on the kiosk screen forever — same day-scoping as task occurrences."""
+        _children(monkeypatch)
+        from datetime import timedelta
+
+        from app.services.bonuses import create_bonus, list_bonuses_for_child, revoke_bonus
+        from app.services.coins import start_of_today_utc_naive
+
+        old = create_bonus(db, "child1", amount=1, time_band="08:00")
+        revoke_bonus(db, old.id)
+        old.created_at = start_of_today_utc_naive() - timedelta(minutes=1)
+        db.add(old)
+        db.commit()
+
+        today = create_bonus(db, "child1", amount=2, time_band="09:00")
+
+        ids = {b.id for b in list_bonuses_for_child(db, "child1")}
+
+        assert ids == {today.id}
+
 
 class TestBonusMessage:
     def test_optional_message_is_stored(self, db, monkeypatch):

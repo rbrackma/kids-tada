@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, TaskOccurrence
-from app.services.coins import award_coin, get_balance, get_todays_earned
+from app.services.coins import get_balance, get_todays_earned
 from app.services.gtasks_sync import fetch_tasks_for_token
 from app.utils import extract_time_hint, make_occurrence_id
 
@@ -108,10 +108,18 @@ def _start_iso(task: dict, today: date) -> str | None:
 def complete_task(
     db: Session, child_id: str, task_occurrence_id: str, coin_value: int
 ) -> tuple[int, int, int]:
-    """Mark a task occurrence complete and award its coin.
+    """Mark a task occurrence complete and award its coin, as a single atomic write.
 
     Returns (coins_awarded, new_balance, coins_today). Raises UnknownChildError,
     TaskNotFoundError (ADR-0008), or AlreadyCompletedError (ADR-0005).
+
+    The occurrence row and the coin transaction are added and committed together
+    in one transaction, not two separate ones (award_coin() commits on its own,
+    which is right for that function's own idempotency contract, but calling it
+    here left a window where the coin could be committed and then the occurrence
+    insert never make it — e.g. the process getting interrupted in between — so
+    the child keeps the coin but the kiosk shows the task reverting to
+    not-done, since get_todays_tasks() only trusts task_occurrences for that).
     """
     child = _child_config(child_id)
     today = date.today()  # noqa: DTZ011 - household local day, not UTC (TIMEZONE setting)
@@ -127,21 +135,22 @@ def complete_task(
     if matching_task is None:
         raise TaskNotFoundError(task_occurrence_id)
 
-    if not award_coin(db, child_id, task_occurrence_id, coin_value):
-        raise AlreadyCompletedError(task_occurrence_id)
-
+    db.add(TaskOccurrence(
+        id=task_occurrence_id,
+        child_id=child_id,
+        google_task_id=matching_task["id"],
+        occurrence_date=today,
+        title=matching_task["title"],
+        completed_at=datetime.now(UTC),
+    ))
+    db.add(CoinTransaction(
+        child_id=child_id, task_occurrence_id=task_occurrence_id, amount=coin_value, reason="task_completion",
+    ))
     try:
-        db.add(TaskOccurrence(
-            id=task_occurrence_id,
-            child_id=child_id,
-            google_task_id=matching_task["id"],
-            occurrence_date=today,
-            title=matching_task["title"],
-            completed_at=datetime.now(UTC),
-        ))
         db.commit()
     except IntegrityError:
-        db.rollback()  # completion log entry already present — coin award above is what matters
+        db.rollback()
+        raise AlreadyCompletedError(task_occurrence_id) from None
 
     return coin_value, get_balance(db, child_id), get_todays_earned(db, child_id)
 
