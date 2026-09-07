@@ -118,3 +118,20 @@ class GifCandidate(Base):
     __table_args__ = (
         UniqueConstraint("child_id", "giphy_id", name="uq_gif_per_child"),
     )
+
+
+class ChildSetting(Base):
+    """Parent-editable per-child overrides that must survive a container restart.
+
+    .env is bind-mounted read-only into the backend container (see compose.yml),
+    so nothing at runtime can persist a change back to CHILD_N_GIPHY_KEYWORDS —
+    this table is the alternative: it lives in the same `kids-data` volume as
+    the rest of the DB, so an override written here survives a restart or
+    redeploy. A missing row means "no override — use the .env value" (see
+    app/services/child_settings.py).
+    """
+
+    __tablename__ = "child_settings"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    giphy_keywords: Mapped[str] = mapped_column(String, nullable=False)  # space-separated, mirrors CHILD_N_GIPHY_KEYWORDS

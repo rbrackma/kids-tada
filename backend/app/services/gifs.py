@@ -15,6 +15,11 @@ never re-downloaded for that child).
 process's working directory exactly like `DATABASE_URL` (see
 `app/db/session.py`) — so it lands inside the same `kids-data` volume,
 without any compose.yml changes.
+
+Each child's search keywords default to CHILD_N_GIPHY_KEYWORDS in .env, but a
+parent can override them at runtime from the Admin app (`app/api/gifs.py`'s
+`/children/{id}/giphy-keywords` endpoints) — see `app/services/child_settings.py`
+for why that needs its own DB table instead of just rewriting .env.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
 from app.models import GifCandidate
+from app.services.child_settings import effective_giphy_keywords
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -97,21 +103,21 @@ def download_gif(url: str, dest: Path) -> bool:
         return False
 
 
-def _download_for_child(db: Session, child: ChildConfig, quota: int) -> int:
-    if quota <= 0 or not child.giphy_keywords:
+def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], quota: int) -> int:
+    if quota <= 0 or not keywords:
         return 0
 
     seen_ids = {
         row.giphy_id for row in db.query(GifCandidate.giphy_id).filter_by(child_id=child.id)
     }
     downloaded = 0
-    offsets = dict.fromkeys(child.giphy_keywords, 0)
+    offsets = dict.fromkeys(keywords, 0)
     keyword_index = 0
 
-    for _attempt in range(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(child.giphy_keywords)):
+    for _attempt in range(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(keywords)):
         if downloaded >= quota:
             break
-        keyword = child.giphy_keywords[keyword_index % len(child.giphy_keywords)]
+        keyword = keywords[keyword_index % len(keywords)]
         keyword_index += 1
 
         try:
@@ -153,7 +159,8 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
         logger.warning("GIPHY_API_KEY is not set — skipping daily GIF download")
         return {}
 
-    children = [c for c in settings.children if c.giphy_keywords]
+    keywords_by_child = {c.id: effective_giphy_keywords(db, c) for c in settings.children}
+    children = [c for c in settings.children if keywords_by_child[c.id]]
     if not children:
         logger.info("No child has GIPHY_KEYWORDS configured — skipping daily GIF download")
         return {}
@@ -170,7 +177,7 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
     quotas = _split_quota(settings.giphy_max_downloads_a_day, len(children))
     results = {}
     for child, quota in zip(children, quotas, strict=True):
-        results[child.id] = _download_for_child(db, child, quota)
+        results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
     return results
 
 

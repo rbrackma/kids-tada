@@ -83,3 +83,13 @@ class GifStatsOut(BaseModel):
 
 class DecideGifRequest(BaseModel):
     decision: Literal["keep", "discard"]
+
+
+class GiphyKeywordsOut(BaseModel):
+    child_id: str
+    keywords: list[str]
+    is_override: bool  # True if this came from the Admin app, False if it's the .env default
+
+
+class UpdateGiphyKeywordsRequest(BaseModel):
+    keywords: list[str]

@@ -176,6 +176,64 @@ class TestStats:
         assert body["approved_count"] == 1
 
 
+def _one_child(monkeypatch, giphy_keywords):
+    from app.core.config import ChildConfig, settings
+
+    monkeypatch.setattr(settings, "_children", [
+        ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=giphy_keywords),
+    ])
+
+
+class TestGiphyKeywords:
+    def test_get_returns_env_default_when_no_override(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, ["ferrari", "lamborghini"])
+
+        response = client.get("/children/child1/giphy-keywords")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body == {"child_id": "child1", "keywords": ["ferrari", "lamborghini"], "is_override": False}
+
+    def test_get_unknown_child_returns_404(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, [])
+
+        response = client.get("/children/unknown/giphy-keywords")
+
+        assert response.status_code == 404
+
+    def test_put_sets_an_override_that_survives_further_gets(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, ["ferrari"])
+
+        response = client.put("/children/child1/giphy-keywords", json={"keywords": ["dinosaurs", "space"]})
+
+        assert response.status_code == 200
+        assert response.json() == {"child_id": "child1", "keywords": ["dinosaurs", "space"], "is_override": True}
+        assert client.get("/children/child1/giphy-keywords").json()["keywords"] == ["dinosaurs", "space"]
+
+    def test_put_unknown_child_returns_404(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, [])
+
+        response = client.put("/children/unknown/giphy-keywords", json={"keywords": ["dinosaurs"]})
+
+        assert response.status_code == 404
+
+    def test_delete_reverts_to_env_default(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, ["ferrari"])
+        client.put("/children/child1/giphy-keywords", json={"keywords": ["dinosaurs"]})
+
+        response = client.delete("/children/child1/giphy-keywords")
+
+        assert response.status_code == 200
+        assert response.json() == {"child_id": "child1", "keywords": ["ferrari"], "is_override": False}
+
+    def test_delete_unknown_child_returns_404(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, [])
+
+        response = client.delete("/children/unknown/giphy-keywords")
+
+        assert response.status_code == 404
+
+
 class TestChildGifs:
     def test_only_returns_this_childs_approved_gifs(self, client, gif_db):
         _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="approved")
