@@ -15,6 +15,7 @@
 | [0014](0014-task-undo.md) | Task undo (parent correction) | Accepted | 2026-09-06 |
 | [0015](0015-minor-only-version-tagging.md) | Minor-only version tagging | Accepted | 2026-09-06 |
 | [0016](0016-hourly-bonus-time.md) | Hourly bonus time instead of fixed bands | Accepted | 2026-09-06 |
+| [0017](0017-one-way-google-tasks-completion-mirror.md) | One-way Google Tasks completion mirror | Accepted | 2026-09-07 |
 
 ## Format
 
