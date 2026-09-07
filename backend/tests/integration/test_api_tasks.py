@@ -179,7 +179,7 @@ class TestCompleteTaskEndpoint:
     def test_completed_task_still_listed_same_day(self, client, mocked_children):
         """The Google-side mirror must not make a just-completed task vanish from
         today's list — it only disappears from Google's own `needsAction` view,
-        not from ours (ADR-0017's `_relevant_google_tasks` widening)."""
+        not from ours (ADR-0017's `_all_google_tasks` fetches every status)."""
         occurrence_id = f"evt_a_{TODAY}"
         client.post(f"/children/child1/tasks/{occurrence_id}/complete")
 
@@ -190,6 +190,38 @@ class TestCompleteTaskEndpoint:
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": True,
             "start_iso": None, "section_label": "Child 1 - Home", "section_time": None,
         }]
+
+    def test_stale_google_completed_task_still_appears_and_is_completable(self, client, mocked_children):
+        """A task Google already shows `completed` from some earlier, unreset day
+        (e.g. its recurrence hasn't advanced it back to `needsAction` on its own)
+        must still show up — as pending — on both the kiosk and the parent's
+        Admin app, since both read the same `/children/{id}/tasks` endpoint, and
+        must still be completable. kids-tada's own local per-day bookkeeping is
+        the sole authority for "done today", never Google's own status
+        (ADR-0003/ADR-0017) — Google's checkbox is a one-way mirror only."""
+        def stale_completed_task_list(**kwargs):
+            result = Mock()
+            items = (
+                [{"id": "evt_a", "title": "Ranger sa chambre", "status": "completed"}]
+                if kwargs["tasklist"] == "list1" else []
+            )
+            result.execute.return_value = {"items": items}
+            return result
+
+        mocked_children.service.tasks.return_value.list.side_effect = stale_completed_task_list
+        occurrence_id = f"evt_a_{TODAY}"
+
+        response = client.get("/children/child1/tasks")
+        assert response.status_code == 200
+        tasks = response.json()["tasks"]
+        assert [t for t in tasks if t["id"] == occurrence_id] == [{
+            "id": occurrence_id, "summary": "Ranger sa chambre", "completed": False,
+            "start_iso": None, "section_label": "Child 1 - Home", "section_time": None,
+        }]
+
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+        assert response.status_code == 200
+        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_today": 1}
 
     def test_google_write_back_failure_does_not_block_completion(self, client, mocked_children):
         """A Google Tasks API error on the mirror write must not affect the

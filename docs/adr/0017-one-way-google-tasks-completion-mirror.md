@@ -59,12 +59,15 @@ Ship the mirror one-way, without guessing at the unverified part:
   behavior is actually known.
 
 Because the read side (`get_todays_tasks()`) previously assumed a Google
-Task never leaves `needsAction`, mirroring completion required widening its
-lookup too: `_relevant_google_tasks()` now treats a task as "relevant today"
-when it's still `needsAction`, **or** when Google shows it `completed` and a
-local `task_occurrences` row already exists for today (i.e. kids-tada itself
-completed it earlier the same day). This keeps two existing behaviors
-intact once Google's copy flips to `completed` mid-day:
+Task never leaves `needsAction`, mirroring completion required a change
+there too. Rather than special-case "still needsAction, or completed-but-only-
+if-completed-today" (an earlier draft of this ADR did exactly that, and it
+was wrong — see below), `_all_google_tasks()` simply fetches **every** status
+unconditionally and lets our own `task_occurrences` rows (scoped by date)
+keep deciding "done today" end to end, exactly as before this ADR. Google's
+`status` field is written to (one-way) but never read back into any
+decision kids-tada makes. This keeps two existing behaviors intact once
+Google's copy flips to `completed` mid-day:
 1. A just-completed task keeps showing up with its checkmark for the rest of
    the day (`docs/spec/functional-spec.md`: "Completed tasks show a
    checkmark").
@@ -72,21 +75,29 @@ intact once Google's copy flips to `completed` mid-day:
    404/403 "task not found" — the same check feeds `complete_task()`'s
    ownership lookup.
 
-A task Google shows `completed` from an *older*, unreset day (no fresh local
-row for today) is deliberately excluded from this widened set — it simply
-won't appear on the kiosk until Google resets it on its own or a parent
-resets it by hand in Google Tasks.
+It also fixes what would otherwise be a real regression: a task Google shows
+`completed` from an *older*, unreset day (its recurrence — real via the
+Google Tasks UI, but invisible to kids-tada per Context above — hasn't
+advanced it back to `needsAction` on its own) must still show up, as
+pending, on **both** the kiosk and the parent's Admin app, since both read
+the same `GET /children/{id}/tasks` endpoint. An earlier version of this
+change excluded that case ("stays invisible until Google resets it"), which
+would have made both interfaces silently lose visibility into a task the
+moment its Google-side status went stale — exactly the failure mode a
+parent relies on the Admin app to catch. Fetching unconditionally, with our
+own DB the sole authority on "done today," removes that gap entirely: it no
+longer matters whether or when Google resets its own copy.
 
 ## Consequences
 
 - A parent's Google Tasks view now matches what the kiosk shows for
   same-day completions and undos, addressing the original confusion.
-- **Known limitation, accepted on purpose:** if Google's backend doesn't
-  auto-advance a recurring task on an API-driven completion the way it does
-  for a UI tap, the task will vanish from the kiosk starting the day after
-  it's first completed, until a parent manually resets it to `needsAction`
-  in Google Tasks. This is intentionally not solved by guessing — see
-  Context above. Revisit once the real behavior is observed.
+- The kiosk and the parent's Admin app always show every mapped task —
+  `needsAction` or `completed`, fresh or stale in Google — with completion
+  decided purely by local `task_occurrences` rows. Whether or not Google's
+  own recurrence ever resets a task's status on its own no longer affects
+  what either interface can see or do; it only affects what a parent
+  additionally sees checked off if they open the Google Tasks app itself.
 - No schema change: `TaskOccurrence.google_task_id` (already stored) is
   enough to re-resolve a task's current Google-side list/status at undo
   time; no new columns, no Alembic migration.

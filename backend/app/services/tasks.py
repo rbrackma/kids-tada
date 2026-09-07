@@ -55,35 +55,22 @@ def _child_config(child_id: str) -> ChildConfig:
     raise UnknownChildError(child_id)
 
 
-def _relevant_google_tasks(db: Session, child: ChildConfig, today: date) -> list[dict]:
-    """This child's Google Tasks that are relevant right now: anything still
-    `needsAction`, plus anything Google shows `completed` that we ourselves
-    already completed *today* (best-effort write-back, ADR-0017).
+def _all_google_tasks(child: ChildConfig) -> list[dict]:
+    """This child's Google Tasks across all their mapped lists — every status,
+    `needsAction` and `completed` alike.
 
-    The latter clause keeps a same-day completed task visible with its
-    checkmark and keeps a same-day duplicate tap resolving to 409 (not a
-    404/403 "task not found"), even though the underlying Google Task no
-    longer shows as `needsAction` once ADR-0017's write-back has run. A task
-    Google shows completed from some *earlier*, unreset day (no fresh local
-    row) is deliberately excluded — it stays invisible until Google resets it
-    on its own or a parent resets it by hand in Google Tasks (ADR-0017).
+    Google's own `status` is deliberately never used to decide what's shown or
+    completable: our local `task_occurrences` rows (scoped by date) are the
+    sole authority for "is this done today" (ADR-0003), exactly as before
+    ADR-0017's write-back. Fetching (and displaying/re-completing) every task
+    regardless of its current Google-side status is what keeps both the kiosk
+    and the parent's Admin app showing the full task list — including one
+    Google still shows `completed` from an earlier day it hasn't reset — since
+    kids-tada's own per-day bookkeeping, not Google's checkbox, decides
+    whether a task is pending again today.
     """
     tasks_by_child = fetch_tasks_for_token(child.token_file, [child])
-    tasks = tasks_by_child.get(child.id, [])
-
-    completed_today_ids = {
-        row.id
-        for row in db.query(TaskOccurrence.id).filter(
-            TaskOccurrence.child_id == child.id,
-            TaskOccurrence.occurrence_date == today,
-            TaskOccurrence.undone_at.is_(None),
-        )
-    }
-    return [
-        t for t in tasks
-        if t.get("status", "needsAction") == "needsAction"
-        or make_occurrence_id(t["id"], today.isoformat()) in completed_today_ids
-    ]
+    return tasks_by_child.get(child.id, [])
 
 
 def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
@@ -91,7 +78,7 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
     and how many coins were added today (net of any same-day reversals)."""
     child = _child_config(child_id)
     today = date.today()  # noqa: DTZ011 - household local day, not UTC (TIMEZONE setting)
-    google_tasks = _relevant_google_tasks(db, child, today)
+    google_tasks = _all_google_tasks(child)
 
     completed_ids = {
         row.id
@@ -163,7 +150,7 @@ def complete_task(
     matching_task = next(
         (
             task
-            for task in _relevant_google_tasks(db, child, today)
+            for task in _all_google_tasks(child)
             if make_occurrence_id(task["id"], today.isoformat()) == task_occurrence_id
         ),
         None,
@@ -252,21 +239,16 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
 
 def _mirror_undo_to_google(occurrence: TaskOccurrence) -> None:
     """Best-effort: un-complete the same Google Task (ADR-0017). Needs a live
-    lookup to recover the task's `_list_id` (not persisted locally) — queries
-    the raw (unfiltered) task list directly by id rather than going through
-    `_relevant_google_tasks`, since by this point `occurrence.undone_at` is
-    already committed and would no longer satisfy that helper's "completed
-    today" clause. If the task can no longer be found (deleted list, etc.)
-    this is skipped quietly — the local undo above has already succeeded
-    regardless.
+    lookup to recover the task's `_list_id` (not persisted locally). If the
+    task can no longer be found (deleted list, etc.) this is skipped quietly —
+    the local undo above has already succeeded regardless.
     """
     try:
         child = _child_config(occurrence.child_id)
-        tasks_by_child = fetch_tasks_for_token(child.token_file, [child])
         matching_task = next(
             (
                 task
-                for task in tasks_by_child.get(child.id, [])
+                for task in _all_google_tasks(child)
                 if task["id"] == occurrence.google_task_id
             ),
             None,
