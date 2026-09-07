@@ -251,24 +251,24 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 // Two independent review queues, both gated behind an explicit "load" click
 // since GIFs are heavy: GifPendingReview is the first pass on freshly
 // downloaded candidates, GifKeptReview lets a parent re-open already-approved
-// GIFs at any time to free room under GIF_MAX_KEPT_ON_DISK. A decided GIF is
+// GIFs at any time to free room under GIPHY_MAX_KEPT_ON_DISK. A decided GIF is
 // removed from whichever list it came from immediately (client-side filter),
 // so the dashboard never accumulates already-handled items.
 
 type GifCandidate = { id: number; childId: string; title: string; keyword: string }
 type ApprovedGif = { id: number; childId: string; title: string; keyword: string; url: string }
-type GifStats = { pendingCount: number; approvedCount: number; gifMaxKeptOnDisk: number }
+type GifStats = { pendingCount: number; approvedCount: number; giphyMaxKeptOnDisk: number }
 
 // GET /gifs/pending, /gifs/approved, /gifs/stats response shapes (see backend/app/schemas/__init__.py)
 type BackendGifCandidate = { id: number; child_id: string; title: string; keyword: string; downloaded_at: string }
 type BackendApprovedGif = { id: number; child_id: string; title: string; keyword: string; url: string }
-type BackendGifStats = { pending_count: number; approved_count: number; gif_max_kept_on_disk: number }
+type BackendGifStats = { pending_count: number; approved_count: number; giphy_max_kept_on_disk: number }
 
 async function fetchGifStats(): Promise<GifStats> {
   const res = await fetch(`${API}/gifs/stats`)
   if (!res.ok) throw new Error(`GET gifs/stats failed: ${res.status}`)
   const d: BackendGifStats = await res.json()
-  return { pendingCount: d.pending_count, approvedCount: d.approved_count, gifMaxKeptOnDisk: d.gif_max_kept_on_disk }
+  return { pendingCount: d.pending_count, approvedCount: d.approved_count, giphyMaxKeptOnDisk: d.giphy_max_kept_on_disk }
 }
 
 async function fetchPendingGifs(): Promise<GifCandidate[]> {
@@ -376,10 +376,10 @@ function GifPendingReview({ children, pendingCount, onDecided }: {
   )
 }
 
-function GifKeptReview({ children, approvedCount, gifMaxKeptOnDisk, onDecided }: {
+function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onDecided }: {
   children: ChildSummary[]
   approvedCount: number
-  gifMaxKeptOnDisk: number
+  giphyMaxKeptOnDisk: number
   onDecided: () => void
 }) {
   const [loaded, setLoaded] = useState(false)
@@ -398,7 +398,7 @@ function GifKeptReview({ children, approvedCount, gifMaxKeptOnDisk, onDecided }:
       <h2 className="text-lg font-semibold text-white mb-3">
         🗂️ GIFs gardés{' '}
         <span className="ml-1 text-xs font-normal text-white/50">
-          ({approvedCount} / {gifMaxKeptOnDisk})
+          ({approvedCount} / {giphyMaxKeptOnDisk})
         </span>
       </h2>
       <p className="text-xs text-white/50 mb-3">
@@ -974,7 +974,7 @@ export default function App() {
 
   // Cheap counts only (no image bytes) — feeds the badges on both GIF review
   // section headers even before either section's own click-to-load happens.
-  const [gifStats, setGifStats] = useState<GifStats>({ pendingCount: 0, approvedCount: 0, gifMaxKeptOnDisk: 300 })
+  const [gifStats, setGifStats] = useState<GifStats>({ pendingCount: 0, approvedCount: 0, giphyMaxKeptOnDisk: 300 })
   const refreshGifStats = useCallback(() => {
     fetchGifStats().then(setGifStats).catch(() => {})
   }, [])
@@ -1141,7 +1141,7 @@ export default function App() {
       <GifKeptReview
         children={childrenWithCoins}
         approvedCount={gifStats.approvedCount}
-        gifMaxKeptOnDisk={gifStats.gifMaxKeptOnDisk}
+        giphyMaxKeptOnDisk={gifStats.giphyMaxKeptOnDisk}
         onDecided={refreshGifStats}
       />
 

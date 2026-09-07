@@ -104,7 +104,7 @@ flowchart TD
   click COMP href "#arch-step14" "All 3 app services containerised, plus watchtower for auto-updates — see the NAS Deployment diagram"
   click VOL href "#arch-step15" "Named volume ensures SQLite DB and the GIF store both survive container rebuilds — data/gifs/ lives alongside data/kids-tasks.db"
   click PYTEST href "#arch-step16" "53 passed, 21 skipped (rewards/children-list endpoints not built yet); doctests in app/utils.py and app/services/gifs.py"
-  click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIF_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIF_KEYWORDS set, skips the run entirely once GIF_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
+  click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once GIPHY_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46

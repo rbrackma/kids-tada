@@ -98,20 +98,20 @@ def download_gif(url: str, dest: Path) -> bool:
 
 
 def _download_for_child(db: Session, child: ChildConfig, quota: int) -> int:
-    if quota <= 0 or not child.gif_keywords:
+    if quota <= 0 or not child.giphy_keywords:
         return 0
 
     seen_ids = {
         row.giphy_id for row in db.query(GifCandidate.giphy_id).filter_by(child_id=child.id)
     }
     downloaded = 0
-    offsets = dict.fromkeys(child.gif_keywords, 0)
+    offsets = dict.fromkeys(child.giphy_keywords, 0)
     keyword_index = 0
 
-    for _attempt in range(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(child.gif_keywords)):
+    for _attempt in range(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(child.giphy_keywords)):
         if downloaded >= quota:
             break
-        keyword = child.gif_keywords[keyword_index % len(child.gif_keywords)]
+        keyword = child.giphy_keywords[keyword_index % len(child.giphy_keywords)]
         keyword_index += 1
 
         try:
@@ -153,21 +153,21 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
         logger.warning("GIPHY_API_KEY is not set — skipping daily GIF download")
         return {}
 
-    children = [c for c in settings.children if c.gif_keywords]
+    children = [c for c in settings.children if c.giphy_keywords]
     if not children:
-        logger.info("No child has GIF_KEYWORDS configured — skipping daily GIF download")
+        logger.info("No child has GIPHY_KEYWORDS configured — skipping daily GIF download")
         return {}
 
     approved_count = db.query(GifCandidate).filter_by(status="approved").count()
-    if approved_count >= settings.gif_max_kept_on_disk:
+    if approved_count >= settings.giphy_max_kept_on_disk:
         logger.info(
-            "GIF_MAX_KEPT_ON_DISK reached (%d/%d approved) — skipping daily GIF download "
+            "GIPHY_MAX_KEPT_ON_DISK reached (%d/%d approved) — skipping daily GIF download "
             "until a parent frees room via the Admin 'kept GIFs' section",
-            approved_count, settings.gif_max_kept_on_disk,
+            approved_count, settings.giphy_max_kept_on_disk,
         )
         return {}
 
-    quotas = _split_quota(settings.gif_max_downloads_a_day, len(children))
+    quotas = _split_quota(settings.giphy_max_downloads_a_day, len(children))
     results = {}
     for child, quota in zip(children, quotas, strict=True):
         results[child.id] = _download_for_child(db, child, quota)
@@ -177,7 +177,7 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
 def decide_gif(db: Session, candidate_id: int, decision: str) -> GifCandidate:
     """Applies a parent's keep/discard decision — used both for the initial
     review (from `pending`) and for re-reviewing an already-`approved` GIF to
-    free disk space (see GIF_MAX_KEPT_ON_DISK). Never deletes the DB row, so a
+    free disk space (see GIPHY_MAX_KEPT_ON_DISK). Never deletes the DB row, so a
     discarded `giphy_id` is never re-downloaded for that child."""
     row = db.get(GifCandidate, candidate_id)
     if row is None or row.status not in ("pending", "approved"):

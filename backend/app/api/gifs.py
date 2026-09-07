@@ -52,7 +52,7 @@ def gif_stats(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - Fas
     approved_count = db.query(GifCandidate).filter_by(status="approved").count()
     return GifStatsOut(
         pending_count=pending_count, approved_count=approved_count,
-        gif_max_kept_on_disk=settings.gif_max_kept_on_disk,
+        giphy_max_kept_on_disk=settings.giphy_max_kept_on_disk,
     )
 
 

@@ -78,7 +78,7 @@ class ApprovedGifOut(BaseModel):
 class GifStatsOut(BaseModel):
     pending_count: int
     approved_count: int
-    gif_max_kept_on_disk: int
+    giphy_max_kept_on_disk: int
 
 
 class DecideGifRequest(BaseModel):

@@ -26,7 +26,7 @@ class ChildConfig:
     credentials_file: str
     token_file: str
     coin_pool: bool = False  # resolved at load time from CHILD_N_COIN_POOL or COIN_MODE (ADR-0013)
-    gif_keywords: list[str] = field(default_factory=list)  # CHILD_N_GIF_KEYWORDS, space-separated
+    giphy_keywords: list[str] = field(default_factory=list)  # CHILD_N_GIPHY_KEYWORDS, space-separated
 
 
 class Settings(BaseSettings):
@@ -48,8 +48,8 @@ class Settings(BaseSettings):
 
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
-    gif_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIF_KEYWORDS set
-    gif_max_kept_on_disk: int = 300  # daily download pauses once this many are approved
+    giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set
+    giphy_max_kept_on_disk: int = 300  # daily download pauses once this many are approved
 
     _children: list[ChildConfig] = PrivateAttr(default_factory=list)
 
@@ -66,7 +66,7 @@ class Settings(BaseSettings):
                     f"default; set them explicitly in .env."
                 )
             coin_pool_override = extra.get(f"child_{i}_coin_pool", self.coin_mode)
-            gif_keywords = str(extra.get(f"child_{i}_gif_keywords", "")).split()
+            giphy_keywords = str(extra.get(f"child_{i}_giphy_keywords", "")).split()
             self._children.append(ChildConfig(
                 id=child_id,
                 name=extra.get(f"child_{i}_name", child_id),
@@ -75,7 +75,7 @@ class Settings(BaseSettings):
                 credentials_file=credentials_file,
                 token_file=token_file,
                 coin_pool=str(coin_pool_override).strip().lower() == "shared",
-                gif_keywords=gif_keywords,
+                giphy_keywords=giphy_keywords,
             ))
             i += 1
 

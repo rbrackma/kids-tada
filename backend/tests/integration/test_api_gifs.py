@@ -139,7 +139,7 @@ class TestDecide:
             session.close()
 
     def test_re_review_discard_from_approved(self, client, gif_db):
-        """The GIF_MAX_KEPT_ON_DISK recovery path — retiring an already-kept GIF."""
+        """The GIPHY_MAX_KEPT_ON_DISK recovery path — retiring an already-kept GIF."""
         candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="approved")
         import app.services.gifs as gifs_module
 
