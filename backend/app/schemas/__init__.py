@@ -79,6 +79,8 @@ class GifStatsOut(BaseModel):
     pending_count: int
     approved_count: int
     giphy_max_kept_on_disk: int
+    daily_download_hour: int  # local to `timezone` — when run_daily_gif_download fires next
+    timezone: str
 
 
 class DecideGifRequest(BaseModel):
@@ -93,3 +95,8 @@ class GiphyKeywordsOut(BaseModel):
 
 class UpdateGiphyKeywordsRequest(BaseModel):
     keywords: list[str]
+
+
+class GifDownloadResultOut(BaseModel):
+    child_id: str
+    downloaded: int

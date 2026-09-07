@@ -14,7 +14,7 @@ from app.api.tasks import router as tasks_router
 from app.core.config import ENV_FILE, ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import init_db
-from app.services.gifs import GIF_APPROVED_ROOT, run_daily_gif_download
+from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -63,7 +63,7 @@ async def lifespan(app: FastAPI):
     # TODO: start APScheduler Google Tasks sync job using settings.gtasks_sync_interval_seconds
     scheduler.add_job(
         _run_daily_gif_download_job,
-        CronTrigger(hour=3, minute=0, timezone=settings.timezone),
+        CronTrigger(hour=DAILY_DOWNLOAD_HOUR, minute=0, timezone=settings.timezone),
         id="daily-gif-download",
     )
     scheduler.start()

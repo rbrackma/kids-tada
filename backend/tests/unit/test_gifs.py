@@ -157,6 +157,94 @@ class TestRunDailyGifDownload:
         assert called == []
 
 
+class TestRunManualGifDownloadForChild:
+    def _child(self, keywords):
+        from app.core.config import ChildConfig
+        return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=keywords)
+
+    def test_downloads_up_to_the_manual_quota(self, db, monkeypatch, tmp_path):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+        from app.models import GifCandidate
+
+        _patch_storage(monkeypatch, gifs_module, tmp_path)
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
+        monkeypatch.setattr(
+            gifs_module, "search_giphy",
+            lambda api_key, term, offset=0, limit=25: [_fake_gif(f"g{offset + i}") for i in range(10)],
+        )
+        monkeypatch.setattr(gifs_module, "download_gif", lambda url, dest: True)
+
+        downloaded = gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+
+        assert downloaded == gifs_module.MANUAL_DOWNLOAD_QUOTA
+        assert db.query(GifCandidate).filter_by(child_id="child1").count() == gifs_module.MANUAL_DOWNLOAD_QUOTA
+
+    def test_uses_db_override_keywords_over_env_default(self, db, monkeypatch, tmp_path):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+        from app.services.child_settings import set_giphy_keywords_override
+
+        _patch_storage(monkeypatch, gifs_module, tmp_path)
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
+        set_giphy_keywords_override(db, "child1", ["dinosaurs"])
+
+        seen_terms = []
+        monkeypatch.setattr(
+            gifs_module, "search_giphy",
+            lambda api_key, term, offset=0, limit=25:
+                seen_terms.append(term) or [_fake_gif(f"g{offset}")],
+        )
+        monkeypatch.setattr(gifs_module, "download_gif", lambda url, dest: True)
+
+        gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+
+        assert "dinosaurs" in seen_terms
+        assert "ferrari" not in seen_terms
+
+    def test_missing_api_key_raises(self, db, monkeypatch):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "giphy_api_key", "")
+
+        with pytest.raises(ValueError, match="GIPHY_API_KEY"):
+            gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+
+    def test_no_keywords_raises(self, db, monkeypatch):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+        from app.services.gifs import NoGiphyKeywordsError
+
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+
+        with pytest.raises(NoGiphyKeywordsError):
+            gifs_module.run_manual_gif_download_for_child(db, self._child([]))
+
+    def test_disk_cap_reached_returns_zero_without_searching(self, db, monkeypatch, tmp_path):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+        from app.models import GifCandidate
+
+        _patch_storage(monkeypatch, gifs_module, tmp_path)
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 1)
+        db.add(GifCandidate(
+            giphy_id="kept1", child_id="child1", keyword="ferrari", title="x", status="approved",
+        ))
+        db.commit()
+
+        called = []
+        monkeypatch.setattr(gifs_module, "search_giphy", lambda *a, **k: called.append(1) or [])
+
+        downloaded = gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+
+        assert downloaded == 0
+        assert called == []
+
+
 class TestDecideGif:
     def test_keep_moves_pending_to_approved(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module

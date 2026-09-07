@@ -175,6 +175,15 @@ class TestStats:
         assert body["pending_count"] == 2
         assert body["approved_count"] == 1
 
+    def test_includes_daily_download_schedule(self, client, gif_db):
+        from app.core.config import settings
+        from app.services.gifs import DAILY_DOWNLOAD_HOUR
+
+        body = client.get("/gifs/stats").json()
+
+        assert body["daily_download_hour"] == DAILY_DOWNLOAD_HOUR
+        assert body["timezone"] == settings.timezone
+
 
 def _one_child(monkeypatch, giphy_keywords):
     from app.core.config import ChildConfig, settings
@@ -182,6 +191,72 @@ def _one_child(monkeypatch, giphy_keywords):
     monkeypatch.setattr(settings, "_children", [
         ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=giphy_keywords),
     ])
+
+
+class TestTriggerGifDownload:
+    def test_downloads_and_returns_count(self, client, gif_db, monkeypatch):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+
+        _one_child(monkeypatch, ["ferrari"])
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        monkeypatch.setattr(
+            gifs_module, "search_giphy",
+            lambda api_key, term, offset=0, limit=25: [
+                {
+                    "id": f"g{offset + i}", "title": "x",
+                    "images": {"downsized": {"url": f"https://example.invalid/g{offset + i}.gif"}},
+                }
+                for i in range(5)
+            ],
+        )
+        monkeypatch.setattr(gifs_module, "download_gif", lambda url, dest: True)
+
+        response = client.post("/children/child1/gifs/download")
+
+        assert response.status_code == 200
+        assert response.json() == {"child_id": "child1", "downloaded": gifs_module.MANUAL_DOWNLOAD_QUOTA}
+        assert len(client.get("/gifs/pending").json()) == gifs_module.MANUAL_DOWNLOAD_QUOTA
+
+    def test_missing_api_key_returns_400(self, client, gif_db, monkeypatch):
+        from app.core.config import settings
+
+        _one_child(monkeypatch, ["ferrari"])
+        monkeypatch.setattr(settings, "giphy_api_key", "")
+
+        response = client.post("/children/child1/gifs/download")
+
+        assert response.status_code == 400
+
+    def test_no_keywords_returns_400(self, client, gif_db, monkeypatch):
+        from app.core.config import settings
+
+        _one_child(monkeypatch, [])
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+
+        response = client.post("/children/child1/gifs/download")
+
+        assert response.status_code == 400
+
+    def test_unknown_child_returns_404(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, [])
+
+        response = client.post("/children/unknown/gifs/download")
+
+        assert response.status_code == 404
+
+    def test_respects_disk_cap(self, client, gif_db, monkeypatch):
+        from app.core.config import settings
+
+        _one_child(monkeypatch, ["ferrari"])
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 1)
+        _add_candidate(gif_db, giphy_id="kept1", child_id="child1", status="approved")
+
+        response = client.post("/children/child1/gifs/download")
+
+        assert response.status_code == 200
+        assert response.json() == {"child_id": "child1", "downloaded": 0}
 
 
 class TestGiphyKeywords:
