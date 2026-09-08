@@ -31,3 +31,26 @@ def test_child_with_both_credentials_and_token_parses():
     assert len(settings.children) == 1
     assert settings.children[0].credentials_file == "creds.json"
     assert settings.children[0].token_file == "token.json"
+
+
+def test_child_giphy_keywords_parses_space_separated_list():
+    settings = Settings(
+        _env_file=None,
+        child_1_id="child1",
+        child_1_credentials_file="creds.json",
+        child_1_token_file="token.json",
+        child_1_giphy_keywords="ferrari class lamborgini",
+    )
+
+    assert settings.children[0].giphy_keywords == ["ferrari", "class", "lamborgini"]
+
+
+def test_child_giphy_keywords_defaults_to_empty_list():
+    settings = Settings(
+        _env_file=None,
+        child_1_id="child1",
+        child_1_credentials_file="creds.json",
+        child_1_token_file="token.json",
+    )
+
+    assert settings.children[0].giphy_keywords == []

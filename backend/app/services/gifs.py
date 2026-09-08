@@ -1,0 +1,250 @@
+"""Daily celebration-GIF download from Giphy, and the parent review workflow.
+
+Replaces the old one-time `scripts/download-gifs.py` (deleted) — GIFs are no
+longer downloaded once and committed to git. Instead a daily APScheduler job
+(see `app/main.py`) calls `run_daily_gif_download()`, which downloads a
+capped, evenly-split number of new candidates per child into
+`data/gifs/pending/<child_id>/<giphy_id>.gif` and inserts a `GifCandidate`
+row for each. A parent then reviews each candidate from the Admin app
+(`app/api/gifs.py`), and `decide_gif()` moves the file to
+`data/gifs/approved/<child_id>/<giphy_id>.gif` (kept — served to the kiosk)
+or deletes it (discarded — but the DB row stays, so the same `giphy_id` is
+never re-downloaded for that child).
+
+`data/gifs/` sits next to `data/kids-tasks.db`, resolved relative to the
+process's working directory exactly like `DATABASE_URL` (see
+`app/db/session.py`) — so it lands inside the same `kids-data` volume,
+without any compose.yml changes.
+
+Each child's search keywords default to CHILD_N_GIPHY_KEYWORDS in .env, but a
+parent can override them at runtime from the Admin app (`app/api/gifs.py`'s
+`/children/{id}/giphy-keywords` endpoints) — see `app/services/child_settings.py`
+for why that needs its own DB table instead of just rewriting .env.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import urllib.parse
+import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from app.core.config import ChildConfig, settings
+from app.models import GifCandidate
+from app.services.child_settings import effective_giphy_keywords
+
+logger = logging.getLogger("uvicorn.error")
+
+GIPHY_SEARCH = "https://api.giphy.com/v1/gifs/search"
+SEARCH_LIMIT = 25
+# Safety cap on Giphy search calls per child per run — stops an exhausted or
+# consistently-failing keyword from looping forever instead of just falling
+# short of quota for the day.
+MAX_SEARCH_ATTEMPTS_PER_KEYWORD = 20
+
+# The hour (local to settings.timezone) the daily download job runs at —
+# shared with app/main.py's CronTrigger so the Admin app can display the
+# real schedule instead of a hardcoded, driftable copy of "03:00".
+DAILY_DOWNLOAD_HOUR = 3
+
+# A manual, admin-triggered download (see run_manual_gif_download_for_child)
+# fetches a small fixed batch rather than the daily quota split — it exists
+# so a parent can test the pipeline right after setting a child's keywords,
+# not to compete with the nightly job's GIPHY_MAX_DOWNLOADS_A_DAY budget.
+MANUAL_DOWNLOAD_QUOTA = 5
+
+GIF_DATA_DIR = Path("data/gifs")
+GIF_PENDING_ROOT = GIF_DATA_DIR / "pending"
+GIF_APPROVED_ROOT = GIF_DATA_DIR / "approved"
+GIF_PENDING_ROOT.mkdir(parents=True, exist_ok=True)
+GIF_APPROVED_ROOT.mkdir(parents=True, exist_ok=True)
+
+
+class GifNotFoundError(Exception):
+    pass
+
+
+class NoGiphyKeywordsError(Exception):
+    """This child has no effective Giphy keywords — neither a DB override
+    nor CHILD_N_GIPHY_KEYWORDS in .env — so there's nothing to search for."""
+
+
+def pending_path(child_id: str, giphy_id: str) -> Path:
+    return GIF_PENDING_ROOT / child_id / f"{giphy_id}.gif"
+
+
+def approved_path(child_id: str, giphy_id: str) -> Path:
+    return GIF_APPROVED_ROOT / child_id / f"{giphy_id}.gif"
+
+
+def _split_quota(total: int, n: int) -> list[int]:
+    """Split `total` as evenly as possible across `n` children.
+
+    Equal split via `divmod`; any remainder goes to the first children in
+    config order rather than being dropped.
+
+    >>> _split_quota(90, 2)
+    [45, 45]
+    >>> _split_quota(90, 4)
+    [23, 23, 22, 22]
+    >>> _split_quota(5, 0)
+    []
+    """
+    if n <= 0:
+        return []
+    base, remainder = divmod(total, n)
+    return [base + 1 if i < remainder else base for i in range(n)]
+
+
+def search_giphy(api_key: str, term: str, offset: int = 0, limit: int = SEARCH_LIMIT) -> list[dict]:
+    url = (
+        f"{GIPHY_SEARCH}?api_key={api_key}"
+        f"&q={urllib.parse.quote(term)}&limit={limit}&offset={offset}&rating=g"
+    )
+    with urllib.request.urlopen(url, timeout=10) as resp:
+        return json.loads(resp.read())["data"]
+
+
+def download_gif(url: str, dest: Path) -> bool:
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(url, timeout=15) as resp:
+            dest.write_bytes(resp.read())
+        return True
+    except OSError as e:
+        logger.warning("GIF download failed for %s: %s", dest.name, e)
+        return False
+
+
+def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], quota: int) -> int:
+    if quota <= 0 or not keywords:
+        return 0
+
+    seen_ids = {
+        row.giphy_id for row in db.query(GifCandidate.giphy_id).filter_by(child_id=child.id)
+    }
+    downloaded = 0
+    offsets = dict.fromkeys(keywords, 0)
+    keyword_index = 0
+
+    for _attempt in range(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(keywords)):
+        if downloaded >= quota:
+            break
+        keyword = keywords[keyword_index % len(keywords)]
+        keyword_index += 1
+
+        try:
+            results = search_giphy(settings.giphy_api_key, keyword, offset=offsets[keyword])
+        except Exception as e:
+            logger.warning("Giphy search failed for %r (child %s): %s", keyword, child.id, e)
+            continue
+        offsets[keyword] += SEARCH_LIMIT
+
+        for gif in results:
+            if downloaded >= quota:
+                break
+            giphy_id = gif["id"]
+            if giphy_id in seen_ids:
+                continue
+            seen_ids.add(giphy_id)
+
+            url = gif["images"]["downsized"]["url"].split("?")[0]
+            dest = pending_path(child.id, giphy_id)
+            if not download_gif(url, dest):
+                continue
+
+            db.add(GifCandidate(
+                giphy_id=giphy_id,
+                child_id=child.id,
+                keyword=keyword,
+                title=gif.get("title", ""),
+            ))
+            db.commit()
+            downloaded += 1
+
+    return downloaded
+
+
+def run_daily_gif_download(db: Session) -> dict[str, int]:
+    """Entry point called by the scheduler (see app/main.py). Returns how many
+    new candidates were downloaded per child — empty dict if nothing ran."""
+    if not settings.giphy_api_key:
+        logger.warning("GIPHY_API_KEY is not set — skipping daily GIF download")
+        return {}
+
+    keywords_by_child = {c.id: effective_giphy_keywords(db, c) for c in settings.children}
+    children = [c for c in settings.children if keywords_by_child[c.id]]
+    if not children:
+        logger.info("No child has GIPHY_KEYWORDS configured — skipping daily GIF download")
+        return {}
+
+    approved_count = db.query(GifCandidate).filter_by(status="approved").count()
+    if approved_count >= settings.giphy_max_kept_on_disk:
+        logger.info(
+            "GIPHY_MAX_KEPT_ON_DISK reached (%d/%d approved) — skipping daily GIF download "
+            "until a parent frees room via the Admin 'kept GIFs' section",
+            approved_count, settings.giphy_max_kept_on_disk,
+        )
+        return {}
+
+    quotas = _split_quota(settings.giphy_max_downloads_a_day, len(children))
+    results = {}
+    for child, quota in zip(children, quotas, strict=True):
+        results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
+    return results
+
+
+def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
+    """Admin-triggered immediate download for one child (see the "Télécharger
+    maintenant" button in the Admin app) — lets a parent test the pipeline
+    right away instead of waiting for the next `run_daily_gif_download` run
+    at `DAILY_DOWNLOAD_HOUR`. Still respects GIPHY_MAX_KEPT_ON_DISK so a test
+    run can't push past the configured cap; returns 0 rather than raising
+    when that cap is already reached, since it's not an error the parent
+    needs to fix (freeing room via the "kept GIFs" section is the fix)."""
+    if not settings.giphy_api_key:
+        raise ValueError("GIPHY_API_KEY is not set")
+
+    keywords = effective_giphy_keywords(db, child)
+    if not keywords:
+        raise NoGiphyKeywordsError(child.id)
+
+    approved_count = db.query(GifCandidate).filter_by(status="approved").count()
+    if approved_count >= settings.giphy_max_kept_on_disk:
+        return 0
+
+    return _download_for_child(db, child, keywords, MANUAL_DOWNLOAD_QUOTA)
+
+
+def decide_gif(db: Session, candidate_id: int, decision: str) -> GifCandidate:
+    """Applies a parent's keep/discard decision — used both for the initial
+    review (from `pending`) and for re-reviewing an already-`approved` GIF to
+    free disk space (see GIPHY_MAX_KEPT_ON_DISK). Never deletes the DB row, so a
+    discarded `giphy_id` is never re-downloaded for that child."""
+    row = db.get(GifCandidate, candidate_id)
+    if row is None or row.status not in ("pending", "approved"):
+        raise GifNotFoundError(candidate_id)
+
+    if decision == "keep":
+        if row.status == "pending":
+            src = pending_path(row.child_id, row.giphy_id)
+            dest = approved_path(row.child_id, row.giphy_id)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            src.rename(dest)
+            row.status = "approved"
+        # already approved: no-op, nothing to move
+    else:
+        src = (
+            pending_path(row.child_id, row.giphy_id)
+            if row.status == "pending"
+            else approved_path(row.child_id, row.giphy_id)
+        )
+        src.unlink(missing_ok=True)
+        row.status = "discarded"
+
+    row.decided_at = datetime.now(UTC)
+    db.commit()
+    return row

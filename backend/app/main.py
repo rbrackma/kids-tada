@@ -1,17 +1,34 @@
 import logging
 from contextlib import asynccontextmanager
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.bonuses import router as bonuses_router
 from app.api.debug import router as debug_router
+from app.api.gifs import router as gifs_router
 from app.api.tasks import router as tasks_router
-from app.core.config import ENV_FILE, ChildConfig
+from app.core.config import ENV_FILE, ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import init_db
+from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 
 logger = logging.getLogger("uvicorn.error")
+
+scheduler = AsyncIOScheduler()
+
+
+def _run_daily_gif_download_job() -> None:
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        run_daily_gif_download(db)
+    finally:
+        db.close()
 
 
 def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
@@ -41,13 +58,17 @@ def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from app.core.config import settings
-
     init_db()
     log_google_tasks_startup_status(settings.children)
     # TODO: start APScheduler Google Tasks sync job using settings.gtasks_sync_interval_seconds
+    scheduler.add_job(
+        _run_daily_gif_download_job,
+        CronTrigger(hour=DAILY_DOWNLOAD_HOUR, minute=0, timezone=settings.timezone),
+        id="daily-gif-download",
+    )
+    scheduler.start()
     yield
-    # TODO: shutdown scheduler
+    scheduler.shutdown()
 
 
 app = FastAPI(title="kids-tada", version=VERSION, lifespan=lifespan)
@@ -64,6 +85,13 @@ app.add_middleware(
 app.include_router(tasks_router)
 app.include_router(bonuses_router)
 app.include_router(debug_router)
+app.include_router(gifs_router)
+
+# Approved celebration GIFs — served to the kiosk (and used as thumbnail
+# sources in the Admin "kept GIFs" re-review section). Pending candidates are
+# NOT exposed here; those go through GET /gifs/pending/{id}/file instead so
+# an undecided GIF is never linkable/servable outside the review flow.
+app.mount("/gif-files", StaticFiles(directory=str(GIF_APPROVED_ROOT)), name="gif-files")
 
 
 @app.get("/health")

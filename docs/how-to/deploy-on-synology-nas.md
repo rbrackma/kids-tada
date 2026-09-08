@@ -184,6 +184,36 @@ used by that child's Google Tasks list titles, for example `Child 1 - `. Empty p
 
 See `.env.example` in the repo for the full list of available variables.
 
+### 2d. Giphy API key (for daily celebration GIF downloads)
+
+Every night the backend downloads a batch of new celebration GIFs from Giphy — split
+evenly across every child that has `CHILD_N_GIPHY_KEYWORDS` set — for a parent to review
+(keep/discard) from the Admin app before they ever show up on the kiosk. This needs a
+free Giphy API key.
+
+1. Go to [developers.giphy.com](https://developers.giphy.com/) and sign in (or create an
+   account) with any Google/GitHub/email login.
+2. Click **Create an App**.
+3. Choose **API** — not **SDK** (SDK is for mobile apps; this project makes plain HTTP
+   calls from the backend, same as the API option).
+4. Give it any name (e.g. `Kids Tada`) and confirm.
+5. Copy the **API Key** shown on the app's page.
+
+Unlike the Google OAuth credentials in step 2a, this is a single value with no separate
+token-generation step and no file to copy to the NAS — just set it directly in `.env`:
+
+```
+GIPHY_API_KEY=<the key you copied>
+CHILD_1_GIPHY_KEYWORDS=ferrari lamborgini
+CHILD_2_GIPHY_KEYWORDS=super minions
+GIPHY_MAX_DOWNLOADS_A_DAY=30
+GIPHY_MAX_KEPT_ON_DISK=300
+```
+
+The free tier's rate limits are per-request and generous — the daily job makes at most a
+handful of search calls per configured child, well under quota. See `.env.example` for
+what each of these variables does and their defaults.
+
 ---
 
 ## 3. Pull and Start Everything

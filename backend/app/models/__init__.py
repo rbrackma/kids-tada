@@ -89,3 +89,49 @@ class CoinBonus(Base):
     )
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class GifCandidate(Base):
+    """One Giphy result downloaded for one child, awaiting or past parent review.
+
+    `status` moves pending -> approved|discarded and, from approved, can move
+    on to discarded again (a parent re-reviewing an already-kept GIF to free
+    disk space) — but never back to pending. The row is never deleted even
+    once discarded: `(child_id, giphy_id)` staying in the table forever is
+    exactly what stops the daily download job from ever re-fetching an id
+    the parent already said no to.
+    """
+
+    __tablename__ = "gif_candidates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giphy_id: Mapped[str] = mapped_column(String, nullable=False)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    keyword: Mapped[str] = mapped_column(String, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending", index=True)
+    downloaded_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("child_id", "giphy_id", name="uq_gif_per_child"),
+    )
+
+
+class ChildSetting(Base):
+    """Parent-editable per-child overrides that must survive a container restart.
+
+    .env is bind-mounted read-only into the backend container (see compose.yml),
+    so nothing at runtime can persist a change back to CHILD_N_GIPHY_KEYWORDS —
+    this table is the alternative: it lives in the same `kids-data` volume as
+    the rest of the DB, so an override written here survives a restart or
+    redeploy. A missing row means "no override — use the .env value" (see
+    app/services/child_settings.py).
+    """
+
+    __tablename__ = "child_settings"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    giphy_keywords: Mapped[str] = mapped_column(String, nullable=False)  # space-separated, mirrors CHILD_N_GIPHY_KEYWORDS

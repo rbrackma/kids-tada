@@ -1,4 +1,4 @@
-# ADR-0017: One-Way Google Tasks Completion Mirror
+# ADR-0018: One-Way Google Tasks Completion Mirror
 
 **Date:** 2026-09-07
 **Status:** Accepted

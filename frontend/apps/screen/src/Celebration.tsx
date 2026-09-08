@@ -1,15 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-type GifEntry = { id: string; file: string; title: string; duration_ms?: number }
+// Derived from the page's own origin, not hardcoded — same convention as App.tsx.
+const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
-let cachedManifest: GifEntry[] | null = null
+type GifEntry = { id: number; child_id: string; title: string; keyword: string; url: string }
 
-async function loadManifest(): Promise<GifEntry[]> {
-  if (cachedManifest) return cachedManifest
+// Keyed by child — each child only ever sees their own approved GIFs
+// (GET /children/{id}/gifs), so a single shared cache would leak between them.
+const manifestCache = new Map<string, GifEntry[]>()
+
+async function loadManifest(childId: string): Promise<GifEntry[]> {
+  const cached = manifestCache.get(childId)
+  if (cached) return cached
   try {
-    const res = await fetch('/gifs/manifest.json')
-    cachedManifest = await res.json()
-    return cachedManifest ?? []
+    const res = await fetch(`${API}/children/${childId}/gifs`)
+    const data: GifEntry[] = await res.json()
+    manifestCache.set(childId, data)
+    return data
   } catch {
     return []
   }
@@ -21,12 +28,13 @@ function pickRandom<T>(arr: T[]): T | null {
 }
 
 type Props = {
+  childId: string
   visible: boolean
   onDone: () => void
   durationMs?: number
 }
 
-export default function Celebration({ visible, onDone, durationMs = 3000 }: Props) {
+export default function Celebration({ childId, visible, onDone, durationMs = 3000 }: Props) {
   const [gif, setGif] = useState<GifEntry | null>(null)
 
   // ChildPanel passes an inline `onDone` (`() => setCelebrating(false)`), a fresh
@@ -45,20 +53,17 @@ export default function Celebration({ visible, onDone, durationMs = 3000 }: Prop
     if (!visible) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
-    loadManifest().then(manifest => {
+    loadManifest(childId).then(manifest => {
       if (cancelled) return
       const picked = pickRandom(manifest)
       setGif(picked)
-      // One loop through the GIF, never more than durationMs — a short GIF
-      // looping 2-3 times inside a flat window reads as chaotic.
-      const effective = Math.min(picked?.duration_ms ?? durationMsRef.current, durationMsRef.current)
-      timer = setTimeout(() => onDoneRef.current(), effective)
+      timer = setTimeout(() => onDoneRef.current(), durationMsRef.current)
     })
     return () => {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [visible])
+  }, [visible, childId])
 
   if (!visible) return null
 
@@ -71,12 +76,12 @@ export default function Celebration({ visible, onDone, durationMs = 3000 }: Prop
 
       {gif ? (
         <img
-          src={`/gifs/${gif.file}`}
+          src={`${API}${gif.url}`}
           alt={gif.title}
           className="max-h-64 max-w-xs rounded-2xl shadow-2xl"
         />
       ) : (
-        /* fallback when manifest is empty — run scripts/download-gifs.py first */
+        /* fallback until the daily download + Admin review has approved at least one GIF */
         <div className="text-6xl">⭐️</div>
       )}
 
