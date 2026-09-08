@@ -177,6 +177,66 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
   )
 }
 
+// ─── Rewards (recompensations) — parent-maintained goal list, read-only here ──
+//
+// The kiosk only ever displays this list; all editing (add/reorder/retune
+// cost/redeem/undo) happens in the Admin app. `affordable` (current balance
+// >= coin_cost) and `redeemed` are computed server-side (see backend's
+// app/api/rewards.py), so the kiosk just renders what it's given.
+
+const COMMON_BUCKET_ID = 'common' // must match backend/app/services/rewards.py COMMON_BUCKET_ID
+
+type Reward = { id: number; title: string; coinCost: number; position: number; redeemed: boolean; affordable: boolean }
+
+type BackendReward = {
+  id: number; child_id: string; title: string; coin_cost: number; position: number
+  redeemed: boolean; affordable: boolean; created_at: string
+}
+
+async function fetchRewards(ownerId: string): Promise<Reward[]> {
+  const path = ownerId === COMMON_BUCKET_ID ? '/rewards/common' : `/children/${ownerId}/rewards`
+  const res = await fetch(`${API}${path}`)
+  if (!res.ok) throw new Error(`GET rewards failed: ${res.status}`)
+  const data: BackendReward[] = await res.json()
+  return data
+    .map(r => ({
+      id: r.id, title: r.title, coinCost: r.coin_cost, position: r.position,
+      redeemed: r.redeemed, affordable: r.affordable,
+    }))
+    .sort((a, b) => a.position - b.position)
+}
+
+// Top-of-screen strip: how many coins until the next (first non-redeemed)
+// reward, plus the full remaining list as pills — neutral until affordable,
+// then green. A redeemed reward is a parent-only concept (greyed out, with
+// an undo) — it never reaches the kiosk's own list at all.
+function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number }) {
+  const active = rewards.filter(r => !r.redeemed)
+  if (active.length === 0) return null
+  const next = active[0]
+  const remaining = Math.max(0, next.coinCost - balance)
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-black/25">
+      <span className="text-xs font-bold text-white shrink-0">
+        {remaining === 0 ? `🎉 « ${next.title} » débloqué !` : `🎯 ${remaining} 🪙 avant « ${next.title} »`}
+      </span>
+      <div className="flex gap-1 flex-wrap">
+        {active.map(r => (
+          <span
+            key={r.id}
+            className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap transition-colors ${
+              r.affordable ? 'bg-green-500 text-white' : 'bg-white/20 text-white/70'
+            }`}
+          >
+            {r.title} · 🪙{r.coinCost}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ─── Task card ────────────────────────────────────────────────────────────────
 
 const STATE_OPACITY: Record<VisualState, string> = {
@@ -421,6 +481,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [bonuses, setBonuses] = useState<Bonus[]>([])
+  const [rewards, setRewards] = useState<Reward[]>([])
   const [coins, setCoins] = useState(0)
   const [coinsToday, setCoinsToday] = useState(0)
   const [nowMinutes, setNowMinutes] = useState(() => {
@@ -452,9 +513,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   }, [childId, onCoinsChange])
 
   const refresh = useCallback(() => {
-    Promise.all([fetchTasks(childId), fetchBonuses(childId)])
-      .then(([{ tasks, coins, coinsToday }, bonuses]) => {
-        setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses)
+    Promise.all([fetchTasks(childId), fetchBonuses(childId), fetchRewards(childId).catch(() => [])])
+      .then(([{ tasks, coins, coinsToday }, bonuses, rewards]) => {
+        setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
       })
       .catch(() => { /* keep showing the last known state until the next poll succeeds */ })
   }, [childId, updateCoins])
@@ -583,6 +644,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
           </div>
         )}
       </div>
+
+      <RewardBanner rewards={rewards} balance={coins} />
 
       <div className="flex-1 flex gap-1 min-h-0">
         <TimelineRail sections={sections} currentIndex={currentIndex} nowMinutes={nowMinutes} accent={accent} />
@@ -714,6 +777,17 @@ export default function App() {
     if (pooledIds.has(childId)) { setFamilyCoins(coins); setFamilyCoinsToday(coinsToday) }
   }, [pooledIds])
 
+  // Rewards assigned to the shared "common bucket" (not any one child) — only
+  // fetched once a coin pool actually exists to redeem them against.
+  const [commonRewards, setCommonRewards] = useState<Reward[]>([])
+  useEffect(() => {
+    if (!hasPool) return
+    const load = () => fetchRewards(COMMON_BUCKET_ID).then(setCommonRewards).catch(() => {})
+    load()
+    const id = setInterval(load, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [hasPool])
+
   return (
     <div className="flex flex-col h-full w-full">
       <div className="flex items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
@@ -737,6 +811,11 @@ export default function App() {
           </span>
         )}
       </div>
+      {hasPool && commonRewards.length > 0 && (
+        <div className="px-3 pb-2 bg-black/50">
+          <RewardBanner rewards={commonRewards} balance={familyCoins} />
+        </div>
+      )}
       <div className="flex flex-1 min-h-0">
         {children.map((child, i) => (
           <React.Fragment key={child.id}>

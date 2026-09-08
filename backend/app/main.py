@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.bonuses import router as bonuses_router
 from app.api.debug import router as debug_router
 from app.api.gifs import router as gifs_router
+from app.api.rewards import router as rewards_router
 from app.api.tasks import router as tasks_router
 from app.core.config import ENV_FILE, ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
@@ -86,6 +87,7 @@ app.include_router(tasks_router)
 app.include_router(bonuses_router)
 app.include_router(debug_router)
 app.include_router(gifs_router)
+app.include_router(rewards_router)
 
 # Approved celebration GIFs — served to the kiosk (and used as thumbnail
 # sources in the Admin "kept GIFs" re-review section). Pending candidates are

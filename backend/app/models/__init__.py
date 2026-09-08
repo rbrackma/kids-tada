@@ -120,6 +120,36 @@ class GifCandidate(Base):
     )
 
 
+class Reward(Base):
+    """One item in a child's parent-maintained reward catalog (recompensation).
+
+    `position` fixes display order — the lowest, non-redeemed position is the
+    one shown at the top of that child's kiosk screen. A parent can edit
+    `title`/`coin_cost` at any time regardless of redemption state, and
+    reorders by swapping two rows' `position` (see services/rewards.py), so
+    values only need to sort correctly, not stay contiguous.
+
+    Redeeming ("use the coins for this") sets `redeemed_at` and debits a
+    CoinTransaction; the row is never deleted or moved out of the list —
+    it stays in place, rendered greyed out, so a parent can undo a mistaken
+    redemption (clears `redeemed_at`, refunds the coins) and the reward
+    reappears exactly where it was. Same reversible-ledger pattern as
+    CoinBonus revocation.
+    """
+
+    __tablename__ = "rewards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    coin_cost: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class ChildSetting(Base):
     """Parent-editable per-child overrides that must survive a container restart.
 
