@@ -59,6 +59,18 @@ class ClaimBonusResponse(BaseModel):
     coins_today: int
 
 
+class AdjustCoinsRequest(BaseModel):
+    amount: int
+    reason: str | None = None
+    when: Literal["today", "yesterday"] = "today"
+
+
+class AdjustCoinsResponse(BaseModel):
+    amount_applied: int
+    balance: int
+    coins_today: int
+
+
 class GifCandidateOut(BaseModel):
     id: int
     child_id: str

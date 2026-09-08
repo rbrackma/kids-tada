@@ -246,6 +246,118 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   )
 }
 
+// ─── Coin adjustments — direct admin add/remove, no claim step ────────────────
+//
+// Unlike a bonus (the child taps to claim), an adjustment lands on the ledger
+// the instant a parent submits it — for correcting a mistake or applying a
+// consequence right away. "Hier" backdates it so it doesn't swing the kiosk's
+// "+N aujourd'hui" count for something unrelated to today (avoids confusing or
+// frustrating the kid with a number that moved for no reason they can see).
+
+const POOL_TARGET = '__pool__'
+
+function CoinAdjustmentManager({ children, onAdjust }: {
+  children: ChildSummary[]
+  onAdjust: (childId: string, amount: number, reason: string, when: 'today' | 'yesterday') => Promise<void>
+}) {
+  const pooled = children.filter(c => c.coinPool)
+  const individual = children.filter(c => !c.coinPool)
+  const targets = [
+    ...individual.map(c => ({ value: c.id, label: c.name })),
+    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: '👨‍👩‍👧‍👦 Cagnotte familiale' }] : []),
+  ]
+
+  const [target, setTarget] = useState(targets[0]?.value ?? '')
+  const [amount, setAmount] = useState('')
+  const [when, setWhen] = useState<'today' | 'yesterday'>('today')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  // children arrives async from /config after this component's first render,
+  // so the initial useState default above is usually '' — fill it in once known.
+  useEffect(() => {
+    if (!target && targets.length > 0) setTarget(targets[0].value)
+  }, [targets, target])
+
+  const submit = (sign: 1 | -1) => {
+    const value = Number(amount)
+    if (!target) { setError('Choisis un enfant ou la cagnotte.'); return }
+    if (!Number.isInteger(value) || value <= 0) { setError('Le nombre de pièces doit être un entier positif.'); return }
+    const resolvedChildId = target === POOL_TARGET ? pooled[0]?.id : target
+    if (!resolvedChildId) { setError('Choisis un enfant ou la cagnotte.'); return }
+    setError('')
+    onAdjust(resolvedChildId, value * sign, reason.trim(), when)
+      .then(() => {
+        setStatus(`${sign > 0 ? '+' : '−'}${value} 🪙 appliqué`)
+        setAmount('')
+        setReason('')
+        window.setTimeout(() => setStatus(''), 3000)
+      })
+      .catch(() => setError("Ça n'a pas marché — réessaie."))
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">🪙 Ajuster les pièces</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Ajoute ou retire des pièces immédiatement, sans que l'enfant ait besoin de taper dessus —
+        pour corriger une erreur ou appliquer une conséquence. « Hier » écarte l'ajustement du
+        compteur « aujourd'hui » du kiosque.
+      </p>
+
+      <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+        {status && <p className="text-green-600 text-xs font-semibold">{status}</p>}
+        <div className="flex gap-2 flex-wrap items-center">
+          <select
+            className="border rounded-lg px-2 py-2 text-sm"
+            value={target}
+            onChange={e => setTarget(e.target.value)}
+          >
+            {targets.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+          <input
+            type="number" min={1}
+            className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
+            placeholder="🪙 nombre"
+            value={amount}
+            onChange={e => setAmount(e.target.value)}
+          />
+          <select
+            className="border rounded-lg px-2 py-2 text-sm"
+            value={when}
+            onChange={e => setWhen(e.target.value as 'today' | 'yesterday')}
+            title="Aujourd'hui compte dans le total du jour affiché au kiosque ; Hier ne le change pas"
+          >
+            <option value="today">Aujourd'hui</option>
+            <option value="yesterday">Hier</option>
+          </select>
+          <input
+            type="text"
+            className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
+            placeholder="Pourquoi ? (facultatif)"
+            value={reason}
+            onChange={e => setReason(e.target.value)}
+          />
+          <button
+            onClick={() => submit(-1)}
+            className="px-4 py-2 bg-red-500 text-white rounded-xl text-sm font-semibold hover:bg-red-600 active:scale-95 transition-all"
+          >
+            − Retirer
+          </button>
+          <button
+            onClick={() => submit(1)}
+            className="px-4 py-2 bg-green-500 text-white rounded-xl text-sm font-semibold hover:bg-green-600 active:scale-95 transition-all"
+          >
+            + Ajouter
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 // ─── Celebration GIFs — daily download + parent review (keep/discard) ─────────
 //
 // Two independent review queues, both gated behind an explicit "load" click
@@ -1319,6 +1431,19 @@ export default function App() {
     createReward(ownerId, title, coinCost).then(refreshRewards).catch(() => {})
   }
 
+  const handleAdjustCoins = (
+    childId: string, amount: number, reason: string, when: 'today' | 'yesterday'
+  ) => {
+    return fetch(`${API}/children/${childId}/coins/adjust`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, reason: reason || null, when }),
+    }).then(res => {
+      if (!res.ok) throw new Error(`adjust failed: ${res.status}`)
+      refreshTasksAndCoins()
+    })
+  }
+
   const handleUpdateReward = (id: number, title: string, coinCost: number) => {
     updateReward(id, title, coinCost).then(refreshRewards).catch(() => {})
   }
@@ -1460,6 +1585,9 @@ export default function App() {
         onCreate={handleCreateBonus}
         onRevoke={handleRevokeBonus}
       />
+
+      {/* Direct coin add/remove — no claim step */}
+      <CoinAdjustmentManager children={childrenWithCoins} onAdjust={handleAdjustCoins} />
 
       {/* Giphy keywords — per-child, admin-editable, DB-backed so it survives a restart */}
       <GiphyKeywordsManager
