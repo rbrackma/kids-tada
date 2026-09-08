@@ -44,6 +44,23 @@ def _scoped_to_child(query: Query, child_id: str) -> Query:
     return query.filter(CoinTransaction.child_id == child_id)
 
 
+def pooled_child_ids() -> list[str]:
+    """Ids of every child configured with a shared coin pool (ADR-0013)."""
+    return [c.id for c in settings.children if c.coin_pool]
+
+
+def get_common_balance(db: Session) -> int:
+    """Coins in the shared family pool — the balance a reward assigned to the
+    "common bucket" (rather than one specific child) is redeemed against.
+
+    Same underlying sum as get_balance() for any individual pooled child (the
+    whole point of ADR-0013 pooling is that they're all the same number), just
+    computed without needing to name one.
+    """
+    query = db.query(func.coalesce(func.sum(CoinTransaction.amount), 0))
+    return int(query.filter(CoinTransaction.child_id.in_(pooled_child_ids())).scalar())
+
+
 def get_balance(db: Session, child_id: str) -> int:
     """Current coin balance.
 

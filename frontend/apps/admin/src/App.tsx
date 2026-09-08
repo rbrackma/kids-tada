@@ -967,175 +967,308 @@ function DebugSection({ onResetTasks, onResetCoins }: {
   )
 }
 
-// ─── Rewards ──────────────────────────────────────────────────────────────────
+// ─── Rewards (recompensations) — parent-maintained, numbered per owner ────────
+//
+// Each child (or the shared "common bucket", once at least one child is
+// coin-pooled — ADR-0013) has its own ordered reward list. Position #1 (the
+// first non-redeemed row) is what the kiosk shows at the top of that owner's
+// screen. Redeeming ("use the coins for this") is parent-triggered — not a
+// child request/approval flow — and never removes the row, so a mistaken tap
+// can always be undone: coins refunded, row un-greyed, back in its spot.
 
-type Reward = { id: number; name: string; coinCost: number }
+const COMMON_BUCKET_ID = 'common' // must match backend/app/services/rewards.py COMMON_BUCKET_ID
 
-const DEFAULT_REWARDS: Reward[] = [
-  { id: 1, name: '1h de jeux vidéo',        coinCost: 5 },
-  { id: 2, name: 'Choisir le film du soir',  coinCost: 3 },
-  { id: 3, name: 'Dessert spécial',          coinCost: 2 },
-  { id: 4, name: 'Rester debout 30 min de plus', coinCost: 4 },
-]
+type Reward = {
+  id: number
+  ownerId: string       // a real child's id, or COMMON_BUCKET_ID
+  title: string
+  coinCost: number
+  position: number
+  redeemed: boolean
+  affordable: boolean   // owner's current balance >= coinCost — drives the neutral/green styling
+}
 
-type RewardFormState = { name: string; coinCost: string }
-const EMPTY_FORM: RewardFormState = { name: '', coinCost: '' }
+// GET/POST /children/{id}/rewards and /rewards/common response shape (see backend/app/schemas/__init__.py)
+type BackendReward = {
+  id: number; child_id: string; title: string; coin_cost: number; position: number
+  redeemed: boolean; affordable: boolean; created_at: string
+}
 
-function RewardsManager() {
-  const [rewards, setRewards] = useState<Reward[]>(DEFAULT_REWARDS)
-  const [form, setForm] = useState<RewardFormState>(EMPTY_FORM)
-  const [editing, setEditing] = useState<number | null>(null)
+function fromBackendReward(r: BackendReward): Reward {
+  return {
+    id: r.id, ownerId: r.child_id, title: r.title, coinCost: r.coin_cost,
+    position: r.position, redeemed: r.redeemed, affordable: r.affordable,
+  }
+}
+
+function rewardListPath(ownerId: string): string {
+  return ownerId === COMMON_BUCKET_ID ? '/rewards/common' : `/children/${ownerId}/rewards`
+}
+
+async function fetchRewards(ownerId: string): Promise<Reward[]> {
+  const res = await fetch(`${API}${rewardListPath(ownerId)}`)
+  if (!res.ok) throw new Error(`GET rewards failed: ${res.status}`)
+  const data: BackendReward[] = await res.json()
+  return data.map(fromBackendReward)
+}
+
+function createReward(ownerId: string, title: string, coinCost: number): Promise<Response> {
+  return fetch(`${API}${rewardListPath(ownerId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, coin_cost: coinCost }),
+  })
+}
+
+function updateReward(id: number, title: string, coinCost: number): Promise<Response> {
+  return fetch(`${API}/rewards/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, coin_cost: coinCost }),
+  })
+}
+
+function deleteRewardRequest(id: number): Promise<Response> {
+  return fetch(`${API}/rewards/${id}`, { method: 'DELETE' })
+}
+
+function moveRewardRequest(id: number, direction: 'up' | 'down'): Promise<Response> {
+  return fetch(`${API}/rewards/${id}/move`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ direction }),
+  })
+}
+
+function redeemRewardRequest(id: number): Promise<Response> {
+  return fetch(`${API}/rewards/${id}/redeem`, { method: 'POST' })
+}
+
+function undoRedeemRewardRequest(id: number): Promise<Response> {
+  return fetch(`${API}/rewards/${id}/undo-redeem`, { method: 'POST' })
+}
+
+type RewardFormState = { title: string; coinCost: string }
+const EMPTY_REWARD_FORM: RewardFormState = { title: '', coinCost: '' }
+
+function OwnerRewardList({
+  ownerId, ownerLabel, ownerColor, rewards, onCreate, onUpdate, onDelete, onMove, onRedeem, onUndoRedeem,
+}: {
+  ownerId: string
+  ownerLabel: string
+  ownerColor: string
+  rewards: Reward[]
+  onCreate: (ownerId: string, title: string, coinCost: number) => void
+  onUpdate: (id: number, title: string, coinCost: number) => void
+  onDelete: (id: number) => void
+  onMove: (id: number, direction: 'up' | 'down') => void
+  onRedeem: (id: number) => void
+  onUndoRedeem: (id: number) => void
+}) {
+  const [form, setForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editForm, setEditForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
   const [error, setError] = useState('')
 
+  const sorted = [...rewards].sort((a, b) => a.position - b.position)
+  // The first non-redeemed row, in display order — what the kiosk shows up top.
+  const kioskRewardId = sorted.find(r => !r.redeemed)?.id
+
   const validate = (f: RewardFormState): string => {
-    if (!f.name.trim()) return 'Le nom est requis.'
+    if (!f.title.trim()) return 'Le nom est requis.'
     const cost = Number(f.coinCost)
     if (!Number.isInteger(cost) || cost < 1) return 'Le coût doit être un entier ≥ 1.'
     return ''
   }
 
-  const saveNew = () => {
+  const submitNew = () => {
     const err = validate(form)
     if (err) { setError(err); return }
-    const reward: Reward = { id: Date.now(), name: form.name.trim(), coinCost: Number(form.coinCost) }
-    setRewards(prev => [...prev, reward])
-    fetch(`${API}/rewards`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: reward.name, coin_cost: reward.coinCost }),
-    }).catch(() => {})
-    setForm(EMPTY_FORM); setError('')
-  }
-
-  const saveEdit = () => {
-    const err = validate(form)
-    if (err) { setError(err); return }
-    setRewards(prev => prev.map(r =>
-      r.id === editing ? { ...r, name: form.name.trim(), coinCost: Number(form.coinCost) } : r
-    ))
-    fetch(`${API}/rewards/${editing}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: form.name.trim(), coin_cost: Number(form.coinCost) }),
-    }).catch(() => {})
-    setEditing(null); setForm(EMPTY_FORM); setError('')
+    onCreate(ownerId, form.title.trim(), Number(form.coinCost))
+    setForm(EMPTY_REWARD_FORM); setError('')
   }
 
   const startEdit = (r: Reward) => {
-    setEditing(r.id)
-    setForm({ name: r.name, coinCost: String(r.coinCost) })
+    setEditingId(r.id)
+    setEditForm({ title: r.title, coinCost: String(r.coinCost) })
     setError('')
   }
 
-  const cancelEdit = () => { setEditing(null); setForm(EMPTY_FORM); setError('') }
+  const cancelEdit = () => { setEditingId(null); setEditForm(EMPTY_REWARD_FORM); setError('') }
 
-  const remove = (id: number) => {
-    if (!confirm('Supprimer cette récompense ?')) return
-    setRewards(prev => prev.filter(r => r.id !== id))
-    fetch(`${API}/rewards/${id}`, { method: 'DELETE' }).catch(() => {})
+  const submitEdit = () => {
+    const err = validate(editForm)
+    if (err) { setError(err); return }
+    onUpdate(editingId as number, editForm.title.trim(), Number(editForm.coinCost))
+    setEditingId(null); setEditForm(EMPTY_REWARD_FORM); setError('')
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">Récompenses</h2>
+    <div className="mb-6">
+      <h3 className="text-sm font-bold uppercase tracking-wide mb-2" style={{ color: ownerColor }}>
+        {ownerLabel}
+      </h3>
 
-      {/* Reward list */}
-      <div className="flex flex-col gap-2 mb-4">
-        {rewards.map(r => (
-          <div key={r.id} className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
-            {editing === r.id ? (
+      <div className="flex flex-col gap-2 mb-3">
+        {sorted.map((r, i) => (
+          <div
+            key={r.id}
+            className={`flex items-center gap-2 bg-white rounded-2xl px-4 py-3 shadow ${r.redeemed ? 'opacity-50' : ''}`}
+          >
+            <span className="w-5 shrink-0 text-center font-bold text-gray-400">{i + 1}</span>
+            {editingId === r.id ? (
               <>
                 <input
                   className="flex-1 border rounded-lg px-2 py-1 text-sm"
-                  value={form.name}
-                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                  value={editForm.title}
+                  onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))}
                 />
                 <input
                   type="number" min={1}
                   className="w-16 border rounded-lg px-2 py-1 text-sm text-center"
-                  value={form.coinCost}
-                  onChange={e => setForm(f => ({ ...f, coinCost: e.target.value }))}
+                  value={editForm.coinCost}
+                  onChange={e => setEditForm(f => ({ ...f, coinCost: e.target.value }))}
                 />
                 <span className="text-gray-400 text-sm">🪙</span>
-                <button onClick={saveEdit} className="text-green-600 font-semibold text-sm hover:underline">Sauver</button>
-                <button onClick={cancelEdit} className="text-gray-400 text-sm hover:underline">Annuler</button>
+                <button onClick={submitEdit} className="shrink-0 text-green-600 font-semibold text-sm hover:underline">Sauver</button>
+                <button onClick={cancelEdit} className="shrink-0 text-gray-400 text-sm hover:underline">Annuler</button>
               </>
             ) : (
               <>
-                <span className="flex-1 font-medium">{r.name}</span>
-                <span className="text-sm font-semibold text-gray-600">🪙 {r.coinCost}</span>
-                <button onClick={() => startEdit(r)} className="text-blue-500 text-sm hover:underline">Modifier</button>
-                <button onClick={() => remove(r.id)} className="text-red-400 text-sm hover:underline">Suppr.</button>
+                {r.id === kioskRewardId && (
+                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
+                    📺 sur le kiosque
+                  </span>
+                )}
+                <span className={`flex-1 text-sm font-medium truncate ${r.redeemed ? 'line-through text-gray-400' : 'text-gray-800'}`}>
+                  {r.title}
+                </span>
+                <span
+                  className={`shrink-0 text-sm font-semibold px-2 py-0.5 rounded-full ${
+                    r.redeemed ? 'bg-gray-100 text-gray-400'
+                    : r.affordable ? 'bg-green-100 text-green-700'
+                    : 'bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  🪙 {r.coinCost}
+                </span>
+                {r.redeemed ? (
+                  <button
+                    onClick={() => onUndoRedeem(r.id)}
+                    className="shrink-0 text-xs px-3 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-semibold transition-colors"
+                    title="Rendre les pièces et remettre la récompense à sa place"
+                  >
+                    ↩ Annuler
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => onMove(r.id, 'up')} disabled={i === 0}
+                      className="shrink-0 text-gray-400 hover:text-gray-700 disabled:opacity-25 disabled:hover:text-gray-400 px-1"
+                      title="Monter"
+                    >▲</button>
+                    <button
+                      onClick={() => onMove(r.id, 'down')} disabled={i === sorted.length - 1}
+                      className="shrink-0 text-gray-400 hover:text-gray-700 disabled:opacity-25 disabled:hover:text-gray-400 px-1"
+                      title="Descendre"
+                    >▼</button>
+                    <button onClick={() => startEdit(r)} className="shrink-0 text-blue-500 text-xs hover:underline">Modifier</button>
+                    <button onClick={() => onDelete(r.id)} className="shrink-0 text-red-400 text-xs hover:underline">Suppr.</button>
+                    <button
+                      onClick={() => onRedeem(r.id)}
+                      className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-purple-500 text-white hover:bg-purple-600 active:scale-95 font-semibold transition-all"
+                      title="Marque cette récompense comme utilisée et débite les pièces"
+                    >
+                      🪙 Utiliser
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
         ))}
+        {sorted.length === 0 && (
+          <p className="text-white/40 text-xs italic">Aucune récompense pour l'instant.</p>
+        )}
       </div>
 
-      {/* Add form */}
-      {editing === null && (
-        <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
-          <p className="text-sm font-semibold text-gray-500">Nouvelle récompense</p>
-          {error && <p className="text-red-500 text-xs">{error}</p>}
-          <div className="flex gap-2">
-            <input
-              className="flex-1 border rounded-lg px-3 py-2 text-sm"
-              placeholder="Nom de la récompense"
-              value={form.name}
-              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-              onKeyDown={e => e.key === 'Enter' && saveNew()}
-            />
-            <input
-              type="number" min={1}
-              className="w-20 border rounded-lg px-2 py-2 text-sm text-center"
-              placeholder="🪙"
-              value={form.coinCost}
-              onChange={e => setForm(f => ({ ...f, coinCost: e.target.value }))}
-              onKeyDown={e => e.key === 'Enter' && saveNew()}
-            />
-            <button
-              onClick={saveNew}
-              className="px-4 py-2 bg-blue-500 text-white rounded-xl text-sm font-semibold hover:bg-blue-600 active:scale-95 transition-all"
-            >
-              + Ajouter
-            </button>
-          </div>
+      <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+        <div className="flex gap-2">
+          <input
+            className="flex-1 border rounded-lg px-3 py-2 text-sm"
+            placeholder="Nouvelle récompense"
+            value={form.title}
+            onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+            onKeyDown={e => e.key === 'Enter' && submitNew()}
+          />
+          <input
+            type="number" min={1}
+            className="w-20 border rounded-lg px-2 py-2 text-sm text-center"
+            placeholder="🪙"
+            value={form.coinCost}
+            onChange={e => setForm(f => ({ ...f, coinCost: e.target.value }))}
+            onKeyDown={e => e.key === 'Enter' && submitNew()}
+          />
+          <button
+            onClick={submitNew}
+            className="px-4 py-2 bg-blue-500 text-white rounded-xl text-sm font-semibold hover:bg-blue-600 active:scale-95 transition-all"
+          >
+            + Ajouter
+          </button>
         </div>
-      )}
-      {editing !== null && error && <p className="text-red-500 text-xs mt-1">{error}</p>}
-    </section>
+      </div>
+    </div>
   )
 }
 
-// ─── Redemptions ──────────────────────────────────────────────────────────────
+function RewardsManager({
+  children, rewardsByOwner, onCreate, onUpdate, onDelete, onMove, onRedeem, onUndoRedeem,
+}: {
+  children: ChildSummary[]
+  rewardsByOwner: Record<string, Reward[]>
+  onCreate: (ownerId: string, title: string, coinCost: number) => void
+  onUpdate: (id: number, title: string, coinCost: number) => void
+  onDelete: (id: number) => void
+  onMove: (id: number, direction: 'up' | 'down') => void
+  onRedeem: (id: number) => void
+  onUndoRedeem: (id: number) => void
+}) {
+  const hasPool = children.some(c => c.coinPool)
 
-type Redemption = {
-  id: string
-  childId: string
-  childName: string
-  rewardName: string
-  requestedAt: string
-  status: 'pending' | 'approved' | 'denied'
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-1">🎯 Récompenses</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Liste numérotée par enfant (ou pour la cagnotte familiale) — la récompense n°1 non
+        utilisée est celle affichée en haut de l'écran du kiosque, et passe au vert dès que
+        l'enfant a assez de pièces. « Utiliser » débite les pièces et grise la ligne sans la
+        supprimer — « Annuler » rend les pièces et la remet à sa place.
+      </p>
+      {children.map(child => (
+        <OwnerRewardList
+          key={child.id}
+          ownerId={child.id}
+          ownerLabel={child.name}
+          ownerColor={child.color}
+          rewards={rewardsByOwner[child.id] ?? []}
+          onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete}
+          onMove={onMove} onRedeem={onRedeem} onUndoRedeem={onUndoRedeem}
+        />
+      ))}
+      {hasPool && (
+        <OwnerRewardList
+          ownerId={COMMON_BUCKET_ID}
+          ownerLabel="👨‍👩‍👧‍👦 Cagnotte familiale"
+          ownerColor="#a855f7"
+          rewards={rewardsByOwner[COMMON_BUCKET_ID] ?? []}
+          onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete}
+          onMove={onMove} onRedeem={onRedeem} onUndoRedeem={onUndoRedeem}
+        />
+      )}
+    </section>
+  )
 }
-
-const PLACEHOLDER_REDEMPTIONS: Redemption[] = [
-  {
-    id: 'r1',
-    childId: 'child1',
-    childName: 'Child 1',
-    rewardName: '1h de jeux vidéo',
-    requestedAt: new Date().toISOString(),
-    status: 'pending',
-  },
-  {
-    id: 'r2',
-    childId: 'child2',
-    childName: 'Child 2',
-    rewardName: 'Choisir le film du soir',
-    requestedAt: new Date().toISOString(),
-    status: 'pending',
-  },
-]
 
 function ChildCard({ child }: { child: ChildSummary }) {
   return (
@@ -1152,57 +1285,8 @@ function ChildCard({ child }: { child: ChildSummary }) {
   )
 }
 
-function RedemptionCard({
-  r,
-  children,
-  onApprove,
-  onDeny,
-}: {
-  r: Redemption
-  children: ChildSummary[]
-  onApprove: (id: string) => void
-  onDeny: (id: string) => void
-}) {
-  const child = children.find(c => c.id === r.childId)
-  return (
-    <div
-      className="rounded-2xl p-5 shadow bg-white flex flex-col gap-3"
-      style={{ borderLeft: `6px solid ${child?.color ?? '#888'}` }}
-    >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="font-semibold text-lg">{r.rewardName}</p>
-          <p className="text-sm text-gray-500">
-            {r.childName} · {new Date(r.requestedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-          </p>
-        </div>
-        <span className="text-xs uppercase tracking-wide px-2 py-1 rounded bg-yellow-100 text-yellow-700 font-medium">
-          {r.status}
-        </span>
-      </div>
-      {r.status === 'pending' && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => onApprove(r.id)}
-            className="flex-1 py-2 rounded-xl bg-green-500 text-white font-semibold hover:bg-green-600 active:scale-95 transition-all"
-          >
-            ✅ Approuver
-          </button>
-          <button
-            onClick={() => onDeny(r.id)}
-            className="flex-1 py-2 rounded-xl bg-red-400 text-white font-semibold hover:bg-red-500 active:scale-95 transition-all"
-          >
-            ❌ Refuser
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
-  const [redemptions, setRedemptions] = useState<Redemption[]>(PLACEHOLDER_REDEMPTIONS)
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
   const [coinsToday, setCoinsToday] = useState<Record<string, number>>({})
@@ -1270,6 +1354,26 @@ export default function App() {
     return () => clearInterval(id)
   }, [refreshBonuses])
 
+  // Rewards — one fetch per child, plus the shared common bucket once any
+  // child is coin-pooled (same per-owner fan-out as refreshTasksAndCoins).
+  const [rewardsByOwner, setRewardsByOwner] = useState<Record<string, Reward[]>>({})
+  const refreshRewards = useCallback(() => {
+    if (children.length === 0) return
+    const ownerIds = [
+      ...children.map(c => c.id),
+      ...(children.some(c => c.coinPool) ? [COMMON_BUCKET_ID] : []),
+    ]
+    Promise.all(
+      ownerIds.map(id => fetchRewards(id).then(r => [id, r] as const).catch(() => [id, []] as const))
+    ).then(entries => setRewardsByOwner(Object.fromEntries(entries)))
+  }, [children])
+
+  useEffect(() => {
+    refreshRewards()
+    const id = setInterval(refreshRewards, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [refreshRewards])
+
   // Cheap counts only (no image bytes) — feeds the badges on both GIF review
   // section headers even before either section's own click-to-load happens.
   const [gifStats, setGifStats] = useState<GifStats>({
@@ -1323,6 +1427,10 @@ export default function App() {
       .catch(() => {})
   }
 
+  const handleCreateReward = (ownerId: string, title: string, coinCost: number) => {
+    createReward(ownerId, title, coinCost).then(refreshRewards).catch(() => {})
+  }
+
   const handleAdjustCoins = (
     childId: string, amount: number, reason: string, when: 'today' | 'yesterday'
   ) => {
@@ -1336,14 +1444,26 @@ export default function App() {
     })
   }
 
-  const handleApprove = (id: string) => {
-    setRedemptions(prev => prev.map(r => r.id === id ? { ...r, status: 'approved' } : r))
-    fetch(`${API}/redemptions/${id}/approve`, { method: 'POST' }).catch(() => {})
+  const handleUpdateReward = (id: number, title: string, coinCost: number) => {
+    updateReward(id, title, coinCost).then(refreshRewards).catch(() => {})
   }
 
-  const handleDeny = (id: string) => {
-    setRedemptions(prev => prev.map(r => r.id === id ? { ...r, status: 'denied' } : r))
-    fetch(`${API}/redemptions/${id}/deny`, { method: 'POST' }).catch(() => {})
+  const handleDeleteReward = (id: number) => {
+    if (!confirm('Supprimer cette récompense ?')) return
+    deleteRewardRequest(id).then(refreshRewards).catch(() => {})
+  }
+
+  const handleMoveReward = (id: number, direction: 'up' | 'down') => {
+    moveRewardRequest(id, direction).then(refreshRewards).catch(() => {})
+  }
+
+  // Redeeming/undoing also affects the balance shown elsewhere on the page.
+  const handleRedeemReward = (id: number) => {
+    redeemRewardRequest(id).then(() => { refreshRewards(); refreshTasksAndCoins() }).catch(() => {})
+  }
+
+  const handleUndoRedeemReward = (id: number) => {
+    undoRedeemRewardRequest(id).then(() => { refreshRewards(); refreshTasksAndCoins() }).catch(() => {})
   }
 
   // Reverses a mistaken completion — reclaims the coin via a new negative ledger
@@ -1383,9 +1503,6 @@ export default function App() {
   const individualChildren = childrenWithCoins.filter(c => !c.coinPool)
   const familyCoins = pooledChildren[0]?.coins ?? 0
   const familyCoinsToday = pooledChildren[0]?.coinsToday ?? 0
-
-  const pending = redemptions.filter(r => r.status === 'pending')
-  const done = redemptions.filter(r => r.status !== 'pending')
 
   return (
     <div className="min-h-screen p-6 font-sans">
@@ -1498,41 +1615,17 @@ export default function App() {
       {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
       <TodaysTasks tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} />
 
-      {/* Rewards management */}
-      <RewardsManager />
-
-      {/* Pending redemptions */}
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">
-          Demandes en attente{' '}
-          {pending.length > 0 && (
-            <span className="ml-1 bg-orange-400 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-              {pending.length}
-            </span>
-          )}
-        </h2>
-        {pending.length === 0 ? (
-          <p className="text-white/50 text-sm">Aucune demande en attente.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {pending.map(r => (
-              <RedemptionCard key={r.id} r={r} children={childrenWithCoins} onApprove={handleApprove} onDeny={handleDeny} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* History */}
-      {done.length > 0 && (
-        <section className="mb-8">
-          <h2 className="text-lg font-semibold text-white mb-3">Historique</h2>
-          <div className="flex flex-col gap-3">
-            {done.map(r => (
-              <RedemptionCard key={r.id} r={r} children={childrenWithCoins} onApprove={handleApprove} onDeny={handleDeny} />
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
+      <RewardsManager
+        children={childrenWithCoins}
+        rewardsByOwner={rewardsByOwner}
+        onCreate={handleCreateReward}
+        onUpdate={handleUpdateReward}
+        onDelete={handleDeleteReward}
+        onMove={handleMoveReward}
+        onRedeem={handleRedeemReward}
+        onUndoRedeem={handleUndoRedeemReward}
+      />
 
       {/* Settings */}
       <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "admin",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "admin", "dev"],
+      "port": 9999
+    },
+    {
+      "name": "screen",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "screen", "dev"],
+      "port": 12345
+    }
+  ]
+}

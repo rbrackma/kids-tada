@@ -49,6 +49,84 @@ clickable breakdown of every component.
 | [Set up a Chromebook kiosk](docs/how-to/setup-chromebook.md) | Thin-client kiosk display, no Linux needed |
 | [Early design notes](docs/mindmap/) | Raw brainstorming that shaped ADR-0001–0004 — **historical**, describes a Google Calendar-based design later superseded by Google Tasks (ADR-0012); kept for context, not as current architecture |
 
+## API documentation and task payloads
+
+The backend is a thin layer over Google Tasks. It reads the live Google Tasks API for the task list,
+then transforms that raw data into a child-facing response for the kiosk and admin UI.
+
+### Swagger / OpenAPI
+
+When the backend is running locally:
+
+- Swagger UI: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+- OpenAPI JSON: http://localhost:8000/openapi.json
+
+### Raw Google Tasks response
+
+Example of the upstream payload returned by Google Tasks:
+
+```json
+{
+  "kind": "tasks#task",
+  "id": "abc123",
+  "etag": "\"abc123\"",
+  "title": "Brush teeth",
+  "updated": "2026-09-08T07:10:00.000Z",
+  "selfLink": "https://www.googleapis.com/tasks/v1/lists/123/tasks/abc123",
+  "status": "needsAction",
+  "due": "2026-09-08T00:00:00.000Z"
+}
+```
+
+This payload is provided by Google and contains the task metadata, but it does not include our app's
+child-local completion state, coin balance, or the UI grouping logic used on the screen.
+
+### App response returned to the screen
+
+The app flattens and enriches the Google data before returning it to the frontend:
+
+```bash
+curl http://localhost:8000/children/child1/tasks
+```
+
+Example response:
+
+```json
+{
+  "tasks": [
+    {
+      "id": "evt_a_2026-09-08",
+      "summary": "Brush teeth",
+      "completed": false,
+      "start_iso": "2026-09-08T07:30:00",
+      "section_label": "Morning",
+      "section_time": "07:00"
+    },
+    {
+      "id": "evt_b_2026-09-08",
+      "summary": "Get dressed",
+      "completed": true,
+      "start_iso": "2026-09-08T07:40:00",
+      "section_label": "Morning",
+      "section_time": "07:00"
+    }
+  ],
+  "coins": 27,
+  "coins_today": 4
+}
+```
+
+The app adds the fields the UI actually needs:
+
+- `completed`: whether this task occurrence has already been completed in our local database
+- `start_iso`: a synthetic start time for ordering and display
+- `section_label`: grouping label, for example `Morning`
+- `section_time`: the time bucket used on the screen
+- `coins` and `coins_today`: local account totals derived from our own ledger, not from Google
+
+In short: Google provides the raw task list, while the app layer adds the family-specific completion and reward logic that the screen renders.
+
 ### Interactive documentation pages
 
 Two self-contained HTML pages describe the project visually with clickable Mermaid diagrams.

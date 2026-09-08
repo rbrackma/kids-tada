@@ -158,6 +158,70 @@
   </section>
 
   <section class="prose">
+    <h2 style="margin-top:2rem">API docs and task payloads</h2>
+    <p>
+      The backend is a thin layer over Google Tasks. It reads the live Google Tasks API for the task
+      list, then transforms that raw data into a child-facing response for the kiosk and admin UI.
+    </p>
+
+    <h3>Swagger / OpenAPI</h3>
+    <p>When the backend is running locally:</p>
+    <ul>
+      <li><a href="http://localhost:8000/docs" target="_blank" rel="noreferrer">Swagger UI</a></li>
+      <li><a href="http://localhost:8000/redoc" target="_blank" rel="noreferrer">ReDoc</a></li>
+      <li><a href="http://localhost:8000/openapi.json" target="_blank" rel="noreferrer">OpenAPI JSON</a></li>
+    </ul>
+
+    <h3>Raw Google Tasks response</h3>
+    <pre><code>{
+  "kind": "tasks#task",
+  "id": "abc123",
+  "etag": "\"abc123\"",
+  "title": "Brush teeth",
+  "updated": "2026-09-08T07:10:00.000Z",
+  "selfLink": "https://www.googleapis.com/tasks/v1/lists/123/tasks/abc123",
+  "status": "needsAction",
+  "due": "2026-09-08T00:00:00.000Z"
+}</code></pre>
+
+    <p>
+      This is the raw Google payload. It contains task metadata such as the task id, title, status,
+      and timestamps, but it does not include our app's child-local completion state, coin balance,
+      or the UI grouping logic used on the screen.
+    </p>
+
+    <h3>Backend response used by the child screen</h3>
+    <pre><code>{
+  "tasks": [
+    {
+      "id": "evt_a_2026-09-08",
+      "summary": "Brush teeth",
+      "completed": false,
+      "start_iso": "2026-09-08T07:30:00",
+      "section_label": "Morning",
+      "section_time": "07:00"
+    }
+  ],
+  "coins": 27,
+  "coins_today": 4
+}</code></pre>
+
+    <p>
+      The app adds the fields the UI actually needs:
+    </p>
+    <ul>
+      <li><code>completed</code> — whether the task occurrence has already been completed in our DB</li>
+      <li><code>start_iso</code> — a synthetic start time for ordering and display</li>
+      <li><code>section_label</code> — grouping label, for example “Morning”</li>
+      <li><code>section_time</code> — the time bucket used by the screen layout</li>
+      <li><code>coins</code> and <code>coins_today</code> — local account totals, not Google data</li>
+    </ul>
+
+    <p>
+      In short: Google provides the raw task list, while the app layer adds the family-specific
+      completion and reward logic that the display renders.
+    </p>
+
     <h2 style="margin-top:2rem">Race Conditions</h2>
     <p>
       The system's asynchronous operations (Google Tasks polling, kiosk REST calls,

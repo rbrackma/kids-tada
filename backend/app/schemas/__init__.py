@@ -112,3 +112,28 @@ class UpdateGiphyKeywordsRequest(BaseModel):
 class GifDownloadResultOut(BaseModel):
     child_id: str
     downloaded: int
+
+
+class CreateRewardRequest(BaseModel):
+    title: str
+    coin_cost: int
+
+
+class UpdateRewardRequest(BaseModel):
+    title: str | None = None
+    coin_cost: int | None = None
+
+
+class MoveRewardRequest(BaseModel):
+    direction: Literal["up", "down"]
+
+
+class RewardOut(BaseModel):
+    id: int
+    child_id: str
+    title: str
+    coin_cost: int
+    position: int
+    redeemed: bool
+    affordable: bool  # current balance >= coin_cost — drives the neutral/green styling
+    created_at: str
