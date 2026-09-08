@@ -10,6 +10,7 @@ a Google Tasks write failure never blocks the local completion/undo.
 """
 import logging
 from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -55,6 +56,17 @@ def _child_config(child_id: str) -> ChildConfig:
     raise UnknownChildError(child_id)
 
 
+def _today_local() -> date:
+    """Today's date in the household's configured timezone (settings.timezone),
+    not `date.today()`'s container/system timezone — the Docker image never sets
+    `TZ`, so that defaults to UTC regardless of where the household actually is,
+    which can leave a completed task looking undone (or vice versa) for as long
+    as the UTC/local offset around midnight, same failure mode coins.py's
+    start_of_today_utc_naive() already guards against for coin totals.
+    """
+    return datetime.now(ZoneInfo(settings.timezone)).date()
+
+
 def _all_google_tasks(child: ChildConfig) -> list[dict]:
     """This child's Google Tasks across all their mapped lists — every status,
     `needsAction` and `completed` alike.
@@ -77,7 +89,7 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
     """Today's tasks for one child, merged with local completion state, plus their balance
     and how many coins were added today (net of any same-day reversals)."""
     child = _child_config(child_id)
-    today = date.today()  # noqa: DTZ011 - household local day, not UTC (TIMEZONE setting)
+    today = _today_local()
     google_tasks = _all_google_tasks(child)
 
     completed_ids = {
@@ -145,7 +157,7 @@ def complete_task(
     not-done, since get_todays_tasks() only trusts task_occurrences for that).
     """
     child = _child_config(child_id)
-    today = date.today()  # noqa: DTZ011 - household local day, not UTC (TIMEZONE setting)
+    today = _today_local()
 
     matching_task = next(
         (

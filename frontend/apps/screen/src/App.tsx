@@ -334,11 +334,15 @@ function buildSections(tasks: Task[], bonuses: Bonus[]): Section[] {
   // Within a section, a task's own resolved time can differ from the section's
   // declared time (e.g. "Se coucher à 19h25" inside a "20:00 · Coucher" list) — sort
   // so it still appears before a 19:30 sibling, even though both share one header.
+  // Ties (the common case — most tasks in a list have no individual time override,
+  // so Google Tasks' own arbitrary order would otherwise leak through) fall back to
+  // alphabetical order by title.
   for (const section of byKey.values()) {
     section.tasks.sort((a, b) => {
       const am = a.startIso ? timeToMinutes(a.startIso.slice(11, 16)) : Infinity
       const bm = b.startIso ? timeToMinutes(b.startIso.slice(11, 16)) : Infinity
-      return am - bm
+      if (am !== bm) return am - bm
+      return a.summary.localeCompare(b.summary)
     })
   }
 
@@ -718,6 +722,7 @@ export default function App() {
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
   const [networkIssue, setNetworkIssue] = useState(false)
   const screenVersionRef = useRef<VersionInfo | null>(null)
+  const [clock, setClock] = useState(() => new Date())
 
   useEffect(() => {
     fetch(`${API}/config`)
@@ -736,6 +741,11 @@ export default function App() {
   useEffect(() => {
     screenVersionRef.current = screenVersion
   }, [screenVersion])
+
+  useEffect(() => {
+    const id = setInterval(() => setClock(new Date()), 30_000)
+    return () => clearInterval(id)
+  }, [])
 
   // Every minute: confirm the backend is actually reachable (surfaced as a
   // "Problème réseau" badge, rather than letting per-child polling keep failing
@@ -791,6 +801,9 @@ export default function App() {
   return (
     <div className="flex flex-col h-full w-full">
       <div className="flex items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
+        <span className="tabular-nums">
+          {clock.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+        </span>
         {hasPool && (
           <>
             <span>👨‍👩‍👧‍👦 Cagnotte familiale</span>
