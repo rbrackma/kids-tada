@@ -8,12 +8,18 @@ so these tests need no real credentials or network access.
 To run just this file:
     pytest tests/integration/test_api_tasks.py -v
 """
-from datetime import date
+from datetime import datetime
 from unittest.mock import Mock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 
-TODAY = date.today()  # noqa: DTZ011 - local day boundary, matches production
+from app.core.config import settings
+
+# Matches production's _today_local() (app/services/tasks.py) — not date.today(),
+# which uses the test runner's own system timezone rather than the household's
+# configured one, and would only diverge from production right around midnight.
+TODAY = datetime.now(ZoneInfo(settings.timezone)).date()
 
 
 class MockedChildren:

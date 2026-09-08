@@ -764,11 +764,15 @@ function buildTaskSections(tasks: Task[]): TaskSection[] {
   // Within a section, a task's own resolved time can differ from the section's
   // declared time (e.g. "Se coucher à 19h25" inside a "20:00 · Coucher" list) — sort
   // so it still appears before a 19:30 sibling, even though both share one header.
+  // Ties (the common case — most tasks in a list have no individual time override,
+  // so Google Tasks' own arbitrary order would otherwise leak through) fall back to
+  // alphabetical order by title, matching the kiosk.
   for (const section of byKey.values()) {
     section.tasks.sort((a, b) => {
       const am = a.startIso ? taskTimeToMinutes(a.startIso.slice(11, 16)) : Infinity
       const bm = b.startIso ? taskTimeToMinutes(b.startIso.slice(11, 16)) : Infinity
-      return am - bm
+      if (am !== bm) return am - bm
+      return a.title.localeCompare(b.title)
     })
   }
 
