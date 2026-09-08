@@ -94,6 +94,27 @@ async function fetchTasks(childId: string): Promise<{ tasks: Task[]; coins: numb
 
 const TASKS_POLL_INTERVAL_MS = 60_000
 
+// A completion/claim tap races the backend more than a plain read does — most
+// often when Watchtower restarts the container mid-tap (connection refused, or
+// a 502/503 from the brief window while the new process comes up). One retry
+// after a short pause absorbs that without the child ever seeing a failure.
+// A 409 (already done elsewhere) and any other 4xx (e.g. 403 stale/foreign
+// task) are logical rejections, not transient — retrying wouldn't help.
+type PostResult<T> = { ok: true; data: T } | { ok: false; status: number | null }
+
+async function postWithRetry<T>(url: string, retries = 1): Promise<PostResult<T>> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { method: 'POST' })
+      if (res.ok) return { ok: true, data: await res.json() }
+      if (res.status < 500 || attempt >= retries) return { ok: false, status: res.status }
+    } catch {
+      if (attempt >= retries) return { ok: false, status: null }
+    }
+    await new Promise(r => setTimeout(r, 700))
+  }
+}
+
 // ─── Coin bonuses (admin-granted, tap-to-claim) ────────────────────────────────
 
 type Bonus = { id: number; amount: number; timeBand: string; message: string | null; claimed: boolean; revoked: boolean }
@@ -407,6 +428,16 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     return now.getHours() * 60 + now.getMinutes()
   })
   const [celebrating, setCelebrating] = useState(false)
+  const [actionError, setActionError] = useState(false)
+  const actionErrorTimeout = useRef<number | null>(null)
+  const showActionError = useCallback(() => {
+    setActionError(true)
+    if (actionErrorTimeout.current) window.clearTimeout(actionErrorTimeout.current)
+    actionErrorTimeout.current = window.setTimeout(() => setActionError(false), 4000)
+  }, [])
+  useEffect(() => () => {
+    if (actionErrorTimeout.current) window.clearTimeout(actionErrorTimeout.current)
+  }, [])
   const sectionRefs = useRef(new Map<string, HTMLDivElement>())
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const registerSectionRef = useCallback((key: string, el: HTMLDivElement | null) => {
@@ -475,36 +506,34 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const handleComplete = useCallback(async (occurrenceId: string) => {
     setTasks(prev => prev.map(t => t.id === occurrenceId ? { ...t, completed: true } : t))
     setCelebrating(true)
-    try {
-      const res = await fetch(`${API}/children/${childId}/tasks/${occurrenceId}/complete`, { method: 'POST' })
-      if (res.ok) {
-        const { balance, coins_today } = await res.json()
-        updateCoins(balance, coins_today)
-      } else if (res.status !== 409) {
-        // Rejected (e.g. 403 stale/foreign task) — re-sync with the server's view.
-        refresh()
-      }
-    } catch {
+    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+      `${API}/children/${childId}/tasks/${occurrenceId}/complete`
+    )
+    if (result.ok) {
+      updateCoins(result.data.balance, result.data.coins_today)
+    } else if (result.status !== 409) {
+      // Rejected (e.g. 403 stale/foreign task) or still failing after the retry —
+      // re-sync with the server's view and let the child know it didn't stick,
+      // instead of silently reverting the tick with no explanation.
       refresh()
+      showActionError()
     }
-  }, [childId, refresh, updateCoins])
+  }, [childId, refresh, updateCoins, showActionError])
 
   const handleClaimBonus = useCallback(async (bonusId: number) => {
     setBonuses(prev => prev.map(b => b.id === bonusId ? { ...b, claimed: true } : b))
     setCelebrating(true)
-    try {
-      const res = await fetch(`${API}/children/${childId}/bonuses/${bonusId}/claim`, { method: 'POST' })
-      if (res.ok) {
-        const { balance, coins_today } = await res.json()
-        updateCoins(balance, coins_today)
-      } else if (res.status !== 409) {
-        // Rejected (e.g. revoked in the meantime) — re-sync with the server's view.
-        refresh()
-      }
-    } catch {
+    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+      `${API}/children/${childId}/bonuses/${bonusId}/claim`
+    )
+    if (result.ok) {
+      updateCoins(result.data.balance, result.data.coins_today)
+    } else if (result.status !== 409) {
+      // Rejected (e.g. revoked in the meantime) or still failing after the retry.
       refresh()
+      showActionError()
     }
-  }, [childId, refresh, updateCoins])
+  }, [childId, refresh, updateCoins, showActionError])
 
   // In strict mode: tap shows the 30s overlay; otherwise complete immediately
   const handlePress = useCallback((taskId: string) => {
@@ -536,6 +565,14 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 
   return (
     <div className="relative flex flex-col h-full p-5 gap-3" style={{ background: bg }}>
+      {/* Failed completion/claim, even after the retry — tells the child to tap again
+          instead of leaving them wondering why it silently reverted. */}
+      {actionError && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full
+          bg-red-600 text-white text-sm font-semibold shadow-lg animate-pulse">
+          ⚠️ Ça n'a pas marché, retape dessus !
+        </div>
+      )}
       <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
         <h1 className="text-3xl font-extrabold text-white">{name}</h1>
         {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
