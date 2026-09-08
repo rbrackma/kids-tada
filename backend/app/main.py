@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.bonuses import router as bonuses_router
+from app.api.coins import router as coins_router
 from app.api.debug import router as debug_router
 from app.api.gifs import router as gifs_router
 from app.api.tasks import router as tasks_router
@@ -84,6 +85,7 @@ app.add_middleware(
 
 app.include_router(tasks_router)
 app.include_router(bonuses_router)
+app.include_router(coins_router)
 app.include_router(debug_router)
 app.include_router(gifs_router)
 
