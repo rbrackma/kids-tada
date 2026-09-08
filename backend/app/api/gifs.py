@@ -9,6 +9,7 @@ from app.schemas import (
     ApprovedGifOut,
     DecideGifRequest,
     GifCandidateOut,
+    GifDownloadResultOut,
     GifStatsOut,
     GiphyKeywordsOut,
     UpdateGiphyKeywordsRequest,
@@ -18,7 +19,14 @@ from app.services.child_settings import (
     get_giphy_keywords_override,
     set_giphy_keywords_override,
 )
-from app.services.gifs import GifNotFoundError, decide_gif, pending_path
+from app.services.gifs import (
+    DAILY_DOWNLOAD_HOUR,
+    GifNotFoundError,
+    NoGiphyKeywordsError,
+    decide_gif,
+    pending_path,
+    run_manual_gif_download_for_child,
+)
 
 router = APIRouter(tags=["gifs"])
 
@@ -81,6 +89,7 @@ def gif_stats(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - Fas
     return GifStatsOut(
         pending_count=pending_count, approved_count=approved_count,
         giphy_max_kept_on_disk=settings.giphy_max_kept_on_disk,
+        daily_download_hour=DAILY_DOWNLOAD_HOUR, timezone=settings.timezone,
     )
 
 
@@ -108,6 +117,18 @@ def list_child_gifs(child_id: str, db: Session = Depends(get_db)) -> list[Approv
         )
         for r in rows
     ]
+
+
+@router.post("/children/{child_id}/gifs/download", response_model=GifDownloadResultOut)
+def trigger_gif_download(child_id: str, db: Session = Depends(get_db)) -> GifDownloadResultOut:  # noqa: B008 - FastAPI DI idiom
+    child = _child_config_or_404(child_id)
+    try:
+        downloaded = run_manual_gif_download_for_child(db, child)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except NoGiphyKeywordsError:
+        raise HTTPException(status_code=400, detail="This child has no Giphy keywords configured")
+    return GifDownloadResultOut(child_id=child.id, downloaded=downloaded)
 
 
 @router.get("/children/{child_id}/giphy-keywords", response_model=GiphyKeywordsOut)

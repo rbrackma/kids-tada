@@ -257,18 +257,27 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
 type GifCandidate = { id: number; childId: string; title: string; keyword: string }
 type ApprovedGif = { id: number; childId: string; title: string; keyword: string; url: string }
-type GifStats = { pendingCount: number; approvedCount: number; giphyMaxKeptOnDisk: number }
+type GifStats = {
+  pendingCount: number; approvedCount: number; giphyMaxKeptOnDisk: number
+  dailyDownloadHour: number; timezone: string
+}
 
 // GET /gifs/pending, /gifs/approved, /gifs/stats response shapes (see backend/app/schemas/__init__.py)
 type BackendGifCandidate = { id: number; child_id: string; title: string; keyword: string; downloaded_at: string }
 type BackendApprovedGif = { id: number; child_id: string; title: string; keyword: string; url: string }
-type BackendGifStats = { pending_count: number; approved_count: number; giphy_max_kept_on_disk: number }
+type BackendGifStats = {
+  pending_count: number; approved_count: number; giphy_max_kept_on_disk: number
+  daily_download_hour: number; timezone: string
+}
 
 async function fetchGifStats(): Promise<GifStats> {
   const res = await fetch(`${API}/gifs/stats`)
   if (!res.ok) throw new Error(`GET gifs/stats failed: ${res.status}`)
   const d: BackendGifStats = await res.json()
-  return { pendingCount: d.pending_count, approvedCount: d.approved_count, giphyMaxKeptOnDisk: d.giphy_max_kept_on_disk }
+  return {
+    pendingCount: d.pending_count, approvedCount: d.approved_count, giphyMaxKeptOnDisk: d.giphy_max_kept_on_disk,
+    dailyDownloadHour: d.daily_download_hour, timezone: d.timezone,
+  }
 }
 
 async function fetchPendingGifs(): Promise<GifCandidate[]> {
@@ -293,6 +302,20 @@ function decideGif(id: number, decision: 'keep' | 'discard'): Promise<Response> 
   })
 }
 
+// POST /children/{id}/gifs/download response shape (see backend/app/schemas/__init__.py) —
+// a small on-demand batch (backend's MANUAL_DOWNLOAD_QUOTA) so a parent can test the
+// pipeline right after setting a child's keywords, instead of waiting for the nightly job.
+type BackendGifDownloadResult = { child_id: string; downloaded: number }
+
+async function triggerGifDownload(childId: string): Promise<BackendGifDownloadResult> {
+  const res = await fetch(`${API}/children/${childId}/gifs/download`, { method: 'POST' })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.detail ?? `POST gifs/download failed: ${res.status}`)
+  }
+  return res.json()
+}
+
 function GifCard({ gif, children, imgSrc, actions }: {
   gif: { childId: string; title: string }
   children: ChildSummary[]
@@ -311,9 +334,45 @@ function GifCard({ gif, children, imgSrc, actions }: {
   )
 }
 
-function GifPendingReview({ children, pendingCount, onDecided }: {
+function GifDownloadButton({ child, onDownloaded }: {
+  child: ChildSummary
+  onDownloaded: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const download = () => {
+    setBusy(true)
+    setMessage('')
+    triggerGifDownload(child.id)
+      .then(result => {
+        setMessage(result.downloaded > 0 ? `✅ ${result.downloaded} nouveau(x)` : 'Aucun nouveau GIF trouvé')
+        onDownloaded()
+      })
+      .catch(err => setMessage(`❌ ${err instanceof Error ? err.message : 'Échec'}`))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <div className="flex items-center gap-2 bg-white rounded-2xl px-3 py-2 shadow">
+      <span className="text-xs font-semibold shrink-0" style={{ color: child.color }}>{child.name}</span>
+      <button
+        onClick={download}
+        disabled={busy}
+        className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-purple-500 text-white hover:bg-purple-600 active:scale-95 transition-all font-semibold disabled:opacity-50"
+      >
+        {busy ? '⏳ Téléchargement…' : '📥 Télécharger maintenant'}
+      </button>
+      {message && <span className="text-xs text-gray-400 truncate">{message}</span>}
+    </div>
+  )
+}
+
+function GifPendingReview({ children, pendingCount, dailyDownloadHour, timezone, onDecided }: {
   children: ChildSummary[]
   pendingCount: number
+  dailyDownloadHour: number
+  timezone: string
   onDecided: () => void
 }) {
   const [loaded, setLoaded] = useState(false)
@@ -327,6 +386,13 @@ function GifPendingReview({ children, pendingCount, onDecided }: {
       .catch(() => {})
   }
 
+  // A manual download adds pending GIFs behind the scenes — refresh the list too,
+  // but only if it's already been loaded (no point loading it just for this).
+  const handleDownloaded = () => {
+    onDecided()
+    if (loaded) load()
+  }
+
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">
@@ -337,6 +403,15 @@ function GifPendingReview({ children, pendingCount, onDecided }: {
           </span>
         )}
       </h2>
+      <p className="text-xs text-white/50 mb-3">
+        De nouveaux GIFs sont téléchargés automatiquement chaque jour à{' '}
+        {String(dailyDownloadHour).padStart(2, '0')}:00 ({timezone}), ou tout de suite avec le bouton ci-dessous.
+      </p>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {children.map(child => (
+          <GifDownloadButton key={child.id} child={child} onDownloaded={handleDownloaded} />
+        ))}
+      </div>
       {!loaded ? (
         <button
           onClick={load}
@@ -1085,7 +1160,9 @@ export default function App() {
 
   // Cheap counts only (no image bytes) — feeds the badges on both GIF review
   // section headers even before either section's own click-to-load happens.
-  const [gifStats, setGifStats] = useState<GifStats>({ pendingCount: 0, approvedCount: 0, giphyMaxKeptOnDisk: 300 })
+  const [gifStats, setGifStats] = useState<GifStats>({
+    pendingCount: 0, approvedCount: 0, giphyMaxKeptOnDisk: 300, dailyDownloadHour: 3, timezone: 'Europe/Paris',
+  })
   const refreshGifStats = useCallback(() => {
     fetchGifStats().then(setGifStats).catch(() => {})
   }, [])
@@ -1279,6 +1356,8 @@ export default function App() {
       <GifPendingReview
         children={childrenWithCoins}
         pendingCount={gifStats.pendingCount}
+        dailyDownloadHour={gifStats.dailyDownloadHour}
+        timezone={gifStats.timezone}
         onDecided={refreshGifStats}
       />
       <GifKeptReview

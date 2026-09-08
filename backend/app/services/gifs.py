@@ -45,6 +45,17 @@ SEARCH_LIMIT = 25
 # short of quota for the day.
 MAX_SEARCH_ATTEMPTS_PER_KEYWORD = 20
 
+# The hour (local to settings.timezone) the daily download job runs at —
+# shared with app/main.py's CronTrigger so the Admin app can display the
+# real schedule instead of a hardcoded, driftable copy of "03:00".
+DAILY_DOWNLOAD_HOUR = 3
+
+# A manual, admin-triggered download (see run_manual_gif_download_for_child)
+# fetches a small fixed batch rather than the daily quota split — it exists
+# so a parent can test the pipeline right after setting a child's keywords,
+# not to compete with the nightly job's GIPHY_MAX_DOWNLOADS_A_DAY budget.
+MANUAL_DOWNLOAD_QUOTA = 5
+
 GIF_DATA_DIR = Path("data/gifs")
 GIF_PENDING_ROOT = GIF_DATA_DIR / "pending"
 GIF_APPROVED_ROOT = GIF_DATA_DIR / "approved"
@@ -54,6 +65,11 @@ GIF_APPROVED_ROOT.mkdir(parents=True, exist_ok=True)
 
 class GifNotFoundError(Exception):
     pass
+
+
+class NoGiphyKeywordsError(Exception):
+    """This child has no effective Giphy keywords — neither a DB override
+    nor CHILD_N_GIPHY_KEYWORDS in .env — so there's nothing to search for."""
 
 
 def pending_path(child_id: str, giphy_id: str) -> Path:
@@ -179,6 +195,28 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
     for child, quota in zip(children, quotas, strict=True):
         results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
     return results
+
+
+def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
+    """Admin-triggered immediate download for one child (see the "Télécharger
+    maintenant" button in the Admin app) — lets a parent test the pipeline
+    right away instead of waiting for the next `run_daily_gif_download` run
+    at `DAILY_DOWNLOAD_HOUR`. Still respects GIPHY_MAX_KEPT_ON_DISK so a test
+    run can't push past the configured cap; returns 0 rather than raising
+    when that cap is already reached, since it's not an error the parent
+    needs to fix (freeing room via the "kept GIFs" section is the fix)."""
+    if not settings.giphy_api_key:
+        raise ValueError("GIPHY_API_KEY is not set")
+
+    keywords = effective_giphy_keywords(db, child)
+    if not keywords:
+        raise NoGiphyKeywordsError(child.id)
+
+    approved_count = db.query(GifCandidate).filter_by(status="approved").count()
+    if approved_count >= settings.giphy_max_kept_on_disk:
+        return 0
+
+    return _download_for_child(db, child, keywords, MANUAL_DOWNLOAD_QUOTA)
 
 
 def decide_gif(db: Session, candidate_id: int, decision: str) -> GifCandidate:
