@@ -1,9 +1,14 @@
 """Task occurrence management — resolves which tasks are active for a given day.
 
-Google Tasks stays the read-only source of task titles and ownership
-(ADR-0012); this module never writes back to it. Completion state lives
-entirely in our own DB (ADR-0003).
+Google Tasks is the source of task titles and ownership (ADR-0012).
+Completion *state* — what counts as done today, coin awards, undo — lives
+entirely in our own DB (ADR-0003) and is never read back from Google. As of
+ADR-0017 this module also best-effort *mirrors* that local state onto the
+underlying Google Task (complete on completion, needsAction on undo) so a
+parent's own Google Tasks view matches what the kiosk shows — one-way only;
+a Google Tasks write failure never blocks the local completion/undo.
 """
+import logging
 from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import IntegrityError
@@ -12,8 +17,15 @@ from sqlalchemy.orm import Session
 from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, TaskOccurrence
 from app.services.coins import get_balance, get_todays_earned
-from app.services.gtasks_sync import fetch_tasks_for_token
+from app.services.gtasks_sync import (
+    build_service_for_token,
+    complete_google_task,
+    fetch_tasks_for_token,
+    uncomplete_google_task,
+)
 from app.utils import extract_time_hint, make_occurrence_id
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class UnknownChildError(Exception):
@@ -43,11 +55,22 @@ def _child_config(child_id: str) -> ChildConfig:
     raise UnknownChildError(child_id)
 
 
-def _active_google_tasks(child: ChildConfig) -> list[dict]:
-    """This child's not-yet-done Google Tasks, across all their mapped lists."""
+def _all_google_tasks(child: ChildConfig) -> list[dict]:
+    """This child's Google Tasks across all their mapped lists — every status,
+    `needsAction` and `completed` alike.
+
+    Google's own `status` is deliberately never used to decide what's shown or
+    completable: our local `task_occurrences` rows (scoped by date) are the
+    sole authority for "is this done today" (ADR-0003), exactly as before
+    ADR-0017's write-back. Fetching (and displaying/re-completing) every task
+    regardless of its current Google-side status is what keeps both the kiosk
+    and the parent's Admin app showing the full task list — including one
+    Google still shows `completed` from an earlier day it hasn't reset — since
+    kids-tada's own per-day bookkeeping, not Google's checkbox, decides
+    whether a task is pending again today.
+    """
     tasks_by_child = fetch_tasks_for_token(child.token_file, [child])
-    tasks = tasks_by_child.get(child.id, [])
-    return [t for t in tasks if t.get("status", "needsAction") == "needsAction"]
+    return tasks_by_child.get(child.id, [])
 
 
 def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
@@ -55,7 +78,7 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
     and how many coins were added today (net of any same-day reversals)."""
     child = _child_config(child_id)
     today = date.today()  # noqa: DTZ011 - household local day, not UTC (TIMEZONE setting)
-    google_tasks = _active_google_tasks(child)
+    google_tasks = _all_google_tasks(child)
 
     completed_ids = {
         row.id
@@ -127,7 +150,7 @@ def complete_task(
     matching_task = next(
         (
             task
-            for task in _active_google_tasks(child)
+            for task in _all_google_tasks(child)
             if make_occurrence_id(task["id"], today.isoformat()) == task_occurrence_id
         ),
         None,
@@ -152,7 +175,22 @@ def complete_task(
         db.rollback()
         raise AlreadyCompletedError(task_occurrence_id) from None
 
+    _mirror_to_google(child, matching_task, complete_google_task)
+
     return coin_value, get_balance(db, child_id), get_todays_earned(db, child_id)
+
+
+def _mirror_to_google(child: ChildConfig, task: dict, patch_fn) -> None:
+    """Best-effort write-back of local completion state onto the underlying
+    Google Task (ADR-0017) — never raises, never blocks the caller.
+    """
+    try:
+        service = build_service_for_token(child.token_file)
+        patch_fn(service, task["_list_id"], task["id"])
+    except Exception:
+        logger.exception(
+            "Failed to mirror completion state to Google Task %s for %s", task.get("id"), child.id
+        )
 
 
 def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int, int, int]:
@@ -194,4 +232,36 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
         ))
     db.commit()
 
+    _mirror_undo_to_google(occurrence)
+
     return coins_removed, get_balance(db, child_id), get_todays_earned(db, child_id)
+
+
+def _mirror_undo_to_google(occurrence: TaskOccurrence) -> None:
+    """Best-effort: un-complete the same Google Task (ADR-0017). Needs a live
+    lookup to recover the task's `_list_id` (not persisted locally). If the
+    task can no longer be found (deleted list, etc.) this is skipped quietly —
+    the local undo above has already succeeded regardless.
+    """
+    try:
+        child = _child_config(occurrence.child_id)
+        matching_task = next(
+            (
+                task
+                for task in _all_google_tasks(child)
+                if task["id"] == occurrence.google_task_id
+            ),
+            None,
+        )
+        if matching_task is None:
+            logger.warning(
+                "Could not find Google Task %s for %s to mirror the undo",
+                occurrence.google_task_id, occurrence.child_id,
+            )
+            return
+        _mirror_to_google(child, matching_task, uncomplete_google_task)
+    except Exception:
+        logger.exception(
+            "Failed to mirror undo to Google Task %s for %s",
+            occurrence.google_task_id, occurrence.child_id,
+        )

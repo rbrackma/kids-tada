@@ -92,12 +92,14 @@ def test_fetch_tasks_for_children_reads_matching_lists_and_all_pages():
             "id": "task-1", "title": "Tidy room",
             # "Child 1 - Home" doesn't follow "Childname - HH:MM - Freetext" (no
             # time segment) — falls back to old-style prefix matching, no list time.
-            "_list_time": None, "_list_label": "Child 1 - Home",
+            "_list_time": None, "_list_label": "Child 1 - Home", "_list_id": "child1",
         }]
     }
     service.tasklists.return_value.list.assert_any_call(maxResults=100)
     service.tasklists.return_value.list.assert_any_call(maxResults=100, pageToken="next")
-    service.tasks.return_value.list.assert_called_once_with(tasklist="child1", maxResults=100)
+    service.tasks.return_value.list.assert_called_once_with(
+        tasklist="child1", maxResults=100, showCompleted=True, showHidden=True
+    )
 
 
 def test_fetch_tasks_for_children_extracts_list_time_and_label_from_new_convention():
@@ -119,7 +121,7 @@ def test_fetch_tasks_for_children_extracts_list_time_and_label_from_new_conventi
     assert result == {
         "child1": [{
             "id": "task-1", "title": "Brosser les dents",
-            "_list_time": "08:00", "_list_label": "Réveil",
+            "_list_time": "08:00", "_list_label": "Réveil", "_list_id": "list-1",
         }]
     }
 
@@ -159,3 +161,34 @@ def test_complete_google_task_marks_the_remote_task_completed():
     service.tasks.return_value.patch.assert_called_once_with(
         tasklist="child1-list", task="task-1", body={"status": "completed"}
     )
+
+
+def test_uncomplete_google_task_marks_the_remote_task_needs_action():
+    from app.services.gtasks_sync import uncomplete_google_task
+
+    service = Mock()
+    service.tasks.return_value.patch.return_value.execute.return_value = {
+        "id": "task-1",
+        "status": "needsAction",
+    }
+
+    assert uncomplete_google_task(service, "child1-list", "task-1") == {
+        "id": "task-1",
+        "status": "needsAction",
+    }
+    service.tasks.return_value.patch.assert_called_once_with(
+        tasklist="child1-list", task="task-1", body={"status": "needsAction"}
+    )
+
+
+def test_build_service_for_token_builds_from_the_stored_oauth_token():
+    from app.services.gtasks_sync import build_service_for_token
+
+    service = Mock()
+    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file") as credentials, patch(
+        "app.services.gtasks_sync.build", return_value=service
+    ) as build_fn:
+        assert build_service_for_token("token.json") is service
+
+    credentials.assert_called_once()
+    build_fn.assert_called_once_with("tasks", "v1", credentials=credentials.return_value, cache_discovery=False)

@@ -16,6 +16,93 @@ import pytest
 TODAY = date.today()  # noqa: DTZ011 - local day boundary, matches production
 
 
+class MockedChildren:
+    """What `mocked_children` yields: the mocked Google Tasks service (for
+    asserting on `patch`/`list` calls) plus the raw session factory (for
+    regression tests that need to inspect committed rows directly, bypassing
+    the API response shape)."""
+
+    def __init__(self, service, session_factory):
+        self.service = service
+        self.session_factory = session_factory
+
+
+@pytest.fixture
+def mocked_children(monkeypatch):
+    """Two children, each with one mapped task list, backed by a mocked Google Tasks service."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app import models  # noqa: F401 — register models on Base before create_all
+    from app.core.config import ChildConfig, settings
+    from app.db.session import Base, get_db
+    from app.main import app
+
+    # StaticPool: TestClient runs the endpoint in a worker thread, and SQLite's
+    # default per-thread pooling would otherwise hand that thread a second,
+    # empty in-memory database.
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    TestSession = sessionmaker(bind=engine)
+
+    def override_get_db():
+        session = TestSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    children = [
+        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "creds.json", "token1.json"),
+        ChildConfig("child2", "Child 2", "Child 2 - ", "#4285f4", "creds.json", "token2.json"),
+    ]
+    monkeypatch.setattr(settings, "_children", children)
+
+    service = Mock()
+    service.tasklists.return_value.list.return_value.execute.return_value = {
+        "items": [
+            {"id": "list1", "title": "Child 1 - Home"},
+            {"id": "list2", "title": "Child 2 - Home"},
+        ]
+    }
+    tasks_by_list = {
+        "list1": [{"id": "evt_a", "title": "Ranger sa chambre", "status": "needsAction"}],
+        "list2": [{"id": "evt_b", "title": "Devoirs", "status": "needsAction"}],
+    }
+
+    def tasks_list(**kwargs):
+        result = Mock()
+        result.execute.return_value = {"items": tasks_by_list.get(kwargs["tasklist"], [])}
+        return result
+
+    def tasks_patch(**kwargs):
+        # Stateful stand-in for the real Google Tasks backend (ADR-0017):
+        # a patch() actually flips the matching task's status, so a
+        # subsequent list() call reflects it — same as the real API would.
+        tasklist, task_id, new_status = kwargs["tasklist"], kwargs["task"], kwargs["body"]["status"]
+        for task in tasks_by_list.get(tasklist, []):
+            if task["id"] == task_id:
+                task["status"] = new_status
+        result = Mock()
+        result.execute.return_value = {"id": task_id, "status": new_status}
+        return result
+
+    service.tasks.return_value.list.side_effect = tasks_list
+    service.tasks.return_value.patch.side_effect = tasks_patch
+
+    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        "app.services.gtasks_sync.build", return_value=service
+    ):
+        yield MockedChildren(service, TestSession)
+
+    app.dependency_overrides.clear()
+
+
 class TestHealthEndpoint:
     """Works immediately — no models required."""
 
@@ -42,68 +129,6 @@ class TestVersionEndpoint:
 
 class TestCompleteTaskEndpoint:
     """POST /children/{child_id}/tasks/{occurrence_id}/complete"""
-
-    @pytest.fixture
-    def mocked_children(self, monkeypatch):
-        """Two children, each with one mapped task list, backed by a mocked Google Tasks service."""
-        from sqlalchemy import create_engine
-        from sqlalchemy.orm import sessionmaker
-        from sqlalchemy.pool import StaticPool
-
-        from app import models  # noqa: F401 — register models on Base before create_all
-        from app.core.config import ChildConfig, settings
-        from app.db.session import Base, get_db
-        from app.main import app
-
-        # StaticPool: TestClient runs the endpoint in a worker thread, and SQLite's
-        # default per-thread pooling would otherwise hand that thread a second,
-        # empty in-memory database.
-        engine = create_engine(
-            "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-        )
-        Base.metadata.create_all(engine)
-        TestSession = sessionmaker(bind=engine)
-
-        def override_get_db():
-            session = TestSession()
-            try:
-                yield session
-            finally:
-                session.close()
-
-        app.dependency_overrides[get_db] = override_get_db
-
-        children = [
-            ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "creds.json", "token1.json"),
-            ChildConfig("child2", "Child 2", "Child 2 - ", "#4285f4", "creds.json", "token2.json"),
-        ]
-        monkeypatch.setattr(settings, "_children", children)
-
-        service = Mock()
-        service.tasklists.return_value.list.return_value.execute.return_value = {
-            "items": [
-                {"id": "list1", "title": "Child 1 - Home"},
-                {"id": "list2", "title": "Child 2 - Home"},
-            ]
-        }
-        tasks_by_list = {
-            "list1": [{"id": "evt_a", "title": "Ranger sa chambre", "status": "needsAction"}],
-            "list2": [{"id": "evt_b", "title": "Devoirs", "status": "needsAction"}],
-        }
-
-        def tasks_list(**kwargs):
-            result = Mock()
-            result.execute.return_value = {"items": tasks_by_list.get(kwargs["tasklist"], [])}
-            return result
-
-        service.tasks.return_value.list.side_effect = tasks_list
-
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
-            "app.services.gtasks_sync.build", return_value=service
-        ):
-            yield TestSession
-
-        app.dependency_overrides.clear()
 
     def test_owner_completes_task_returns_200(self, client, mocked_children):
         occurrence_id = f"evt_a_{TODAY}"
@@ -135,9 +160,103 @@ class TestCompleteTaskEndpoint:
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         assert response.status_code == 200
 
-        session = mocked_children()
+        session = mocked_children.session_factory()
         try:
             assert session.query(TaskOccurrence).filter_by(id=occurrence_id).count() == 1
             assert session.query(CoinTransaction).filter_by(task_occurrence_id=occurrence_id).count() == 1
         finally:
             session.close()
+
+    def test_completing_task_marks_the_google_task_completed(self, client, mocked_children):
+        """ADR-0017: completion is mirrored onto the real Google Task, best-effort."""
+        occurrence_id = f"evt_a_{TODAY}"
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+        assert response.status_code == 200
+        mocked_children.service.tasks.return_value.patch.assert_called_once_with(
+            tasklist="list1", task="evt_a", body={"status": "completed"}
+        )
+
+    def test_completed_task_still_listed_same_day(self, client, mocked_children):
+        """The Google-side mirror must not make a just-completed task vanish from
+        today's list — it only disappears from Google's own `needsAction` view,
+        not from ours (ADR-0017's `_all_google_tasks` fetches every status)."""
+        occurrence_id = f"evt_a_{TODAY}"
+        client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+
+        response = client.get("/children/child1/tasks")
+        assert response.status_code == 200
+        tasks = response.json()["tasks"]
+        assert [t for t in tasks if t["id"] == occurrence_id] == [{
+            "id": occurrence_id, "summary": "Ranger sa chambre", "completed": True,
+            "start_iso": None, "section_label": "Child 1 - Home", "section_time": None,
+        }]
+
+    def test_stale_google_completed_task_still_appears_and_is_completable(self, client, mocked_children):
+        """A task Google already shows `completed` from some earlier, unreset day
+        (e.g. its recurrence hasn't advanced it back to `needsAction` on its own)
+        must still show up — as pending — on both the kiosk and the parent's
+        Admin app, since both read the same `/children/{id}/tasks` endpoint, and
+        must still be completable. kids-tada's own local per-day bookkeeping is
+        the sole authority for "done today", never Google's own status
+        (ADR-0003/ADR-0017) — Google's checkbox is a one-way mirror only."""
+        def stale_completed_task_list(**kwargs):
+            result = Mock()
+            items = (
+                [{"id": "evt_a", "title": "Ranger sa chambre", "status": "completed"}]
+                if kwargs["tasklist"] == "list1" else []
+            )
+            result.execute.return_value = {"items": items}
+            return result
+
+        mocked_children.service.tasks.return_value.list.side_effect = stale_completed_task_list
+        occurrence_id = f"evt_a_{TODAY}"
+
+        response = client.get("/children/child1/tasks")
+        assert response.status_code == 200
+        tasks = response.json()["tasks"]
+        assert [t for t in tasks if t["id"] == occurrence_id] == [{
+            "id": occurrence_id, "summary": "Ranger sa chambre", "completed": False,
+            "start_iso": None, "section_label": "Child 1 - Home", "section_time": None,
+        }]
+
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+        assert response.status_code == 200
+        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_today": 1}
+
+    def test_google_write_back_failure_does_not_block_completion(self, client, mocked_children):
+        """A Google Tasks API error on the mirror write must not affect the
+        response or the coin award — the local state is authoritative (ADR-0017)."""
+        mocked_children.service.tasks.return_value.patch.side_effect = Exception("boom")
+        occurrence_id = f"evt_a_{TODAY}"
+
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+
+        assert response.status_code == 200
+        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_today": 1}
+
+
+class TestUncompleteTaskEndpoint:
+    """POST /children/{child_id}/tasks/{occurrence_id}/uncomplete"""
+
+    def test_undo_marks_the_google_task_needs_action_again(self, client, mocked_children):
+        """ADR-0017: undo mirrors the un-complete onto the real Google Task too."""
+        occurrence_id = f"evt_a_{TODAY}"
+        client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+        mocked_children.service.tasks.return_value.patch.reset_mock()
+
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/uncomplete")
+
+        assert response.status_code == 200
+        mocked_children.service.tasks.return_value.patch.assert_called_once_with(
+            tasklist="list1", task="evt_a", body={"status": "needsAction"}
+        )
+
+    def test_google_write_back_failure_does_not_block_undo(self, client, mocked_children):
+        occurrence_id = f"evt_a_{TODAY}"
+        client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+        mocked_children.service.tasks.return_value.patch.side_effect = Exception("boom")
+
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/uncomplete")
+
+        assert response.status_code == 200
+        assert response.json() == {"coins_removed": 1, "balance": 0, "coins_today": 0}

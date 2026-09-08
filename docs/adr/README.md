@@ -16,6 +16,7 @@
 | [0015](0015-minor-only-version-tagging.md) | Minor-only version tagging | Accepted | 2026-09-06 |
 | [0016](0016-hourly-bonus-time.md) | Hourly bonus time instead of fixed bands | Accepted | 2026-09-06 |
 | [0017](0017-admin-editable-giphy-keywords.md) | Admin-editable Giphy keywords, overriding .env at runtime | Accepted | 2026-09-07 |
+| [0018](0018-one-way-google-tasks-completion-mirror.md) | One-way Google Tasks completion mirror | Accepted | 2026-09-07 |
 
 ## Format
 

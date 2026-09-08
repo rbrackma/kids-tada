@@ -75,12 +75,19 @@ def _list_all(resource, **kwargs) -> list[dict]:
 
 
 def fetch_tasks_for_children(service, children: list[ChildConfig]) -> dict[str, list[dict]]:
-    """Fetch incomplete tasks from task lists whose titles match child prefixes.
+    """Fetch tasks (both pending and completed) from task lists whose titles match
+    child prefixes.
 
     Each task dict is tagged with `_list_time` ("HH:MM" from the list's title, or
-    None) and `_list_label` (the list's freetext label, or its raw title if it
+    None), `_list_label` (the list's freetext label, or its raw title if it
     doesn't follow the "Childname - HH:MM - Freetext" convention) — the list is
-    where scheduling now lives, not the individual task title.
+    where scheduling now lives, not the individual task title — and `_list_id`
+    (the tasklist's own id, needed to complete/uncomplete a task via the API).
+
+    `showCompleted`/`showHidden` are passed explicitly because Google Tasks
+    excludes completed tasks from `tasks.list` by default — callers (see
+    `app.services.tasks._relevant_google_tasks`) filter back down to what's
+    actually relevant to display or act on.
     """
     task_lists = _list_all(service.tasklists())
     child_task_lists = map_task_lists_to_children(children, task_lists)
@@ -91,18 +98,36 @@ def fetch_tasks_for_children(service, children: list[ChildConfig]) -> dict[str, 
             parsed = parse_list_title(task_list["title"])
             list_time = parsed[1] if parsed else None
             list_label = parsed[2] if parsed else task_list["title"]
-            for task in _list_all(service.tasks(), tasklist=task_list["id"]):
-                tasks.append({**task, "_list_time": list_time, "_list_label": list_label})
+            for task in _list_all(
+                service.tasks(), tasklist=task_list["id"], showCompleted=True, showHidden=True
+            ):
+                tasks.append({
+                    **task,
+                    "_list_time": list_time,
+                    "_list_label": list_label,
+                    "_list_id": task_list["id"],
+                })
         result[child_id] = tasks
     return result
 
 
-def fetch_tasks_for_token(token_file: str, children: list[ChildConfig]) -> dict[str, list[dict]]:
+def _build_service(token_file: str):
     path = Path(token_file)
     if not path.exists():
         path = Path("..") / path
     credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
-    service = build("tasks", "v1", credentials=credentials, cache_discovery=False)
+    return build("tasks", "v1", credentials=credentials, cache_discovery=False)
+
+
+def build_service_for_token(token_file: str):
+    """Public entry point for callers that need a Tasks service for a one-off
+    write (e.g. completing/uncompleting a single task) without fetching every
+    task first."""
+    return _build_service(token_file)
+
+
+def fetch_tasks_for_token(token_file: str, children: list[ChildConfig]) -> dict[str, list[dict]]:
+    service = _build_service(token_file)
     return fetch_tasks_for_children(service, children)
 
 
@@ -110,6 +135,13 @@ def complete_google_task(service, task_list_id: str, task_id: str) -> dict:
     """Mark one Google Task completed without changing its other fields."""
     return service.tasks().patch(
         tasklist=task_list_id, task=task_id, body={"status": "completed"}
+    ).execute()
+
+
+def uncomplete_google_task(service, task_list_id: str, task_id: str) -> dict:
+    """Mark one Google Task not-yet-done again (mirrors a local undo)."""
+    return service.tasks().patch(
+        tasklist=task_list_id, task=task_id, body={"status": "needsAction"}
     ).execute()
 
 
