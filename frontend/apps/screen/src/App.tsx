@@ -64,6 +64,7 @@ type Task = {
   id: string
   summary: string
   completed: boolean
+  completedAt: string | null   // when it was ticked, or null — cleared by a parent's reset (undo)
   startIso: string | null      // this task's own time, from its own title, or null
   sectionLabel: string | null  // the containing list's freetext label, or its raw title
   sectionId: string | null     // the containing list's own id — which section this task groups into
@@ -75,7 +76,7 @@ type ListIssue = { listTitle: string; reason: string; suggestion: string }
 
 type TasksResponse = {
   tasks: {
-    id: string; summary: string; completed: boolean
+    id: string; summary: string; completed: boolean; completed_at: string | null
     start_iso: string | null; section_label: string | null; section_id: string | null
   }[]
   coins: number
@@ -91,7 +92,7 @@ async function fetchTasks(
   const data: TasksResponse = await res.json()
   return {
     tasks: data.tasks.map(t => ({
-      id: t.id, summary: t.summary, completed: t.completed,
+      id: t.id, summary: t.summary, completed: t.completed, completedAt: t.completed_at,
       startIso: t.start_iso, sectionLabel: t.section_label, sectionId: t.section_id,
     })),
     coins: data.coins,
@@ -262,6 +263,12 @@ function TaskCard({ task, state, accent, onComplete }: {
     ? new Date(task.startIso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
     : null
 
+  // Only ever set while completed — a parent's reset (undo) clears completedAt
+  // server-side, so this line simply disappears along with the checkmark.
+  const completedLabel = task.completed && task.completedAt
+    ? `terminé à ${new Date(task.completedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    : null
+
   const borderStyle =
     state === 'active' ? { border: `3px solid ${accent}` } :
     state === 'done'   ? {}                                  :
@@ -283,6 +290,9 @@ function TaskCard({ task, state, accent, onComplete }: {
         <span className="flex-1 text-base">{task.summary}</span>
         {timeLabel && <span className="text-sm font-bold text-orange-700 shrink-0">{timeLabel}</span>}
       </div>
+      {completedLabel && (
+        <div className="pl-7 text-xs no-underline text-gray-500">{completedLabel}</div>
+      )}
     </button>
   )
 }
@@ -451,7 +461,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   }, [])
 
   const handleComplete = useCallback(async (occurrenceId: string) => {
-    setTasks(prev => prev.map(t => t.id === occurrenceId ? { ...t, completed: true } : t))
+    // completedAt is a client-side guess (corrected by the next poll's real,
+    // server-side value) so the "terminé à …" label appears immediately on tap
+    // rather than waiting up to TASKS_POLL_INTERVAL_MS.
+    setTasks(prev => prev.map(t => t.id === occurrenceId
+      ? { ...t, completed: true, completedAt: new Date().toISOString() }
+      : t
+    ))
     setCelebrating(true)
     const result = await postWithRetry<{ balance: number; coins_today: number }>(
       `${API}/children/${childId}/tasks/${occurrenceId}/complete`

@@ -94,9 +94,12 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
     today = _today_local()
     google_tasks = _all_google_tasks(child)
 
-    completed_ids = {
-        row.id
-        for row in db.query(TaskOccurrence.id).filter(
+    # undone_at.is_(None) is what makes a reset (parent undo) disappear from here —
+    # the occurrence row survives (ADR-0014), but the child sees it as pending
+    # again with no completion time, same as never having done it today.
+    completed_at_by_id = {
+        row.id: row.completed_at
+        for row in db.query(TaskOccurrence.id, TaskOccurrence.completed_at).filter(
             TaskOccurrence.child_id == child_id,
             TaskOccurrence.occurrence_date == today,
             TaskOccurrence.undone_at.is_(None),
@@ -107,7 +110,8 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
         {
             "id": occurrence_id,
             "summary": task["title"],
-            "completed": occurrence_id in completed_ids,
+            "completed": occurrence_id in completed_at_by_id,
+            "completed_at": _completed_at_iso(completed_at_by_id.get(occurrence_id)),
             "start_iso": _start_iso(task, today),
             "section_label": task.get("_list_label"),
             "section_id": task.get("_list_id"),
@@ -135,6 +139,19 @@ def _list_issues(child: ChildConfig) -> list[dict]:
                 "suggestion": issue.suggestion,
             })
     return issues
+
+
+def _completed_at_iso(completed_at: datetime | None) -> str | None:
+    """`TaskOccurrence.completed_at` as a UTC-offset ISO string the kiosk can
+    hand straight to `new Date()`. The column is stored naive (SQLite has no
+    timezone type), but its values are always UTC wall-clock (same convention
+    as `start_of_today_utc_naive()` in `app.services.coins`) — so the naive
+    value read back here is re-attached to UTC explicitly rather than left
+    offset-less, which a browser would otherwise misread as its own local time.
+    """
+    if completed_at is None:
+        return None
+    return completed_at.replace(tzinfo=UTC).isoformat()
 
 
 def _start_iso(task: dict, today: date) -> str | None:

@@ -13,6 +13,7 @@ class TaskOut(BaseModel):
     id: str
     summary: str
     completed: bool
+    completed_at: str | None = None  # None unless completed=True, and unset again on a parent's undo
     start_iso: str | None = None
     section_label: str | None = None
     section_id: str | None = None
