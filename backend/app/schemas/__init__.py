@@ -83,6 +83,36 @@ class AdjustCoinsResponse(BaseModel):
     coins_today: int
 
 
+class CreateCountdownRequest(BaseModel):
+    child_id: str | None = None  # required unless pool=True
+    pool: bool = False
+    label: str
+    duration_seconds: int
+    penalty_coins: int
+
+
+class CountdownOut(BaseModel):
+    id: int
+    child_id: str | None
+    pool: bool
+    label: str
+    duration_seconds: int
+    grace_seconds: int
+    penalty_coins: int
+    started_at: str
+    acknowledged: bool
+    penalty_applied: bool
+    penalty_source: str | None
+    cancelled: bool
+    superseded: bool
+
+
+class CountdownActionResponse(BaseModel):
+    countdown: CountdownOut
+    balance: int
+    coins_today: int
+
+
 class GifCandidateOut(BaseModel):
     id: int
     child_id: str

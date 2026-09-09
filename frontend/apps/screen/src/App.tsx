@@ -5,6 +5,40 @@ import Celebration from './Celebration'
 // by IP must reach the backend on the NAS too, not its own localhost.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
+// ─── Local cache (offline resilience) ──────────────────────────────────────
+//
+// Every successful poll mirrors its response into localStorage with a
+// timestamp. A hard refresh hydrates straight from this cache instead of
+// rendering a blank screen while waiting on a fetch that may never resolve
+// (the LAN/backend being down) — a "pas à jour depuis HH:MM" badge then
+// makes clear it isn't live data, rather than silently pretending it is.
+// Service-worker-cached app shell (public/sw.js) is what keeps the refresh
+// itself from failing outright; this is the data layer on top of that.
+
+const CACHE_PREFIX = 'kiosk_cache_'
+
+function saveCache<T>(key: string, data: T): void {
+  try {
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ data, savedAt: new Date().toISOString() }))
+  } catch {
+    // Storage full/unavailable (private mode, quota) — offline resilience is
+    // a nice-to-have, never worth breaking the live path over.
+  }
+}
+
+function loadCache<T>(key: string): { data: T; savedAt: string } | null {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function formatSyncTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+}
+
 // ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─
 // Written by docker-entrypoint.d/write-version.sh at container start, from the
 // version/sha baked in at Docker build time (ADR-0015) — same-origin static file.
@@ -248,6 +282,143 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
   )
 }
 
+// ─── Countdown pressure timers ─────────────────────────────────────────────
+//
+// A parent-started, on-screen countdown ("stop the tablet in 5 minutes") that
+// costs the child coins if it isn't acknowledged in time. The backend is the
+// clock — this only ever reads `startedAt`/`durationSeconds`/`graceSeconds`
+// and ticks a local 1s display timer between polls; the real deadline (and
+// the coin penalty) is enforced server-side regardless of whether this kiosk
+// is even online at that moment (see backend/app/services/countdowns.py).
+
+type Countdown = {
+  id: number
+  childId: string | null
+  pool: boolean
+  label: string
+  durationSeconds: number
+  graceSeconds: number
+  penaltyCoins: number
+  startedAt: string
+  acknowledged: boolean
+  penaltyApplied: boolean
+  cancelled: boolean
+}
+
+// GET /children/{id}/countdown response shape (see backend/app/schemas/__init__.py)
+type BackendCountdown = {
+  id: number; child_id: string | null; pool: boolean; label: string
+  duration_seconds: number; grace_seconds: number; penalty_coins: number; started_at: string
+  acknowledged: boolean; penalty_applied: boolean; cancelled: boolean
+}
+
+function fromBackendCountdown(c: BackendCountdown): Countdown {
+  return {
+    id: c.id, childId: c.child_id, pool: c.pool, label: c.label,
+    durationSeconds: c.duration_seconds, graceSeconds: c.grace_seconds, penaltyCoins: c.penalty_coins,
+    startedAt: c.started_at, acknowledged: c.acknowledged, penaltyApplied: c.penalty_applied,
+    cancelled: c.cancelled,
+  }
+}
+
+async function fetchCountdownForChild(childId: string): Promise<Countdown | null> {
+  const res = await fetch(`${API}/children/${childId}/countdown`)
+  if (!res.ok) throw new Error(`GET countdown failed: ${res.status}`)
+  const data: BackendCountdown | null = await res.json()
+  return data ? fromBackendCountdown(data) : null
+}
+
+const COUNTDOWN_POLL_INTERVAL_MS = 3_000
+
+function formatMMSS(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+type CountdownPhase = 'normal' | 'urgent' | 'grace'
+
+const COUNTDOWN_URGENT_THRESHOLD_SECONDS = 60
+
+function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
+  countdown: Countdown
+  childLabel: string
+  accent: string
+  onAcknowledge: () => void
+}) {
+  const [now, setNow] = useState(() => Date.now())
+  const [acknowledging, setAcknowledging] = useState(false)
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const resolved = countdown.acknowledged || countdown.penaltyApplied || countdown.cancelled
+  const elapsed = (now - new Date(countdown.startedAt).getTime()) / 1000
+  const mainRemaining = countdown.durationSeconds - elapsed
+  const inGrace = mainRemaining <= 0
+  const graceElapsed = Math.min(countdown.graceSeconds, Math.max(0, -mainRemaining))
+
+  const phase: CountdownPhase = inGrace
+    ? 'grace'
+    : mainRemaining <= COUNTDOWN_URGENT_THRESHOLD_SECONDS
+    ? 'urgent'
+    : 'normal'
+
+  if (resolved) {
+    const outcome = countdown.acknowledged
+      ? { icon: '✅', text: `${childLabel} a dit stop à temps`, className: 'bg-green-600' }
+      : countdown.penaltyApplied
+      ? { icon: '⚡', text: `${childLabel} n'a pas répondu à temps — -${countdown.penaltyCoins} 🪙`, className: 'bg-red-700' }
+      : null
+    if (!outcome) return null
+    return (
+      <div className={`px-4 py-3 text-center text-white font-bold ${outcome.className}`}>
+        {outcome.icon} {outcome.text}
+      </div>
+    )
+  }
+
+  const PHASE_STYLE: Record<CountdownPhase, { bg: string; digits: string }> = {
+    normal: { bg: 'bg-black/60', digits: 'text-6xl' },
+    urgent: { bg: 'bg-orange-600/90', digits: 'text-7xl' },
+    // Background-color flash (see index.css's .countdown-flash), not Tailwind's
+    // opacity-based animate-pulse — the digits and acknowledge button must
+    // stay fully legible right when they matter most.
+    grace: { bg: 'countdown-flash', digits: 'text-8xl' },
+  }
+  const style = PHASE_STYLE[phase]
+
+  const handleTap = () => {
+    setAcknowledging(true)
+    onAcknowledge()
+  }
+
+  return (
+    <div className={`flex flex-col items-center gap-1 px-4 py-3 transition-colors ${style.bg}`}>
+      <span className="text-lg font-bold text-white">⏳ {childLabel} — {countdown.label}</span>
+      <span className={`font-extrabold tabular-nums text-white transition-all ${style.digits}`}>
+        {inGrace ? `-${formatMMSS(graceElapsed)}` : formatMMSS(mainRemaining)}
+      </span>
+      <span className="text-sm text-white/80">
+        {inGrace
+          ? `Dernière chance — sinon -${countdown.penaltyCoins} 🪙`
+          : `Si pas de réponse à temps : -${countdown.penaltyCoins} 🪙`}
+      </span>
+      <button
+        disabled={acknowledging}
+        onClick={handleTap}
+        className={`mt-1 px-6 py-2 rounded-2xl font-bold text-lg transition-all active:scale-95 ${
+          acknowledging ? 'bg-white/40 text-white/70' : 'bg-white text-gray-900 hover:bg-gray-100 shadow-lg'
+        }`}
+        style={acknowledging ? {} : { color: accent }}
+      >
+        {acknowledging ? '…' : "✅ J'ai compris, j'arrête"}
+      </button>
+    </div>
+  )
+}
+
 // ─── Task card ────────────────────────────────────────────────────────────────
 
 const STATE_OPACITY: Record<VisualState, string> = {
@@ -375,16 +546,27 @@ function TaskSection({ section, nowMinutes, accent, onComplete }: {
 
 // ─── Child panel ──────────────────────────────────────────────────────────────
 
+type ChildPanelCache = {
+  tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]; listIssues: ListIssue[]
+}
+
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean; onCoinsChange: (childId: string, coins: number, coinsToday: number) => void
 }) {
-  const [tasks, setTasks] = useState<Task[]>([])
-  const [bonuses, setBonuses] = useState<Bonus[]>([])
-  const [rewards, setRewards] = useState<Reward[]>([])
-  const [listIssues, setListIssues] = useState<ListIssue[]>([])
-  const [coins, setCoins] = useState(0)
-  const [coinsToday, setCoinsToday] = useState(0)
+  // Read once at mount — the cache this panel was hydrated from, if any.
+  // Never re-read afterwards; refresh() below is what keeps it up to date.
+  const [initialCache] = useState(() => loadCache<ChildPanelCache>(`child_${childId}`))
+  const [tasks, setTasks] = useState<Task[]>(initialCache?.data.tasks ?? [])
+  const [bonuses, setBonuses] = useState<Bonus[]>(initialCache?.data.bonuses ?? [])
+  const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
+  const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
+  const [coins, setCoins] = useState(initialCache?.data.coins ?? 0)
+  const [coinsToday, setCoinsToday] = useState(initialCache?.data.coinsToday ?? 0)
+  // True whenever what's on screen isn't confirmed current — either it came
+  // straight from cache on mount, or the most recent poll failed.
+  const [stale, setStale] = useState(initialCache !== null)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialCache?.savedAt ?? null)
   const [nowMinutes, setNowMinutes] = useState(() => {
     const now = new Date()
     return now.getHours() * 60 + now.getMinutes()
@@ -412,8 +594,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards]) => {
         setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
+        setStale(false)
+        setLastSyncedAt(new Date().toISOString())
+        saveCache<ChildPanelCache>(`child_${childId}`, { tasks, coins, coinsToday, bonuses, rewards, listIssues })
       })
-      .catch(() => { /* keep showing the last known state until the next poll succeeds */ })
+      // Keep showing the last known state (in-memory, or hydrated from cache
+      // on mount) until the next poll succeeds — just flag it as unconfirmed.
+      .catch(() => { setStale(true) })
   }, [childId, updateCoins])
 
   useEffect(() => {
@@ -532,7 +719,18 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         </div>
       )}
       <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
-        <h1 className="text-3xl font-extrabold text-white">{name}</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-3xl font-extrabold text-white">{name}</h1>
+          {/* What's on screen came from cache or an old poll, not a confirmed
+              current one — shown instead of silently passing off stale data
+              as live, and stays visible (not just a transient toast) for as
+              long as it stays true. */}
+          {stale && (
+            <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-900/70 text-amber-200">
+              ⚠️ Pas à jour{lastSyncedAt ? ` depuis ${formatSyncTime(lastSyncedAt)}` : ''}
+            </span>
+          )}
+        </div>
         {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
         {!coinPool && (
           <div className="flex flex-col items-end">
@@ -619,7 +817,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 type ChildConfig = { id: string; name: string; color: string; coinPool: boolean }
 
 export default function App() {
-  const [children, setChildren] = useState<ChildConfig[]>([])
+  // Hydrated straight from cache at mount — without this, a hard refresh
+  // with no network renders zero panels (the "goes blank/404" complaint)
+  // until a /config fetch resolves, which offline never happens.
+  const [children, setChildren] = useState<ChildConfig[]>(
+    () => loadCache<ChildConfig[]>('config')?.data ?? []
+  )
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsToday, setFamilyCoinsToday] = useState(0)
   const [screenVersion, setScreenVersion] = useState<VersionInfo | null>(null)
@@ -631,9 +834,13 @@ export default function App() {
   useEffect(() => {
     fetch(`${API}/config`)
       .then(r => r.json())
-      .then(data => setChildren((data.children ?? []).map((c: {
-        id: string; name: string; color: string; coin_pool?: boolean
-      }) => ({ id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false }))))
+      .then(data => {
+        const loaded: ChildConfig[] = (data.children ?? []).map((c: {
+          id: string; name: string; color: string; coin_pool?: boolean
+        }) => ({ id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false }))
+        setChildren(loaded)
+        saveCache('config', loaded)
+      })
       .catch(() => {})
   }, [])
 
@@ -675,6 +882,11 @@ export default function App() {
         window.location.reload()
       }
     }
+    // Run once immediately too — otherwise a hard refresh while offline shows
+    // no "Problème réseau" badge at all for the first 60s, right when it
+    // matters most (the per-child "pas à jour" badges still cover that gap,
+    // but this top-level one shouldn't lag a full minute behind them).
+    tick()
     const id = setInterval(tick, 60_000)
     return () => clearInterval(id)
   }, [])
@@ -702,6 +914,43 @@ export default function App() {
     return () => clearInterval(id)
   }, [hasPool])
 
+  // Countdown pressure timers — polled per child (fast: this is a live,
+  // second-by-second display, unlike everything else on this screen), then
+  // deduped by id since a pool-wide countdown comes back identically for
+  // every pooled child and must only render as a single banner.
+  const [countdownsById, setCountdownsById] = useState<Record<number, Countdown>>({})
+  useEffect(() => {
+    if (children.length === 0) return
+    const load = () => {
+      Promise.all(children.map(c => fetchCountdownForChild(c.id).catch(() => null))).then(results => {
+        setCountdownsById(Object.fromEntries(
+          results.filter((c): c is Countdown => c !== null).map(c => [c.id, c])
+        ))
+      })
+    }
+    load()
+    const id = setInterval(load, COUNTDOWN_POLL_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [children])
+
+  const activeCountdowns = useMemo(
+    () => Object.values(countdownsById).sort((a, b) => a.id - b.id),
+    [countdownsById]
+  )
+
+  const handleAcknowledgeCountdown = useCallback((countdown: Countdown) => {
+    // Any pooled child can acknowledge on behalf of the whole pool (server
+    // ownership check allows it) — pick the first one for a pool-wide countdown.
+    const actingChildId = countdown.pool ? children.find(c => c.coinPool)?.id : countdown.childId
+    if (!actingChildId) return
+    postWithRetry(`${API}/children/${actingChildId}/countdowns/${countdown.id}/acknowledge`)
+      .then(() => fetchCountdownForChild(actingChildId))
+      .then(updated => {
+        if (updated) setCountdownsById(prev => ({ ...prev, [updated.id]: updated }))
+      })
+      .catch(() => {})
+  }, [children])
+
   return (
     <div className="flex flex-col h-full w-full">
       <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
@@ -728,6 +977,19 @@ export default function App() {
           </span>
         )}
       </div>
+      {activeCountdowns.map(countdown => {
+        const targetChild = children.find(c => c.id === countdown.childId)
+        const childLabel = countdown.pool
+          ? children.filter(c => c.coinPool).map(c => c.name).join(' & ') || 'Toute la fratrie'
+          : targetChild?.name ?? countdown.childId ?? ''
+        const accent = countdown.pool ? '#a855f7' : targetChild?.color ?? '#f97316'
+        return (
+          <CountdownBanner
+            key={countdown.id} countdown={countdown} childLabel={childLabel} accent={accent}
+            onAcknowledge={() => handleAcknowledgeCountdown(countdown)}
+          />
+        )
+      })}
       {hasPool && commonRewards.length > 0 && (
         <div className="px-3 pb-2 bg-black/50">
           <RewardBanner rewards={commonRewards} balance={familyCoins} />
