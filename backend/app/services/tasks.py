@@ -21,10 +21,11 @@ from app.services.coins import get_balance, get_todays_earned
 from app.services.gtasks_sync import (
     build_service_for_token,
     complete_google_task,
+    fetch_task_lists_for_token,
     fetch_tasks_for_token,
     uncomplete_google_task,
 )
-from app.utils import extract_time_hint, make_occurrence_id
+from app.utils import diagnose_list_title, extract_time_hint, make_occurrence_id
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -85,9 +86,10 @@ def _all_google_tasks(child: ChildConfig) -> list[dict]:
     return tasks_by_child.get(child.id, [])
 
 
-def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
-    """Today's tasks for one child, merged with local completion state, plus their balance
-    and how many coins were added today (net of any same-day reversals)."""
+def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, list[dict]]:
+    """Today's tasks for one child, merged with local completion state, plus their balance,
+    how many coins were added today (net of any same-day reversals), and any Google Tasks
+    list-title compliance issues (ADR-0019) — see `_list_issues`."""
     child = _child_config(child_id)
     today = _today_local()
     google_tasks = _all_google_tasks(child)
@@ -108,35 +110,48 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int]:
             "completed": occurrence_id in completed_ids,
             "start_iso": _start_iso(task, today),
             "section_label": task.get("_list_label"),
-            "section_time": task.get("_list_time"),
+            "section_id": task.get("_list_id"),
         }
         for task in google_tasks
         for occurrence_id in [make_occurrence_id(task["id"], today.isoformat())]
     ]
-    return tasks, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return tasks, get_balance(db, child_id), get_todays_earned(db, child_id), _list_issues(child)
+
+
+def _list_issues(child: ChildConfig) -> list[dict]:
+    """Non-compliant Google Tasks list titles (ADR-0019) among this child's
+    matched lists — a list that no longer follows the "DAYCODE - Childname -
+    Label" convention still works (backward-compatible fallback matching), but
+    is flagged here so the kiosk and Admin can nudge the parent to update it.
+    """
+    matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
+    issues = []
+    for task_list in matched_lists:
+        issue = diagnose_list_title(task_list["title"], child.name)
+        if issue is not None:
+            issues.append({
+                "list_title": task_list["title"],
+                "reason": issue.reason,
+                "suggestion": issue.suggestion,
+            })
+    return issues
 
 
 def _start_iso(task: dict, today: date) -> str | None:
     """This task's own effective start time, as a synthetic start_iso — used for its
     displayed time badge and for ordering it against sibling tasks in the same
-    section, not for which section it belongs to (see `section_time`).
+    section.
 
     Google Tasks itself carries no time-of-day (ADR-0009). A task's own title
-    (e.g. "Se coucher à 19h25") takes priority when present — a parent grouping
-    several tasks under one list time (e.g. "Lina - 20:00 - Coucher") still wants
-    an individually-timed task within it to show and sort by its own precise time,
-    not the list's blanket one. Falls back to the containing list's title-derived
-    `_list_time` (tagged on by gtasks_sync.fetch_tasks_for_children) when the task's
-    own title carries no hint.
+    (e.g. "Se coucher à 19h25") is the only source for this — there is no
+    list-level time to fall back to any more (ADR-0019 dropped it: Google Tasks
+    has no per-task time field, so repeating one on every task in a list added
+    nothing a parent couldn't already read from the task's own title).
     """
     hint = extract_time_hint(task["title"])
     if hint is not None:
         hour, minute = hint
         return f"{today.isoformat()}T{hour:02d}:{minute:02d}:00"
-
-    list_time = task.get("_list_time")
-    if list_time:
-        return f"{today.isoformat()}T{list_time}:00"
     return None
 
 

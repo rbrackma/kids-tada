@@ -55,36 +55,21 @@ class TestGetTodaysTasks:
 
 
 class TestStartIso:
-    """Each task's own displayed time — a task's own title takes priority over the
-    containing list's declared time, so an individually-timed task sorts and
-    displays by its own precise time even when grouped under a list with a
-    different, coarser time in its title."""
+    """Each task's own displayed time — the only source is the task's own title
+    (ADR-0019 dropped the containing list's declared time entirely; Google
+    Tasks has no per-task time field, so there's nothing to fall back to)."""
 
-    def test_own_title_hint_wins_over_list_time(self):
+    def test_uses_own_title_hint(self):
         from app.services.tasks import _start_iso
 
-        task = {"title": "Se coucher à 19h25", "_list_time": "20:00"}
+        task = {"title": "Se coucher à 19h25"}
 
         assert _start_iso(task, date(2026, 9, 6)) == "2026-09-06T19:25:00"
 
-    def test_falls_back_to_list_time_when_title_has_no_hint(self):
+    def test_none_when_title_has_no_time_hint(self):
         from app.services.tasks import _start_iso
 
-        task = {"title": "Ranger sa chambre", "_list_time": "20:00"}
-
-        assert _start_iso(task, date(2026, 9, 6)) == "2026-09-06T20:00:00"
-
-    def test_falls_back_to_title_hint_when_list_has_no_time(self):
-        from app.services.tasks import _start_iso
-
-        task = {"title": "Plus de bruit après 21h", "_list_time": None}
-
-        assert _start_iso(task, date(2026, 9, 6)) == "2026-09-06T21:00:00"
-
-    def test_none_when_neither_title_nor_list_has_a_time(self):
-        from app.services.tasks import _start_iso
-
-        task = {"title": "Ranger sa chambre", "_list_time": None}
+        task = {"title": "Ranger sa chambre"}
 
         assert _start_iso(task, date(2026, 9, 6)) is None
 

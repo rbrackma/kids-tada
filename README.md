@@ -101,28 +101,30 @@ Example response:
       "completed": false,
       "start_iso": "2026-09-08T07:30:00",
       "section_label": "Morning",
-      "section_time": "07:00"
+      "section_id": "MTlisttaskslistid123"
     },
     {
       "id": "evt_b_2026-09-08",
       "summary": "Get dressed",
       "completed": true,
-      "start_iso": "2026-09-08T07:40:00",
+      "start_iso": null,
       "section_label": "Morning",
-      "section_time": "07:00"
+      "section_id": "MTlisttaskslistid123"
     }
   ],
   "coins": 27,
-  "coins_today": 4
+  "coins_today": 4,
+  "list_issues": []
 }
 ```
 
 The app adds the fields the UI actually needs:
 
 - `completed`: whether this task occurrence has already been completed in our local database
-- `start_iso`: a synthetic start time for ordering and display
-- `section_label`: grouping label, for example `Morning`
-- `section_time`: the time bucket used on the screen
+- `start_iso`: a synthetic start time, parsed from the task's own title (e.g. "à 7h30") — `null` when its title carries no time hint; Google Tasks has no time-of-day field of its own
+- `section_label`: grouping label, taken from the containing Google Tasks list's title, for example `Morning`
+- `section_id`: the containing Google Tasks list's own id — which section a task groups into
+- `list_issues`: any Google Tasks lists matched to this child whose title doesn't follow the `DAYCODE - Childname - Label` convention (see [ADR-0019](docs/adr/0019-weekday-coded-task-list-titles.md)), each as `{list_title, reason, suggestion}`
 - `coins` and `coins_today`: local account totals derived from our own ledger, not from Google
 
 In short: Google provides the raw task list, while the app layer adds the family-specific completion and reward logic that the screen renders.

@@ -10,6 +10,58 @@ Adding a new child requires two steps: create Google Tasks lists with a dedicate
 2. Choose a dedicated prefix, for example `Charlie - `.
 3. Create one or more task lists whose titles begin with that prefix, such as `Charlie - Chores`.
 
+Name each list following the convention below (recommended — see "Naming your task lists" for the full rules and what happens if you skip it).
+
+### Naming your task lists (ADR-0019)
+
+A list's title tells kids-tada three things: which child it belongs to, which
+days of the week it's active, and the label shown as its section header on
+the kiosk and Admin. The format is:
+
+```
+DAYCODE - Childname - Label
+```
+
+For example: `LM-JV-- - Charlie - Ranger sa chambre` (active Monday, Tuesday,
+Thursday, Friday — no Wednesday, Saturday, or Sunday).
+
+**`DAYCODE`** is exactly 7 letters, one per weekday **Monday through Sunday**,
+in that order. Each position is either that day's own initial (to make the
+list active that day) or `-` (to make it inactive). You can write the initial
+in French or English — pick whichever you find easier to remember, even
+mixing them across positions if you like, kids-tada checks both:
+
+| Day | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+|-----|-----|-----|-----|-----|-----|-----|-----|
+| French  | `L` | `M` | `M` | `J` | `V` | `S` | `D` |
+| English | `M` | `T` | `W` | `T` | `F` | `S` | `S` |
+
+Some examples:
+
+| Title | Meaning |
+|-------|---------|
+| `LMMJVSD - Charlie - Petit-déjeuner` | Active every day |
+| `LM-JV-- - Charlie - Devoirs` | Active Mon/Tue/Thu/Fri (school days, no Wednesday) |
+| `MTWTF-- - Charlie - Cartable` | Same days, written in English |
+| `-----SD - Charlie - Grasse matinée` | Active weekends only |
+
+**`Childname`** is matched the same way as the plain prefix above (trimmed,
+case-insensitive). **`Label`** is free text shown as the section header — it
+can itself contain " - ", e.g. `Devoirs - Maths`.
+
+There is no time-of-day segment. Google Tasks has no per-task time field, so
+a schedule time no longer belongs on the list title — if one task genuinely
+needs a precise time, put it directly in *that task's own* title instead
+(e.g. "Se coucher à 19h25"), same as before.
+
+**What if I don't rename my existing lists?** Nothing breaks. A list not in
+this format still gets matched to its child (via the plain prefix, as
+above) and keeps showing up every day — kids-tada just can't tell which days
+it should run on until you rename it. The kiosk shows a small nudge to that
+child ("Demande à un parent de vérifier tes tâches") and the Admin app shows
+an explicit banner at the top of the page naming exactly which list to
+rename and what to rename it to.
+
 ## Alternative: task lists on a separate Google account
 
 If the new child's calendar lives on a **different Google account** (one that cannot be shared to your main OAuth account), use per-child credentials files instead of the sharing approach above.
@@ -82,7 +134,7 @@ use the filenames from that section here.
 |----------|----------|-------------|
 | `CHILD_N_ID` | Yes | URL-safe slug. Used in API paths (`/children/{id}/tasks/…`) and stored in the database. Use lowercase letters and digits only (e.g. `child3`). |
 | `CHILD_N_NAME` | Yes | Display name shown in the UI (stays in `.env` only — never tracked in git). |
-| `CHILD_N_TASK_LIST_PREFIX` | Yes | Exact non-empty prefix of this child's Google Tasks list titles, for example `Charlie - `. |
+| `CHILD_N_TASK_LIST_PREFIX` | Yes | Non-empty prefix used to match a not-yet-renamed list (the plain-prefix fallback), for example `Charlie - `. Lists following the recommended `DAYCODE - Childname - Label` convention (see "Naming your task lists" above) are matched by the child-name segment instead — this prefix still needs to be set, but doesn't need to appear verbatim in every list title once you've renamed them. |
 | `CHILD_N_COLOR` | Yes | Hex colour for the child's column background. Pick any distinct colour. |
 | `CHILD_N_CREDENTIALS_FILE` | Yes | Path to this child's Google OAuth credentials file — no shared/global default. |
 | `CHILD_N_TOKEN_FILE` | Yes | Path to this child's Google OAuth token file — no shared/global default. |

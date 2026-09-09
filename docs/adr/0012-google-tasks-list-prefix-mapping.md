@@ -19,3 +19,9 @@ The server queries each unique OAuth token once per sync cycle, then maps that a
 - A child display name can change without renaming task lists.
 - Empty prefixes match no lists, preventing accidental cross-child assignment.
 - Existing OAuth tokens must be re-authorized with `https://www.googleapis.com/auth/tasks`.
+
+**Amended by [ADR-0019](0019-weekday-coded-task-list-titles.md):** a list title
+following the "DAYCODE - Childname - Label" convention is matched by the
+child-name segment (case-insensitive), same as before; the plain-prefix
+`startswith` rule described here remains the fallback for lists not yet
+renamed to that convention.

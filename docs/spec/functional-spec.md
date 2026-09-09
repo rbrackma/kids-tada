@@ -57,13 +57,47 @@ On network retry or double-tap, server returns `409` and screen updates UI witho
 
 ### Task-list Sources
 
-Each child configures an explicit `CHILD_N_TASK_LIST_PREFIX` in `.env`. A Google Tasks list belongs to that child only when its title begins with the configured non-empty prefix, for example `Child 1 - `.
+Each child configures an explicit `CHILD_N_TASK_LIST_PREFIX` in `.env`. A Google Tasks list belongs to that child either through the list-title convention below (child-name segment matched, case-insensitive) or, for a list not yet renamed to it, whenever its title begins with the configured non-empty prefix, for example `Child 1 - `.
 
 Multiple children may use task lists in the same Google account; the server lists that account once per sync cycle and maps its lists by prefix.
+
+### List-title Convention (ADR-0019)
+
+A Google Tasks list's title tells kids-tada which child it belongs to, which days of the week it's active, and what label to show as its section header on the kiosk and Admin:
+
+```
+DAYCODE - Childname - Label
+```
+
+For example: `LM-JV-- - Lina - En se levant le matin`.
+
+- **`DAYCODE`** is exactly 7 letters, one per weekday **Monday through Sunday** in that order. Each position is that day's initial to mark the list active that day, or `-` to mark it inactive:
+
+  | Day | Mon | Tue | Wed | Thu | Fri | Sat | Sun |
+  |-----|-----|-----|-----|-----|-----|-----|-----|
+  | French  | L | M | M | J | V | S | D |
+  | English | M | T | W | T | F | S | S |
+
+  Either alphabet works, case-insensitively, and both can even be mixed across positions — kids-tada checks each position against both. `LM-JV--` and `MT-TF--` both mean "active Monday, Tuesday, Thursday, Friday."
+- **`Childname`** matches the child, same rule as the plain-prefix fallback above.
+- **`Label`** is free text shown as the section header (can itself contain " - ", e.g. `Devoirs - Maths`).
+
+There is deliberately no time-of-day segment. Google Tasks has no per-task time field, so a list's own title is no longer where a schedule time lives — a task's own title can still carry one (e.g. "Se coucher à 19h25") when a precise time genuinely matters, exactly as before.
+
+A list not in this shape (an older list, or a typo) still matches its child via the plain-prefix fallback and is still shown, every day — kids-tada just can't tell which days it should run on until it's renamed. See "Compliance Warnings" below.
 
 ### Task Convention
 
 Parents create tasks in a matching list. The Google Tasks title becomes the task name. The integration reads task lists and tasks, and — as of ADR-0017 — also best-effort mirrors completion/undo onto the matching Google Task (see below).
+
+### Compliance Warnings (ADR-0019)
+
+A list matched only via the plain-prefix fallback (i.e. not in the DAYCODE convention above) is flagged so a parent knows to update it:
+
+- **Kiosk:** a short, non-technical nudge at the bottom of the affected child's panel ("Demande à un parent de vérifier tes tâches").
+- **Admin:** an explicit banner at the top of the page, one entry per non-compliant list, naming the exact current title, why it doesn't comply, and the exact title to rename it to.
+
+The list keeps working (matched every day) either way — this is a nudge, not an outage.
 
 ### Sync Approach
 

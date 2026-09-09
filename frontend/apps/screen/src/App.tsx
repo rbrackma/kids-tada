@@ -44,17 +44,19 @@ function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | n
 
 // ─── Timeline sections ──────────────────────────────────────────────────────
 //
-// Scheduling now lives on the Google Tasks *list* title ("Childname - HH:MM -
-// Freetext", parsed backend-side — see backend/app/utils.py::parse_list_title),
-// not on fixed 6-hour bands. Every task in the same list shares that list's time
-// and label, so the screen groups tasks into a real chronological timeline
-// instead of Matin/Après-midi/Soir/Nuit buckets.
+// Scheduling lives on the Google Tasks *list* title ("DAYCODE - Childname -
+// Label", parsed backend-side — see backend/app/utils.py::parse_list_title,
+// ADR-0019) — which days a list is active on, not a time of day: Google Tasks
+// has no per-task time field, so a repeated "HH:MM" in every list title never
+// added anything a parent couldn't already read from a task's own title. Every
+// task in the same list shares that list's label, so the screen groups tasks
+// by their containing list rather than by a chronological time band.
 //
-// Admin-granted coin bonuses (ADR-0016) carry a real "HH:MM" directly (an hourly
-// dropdown in Admin, not a coarse band) — a bonus joins an existing task section
-// at the same clock hour if one exists, or gets its own bare-time section if not.
+// Admin-granted coin bonuses (ADR-0016) still carry a real "HH:MM" directly
+// (an hourly dropdown in Admin) — unrelated to list scheduling, they render as
+// their own flat, time-sorted list above the task sections.
 
-type VisualState = 'active' | 'upcoming' | 'overdue' | 'done'
+type VisualState = 'active' | 'upcoming' | 'done'
 
 // ─── Task type ────────────────────────────────────────────────────────────────
 
@@ -62,33 +64,41 @@ type Task = {
   id: string
   summary: string
   completed: boolean
-  startIso: string | null       // this task's own time — its own title if it has one, else the list's
-  sectionLabel: string | null   // the containing list's freetext label, or null
-  sectionTime: string | null    // the containing list's own "HH:MM", or null — which section this task groups into
+  startIso: string | null      // this task's own time, from its own title, or null
+  sectionLabel: string | null  // the containing list's freetext label, or its raw title
+  sectionId: string | null     // the containing list's own id — which section this task groups into
 }
 
 // ─── Backend sync ─────────────────────────────────────────────────────────────
 
+type ListIssue = { listTitle: string; reason: string; suggestion: string }
+
 type TasksResponse = {
   tasks: {
     id: string; summary: string; completed: boolean
-    start_iso: string | null; section_label: string | null; section_time: string | null
+    start_iso: string | null; section_label: string | null; section_id: string | null
   }[]
   coins: number
   coins_today: number
+  list_issues: { list_title: string; reason: string; suggestion: string }[]
 }
 
-async function fetchTasks(childId: string): Promise<{ tasks: Task[]; coins: number; coinsToday: number }> {
+async function fetchTasks(
+  childId: string
+): Promise<{ tasks: Task[]; coins: number; coinsToday: number; listIssues: ListIssue[] }> {
   const res = await fetch(`${API}/children/${childId}/tasks`)
   if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
   const data: TasksResponse = await res.json()
   return {
     tasks: data.tasks.map(t => ({
       id: t.id, summary: t.summary, completed: t.completed,
-      startIso: t.start_iso, sectionLabel: t.section_label, sectionTime: t.section_time,
+      startIso: t.start_iso, sectionLabel: t.section_label, sectionId: t.section_id,
     })),
     coins: data.coins,
     coinsToday: data.coins_today,
+    listIssues: data.list_issues.map(i => ({
+      listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
+    })),
   }
 }
 
@@ -242,7 +252,6 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
 const STATE_OPACITY: Record<VisualState, string> = {
   active:   'opacity-100',
   upcoming: 'opacity-65',
-  overdue:  'opacity-100',
   done:     'opacity-35',
 }
 
@@ -254,9 +263,8 @@ function TaskCard({ task, state, accent, onComplete }: {
     : null
 
   const borderStyle =
-    state === 'active'  ? { border: `3px solid ${accent}` } :
-    state === 'overdue' ? { border: '3px solid #f59e0b' }   :
-    state === 'done'    ? {}                                  :
+    state === 'active' ? { border: `3px solid ${accent}` } :
+    state === 'done'   ? {}                                  :
                           { border: '1px dashed #9ca3af' }
 
   return (
@@ -271,9 +279,7 @@ function TaskCard({ task, state, accent, onComplete }: {
       style={borderStyle}
     >
       <div className="flex items-center gap-2">
-        <span className="text-xl shrink-0">
-          {task.completed ? '✅' : state === 'overdue' ? '⚠️' : '⬜'}
-        </span>
+        <span className="text-xl shrink-0">{task.completed ? '✅' : '⬜'}</span>
         <span className="flex-1 text-base">{task.summary}</span>
         {timeLabel && <span className="text-sm font-bold text-orange-700 shrink-0">{timeLabel}</span>}
       </div>
@@ -281,62 +287,37 @@ function TaskCard({ task, state, accent, onComplete }: {
   )
 }
 
-// ─── Timeline sections ──────────────────────────────────────────────────────
+// ─── Task sections ──────────────────────────────────────────────────────────
 //
-// Each section is either a Google Tasks list's (time, freetext label) pair, a
-// bonus joining an existing section at the same clock hour (or getting its own
-// bare-time section if none exists yet — ADR-0016), or the trailing "Autres"
-// catch-all for tasks with no time information at all.
+// A section is one Google Tasks list — keyed by its own id (sectionId), not by
+// its label text, since two different lists (e.g. two different day-codes) can
+// legitimately share the same freetext label. Sections render in the order
+// their lists first appear in the backend's response, which follows Google
+// Tasks' own list order — so a parent can reorder sections there.
 
-type Section = { key: string; time: string | null; label: string; tasks: Task[]; bonuses: Bonus[] }
+type Section = { key: string; label: string; tasks: Task[] }
 
 // Returns Infinity for anything that isn't a real "HH:MM" — sorts deterministically
-// to the end instead of poisoning comparisons with NaN. Needed because a bonus's
-// timeBand can still hold a pre-ADR-0016 band word ("matin", "soir", ...) for
-// historical records created before the hourly-time change.
+// to the end instead of poisoning comparisons with NaN. Used for a task's own
+// title-derived time (within a section) and for bonuses' own hourly time_band —
+// list scheduling itself no longer carries a time (ADR-0019).
 function timeToMinutes(hhmm: string): number {
   const match = /^(\d{2}):(\d{2})$/.exec(hhmm)
   if (!match) return Infinity
   return Number(match[1]) * 60 + Number(match[2])
 }
 
-function buildSections(tasks: Task[], bonuses: Bonus[]): Section[] {
+function buildSections(tasks: Task[]): Section[] {
   const byKey = new Map<string, Section>()
-  const byTime = new Map<string, Section>()  // first section at a given time wins the lookup, for bonus-joining
 
   for (const t of tasks) {
-    // Group by the containing LIST's own time (sectionTime) — not this task's own
-    // possibly-overridden startIso — so an individually-timed task still lands in
-    // its list's section instead of fragmenting into its own. Old-format lists with
-    // no declared time (sectionTime null) fall back to the task's own resolved time.
-    const time = t.sectionTime ?? (t.startIso ? t.startIso.slice(11, 16) : null)
-    const label = time ? (t.sectionLabel ?? '') : 'Autres'
-    const key = time ? `${time}|${label}` : 'autres'
-    if (!byKey.has(key)) {
-      const section: Section = { key, time, label, tasks: [], bonuses: [] }
-      byKey.set(key, section)
-      if (time && !byTime.has(time)) byTime.set(time, section)
-    }
+    const key = t.sectionId ?? `label:${t.sectionLabel ?? ''}`
+    if (!byKey.has(key)) byKey.set(key, { key, label: t.sectionLabel ?? '', tasks: [] })
     byKey.get(key)!.tasks.push(t)
   }
 
-  for (const b of bonuses) {
-    const time = b.timeBand
-    let section = byTime.get(time)
-    if (!section) {
-      section = { key: `${time}|bonus`, time, label: '', tasks: [], bonuses: [] }
-      byKey.set(section.key, section)
-      byTime.set(time, section)
-    }
-    section.bonuses.push(b)
-  }
-
-  // Within a section, a task's own resolved time can differ from the section's
-  // declared time (e.g. "Se coucher à 19h25" inside a "20:00 · Coucher" list) — sort
-  // so it still appears before a 19:30 sibling, even though both share one header.
-  // Ties (the common case — most tasks in a list have no individual time override,
-  // so Google Tasks' own arbitrary order would otherwise leak through) fall back to
-  // alphabetical order by title.
+  // A task's own time (from its own title) still sorts it within its section;
+  // ties fall back to alphabetical order by title.
   for (const section of byKey.values()) {
     section.tasks.sort((a, b) => {
       const am = a.startIso ? timeToMinutes(a.startIso.slice(11, 16)) : Infinity
@@ -346,130 +327,35 @@ function buildSections(tasks: Task[], bonuses: Bonus[]): Section[] {
     })
   }
 
-  return [...byKey.values()].sort((a, b) => {
-    if (a.time === null) return 1
-    if (b.time === null) return -1
-    return timeToMinutes(a.time) - timeToMinutes(b.time)
-  })
+  return [...byKey.values()]
 }
 
-// The last section whose time has already arrived is "current"; earlier
-// incomplete sections read as overdue, later ones as upcoming. -1 means it's
-// still before the day's first scheduled section (e.g. early morning).
-function currentSectionIndex(sections: Section[], nowMinutes: number): number {
-  let idx = -1
-  sections.forEach((s, i) => {
-    if (s.time !== null && timeToMinutes(s.time) <= nowMinutes) idx = i
-  })
-  return idx
+// A task with its own future time (e.g. "à 20h" in its title) reads as
+// upcoming (dimmed) until that time arrives; everything else not yet done is
+// 'active'. There's no section-level "current" any more — DAYCODE scheduling
+// (ADR-0019) picks which days a list shows on, not a time of day within one.
+function taskVisualState(task: Task, nowMinutes: number): VisualState {
+  if (task.completed) return 'done'
+  if (task.startIso && timeToMinutes(task.startIso.slice(11, 16)) > nowMinutes) return 'upcoming'
+  return 'active'
 }
 
-function sectionVisualState(sectionIndex: number, currentIndex: number): VisualState {
-  if (sectionIndex === currentIndex) return 'active'
-  if (currentIndex === -1) return 'upcoming'
-  return sectionIndex < currentIndex ? 'overdue' : 'upcoming'
-}
+// ─── Task section ─────────────────────────────────────────────────────────────
 
-function taskVisualState(task: Task, secState: VisualState): VisualState {
-  return task.completed ? 'done' : secState
-}
-
-// ─── Timeline rail ────────────────────────────────────────────────────────────
-// A calendar-style vertical axis along the left edge of the scrollable task list:
-// a labeled tick per timed section, top-to-bottom in chronological order, plus a
-// "now" marker — spans the day's first to last scheduled time, not a fixed 24h
-// axis. Non-interactive (the view is already locked to "now" via auto-scroll).
-
-function TimelineRail({ sections, currentIndex, nowMinutes, accent }: {
-  sections: Section[]; currentIndex: number; nowMinutes: number; accent: string
+function TaskSection({ section, nowMinutes, accent, onComplete }: {
+  section: Section; nowMinutes: number; accent: string
+  onComplete: (id: string) => void
 }) {
-  // Excludes legacy pre-ADR-0016 bonus sections (a bare band word, not "HH:MM") —
-  // they'd otherwise poison the rail's min/max span via timeToMinutes' Infinity.
-  const timed = sections.filter(s => s.time !== null && /^\d{2}:\d{2}$/.test(s.time))
-  if (timed.length < 2) return null
-
-  // Ticks are spaced evenly by index, not by actual clock distance — two events
-  // 15 minutes apart would otherwise land close enough to overlap their labels.
-  // The "now" marker instead interpolates within whichever pair of ticks it falls
-  // between, so it still reflects real progress through that gap.
-  const evenPct = (i: number) => (i / (timed.length - 1)) * 100
-  const bracketIdx = timed.findIndex(s => timeToMinutes(s.time!) > nowMinutes)
-  let nowPct: number
-  if (bracketIdx === -1) {
-    nowPct = 100
-  } else if (bracketIdx === 0) {
-    nowPct = 0
-  } else {
-    const prevM = timeToMinutes(timed[bracketIdx - 1].time!)
-    const nextM = timeToMinutes(timed[bracketIdx].time!)
-    const frac = Math.min(1, Math.max(0, (nowMinutes - prevM) / Math.max(nextM - prevM, 1)))
-    nowPct = evenPct(bracketIdx - 1) + frac * (evenPct(bracketIdx) - evenPct(bracketIdx - 1))
-  }
-
   return (
-    <div className="relative w-16 shrink-0 py-3">
-      <div className="absolute inset-y-0 right-1.5 w-0.5 bg-white/25" />
-      {timed.map((s, i) => {
-        const idx = sections.indexOf(s)
-        const pct = evenPct(i)
-        const allDone = s.tasks.length > 0 && s.tasks.every(t => t.completed)
-        const dotState = sectionVisualState(idx, currentIndex)
-        const color =
-          allDone           ? 'rgba(255,255,255,0.4)' :
-          dotState === 'active'   ? accent :
-          dotState === 'overdue'  ? '#f59e0b' :
-                                     'rgba(255,255,255,0.4)'
-        return (
-          <div
-            key={s.key}
-            title={`${s.time} · ${s.label}`}
-            className="absolute right-0 flex items-center gap-1 -translate-y-1/2"
-            style={{ top: `${pct}%` }}
-          >
-            <span className="text-[10px] font-semibold text-white/75 tabular-nums">{s.time}</span>
-            <div
-              className="w-3 h-3 rounded-full border border-white/70 shrink-0"
-              style={{ background: color }}
-            />
-          </div>
-        )
-      })}
-      {/* "now" marker — juts past the dots toward the task list, like a calendar's current-time line */}
-      <div
-        className="absolute -right-2 w-6 h-0.5 bg-white -translate-y-1/2"
-        style={{ top: `${nowPct}%` }}
-      />
-    </div>
-  )
-}
-
-// ─── Timeline section ─────────────────────────────────────────────────────────
-
-function TimelineSection({ section, secState, accent, onComplete, onClaimBonus, registerRef }: {
-  section: Section; secState: VisualState; accent: string
-  onComplete: (id: string) => void; onClaimBonus: (id: number) => void
-  registerRef: (key: string, el: HTMLDivElement | null) => void
-}) {
-  const isCurrent = secState === 'active'
-  const headerLabel = section.time
-    ? `${section.time}${section.label ? ' · ' + section.label : ''}`
-    : section.label
-
-  return (
-    <div ref={el => registerRef(section.key, el)} className="flex flex-col gap-2">
-      <div className={`flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
-        ${isCurrent ? 'bg-black/45 text-white' : 'bg-black/20 text-white/80'}`}>
-        <span>{headerLabel}</span>
-        {isCurrent && (
-          <span className="ml-1 text-xs bg-white/25 px-2 py-0.5 rounded-full">maintenant</span>
-        )}
-      </div>
-      {section.bonuses.map(b => (
-        <BonusCard key={`bonus-${b.id}`} bonus={b} onClaim={onClaimBonus} />
-      ))}
+    <div className="flex flex-col gap-2">
+      {section.label && (
+        <div className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold bg-black/20 text-white/80">
+          <span>{section.label}</span>
+        </div>
+      )}
       {section.tasks.map(t => (
         <TaskCard
-          key={t.id} task={t} state={taskVisualState(t, secState)}
+          key={t.id} task={t} state={taskVisualState(t, nowMinutes)}
           accent={accent} onComplete={onComplete}
         />
       ))}
@@ -486,6 +372,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [tasks, setTasks] = useState<Task[]>([])
   const [bonuses, setBonuses] = useState<Bonus[]>([])
   const [rewards, setRewards] = useState<Reward[]>([])
+  const [listIssues, setListIssues] = useState<ListIssue[]>([])
   const [coins, setCoins] = useState(0)
   const [coinsToday, setCoinsToday] = useState(0)
   const [nowMinutes, setNowMinutes] = useState(() => {
@@ -503,12 +390,6 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   useEffect(() => () => {
     if (actionErrorTimeout.current) window.clearTimeout(actionErrorTimeout.current)
   }, [])
-  const sectionRefs = useRef(new Map<string, HTMLDivElement>())
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
-  const registerSectionRef = useCallback((key: string, el: HTMLDivElement | null) => {
-    if (el) sectionRefs.current.set(key, el)
-    else sectionRefs.current.delete(key)
-  }, [])
 
   const updateCoins = useCallback((value: number, todayValue: number) => {
     setCoins(value)
@@ -518,8 +399,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 
   const refresh = useCallback(() => {
     Promise.all([fetchTasks(childId), fetchBonuses(childId), fetchRewards(childId).catch(() => [])])
-      .then(([{ tasks, coins, coinsToday }, bonuses, rewards]) => {
+      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards]) => {
         setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
+        setListIssues(listIssues)
       })
       .catch(() => { /* keep showing the last known state until the next poll succeeds */ })
   }, [childId, updateCoins])
@@ -617,16 +499,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     await handleComplete(id)
   }, [pendingTask, handleComplete])
 
-  const sections = useMemo(() => buildSections(tasks, bonuses), [tasks, bonuses])
-  const currentIndex = currentSectionIndex(sections, nowMinutes)
-
-  // Locked auto-scroll: re-applied on every tick and every refresh, not just on
-  // first load, so the view always settles back on "now."
-  useEffect(() => {
-    const target = currentIndex >= 0 ? sections[currentIndex] : sections.find(s => s.time !== null)
-    if (!target) return
-    sectionRefs.current.get(target.key)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [sections, currentIndex])
+  const sections = useMemo(() => buildSections(tasks), [tasks])
+  const sortedBonuses = useMemo(
+    () => [...bonuses].sort((a, b) => timeToMinutes(a.timeBand) - timeToMinutes(b.timeBand)),
+    [bonuses]
+  )
 
   return (
     <div className="relative flex flex-col h-full p-5 gap-3" style={{ background: bg }}>
@@ -651,19 +528,30 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 
       <RewardBanner rewards={rewards} balance={coins} />
 
-      <div className="flex-1 flex gap-1 min-h-0">
-        <TimelineRail sections={sections} currentIndex={currentIndex} nowMinutes={nowMinutes} accent={accent} />
-
-        <div ref={scrollContainerRef} className="flex-1 flex flex-col gap-4 overflow-y-auto">
-          {sections.map((section, i) => (
-            <TimelineSection
-              key={section.key} section={section} secState={sectionVisualState(i, currentIndex)}
-              accent={accent} onComplete={handlePress} onClaimBonus={handleClaimBonus}
-              registerRef={registerSectionRef}
-            />
-          ))}
-        </div>
+      <div className="flex-1 flex flex-col gap-4 overflow-y-auto">
+        {sortedBonuses.length > 0 && (
+          <div className="flex flex-col gap-2">
+            {sortedBonuses.map(b => (
+              <BonusCard key={`bonus-${b.id}`} bonus={b} onClaim={handleClaimBonus} />
+            ))}
+          </div>
+        )}
+        {sections.map(section => (
+          <TaskSection
+            key={section.key} section={section} nowMinutes={nowMinutes}
+            accent={accent} onComplete={handlePress}
+          />
+        ))}
       </div>
+
+      {/* A Google Tasks list that doesn't follow the DAYCODE convention (ADR-0019) —
+          it still shows up (backward-compatible matching), this just nudges the
+          parent to fix it. Kept deliberately vague for the child reading it. */}
+      {listIssues.length > 0 && (
+        <div className="text-center text-amber-100 text-xs py-1.5 rounded-xl bg-amber-900/60">
+          ⚠️ Demande à un parent de vérifier tes tâches
+        </div>
+      )}
 
       <div className="text-center text-white/85 text-xs py-1.5 rounded-xl bg-black/25">
         {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}

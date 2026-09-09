@@ -194,7 +194,7 @@ class TestCompleteTaskEndpoint:
         tasks = response.json()["tasks"]
         assert [t for t in tasks if t["id"] == occurrence_id] == [{
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": True,
-            "start_iso": None, "section_label": "Child 1 - Home", "section_time": None,
+            "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
         }]
 
     def test_stale_google_completed_task_still_appears_and_is_completable(self, client, mocked_children):
@@ -222,7 +222,7 @@ class TestCompleteTaskEndpoint:
         tasks = response.json()["tasks"]
         assert [t for t in tasks if t["id"] == occurrence_id] == [{
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": False,
-            "start_iso": None, "section_label": "Child 1 - Home", "section_time": None,
+            "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
         }]
 
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
@@ -266,3 +266,33 @@ class TestUncompleteTaskEndpoint:
 
         assert response.status_code == 200
         assert response.json() == {"coins_removed": 1, "balance": 0, "coins_today": 0}
+
+
+class TestListCompliance:
+    """GET /children/{child_id}/tasks also reports DAYCODE-convention (ADR-0019)
+    issues for lists still matched via the old prefix fallback, so the kiosk
+    and Admin can nudge the parent to update them."""
+
+    def test_old_format_list_is_flagged_non_compliant(self, client, mocked_children):
+        response = client.get("/children/child1/tasks")
+
+        assert response.status_code == 200
+        assert response.json()["list_issues"] == [{
+            "list_title": "Child 1 - Home",
+            "reason": (
+                "Cette liste ne commence pas par le code des 7 jours (Lundi à "
+                "Dimanche). Le format attendu est « CODEJOURS - Prénom - Nom de "
+                "la tâche », par exemple « LM-JV-- - Lina - Ranger sa chambre »."
+            ),
+            "suggestion": "LMMJVSD - Child 1 - Home",
+        }]
+
+    def test_compliant_list_has_no_issues(self, client, mocked_children):
+        mocked_children.service.tasklists.return_value.list.return_value.execute.return_value = {
+            "items": [{"id": "list1", "title": "LMMJVSD - Child 1 - Home"}]
+        }
+
+        response = client.get("/children/child1/tasks")
+
+        assert response.status_code == 200
+        assert response.json()["list_issues"] == []

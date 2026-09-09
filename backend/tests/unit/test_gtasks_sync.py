@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 from unittest.mock import Mock, patch
 
 from app.core.config import ChildConfig
@@ -47,9 +48,9 @@ def test_map_task_lists_to_children_matches_new_convention_by_parsed_child_name(
         ChildConfig("child2", "Hugo", "Hugo - ", "#4285f4", "credentials.json", "token.json"),
     ]
     task_lists = [
-        {"id": "list-1", "title": "Lina - 08:00 - Réveil"},
-        {"id": "list-2", "title": "Hugo - 20:30 - Coucher"},
-        # doesn't parse (no time segment) — falls back to old prefix matching
+        {"id": "list-1", "title": "LMMJVSD - Lina - Réveil"},
+        {"id": "list-2", "title": "LMMJVSD - Hugo - Coucher"},
+        # doesn't parse (no day-code segment) — falls back to old prefix matching
         {"id": "list-3", "title": "Lina - Chores"},
     ]
 
@@ -90,9 +91,10 @@ def test_fetch_tasks_for_children_reads_matching_lists_and_all_pages():
     assert fetch_tasks_for_children(service, children) == {
         "child1": [{
             "id": "task-1", "title": "Tidy room",
-            # "Child 1 - Home" doesn't follow "Childname - HH:MM - Freetext" (no
-            # time segment) — falls back to old-style prefix matching, no list time.
-            "_list_time": None, "_list_label": "Child 1 - Home", "_list_id": "child1",
+            # "Child 1 - Home" doesn't follow "DAYCODE - Childname - Label" (no
+            # day-code segment) — falls back to old-style prefix matching, shown
+            # every day since there's no day information to filter by.
+            "_list_label": "Child 1 - Home", "_list_id": "child1",
         }]
     }
     service.tasklists.return_value.list.assert_any_call(maxResults=100)
@@ -102,12 +104,12 @@ def test_fetch_tasks_for_children_reads_matching_lists_and_all_pages():
     )
 
 
-def test_fetch_tasks_for_children_extracts_list_time_and_label_from_new_convention():
+def test_fetch_tasks_for_children_extracts_list_label_from_new_convention():
     from app.services.gtasks_sync import fetch_tasks_for_children
 
     service = Mock()
     service.tasklists.return_value.list.return_value.execute.return_value = {
-        "items": [{"id": "list-1", "title": "Lina - 08:00 - Réveil"}]
+        "items": [{"id": "list-1", "title": "LMMJVSD - Lina - Réveil"}]
     }
     service.tasks.return_value.list.return_value.execute.return_value = {
         "items": [{"id": "task-1", "title": "Brosser les dents"}]
@@ -116,14 +118,35 @@ def test_fetch_tasks_for_children_extracts_list_time_and_label_from_new_conventi
         ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
     ]
 
-    result = fetch_tasks_for_children(service, children)
+    result = fetch_tasks_for_children(service, children, today=date(2026, 9, 7))  # a Monday
 
     assert result == {
         "child1": [{
             "id": "task-1", "title": "Brosser les dents",
-            "_list_time": "08:00", "_list_label": "Réveil", "_list_id": "list-1",
+            "_list_label": "Réveil", "_list_id": "list-1",
         }]
     }
+
+
+def test_fetch_tasks_for_children_skips_list_on_an_inactive_weekday():
+    from app.services.gtasks_sync import fetch_tasks_for_children
+
+    service = Mock()
+    service.tasklists.return_value.list.return_value.execute.return_value = {
+        # Active Mon/Tue/Thu/Fri only — no Wednesday.
+        "items": [{"id": "list-1", "title": "LM-JV-- - Lina - Devoirs"}]
+    }
+    service.tasks.return_value.list.return_value.execute.return_value = {
+        "items": [{"id": "task-1", "title": "Maths"}]
+    }
+    children = [
+        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
+    ]
+
+    result = fetch_tasks_for_children(service, children, today=date(2026, 9, 9))  # a Wednesday
+
+    assert result == {"child1": []}
+    service.tasks.return_value.list.assert_not_called()
 
 
 def test_fetch_tasks_for_token_uses_one_tasks_service_for_an_account():
@@ -143,6 +166,29 @@ def test_fetch_tasks_for_token_uses_one_tasks_service_for_an_account():
 
     credentials.assert_called_once()
     fetch_tasks.assert_called_once_with(service, children)
+
+
+def test_fetch_task_lists_for_token_returns_only_matching_list_metadata():
+    from app.services.gtasks_sync import fetch_task_lists_for_token
+
+    service = Mock()
+    service.tasklists.return_value.list.return_value.execute.return_value = {
+        "items": [
+            {"id": "list-1", "title": "LMMJVSD - Lina - Réveil"},
+            {"id": "list-2", "title": "Unrelated"},
+        ]
+    }
+    children = [
+        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
+    ]
+
+    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        "app.services.gtasks_sync.build", return_value=service
+    ):
+        result = fetch_task_lists_for_token("token.json", children)
+
+    assert result == {"child1": [{"id": "list-1", "title": "LMMJVSD - Lina - Réveil"}]}
+    service.tasks.assert_not_called()
 
 
 def test_complete_google_task_marks_the_remote_task_completed():
