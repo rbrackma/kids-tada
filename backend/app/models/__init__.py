@@ -6,7 +6,7 @@ back up the whole state with a plain SQLite client (`sqlite3 data/kids-tasks.db`
 """
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -148,6 +148,47 @@ class Reward(Base):
         DateTime, nullable=False, server_default=func.now()
     )
     redeemed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Countdown(Base):
+    """A parent-started pressure timer ("stop the tablet in 5 minutes or lose
+    coins") — deliberately modeled after CoinBonus/Reward's timestamp-derived
+    status rather than a status enum, for the same reason: it can never drift
+    out of sync, and every state transition is naturally its own audit trail.
+
+    Targets either one child (`child_id` set, `pool=False`) or the whole
+    coin-pool at once (`pool=True`, `child_id` ignored) — see ADR-0013 for what
+    "the pool" means. `duration_seconds` is the main phase the parent chose;
+    a fixed `GRACE_SECONDS` (services/countdowns.py) is always appended after
+    it before the countdown counts as expired, so the child watching it never
+    sees the exact bald number the parent typed as the true deadline.
+
+    Resolution is one of three mutually exclusive timestamps, first one set
+    wins and no other can be set afterwards (enforced in the service layer,
+    not the DB): `acknowledged_at` (child tapped in time — no penalty),
+    `penalty_applied_at` (coins were actually deducted — either because time
+    ran out with no tap, or because a parent forced it with `/enforce`, which
+    can also fire *after* a tap, overriding it — see the API), or
+    `cancelled_at` (a parent aborted it outright, e.g. started by mistake —
+    no penalty, not even a record of what would have happened).
+    """
+
+    __tablename__ = "countdowns"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    child_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    pool: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    label: Mapped[str] = mapped_column(String, nullable=False)  # what the child must do, e.g. "Arrête la tablette"
+    duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    penalty_coins: Mapped[int] = mapped_column(Integer, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    penalty_applied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    penalty_source: Mapped[str | None] = mapped_column(String, nullable=True)  # "timeout" | "enforced"
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # replaced by a newer one for the same target
 
 
 class ChildSetting(Base):

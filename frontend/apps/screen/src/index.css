@@ -10,3 +10,13 @@ html, body, #root { height: 100%; }
    made white text on top of it nearly unreadable, especially on a low-DPI Android
    kiosk screen. */
 body { background: #0a0e17; }
+
+/* Countdown grace-period urgency cue — a background-color flash, deliberately
+   NOT Tailwind's animate-pulse (which animates opacity): fading the digits and
+   the acknowledge button in and out is exactly wrong right when they matter
+   most. This keeps everything fully legible while still reading as urgent. */
+@keyframes countdown-flash {
+  0%, 100% { background-color: #b91c1c; }
+  50% { background-color: #7f1d1d; }
+}
+.countdown-flash { animation: countdown-flash 1s ease-in-out infinite; }

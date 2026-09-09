@@ -18,6 +18,8 @@
 | [0017](0017-admin-editable-giphy-keywords.md) | Admin-editable Giphy keywords, overriding .env at runtime | Accepted | 2026-09-07 |
 | [0018](0018-one-way-google-tasks-completion-mirror.md) | One-way Google Tasks completion mirror | Accepted | 2026-09-07 |
 | [0019](0019-weekday-coded-task-list-titles.md) | Weekday-coded task list titles, no more repeated hour | Accepted | 2026-09-09 |
+| [0020](0020-countdown-pressure-timers.md) | Countdown pressure timers | Accepted | 2026-09-09 |
+| [0021](0021-kiosk-offline-resilience.md) | Kiosk offline resilience | Accepted | 2026-09-09 |
 
 ## Format
 

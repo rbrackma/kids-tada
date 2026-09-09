@@ -369,6 +369,205 @@ function CoinAdjustmentManager({ children, onAdjust }: {
   )
 }
 
+// ─── Countdown pressure timers ─────────────────────────────────────────────
+//
+// A parent starts a big on-screen countdown ("stop the tablet in 5 minutes")
+// that costs the child coins if it isn't acknowledged in time. Targets one
+// child or the whole coin-pool at once (same POOL_TARGET sentinel pattern as
+// CoinAdjustmentManager above). The backend always appends a fixed grace
+// window after the parent's chosen duration before it counts as expired, and
+// applies the penalty automatically — this page just starts/cancels timers
+// and, separately, can force the penalty at any time regardless of whether
+// the child already tapped acknowledge (e.g. tapped in anger, didn't comply).
+
+type Countdown = {
+  id: number
+  childId: string | null
+  pool: boolean
+  label: string
+  durationSeconds: number
+  graceSeconds: number
+  penaltyCoins: number
+  startedAt: string
+  acknowledged: boolean
+  penaltyApplied: boolean
+  penaltySource: string | null
+  cancelled: boolean
+  superseded: boolean
+}
+
+// GET /countdowns response shape (see backend/app/schemas/__init__.py)
+type BackendCountdown = {
+  id: number; child_id: string | null; pool: boolean; label: string
+  duration_seconds: number; grace_seconds: number; penalty_coins: number; started_at: string
+  acknowledged: boolean; penalty_applied: boolean; penalty_source: string | null
+  cancelled: boolean; superseded: boolean
+}
+
+function fromBackendCountdown(c: BackendCountdown): Countdown {
+  return {
+    id: c.id, childId: c.child_id, pool: c.pool, label: c.label,
+    durationSeconds: c.duration_seconds, graceSeconds: c.grace_seconds, penaltyCoins: c.penalty_coins,
+    startedAt: c.started_at, acknowledged: c.acknowledged, penaltyApplied: c.penalty_applied,
+    penaltySource: c.penalty_source, cancelled: c.cancelled, superseded: c.superseded,
+  }
+}
+
+async function fetchCountdowns(): Promise<Countdown[]> {
+  const res = await fetch(`${API}/countdowns`)
+  if (!res.ok) throw new Error(`GET countdowns failed: ${res.status}`)
+  const data: BackendCountdown[] = await res.json()
+  return data.map(fromBackendCountdown)
+}
+
+const COUNTDOWN_MINUTE_OPTIONS = [1, 2, 3, 5, 10, 15, 20, 30]
+
+function countdownStatusLabel(c: Countdown): { text: string; className: string } {
+  if (c.penaltyApplied) {
+    return {
+      text: c.penaltySource === 'enforced' ? 'pénalité forcée' : 'pénalité (temps écoulé)',
+      className: 'bg-red-50 text-red-600',
+    }
+  }
+  if (c.cancelled) return { text: 'annulée', className: 'bg-gray-100 text-gray-500' }
+  if (c.superseded) return { text: 'remplacée', className: 'bg-gray-100 text-gray-500' }
+  if (c.acknowledged) return { text: 'acquittée ✓', className: 'bg-green-50 text-green-700' }
+  return { text: 'en cours', className: 'bg-amber-50 text-amber-700 animate-pulse' }
+}
+
+function CountdownManager({ children, countdowns, onStart, onCancel, onEnforce }: {
+  children: ChildSummary[]
+  countdowns: Countdown[]
+  onStart: (target: string, label: string, minutes: number, penaltyCoins: number) => void
+  onCancel: (id: number) => void
+  onEnforce: (id: number) => void
+}) {
+  const pooled = children.filter(c => c.coinPool)
+  const individual = children.filter(c => !c.coinPool)
+  const targets = [
+    ...individual.map(c => ({ value: c.id, label: c.name })),
+    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: '👨‍👩‍👧‍👦 Cagnotte familiale' }] : []),
+  ]
+
+  const [target, setTarget] = useState(targets[0]?.value ?? '')
+  const [label, setLabel] = useState('')
+  const [minutes, setMinutes] = useState(5)
+  const [penaltyCoins, setPenaltyCoins] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!target && targets.length > 0) setTarget(targets[0].value)
+  }, [targets, target])
+
+  const submit = () => {
+    const coins = Number(penaltyCoins)
+    if (!target) { setError('Choisis un enfant ou la cagnotte.'); return }
+    if (!label.trim()) { setError('Décris ce que l’enfant doit faire.'); return }
+    if (!Number.isInteger(coins) || coins <= 0) { setError('Le nombre de pièces perdues doit être un entier positif.'); return }
+    setError('')
+    onStart(target, label.trim(), minutes, coins)
+    setLabel('')
+    setPenaltyCoins('')
+  }
+
+  const findChild = (childId: string | null) => children.find(c => c.id === childId)
+  const sorted = [...countdowns].sort((a, b) => b.id - a.id)
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">⏳ Comptes à rebours</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Affiche un grand compte à rebours sur l'écran de l'enfant (ou de toute la fratrie) — s'il n'appuie
+        pas sur « j'ai compris » à temps, il perd les pièces indiquées. Un délai de grâce fixe s'ajoute
+        toujours à la durée choisie. Tu peux forcer la pénalité à tout moment, même s'il a déjà acquitté.
+      </p>
+
+      <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
+        {error && <p className="text-red-500 text-xs">{error}</p>}
+        <div className="flex gap-2 flex-wrap items-center">
+          <select
+            className="border rounded-lg px-2 py-2 text-sm"
+            value={target}
+            onChange={e => setTarget(e.target.value)}
+          >
+            {targets.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+          <input
+            type="text"
+            className="flex-1 min-w-[12rem] border rounded-lg px-3 py-2 text-sm"
+            placeholder="Ex : Arrête la tablette"
+            value={label}
+            onChange={e => setLabel(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && submit()}
+          />
+          <select
+            className="border rounded-lg px-2 py-2 text-sm"
+            value={minutes}
+            onChange={e => setMinutes(Number(e.target.value))}
+          >
+            {COUNTDOWN_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
+          </select>
+          <input
+            type="number" min={1}
+            className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
+            placeholder="🪙 perdues"
+            value={penaltyCoins}
+            onChange={e => setPenaltyCoins(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && submit()}
+          />
+          <button
+            onClick={submit}
+            className="px-4 py-2 bg-orange-500 text-white rounded-xl text-sm font-semibold hover:bg-orange-600 active:scale-95 transition-all"
+          >
+            ▶ Lancer
+          </button>
+        </div>
+      </div>
+
+      {sorted.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {sorted.map(c => {
+            const child = findChild(c.childId)
+            const status = countdownStatusLabel(c)
+            const canCancel = !c.acknowledged && !c.penaltyApplied && !c.cancelled && !c.superseded
+            const canEnforce = !c.penaltyApplied && !c.cancelled && !c.superseded
+            return (
+              <div key={c.id} className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
+                <span className="text-sm font-semibold" style={{ color: c.pool ? '#a855f7' : child?.color }}>
+                  {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
+                </span>
+                <span className="flex-1 text-sm text-gray-700">
+                  {c.label} · {Math.round(c.durationSeconds / 60)} min (+{c.graceSeconds}s de grâce) · −🪙{c.penaltyCoins}
+                </span>
+                <span className={`text-xs px-2 py-1 rounded-full font-semibold ${status.className}`}>
+                  {status.text}
+                </span>
+                {canCancel && (
+                  <button
+                    onClick={() => onCancel(c.id)}
+                    className="text-xs px-3 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
+                  >
+                    ✕ Annuler
+                  </button>
+                )}
+                {canEnforce && (
+                  <button
+                    onClick={() => onEnforce(c.id)}
+                    className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
+                    title="Applique la perte de pièces maintenant, même si déjà acquitté"
+                  >
+                    ⚡ Forcer la pénalité
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // ─── Celebration GIFs — daily download + parent review (keep/discard) ─────────
 //
 // Two independent review queues, both gated behind an explicit "load" click
@@ -1393,6 +1592,20 @@ export default function App() {
     return () => clearInterval(id)
   }, [refreshBonuses])
 
+  // Countdowns — polled faster than everything else on this page so a
+  // penalty the backend applies automatically (timeout sweep) shows up here
+  // promptly while a parent is watching one play out.
+  const [countdowns, setCountdowns] = useState<Countdown[]>([])
+  const refreshCountdowns = useCallback(() => {
+    fetchCountdowns().then(setCountdowns).catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    refreshCountdowns()
+    const id = setInterval(refreshCountdowns, 5_000)
+    return () => clearInterval(id)
+  }, [refreshCountdowns])
+
   // Rewards — one fetch per child, plus the shared common bucket once any
   // child is coin-pooled (same per-owner fan-out as refreshTasksAndCoins).
   const [rewardsByOwner, setRewardsByOwner] = useState<Record<string, Reward[]>>({})
@@ -1463,6 +1676,30 @@ export default function App() {
   const handleRevokeBonus = (bonusId: number) => {
     fetch(`${API}/bonuses/${bonusId}/revoke`, { method: 'POST' })
       .then(() => { refreshBonuses(); refreshTasksAndCoins() })
+      .catch(() => {})
+  }
+
+  const handleStartCountdown = (target: string, label: string, minutes: number, penaltyCoins: number) => {
+    const isPool = target === POOL_TARGET
+    fetch(`${API}/countdowns`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        child_id: isPool ? null : target, pool: isPool,
+        label, duration_seconds: minutes * 60, penalty_coins: penaltyCoins,
+      }),
+    }).then(refreshCountdowns).catch(() => {})
+  }
+
+  const handleCancelCountdown = (countdownId: number) => {
+    fetch(`${API}/countdowns/${countdownId}/cancel`, { method: 'POST' }).then(refreshCountdowns).catch(() => {})
+  }
+
+  // Applies the penalty immediately, regardless of whether the child already
+  // acknowledged — also moves coins, so the balance display needs refreshing too.
+  const handleEnforceCountdown = (countdownId: number) => {
+    fetch(`${API}/countdowns/${countdownId}/enforce`, { method: 'POST' })
+      .then(() => { refreshCountdowns(); refreshTasksAndCoins() })
       .catch(() => {})
   }
 
@@ -1629,6 +1866,15 @@ export default function App() {
 
       {/* Direct coin add/remove — no claim step */}
       <CoinAdjustmentManager children={childrenWithCoins} onAdjust={handleAdjustCoins} />
+
+      {/* Countdown pressure timers */}
+      <CountdownManager
+        children={childrenWithCoins}
+        countdowns={countdowns}
+        onStart={handleStartCountdown}
+        onCancel={handleCancelCountdown}
+        onEnforce={handleEnforceCountdown}
+      />
 
       {/* Giphy keywords — per-child, admin-editable, DB-backed so it survives a restart */}
       <GiphyKeywordsManager

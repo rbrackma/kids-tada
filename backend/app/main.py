@@ -3,12 +3,14 @@ from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.bonuses import router as bonuses_router
 from app.api.coins import router as coins_router
+from app.api.countdowns import router as countdowns_router
 from app.api.debug import router as debug_router
 from app.api.gifs import router as gifs_router
 from app.api.rewards import router as rewards_router
@@ -16,6 +18,7 @@ from app.api.tasks import router as tasks_router
 from app.core.config import ENV_FILE, ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import init_db
+from app.services.countdowns import sweep_expired_countdowns
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 
 logger = logging.getLogger("uvicorn.error")
@@ -29,6 +32,19 @@ def _run_daily_gif_download_job() -> None:
     db = SessionLocal()
     try:
         run_daily_gif_download(db)
+    finally:
+        db.close()
+
+
+def _sweep_expired_countdowns_job() -> None:
+    """Applies a countdown's coin penalty the moment its window (duration +
+    grace) elapses with no acknowledgement — independent of any kiosk still
+    being online to report it (see services/countdowns.py)."""
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        sweep_expired_countdowns(db)
     finally:
         db.close()
 
@@ -68,6 +84,11 @@ async def lifespan(app: FastAPI):
         CronTrigger(hour=DAILY_DOWNLOAD_HOUR, minute=0, timezone=settings.timezone),
         id="daily-gif-download",
     )
+    scheduler.add_job(
+        _sweep_expired_countdowns_job,
+        IntervalTrigger(seconds=5),
+        id="sweep-expired-countdowns",
+    )
     scheduler.start()
     yield
     scheduler.shutdown()
@@ -87,6 +108,7 @@ app.add_middleware(
 app.include_router(tasks_router)
 app.include_router(bonuses_router)
 app.include_router(coins_router)
+app.include_router(countdowns_router)
 app.include_router(debug_router)
 app.include_router(gifs_router)
 app.include_router(rewards_router)
