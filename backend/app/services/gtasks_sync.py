@@ -1,12 +1,14 @@
 """Polls Google Tasks lists and maps them to children by configured title prefix."""
 import logging
 from collections import defaultdict
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 
-from app.core.config import ChildConfig
+from app.core.config import ChildConfig, settings
 from app.utils import parse_list_title
 
 logger = logging.getLogger("uvicorn.error")
@@ -36,9 +38,10 @@ def group_children_by_token(children: list[ChildConfig]) -> dict[str, list[Child
 
 
 def _list_matches_child(list_title: str, child: ChildConfig) -> bool:
-    """A list belongs to a child either via the "Childname - HH:MM - Freetext"
-    convention (child-name segment matched, trimmed, case-insensitive), or — for
-    lists not yet renamed to it — the older plain-prefix convention still applies.
+    """A list belongs to a child either via the "DAYCODE - Childname - Label"
+    convention (ADR-0019; child-name segment matched, trimmed, case-insensitive),
+    or — for lists not yet renamed to it — the older plain-prefix convention
+    still applies.
     """
     parsed = parse_list_title(list_title)
     if parsed is not None:
@@ -74,21 +77,35 @@ def _list_all(resource, **kwargs) -> list[dict]:
             return items
 
 
-def fetch_tasks_for_children(service, children: list[ChildConfig]) -> dict[str, list[dict]]:
+def fetch_tasks_for_children(
+    service, children: list[ChildConfig], today: date | None = None
+) -> dict[str, list[dict]]:
     """Fetch tasks (both pending and completed) from task lists whose titles match
     child prefixes.
 
-    Each task dict is tagged with `_list_time` ("HH:MM" from the list's title, or
-    None), `_list_label` (the list's freetext label, or its raw title if it
-    doesn't follow the "Childname - HH:MM - Freetext" convention) — the list is
-    where scheduling now lives, not the individual task title — and `_list_id`
-    (the tasklist's own id, needed to complete/uncomplete a task via the API).
+    Each task dict is tagged with `_list_label` (the list's freetext label, or
+    its raw title if it doesn't follow the "DAYCODE - Childname - Label"
+    convention — ADR-0019) — the list is where scheduling now lives, not the
+    individual task title — and `_list_id` (the tasklist's own id, needed to
+    complete/uncomplete a task via the API).
+
+    A list following the DAYCODE convention is skipped entirely on a day its
+    code doesn't mark active (ADR-0019) — Google Tasks has no per-list "which
+    days" field of its own, so that filtering happens here. `today` defaults to
+    the household's configured local date (tests pass it explicitly for a
+    deterministic weekday); lists not in the DAYCODE convention (pre-ADR-0019,
+    matched only via the older prefix fallback) carry no day information and
+    are included every day, same as before.
 
     `showCompleted`/`showHidden` are passed explicitly because Google Tasks
     excludes completed tasks from `tasks.list` by default — callers (see
     `app.services.tasks._relevant_google_tasks`) filter back down to what's
     actually relevant to display or act on.
     """
+    if today is None:
+        today = datetime.now(ZoneInfo(settings.timezone)).date()
+    weekday = today.weekday()
+
     task_lists = _list_all(service.tasklists())
     child_task_lists = map_task_lists_to_children(children, task_lists)
     result: dict[str, list[dict]] = {}
@@ -96,14 +113,17 @@ def fetch_tasks_for_children(service, children: list[ChildConfig]) -> dict[str, 
         tasks: list[dict] = []
         for task_list in matching_lists:
             parsed = parse_list_title(task_list["title"])
-            list_time = parsed[1] if parsed else None
-            list_label = parsed[2] if parsed else task_list["title"]
+            if parsed is not None:
+                _, active_days, list_label = parsed
+                if weekday not in active_days:
+                    continue
+            else:
+                list_label = task_list["title"]
             for task in _list_all(
                 service.tasks(), tasklist=task_list["id"], showCompleted=True, showHidden=True
             ):
                 tasks.append({
                     **task,
-                    "_list_time": list_time,
                     "_list_label": list_label,
                     "_list_id": task_list["id"],
                 })
@@ -129,6 +149,22 @@ def build_service_for_token(token_file: str):
 def fetch_tasks_for_token(token_file: str, children: list[ChildConfig]) -> dict[str, list[dict]]:
     service = _build_service(token_file)
     return fetch_tasks_for_children(service, children)
+
+
+def fetch_task_lists_for_token(
+    token_file: str, children: list[ChildConfig]
+) -> dict[str, list[dict]]:
+    """Cheap counterpart to `fetch_tasks_for_token`: only the matching task
+    LISTS themselves (id + title), no per-task fetch. Used to check list-title
+    compliance (ADR-0019, see `app.utils.diagnose_list_title`) without paying
+    for a full tasks fetch. This does cost one extra `tasklists().list()` call
+    per poll on top of the one already made inside `fetch_tasks_for_token` —
+    accepted as simpler than threading issue-collection through that call, and
+    cheap since it's list metadata only (a handful of rows), not tasks.
+    """
+    service = _build_service(token_file)
+    task_lists = _list_all(service.tasklists())
+    return map_task_lists_to_children(children, task_lists)
 
 
 def complete_google_task(service, task_list_id: str, task_id: str) -> dict:

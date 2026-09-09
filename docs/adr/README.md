@@ -17,6 +17,7 @@
 | [0016](0016-hourly-bonus-time.md) | Hourly bonus time instead of fixed bands | Accepted | 2026-09-06 |
 | [0017](0017-admin-editable-giphy-keywords.md) | Admin-editable Giphy keywords, overriding .env at runtime | Accepted | 2026-09-07 |
 | [0018](0018-one-way-google-tasks-completion-mirror.md) | One-way Google Tasks completion mirror | Accepted | 2026-09-07 |
+| [0019](0019-weekday-coded-task-list-titles.md) | Weekday-coded task list titles, no more repeated hour | Accepted | 2026-09-09 |
 
 ## Format
 

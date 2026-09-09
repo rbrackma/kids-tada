@@ -12,6 +12,7 @@ Pattern (from Jose Morales Aragon, "Pipelines need tests too"):
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 _TIME_HINT_RE = re.compile(r"(?<!\d)([01]?\d|2[0-3])h([0-5]\d)?(?!\d)")
 
@@ -45,33 +46,192 @@ def extract_time_hint(title: str) -> tuple[int, int] | None:
     return hour, minute
 
 
-_LIST_TITLE_RE = re.compile(r"^(?P<child>[^-]+?)\s*-\s*(?P<time>\d{2}:\d{2})\s*-\s*(?P<label>.+)$")
+# Weekday letters, indexed Monday(0)..Sunday(6) — matching `date.weekday()` — so a
+# parent can write either the French or the English initial at each position and
+# both mean the same day. A position holds its day's own letter (case-insensitive)
+# to mark it active, or "-" to mark it inactive; there's no separate "which
+# language" flag; a position is just checked against both alphabets.
+_DAY_LETTERS_FR = "LMMJVSD"  # Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche
+_DAY_LETTERS_EN = "MTWTFSS"  # Monday Tuesday Wednesday Thursday Friday Saturday Sunday
+_DAY_NAMES_FR = ("Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche")
+
+# Every day active, in French letters — the suggested day-code for a list that
+# currently has none at all (old-format lists ran every day, with no way to opt
+# a list out of a given weekday).
+_DEFAULT_DAY_CODE = "LMMJVSD"
 
 
-def parse_list_title(title: str) -> tuple[str, str, str] | None:
-    """Parse a Google Tasks list title following the "Childname - HH:MM - Freetext"
-    convention. Returns (child_name, "HH:MM", freetext), or None if the title
-    doesn't follow that shape (e.g. an old-format list, or a stray list with an
-    unrelated name) — callers fall back to other matching/display strategies.
+def parse_day_code(code: str) -> frozenset[int] | None:
+    """Parse a 7-letter weekday code (Monday..Sunday) into the set of active
+    weekday indices (0=Monday..6=Sunday, matching `date.weekday()`). Each
+    position accepts either the French or the English initial for that day
+    (case-insensitive), or "-" for an inactive day. Returns None if `code`
+    isn't exactly 7 characters or holds a letter that doesn't belong at its
+    position in either alphabet.
 
-    >>> parse_list_title("Lina - 08:00 - Réveil")
-    ('Lina', '08:00', 'Réveil')
-    >>> parse_list_title("Hugo - 20:30 - Devoirs - Maths")
-    ('Hugo', '20:30', 'Devoirs - Maths')
+    >>> sorted(parse_day_code("LM-JV--"))
+    [0, 1, 3, 4]
+    >>> sorted(parse_day_code("MT-TF--"))
+    [0, 1, 3, 4]
+    >>> sorted(parse_day_code("LMMJVSD"))
+    [0, 1, 2, 3, 4, 5, 6]
+    >>> parse_day_code("-------")
+    frozenset()
+    >>> parse_day_code("LMXJV--") is None
+    True
+    >>> parse_day_code("LM-JV-") is None
+    True
+    """
+    if len(code) != 7:
+        return None
+    active: set[int] = set()
+    for i, char in enumerate(code):
+        if char == "-":
+            continue
+        if char.upper() in (_DAY_LETTERS_FR[i], _DAY_LETTERS_EN[i]):
+            active.add(i)
+        else:
+            return None
+    return frozenset(active)
+
+
+_LIST_TITLE_RE = re.compile(
+    r"^(?P<daycode>[A-Za-z-]{7})\s*-\s*(?P<child>[^-]+?)\s*-\s*(?P<label>.+)$"
+)
+
+
+def parse_list_title(title: str) -> tuple[str, frozenset[int], str] | None:
+    """Parse a Google Tasks list title following the "DAYCODE - Childname - Label"
+    convention (DAYCODE per `parse_day_code`). Returns (child_name,
+    active_weekdays, label), or None if the title doesn't follow that shape
+    (e.g. an old pre-ADR-0019 list, or a stray list with an unrelated name) —
+    callers fall back to other matching/display strategies, and
+    `diagnose_list_title` explains the mismatch to the parent.
+
+    There is deliberately no time-of-day segment any more (ADR-0019) — Google
+    Tasks has no per-task time field, so repeating one on every task in a list
+    added nothing a parent couldn't already read from the task's own title.
+
+    >>> child, days, label = parse_list_title("LM-JV-- - Lina - En se levant le matin")
+    >>> child, sorted(days), label
+    ('Lina', [0, 1, 3, 4], 'En se levant le matin')
+    >>> child, days, label = parse_list_title("LMMJVSD - Hugo - Devoirs - Maths")
+    >>> child, sorted(days), label
+    ('Hugo', [0, 1, 2, 3, 4, 5, 6], 'Devoirs - Maths')
+    >>> parse_list_title("Lina - 07:30 - En se levant le matin") is None
+    True
     >>> parse_list_title("Lina - Chores") is None
     True
     >>> parse_list_title("Random list") is None
     True
-    >>> parse_list_title("Lina - 25:00 - Invalid hour") is None
+    >>> parse_list_title("LMXJV-- - Lina - Invalid day code") is None
     True
     """
     match = _LIST_TITLE_RE.match(title)
     if not match:
         return None
-    hour, minute = match.group("time").split(":")
-    if not (0 <= int(hour) <= 23 and 0 <= int(minute) <= 59):
+    active_days = parse_day_code(match.group("daycode"))
+    if active_days is None:
         return None
-    return match.group("child").strip(), match.group("time"), match.group("label").strip()
+    return match.group("child").strip(), active_days, match.group("label").strip()
+
+
+class ListTitleIssue(NamedTuple):
+    """Why a Google Tasks list title doesn't comply with the DAYCODE convention,
+    and a ready-to-paste compliant replacement — surfaced to parents in the
+    kiosk (a plain nudge) and Admin (this detail) so a list keeps working
+    (backward-compatible matching) while making clear how to fix it."""
+
+    reason: str
+    suggestion: str
+
+
+def _day_code_problems(code: str) -> list[str]:
+    if len(code) != 7:
+        return [
+            f"le code des jours doit compter exactement 7 lettres, une par jour de "
+            f"Lundi à Dimanche : « {code} » en compte {len(code)}"
+        ]
+    problems = []
+    for i, char in enumerate(code):
+        if char == "-":
+            continue
+        if char.upper() not in (_DAY_LETTERS_FR[i], _DAY_LETTERS_EN[i]):
+            problems.append(
+                f"position {i + 1} ({_DAY_NAMES_FR[i]}) : « {char} » n'est pas reconnu — "
+                f"utilisez « {_DAY_LETTERS_FR[i]} » (ou « {_DAY_LETTERS_EN[i]} » en anglais) "
+                f"pour activer ce jour, ou « - » pour le désactiver"
+            )
+    return problems
+
+
+def diagnose_list_title(title: str, child_name: str) -> ListTitleIssue | None:
+    """Explain why `title` doesn't follow the "DAYCODE - Childname - Label"
+    convention (ADR-0019), with a suggested compliant rename — or None if it
+    already does. Only meant to be called on a list that already matched
+    `child_name` some other way (see `gtasks_sync._list_matches_child`), so
+    the suggestion can reuse that child's name and whatever label text the
+    old title already carried.
+
+    >>> diagnose_list_title("LM-JV-- - Lina - En se levant le matin", "Lina") is None
+    True
+    >>> diagnose_list_title("Lina - 07:30 - En se levant le matin", "Lina").suggestion
+    'LMMJVSD - Lina - En se levant le matin'
+    >>> diagnose_list_title("Lina - Chores", "Lina").suggestion
+    'LMMJVSD - Lina - Chores'
+    >>> issue = diagnose_list_title("LM-JQ-- - Lina - Devoirs", "Lina")
+    >>> issue.suggestion
+    'LMMJVSD - Lina - Devoirs'
+    >>> "position 5 (Vendredi)" in issue.reason
+    True
+    """
+    if parse_list_title(title) is not None:
+        return None
+
+    segments = [s.strip() for s in title.split(" - ")]
+
+    # Old "Childname - HH:MM - Label" convention (pre-ADR-0019): the hour used
+    # to be repeated on every task in the list, which Google Tasks can't store
+    # per-task anyway — the fix is just to add the day-code, dropping the hour.
+    if len(segments) >= 3 and re.fullmatch(r"\d{2}:\d{2}", segments[1]):
+        label = " - ".join(segments[2:])
+        return ListTitleIssue(
+            reason=(
+                "Cette liste utilise encore l'ancienne convention avec une heure "
+                "répétée sur chaque tâche. Google Tasks ne permet pas d'enregistrer "
+                "une heure par tâche : l'heure n'est plus utilisée, il manque "
+                "seulement le code des jours au début du titre."
+            ),
+            suggestion=f"{_DEFAULT_DAY_CODE} - {child_name} - {label}",
+        )
+
+    # Looks like an attempted day-code (letters/dashes only) but not this
+    # child's own name — diagnose the code itself rather than the generic
+    # "missing day-code" message below.
+    if (
+        segments
+        and re.fullmatch(r"[A-Za-z-]+", segments[0])
+        and segments[0].strip().lower() != child_name.strip().lower()
+    ):
+        problems = _day_code_problems(segments[0])
+        if problems:
+            label = " - ".join(segments[2:]) if len(segments) > 2 else "Nom de la tâche"
+            return ListTitleIssue(
+                reason=f"Le code des jours « {segments[0]} » n'est pas valide : "
+                + "; ".join(problems) + ".",
+                suggestion=f"{_DEFAULT_DAY_CODE} - {child_name} - {label}",
+            )
+
+    # Old bare "Childname - Label" convention, or anything else unrecognized.
+    label = " - ".join(segments[1:]) if len(segments) > 1 else title
+    return ListTitleIssue(
+        reason=(
+            "Cette liste ne commence pas par le code des 7 jours (Lundi à "
+            "Dimanche). Le format attendu est « CODEJOURS - Prénom - Nom de "
+            "la tâche », par exemple « LM-JV-- - Lina - Ranger sa chambre »."
+        ),
+        suggestion=f"{_DEFAULT_DAY_CODE} - {child_name} - {label}",
+    )
 
 
 def make_occurrence_id(event_id: str, date: str) -> str:

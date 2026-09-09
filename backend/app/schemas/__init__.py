@@ -15,13 +15,24 @@ class TaskOut(BaseModel):
     completed: bool
     start_iso: str | None = None
     section_label: str | None = None
-    section_time: str | None = None
+    section_id: str | None = None
+
+
+class ListIssueOut(BaseModel):
+    """A Google Tasks list whose title doesn't follow the "DAYCODE - Childname -
+    Label" convention (ADR-0019) — still matched to the child (backward
+    compatible), but flagged so a parent knows what to rename it to."""
+
+    list_title: str
+    reason: str
+    suggestion: str
 
 
 class TasksResponse(BaseModel):
     tasks: list[TaskOut]
     coins: int
     coins_today: int
+    list_issues: list[ListIssueOut] = []
 
 
 class CompleteTaskResponse(BaseModel):

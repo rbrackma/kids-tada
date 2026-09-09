@@ -181,6 +181,8 @@ nano .env   # fill in the CHILD_N_* blocks and anything else you need
 
 Fill in at minimum one `CHILD_N_*` block per child. Set `CHILD_N_TASK_LIST_PREFIX` to the exact prefix
 used by that child's Google Tasks list titles, for example `Child 1 - `. Empty prefixes match no lists.
+See [add-an-extra-child.md](add-an-extra-child.md#naming-your-task-lists-adr-0019) for how to name the
+lists themselves — `DAYCODE - Childname - Label` is the recommended convention.
 
 See `.env.example` in the repo for the full list of available variables.
 

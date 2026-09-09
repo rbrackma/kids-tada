@@ -62,33 +62,44 @@ type Task = {
   id: string
   childId: string
   title: string
-  startIso: string | null       // this task's own time — its own title if it has one, else the list's
-  sectionLabel: string | null
-  sectionTime: string | null    // the containing list's own "HH:MM" — which section this task groups into
+  startIso: string | null       // this task's own time, from its own title, or null
+  sectionLabel: string | null   // the containing list's freetext label, or its raw title
+  sectionId: string | null      // the containing list's own id — which section this task groups into
   completed: boolean
   completedAt: string | null
 }
 
+// A Google Tasks list whose title doesn't follow the "DAYCODE - Childname -
+// Label" convention (ADR-0019) — still matched and shown (backward-compatible
+// fallback matching), but flagged so a parent knows what to rename it to.
+type ListIssue = { listTitle: string; reason: string; suggestion: string }
+
 // GET /children/{id}/tasks response shape (see backend/app/schemas/__init__.py)
 type BackendTask = {
   id: string; summary: string; completed: boolean
-  start_iso: string | null; section_label: string | null; section_time: string | null
+  start_iso: string | null; section_label: string | null; section_id: string | null
 }
+type BackendListIssue = { list_title: string; reason: string; suggestion: string }
 
 async function fetchTasksForChild(
   childId: string
-): Promise<{ tasks: Task[]; coins: number; coinsToday: number }> {
+): Promise<{ tasks: Task[]; coins: number; coinsToday: number; listIssues: ListIssue[] }> {
   const res = await fetch(`${API}/children/${childId}/tasks`)
   if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
-  const data: { tasks: BackendTask[]; coins: number; coins_today: number } = await res.json()
+  const data: {
+    tasks: BackendTask[]; coins: number; coins_today: number; list_issues: BackendListIssue[]
+  } = await res.json()
   return {
     tasks: data.tasks.map(t => ({
       id: t.id, childId, title: t.summary, startIso: t.start_iso,
-      sectionLabel: t.section_label, sectionTime: t.section_time,
+      sectionLabel: t.section_label, sectionId: t.section_id,
       completed: t.completed, completedAt: null,
     })),
     coins: data.coins,
     coinsToday: data.coins_today,
+    listIssues: data.list_issues.map(i => ({
+      listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
+    })),
   }
 }
 
@@ -737,8 +748,14 @@ function GiphyKeywordsManager({ children, keywordsByChild, onSave, onReset }: {
 
 // ─── Task sections (mirrors the kiosk's own grouping — frontend/apps/screen/src/App.tsx —
 // so a parent can match this list up against what the kiosk currently shows) ───────
+//
+// A section is one Google Tasks list, keyed by its own id (not its label text,
+// since two different lists — e.g. two different day-codes — can legitimately
+// share the same freetext label). List scheduling itself carries no time of
+// day any more (ADR-0019) — only a task's own title can, and that still sorts
+// it within its section and shows as a badge.
 
-type TaskSection = { key: string; time: string | null; label: string; tasks: Task[] }
+type TaskSection = { key: string; label: string; tasks: Task[] }
 
 // Returns Infinity for anything that isn't a real "HH:MM" — sorts deterministically
 // to the end instead of poisoning comparisons with NaN.
@@ -751,22 +768,13 @@ function taskTimeToMinutes(hhmm: string): number {
 function buildTaskSections(tasks: Task[]): TaskSection[] {
   const byKey = new Map<string, TaskSection>()
   for (const t of tasks) {
-    // Group by the containing LIST's own time (sectionTime) — not this task's own
-    // possibly-overridden startIso — so an individually-timed task still lands in
-    // its list's section instead of fragmenting into its own.
-    const time = t.sectionTime ?? (t.startIso ? t.startIso.slice(11, 16) : null)
-    const label = time ? (t.sectionLabel ?? '') : 'Autres'
-    const key = time ? `${time}|${label}` : 'autres'
-    if (!byKey.has(key)) byKey.set(key, { key, time, label, tasks: [] })
+    const key = t.sectionId ?? `label:${t.sectionLabel ?? ''}`
+    if (!byKey.has(key)) byKey.set(key, { key, label: t.sectionLabel ?? '', tasks: [] })
     byKey.get(key)!.tasks.push(t)
   }
 
-  // Within a section, a task's own resolved time can differ from the section's
-  // declared time (e.g. "Se coucher à 19h25" inside a "20:00 · Coucher" list) — sort
-  // so it still appears before a 19:30 sibling, even though both share one header.
-  // Ties (the common case — most tasks in a list have no individual time override,
-  // so Google Tasks' own arbitrary order would otherwise leak through) fall back to
-  // alphabetical order by title, matching the kiosk.
+  // A task's own time (from its own title) still sorts it within its section.
+  // Ties (the common case) fall back to alphabetical order by title, matching the kiosk.
   for (const section of byKey.values()) {
     section.tasks.sort((a, b) => {
       const am = a.startIso ? taskTimeToMinutes(a.startIso.slice(11, 16)) : Infinity
@@ -776,20 +784,7 @@ function buildTaskSections(tasks: Task[]): TaskSection[] {
     })
   }
 
-  return [...byKey.values()].sort((a, b) => {
-    if (a.time === null) return 1
-    if (b.time === null) return -1
-    return taskTimeToMinutes(a.time) - taskTimeToMinutes(b.time)
-  })
-}
-
-// The last section whose time has already arrived is "current" — same rule as the kiosk.
-function currentTaskSectionIndex(sections: TaskSection[], nowMinutes: number): number {
-  let idx = -1
-  sections.forEach((s, i) => {
-    if (s.time !== null && taskTimeToMinutes(s.time) <= nowMinutes) idx = i
-  })
-  return idx
+  return [...byKey.values()]
 }
 
 function TodaysTasks({
@@ -801,19 +796,6 @@ function TodaysTasks({
   children: ChildSummary[]
   onUndo: (task: Task) => void
 }) {
-  const [nowMinutes, setNowMinutes] = useState(() => {
-    const now = new Date()
-    return now.getHours() * 60 + now.getMinutes()
-  })
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      const now = new Date()
-      setNowMinutes(now.getHours() * 60 + now.getMinutes())
-    }, 60_000)
-    return () => clearInterval(id)
-  }, [])
-
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">Tâches du jour</h2>
@@ -822,27 +804,23 @@ function TodaysTasks({
           const childTasks = tasks.filter(t => t.childId === child.id)
           if (childTasks.length === 0) return null
           const sections = buildTaskSections(childTasks)
-          const currentIndex = currentTaskSectionIndex(sections, nowMinutes)
           return (
             <div key={child.id} className="flex flex-col gap-2">
               <p className="text-xs font-bold uppercase tracking-wide" style={{ color: child.color }}>
                 {child.name}
               </p>
-              {sections.map((section, i) => {
-                const isCurrent = i === currentIndex
-                const headerLabel = section.time
-                  ? `${section.time}${section.label ? ' · ' + section.label : ''}`
-                  : section.label
-                return (
-                  <div key={section.key} className="flex flex-col gap-2">
-                    <div className={`flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
-                      ${isCurrent ? 'bg-black/45 text-white' : 'bg-black/20 text-white/80'}`}>
-                      <span>{headerLabel}</span>
-                      {isCurrent && (
-                        <span className="ml-1 text-xs bg-white/25 px-2 py-0.5 rounded-full">maintenant</span>
-                      )}
+              {sections.map(section => (
+                <div key={section.key} className="flex flex-col gap-2">
+                  {section.label && (
+                    <div className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold bg-black/20 text-white/80">
+                      <span>{section.label}</span>
                     </div>
-                    {section.tasks.map(task => (
+                  )}
+                  {section.tasks.map(task => {
+                    const timeLabel = task.startIso
+                      ? new Date(task.startIso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+                      : null
+                    return (
                       <div
                         key={task.id}
                         className="flex items-center gap-2 bg-white/95 rounded-2xl px-4 py-3 shadow-md"
@@ -851,8 +829,8 @@ function TodaysTasks({
                         <span className={`flex-1 text-sm ${task.completed ? 'line-through text-gray-500' : 'text-gray-900'}`}>
                           {task.title}
                         </span>
-                        {section.time && (
-                          <span className="text-sm font-bold text-orange-700 shrink-0">{section.time}</span>
+                        {timeLabel && (
+                          <span className="text-sm font-bold text-orange-700 shrink-0">{timeLabel}</span>
                         )}
                         {task.completed && (
                           <span className="text-xs text-green-600 font-medium shrink-0">+1 🪙</span>
@@ -869,15 +847,68 @@ function TodaysTasks({
                           <span className="text-xs text-gray-400 italic shrink-0">en attente</span>
                         )}
                       </div>
-                    ))}
-                  </div>
-                )
-              })}
+                    )
+                  })}
+                </div>
+              ))}
             </div>
           )
         })}
       </div>
     </section>
+  )
+}
+
+// ─── Task-list compliance banner (ADR-0019) ────────────────────────────────────
+//
+// Explicit, top-of-page: which Google Tasks list is wrong, why, and exactly
+// what to rename it to. Non-compliant lists still work (backward-compatible
+// fallback matching) — this is a nudge, not an outage.
+
+function ListComplianceBanner({ children, issuesByChild }: {
+  children: ChildSummary[]
+  issuesByChild: Record<string, ListIssue[]>
+}) {
+  const entries = children
+    .map(child => ({ child, issues: issuesByChild[child.id] ?? [] }))
+    .filter(e => e.issues.length > 0)
+  if (entries.length === 0) return null
+
+  return (
+    <div className="mb-6 rounded-2xl p-4 shadow bg-amber-50 border-2 border-amber-400 flex flex-col gap-3">
+      <h2 className="text-base font-bold text-amber-900">
+        ⚠️ Certaines listes Google Tasks ne sont pas au bon format
+      </h2>
+      <p className="text-xs text-amber-800">
+        Elles fonctionnent encore (l'ancien format reste reconnu), mais pour profiter des jours
+        actifs par liste, renommez-les comme indiqué ci-dessous. Format attendu :{' '}
+        <code className="bg-amber-100 px-1 rounded">CODEJOURS - Prénom - Nom de la tâche</code>,
+        par exemple <code className="bg-amber-100 px-1 rounded">LM-JV-- - Lina - Ranger sa chambre</code>{' '}
+        (une lettre par jour de Lundi à Dimanche : L/M/M/J/V/S/D en français ou M/T/W/T/F/S/S en
+        anglais, <code className="bg-amber-100 px-1 rounded">-</code> pour un jour inactif).
+      </p>
+      <div className="flex flex-col gap-3">
+        {entries.map(({ child, issues }) => (
+          <div key={child.id} className="flex flex-col gap-2">
+            <p className="text-xs font-bold uppercase tracking-wide" style={{ color: child.color }}>
+              {child.name}
+            </p>
+            {issues.map((issue, i) => (
+              <div key={i} className="bg-white rounded-xl px-3 py-2 text-xs flex flex-col gap-1">
+                <div>
+                  Liste actuelle : <code className="bg-gray-100 px-1 rounded">{issue.listTitle}</code>
+                </div>
+                <div className="text-amber-800">{issue.reason}</div>
+                <div>
+                  Renommez-la en :{' '}
+                  <code className="bg-green-100 px-1 rounded font-semibold">{issue.suggestion}</code>
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -1294,6 +1325,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
   const [coinsToday, setCoinsToday] = useState<Record<string, number>>({})
+  const [listIssuesByChild, setListIssuesByChild] = useState<Record<string, ListIssue[]>>({})
   const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
   const [health, setHealth] = useState<'checking' | 'ok' | 'down'>('checking')
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
@@ -1332,12 +1364,15 @@ export default function App() {
       children.map(child =>
         fetchTasksForChild(child.id)
           .then(result => ({ childId: child.id, ...result }))
-          .catch(() => ({ childId: child.id, tasks: [] as Task[], coins: 0, coinsToday: 0 }))
+          .catch(() => ({
+            childId: child.id, tasks: [] as Task[], coins: 0, coinsToday: 0, listIssues: [] as ListIssue[],
+          }))
       )
     ).then(results => {
       setTasks(results.flatMap(r => r.tasks))
       setCoins(Object.fromEntries(results.map(r => [r.childId, r.coins])))
       setCoinsToday(Object.fromEntries(results.map(r => [r.childId, r.coinsToday])))
+      setListIssuesByChild(Object.fromEntries(results.map(r => [r.childId, r.listIssues])))
     })
   }, [children])
 
@@ -1556,6 +1591,8 @@ export default function App() {
           📋 Flux fonctionnels
         </a>
       </nav>
+
+      <ListComplianceBanner children={children} issuesByChild={listIssuesByChild} />
 
       {/* Children overview — pooled children share one card (ADR-0013) */}
       <section className="mb-8">

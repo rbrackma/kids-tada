@@ -214,5 +214,6 @@ podman compose up --build
 |---------|-----|
 | `google-api-credentials.json not found` | Place it in the repo root, not inside `backend/` |
 | `google-api-token.json expired` | Delete `google-api-token.json` and re-run the OAuth flow (step 3) |
-| No child tasks appear | Verify the list title begins with the configured non-empty `CHILD_N_TASK_LIST_PREFIX` and re-authorize the account with the Tasks readonly scope |
+| No child tasks appear | Verify the list title begins with the configured non-empty `CHILD_N_TASK_LIST_PREFIX` (or follows the `DAYCODE - Childname - Label` convention, see [add-an-extra-child.md](add-an-extra-child.md#naming-your-task-lists-adr-0019)) and re-authorize the account with the Tasks readonly scope |
+| A task list's tasks never show up on some days | Check the Admin app's compliance banner — the list's `DAYCODE` prefix may not mark today active, or may be malformed |
 | `pnpm: command not found` | `npm install -g pnpm` |
