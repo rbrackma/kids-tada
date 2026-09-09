@@ -14,7 +14,10 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
-_TIME_HINT_RE = re.compile(r"(?<!\d)([01]?\d|2[0-3])h([0-5]\d)?(?!\d)")
+_TIME_HINT_RE = re.compile(
+    r"\b(?:à|a|vers|avant|apr[eè]s)\b\s+([01]?\d|2[0-3])h([0-5]\d)?(?!\d)",
+    re.IGNORECASE,
+)
 
 
 def extract_time_hint(title: str) -> tuple[int, int] | None:
@@ -27,6 +30,11 @@ def extract_time_hint(title: str) -> tuple[int, int] | None:
     task in the right band on screen — not authoritative data, and it never
     changes what's actually stored or sent to Google.
 
+    Only recognized when introduced by a clock-time preposition (à/vers/avant/
+    après) — a bare "Nh" elsewhere in the title is almost always a duration
+    ("Piano 1h", "30 minutes de vélo"), not a time-of-day, and used to be
+    misread as one, badging plain chores with a bogus scheduled time.
+
     >>> extract_time_hint("Plus de bruit après 21h")
     (21, 0)
     >>> extract_time_hint("Devoirs avant 20h30")
@@ -36,6 +44,10 @@ def extract_time_hint(title: str) -> tuple[int, int] | None:
     >>> extract_time_hint("Ranger sa chambre") is None
     True
     >>> extract_time_hint("Lire 30 minutes") is None
+    True
+    >>> extract_time_hint("Piano 1h") is None
+    True
+    >>> extract_time_hint("Vélo pendant 1h30") is None
     True
     """
     match = _TIME_HINT_RE.search(title)

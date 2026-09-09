@@ -704,26 +704,26 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-full w-full">
-      <div className="flex items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
-        <span className="tabular-nums">
+      <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
+        <span className="tabular-nums shrink-0">
           {clock.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
         </span>
         {hasPool && (
           <>
-            <span>👨‍👩‍👧‍👦 Cagnotte familiale</span>
-            <span>🪙 {familyCoins}</span>
-            <span className="text-sm font-normal text-white/75">(+{familyCoinsToday} aujourd'hui)</span>
+            <span className="shrink-0">👨‍👩‍👧‍👦 Cagnotte familiale</span>
+            <span className="shrink-0">🪙 {familyCoins}</span>
+            <span className="text-sm font-normal text-white/75 shrink-0">(+{familyCoinsToday} aujourd'hui)</span>
           </>
         )}
         <button
           onClick={() => window.location.reload()}
-          className="text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
+          className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
           title="Rafraîchir la page — utile après une mise à jour"
         >
           🔄 Rafraîchir
         </button>
         {networkIssue && (
-          <span className="text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse">
+          <span className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse">
             ⚠️ Problème réseau
           </span>
         )}
