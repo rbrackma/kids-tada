@@ -74,6 +74,22 @@ class TestStartIso:
         assert _start_iso(task, date(2026, 9, 6)) is None
 
 
+class TestCompletedAtIso:
+    """`completed_at` is stored naive-UTC (like every other timestamp column,
+    see `start_of_today_utc_naive`) — this must come back with an explicit UTC
+    offset so the kiosk's `new Date()` doesn't misread it as local time."""
+
+    def test_attaches_utc_offset(self):
+        from app.services.tasks import _completed_at_iso
+
+        assert _completed_at_iso(datetime(2026, 9, 6, 18, 30, 0)) == "2026-09-06T18:30:00+00:00"
+
+    def test_none_when_not_completed(self):
+        from app.services.tasks import _completed_at_iso
+
+        assert _completed_at_iso(None) is None
+
+
 class TestUndoTask:
     """Undo a mistaken task completion (ADR-0014).
 

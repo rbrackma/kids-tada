@@ -192,10 +192,15 @@ class TestCompleteTaskEndpoint:
         response = client.get("/children/child1/tasks")
         assert response.status_code == 200
         tasks = response.json()["tasks"]
-        assert [t for t in tasks if t["id"] == occurrence_id] == [{
+        matching = [t for t in tasks if t["id"] == occurrence_id]
+        assert len(matching) == 1
+        task = matching[0]
+        completed_at = task.pop("completed_at")
+        assert completed_at is not None
+        assert task == {
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": True,
             "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
-        }]
+        }
 
     def test_stale_google_completed_task_still_appears_and_is_completable(self, client, mocked_children):
         """A task Google already shows `completed` from some earlier, unreset day
@@ -222,7 +227,7 @@ class TestCompleteTaskEndpoint:
         tasks = response.json()["tasks"]
         assert [t for t in tasks if t["id"] == occurrence_id] == [{
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": False,
-            "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
+            "completed_at": None, "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
         }]
 
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
@@ -256,6 +261,20 @@ class TestUncompleteTaskEndpoint:
         mocked_children.service.tasks.return_value.patch.assert_called_once_with(
             tasklist="list1", task="evt_a", body={"status": "needsAction"}
         )
+
+    def test_undo_clears_completed_at_from_the_task_list(self, client, mocked_children):
+        """A parent's reset must not leave a stale completion time showing —
+        the task goes back to pending with no `completed_at` at all."""
+        occurrence_id = f"evt_a_{TODAY}"
+        client.post(f"/children/child1/tasks/{occurrence_id}/complete")
+
+        response = client.post(f"/children/child1/tasks/{occurrence_id}/uncomplete")
+        assert response.status_code == 200
+
+        tasks = client.get("/children/child1/tasks").json()["tasks"]
+        task = next(t for t in tasks if t["id"] == occurrence_id)
+        assert task["completed"] is False
+        assert task["completed_at"] is None
 
     def test_google_write_back_failure_does_not_block_undo(self, client, mocked_children):
         occurrence_id = f"evt_a_{TODAY}"
