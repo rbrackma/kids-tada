@@ -92,7 +92,8 @@ which leaves room for a counted second award.
   ```
   (This bit during development on a dev database and is exactly the limitation
   node 7 of the [Technical Architecture](../../doc-as-code-architecture/#tech-architecture)
-  table describes.)
+  table describes.) [ADR-0025](0025-additive-schema-repair.md) makes this
+  self-service: Admin detects the missing columns and can add them.
 - Undo needs the provider reachable, since it un-ticks upstream too. With the module
   down the Admin button reports that rather than silently reversing only locally — which
   would leave the school's system disagreeing with no record of why.

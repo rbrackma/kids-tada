@@ -1156,6 +1156,103 @@ function SettingsSection({
 
 // ─── Debug ──────────────────────────────────────────────────────────────────
 
+// ─── Database schema (ADR-0025) ─────────────────────────────────────────────
+//
+// The backend creates missing *tables* at startup but can never add a missing
+// *column* to a table that already exists, so upgrading to a release that adds
+// one leaves the database a step behind and every request touching that table
+// fails. This surfaces that state and offers the one repair that is safe to
+// automate: adding the columns the running code already declares.
+
+type SchemaStatus = {
+  upToDate: boolean
+  pending: { table: string; column: string; definition: string }[]
+  blocked: { table: string; column: string; reason: string }[]
+}
+
+async function fetchSchemaStatus(): Promise<SchemaStatus> {
+  const res = await fetch(`${API}/admin/schema`)
+  if (!res.ok) throw new Error(`schema ${res.status}`)
+  const d = await res.json()
+  return { upToDate: d.up_to_date, pending: d.pending, blocked: d.blocked }
+}
+
+function SchemaSection() {
+  const [status, setStatus] = useState<SchemaStatus | null>(null)
+  const [applying, setApplying] = useState(false)
+
+  const reload = useCallback(() => {
+    fetchSchemaStatus().then(setStatus).catch(() => setStatus(null))
+  }, [])
+
+  useEffect(() => { reload() }, [reload])
+
+  const apply = async () => {
+    if (!window.confirm(
+      "Mettre à jour la base de données ?\n\n" +
+      "Seules des colonnes seront ajoutées — rien n'est supprimé ni modifié.\n" +
+      "Sauvegarde recommandée avant toute opération sur la base."
+    )) return
+    setApplying(true)
+    try {
+      const res = await fetch(`${API}/admin/schema/upgrade`, { method: 'POST' })
+      if (!res.ok) window.alert("La mise à jour a échoué — regarde les logs du backend.")
+      reload()
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  // Nothing to say when the schema matches and never has anything blocked —
+  // this is plumbing, not something a parent should have to think about.
+  if (status === null || (status.upToDate && status.blocked.length === 0)) return null
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">🗄️ Base de données</h2>
+      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
+        {status.pending.length > 0 && (
+          <>
+            <p className="text-sm text-gray-700">
+              La base est en retard sur le code : {status.pending.length} colonne
+              {status.pending.length > 1 ? 's' : ''} manquante
+              {status.pending.length > 1 ? 's' : ''}. Cela arrive après une mise à jour
+              qui ajoute un champ.
+            </p>
+            <ul className="text-xs font-mono text-gray-500 bg-gray-50 rounded-lg p-2">
+              {status.pending.map(p => (
+                <li key={`${p.table}.${p.column}`}>
+                  ALTER TABLE {p.table} ADD COLUMN {p.definition}
+                </li>
+              ))}
+            </ul>
+            <button
+              disabled={applying}
+              onClick={apply}
+              className={`px-4 py-2 rounded-xl font-semibold self-start ${
+                applying ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
+              }`}
+            >
+              {applying ? 'Mise à jour…' : 'Mettre à jour la base'}
+            </button>
+          </>
+        )}
+
+        {status.blocked.length > 0 && (
+          <div className="text-sm text-red-600">
+            <p className="font-semibold">Intervention manuelle nécessaire :</p>
+            <ul className="text-xs font-mono mt-1">
+              {status.blocked.map(b => (
+                <li key={`${b.table}.${b.column}`}>{b.table}.{b.column} — {b.reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function DebugSection({ onResetTasks, onResetCoins }: {
   onResetTasks: () => void
   onResetCoins: () => void
@@ -2298,6 +2395,9 @@ export default function App() {
 
       {/* Settings */}
       <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+
+      {/* Database schema — renders only when the DB is behind the code */}
+      <SchemaSection />
 
       {/* Debug */}
       <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} />
