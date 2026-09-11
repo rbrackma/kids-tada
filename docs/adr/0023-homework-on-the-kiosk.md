@@ -33,7 +33,12 @@ screen would be empty precisely when Monday's work is what the evening is for.
 ### Two surfaces, one source
 
 A compact, tickable **strip sits inline in the child's timeline**, above the
-chore sections, showing the first few outstanding items plus a count. It is
+chore sections, showing **every** outstanding item that is actually due — overdue,
+today, and the next day that has homework. It is deliberately not truncated: homework
+a child cannot see is homework they will not do, and a "+ 2 autres…" line reads as
+optional detail rather than as two more pieces of real work. Only items the child has
+revealed to work *ahead* are held back to the panel, since those are extra by
+definition. It is
 the whole feature for most days. A **"Tout voir" panel** opens the full view:
 grouped by due day, full descriptions, subject colours from the school's own
 system (the provider publishes them; a parent can override per subject in the
