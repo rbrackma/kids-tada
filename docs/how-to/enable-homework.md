@@ -105,12 +105,28 @@ startup.
 
 > ⚠️ **Upgrading a deployment that already ran an earlier homework build?** This project
 > has no migration tool: `create_all` adds new *tables* but never new *columns*. If
-> `homework_completions` already exists from before [ADR-0024](../adr/0024-homework-undo.md),
-> add its two new columns by hand once:
+> `homework_completions` already exists from before
+> [ADR-0024](../adr/0024-homework-undo.md), it is missing two columns and every request
+> touching it will return 500 until they are added.
 >
-> ```sql
-> ALTER TABLE homework_completions ADD COLUMN undone_at DATETIME;
-> ALTER TABLE homework_completions ADD COLUMN times_awarded INTEGER NOT NULL DEFAULT 0;
+> **Easiest:** open Admin. A **🗄️ Base de données** section appears whenever the
+> database is behind the code, lists the exact statements, and applies them on one
+> click ([ADR-0025](../adr/0025-additive-schema-repair.md)). It is invisible when
+> there is nothing to do.
+>
+> **By hand**, if you prefer — note the backend image has no `sqlite3` CLI, so drive it
+> through Python, and take a backup first:
+>
+> ```bash
+> sudo docker cp backend:/app/data/kids-tasks.db ./kids-tasks.db.bak
+> sudo docker exec backend python -c "
+> import sqlite3
+> con = sqlite3.connect('/app/data/kids-tasks.db')
+> con.execute('ALTER TABLE homework_completions ADD COLUMN undone_at DATETIME')
+> con.execute('ALTER TABLE homework_completions ADD COLUMN times_awarded INTEGER NOT NULL DEFAULT 0')
+> con.commit()
+> print('done')
+> "
 > ```
 >
 > If the table is empty, dropping it is equivalent and simpler — it will be recreated
