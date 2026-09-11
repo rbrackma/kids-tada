@@ -290,6 +290,7 @@ download table are documented in
 | `backend` | [ghcr.io/rbrackma/kids-tada/backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend) | `docker pull ghcr.io/rbrackma/kids-tada/backend:latest` |
 | `screen` | [ghcr.io/rbrackma/kids-tada/screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` |
 | `admin` | [ghcr.io/rbrackma/kids-tada/admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` |
+| `pronote` | [ghcr.io/rbrackma/kids-tada/pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` — optional, see [Modules](#modules) |
 
 (Just three — `compose.yml`'s fourth service, `watchtower`, is a third-party image
 pulled from Docker Hub, not something this repo builds or publishes.) This repo is

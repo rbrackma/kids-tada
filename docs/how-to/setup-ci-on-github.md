@@ -91,6 +91,7 @@ Requires `docker login ghcr.io` first unless the package has been made public (s
 | `backend` | `docker pull ghcr.io/rbrackma/kids-tada/backend:latest` | `docker pull ghcr.io/rbrackma/kids-tada/backend:1.0.0` | [Packages → backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend) |
 | `screen` | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` | `docker pull ghcr.io/rbrackma/kids-tada/screen:1.0.0` | [Packages → screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) |
 | `admin` | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` | `docker pull ghcr.io/rbrackma/kids-tada/admin:1.0.0` | [Packages → admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) |
+| `pronote` | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` | `docker pull ghcr.io/rbrackma/kids-tada/pronote:1.0.0` | [Packages → pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) |
 
 Package page links (and the `:1.0.0` pulls above, which name the very first version)
 only resolve once the workflow has actually run at least once — see
