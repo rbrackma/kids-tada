@@ -206,3 +206,36 @@ class ChildSetting(Base):
 
     child_id: Mapped[str] = mapped_column(String, primary_key=True)
     giphy_keywords: Mapped[str] = mapped_column(String, nullable=False)  # space-separated, mirrors CHILD_N_GIPHY_KEYWORDS
+
+
+class HomeworkCompletion(Base):
+    """One homework item this child has ticked off on the kiosk (ADR-0023).
+
+    Homework itself lives in the provider module, never here — this table is
+    only the local record of "our child ticked it", which is what makes the
+    coin award idempotent under a double-tap or a retry: the insert either
+    succeeds once or raises, exactly like `task_occurrences` does for chores
+    (ADR-0005, ADR-0008).
+
+    It is deliberately a *new* table rather than a column on
+    `coin_transactions`: the schema is created with `create_all`, which adds
+    new tables to an existing database but never new columns to an existing
+    one, so a column here would simply not appear on an already-deployed NAS.
+    """
+
+    __tablename__ = "homework_completions"
+
+    # The provider's own stable homework id (contract-level, not Pronote's).
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    # Copied at completion time so the coin history stays readable even after
+    # the item ages out of the provider's sync window.
+    subject: Mapped[str] = mapped_column(String, nullable=False, default="")
+    due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    coins_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # True when this was completed ahead of the always-visible horizon, i.e.
+    # it earned the work-ahead bonus. Kept for the admin/coin audit trail.
+    ahead_of_horizon: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )

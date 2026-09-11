@@ -427,6 +427,236 @@ const STATE_OPACITY: Record<VisualState, string> = {
   done:     'opacity-35',
 }
 
+// ─── Homework (ADR-0023) ────────────────────────────────────────────────────
+//
+// Homework comes from a provider module the backend fronts (ADR-0022), never
+// from Google Tasks. It gets its own surface rather than being mixed into the
+// chore sections — it is school work, with a due date rather than a day-code —
+// but a shortened, tickable strip still sits inline in the timeline, because
+// something due tonight that lives behind a button may as well not exist.
+//
+// What is visible is the backend's call, not the screen's: the backend always
+// returns everything due up to the base horizon (tomorrow), and `days` asks it
+// to reveal further. `availableBeyond` is what is still hidden — the offer the
+// "load more" control makes, and worth more coins when taken up.
+
+type HomeworkItem = {
+  id: string; subject: string; color: string; description: string
+  dueDate: string; done: boolean; ahead: boolean; coinValue: number
+}
+
+type HomeworkView = {
+  enabled: boolean; available: boolean; items: HomeworkItem[]
+  revealedExtraDays: number; maxExtraDays: number
+  aheadBonusCoins: number; availableBeyond: number
+}
+
+type BackendHomework = {
+  enabled: boolean; available: boolean
+  items: { id: string; subject: string; color: string; description: string
+    due_date: string; done: boolean; ahead: boolean; coin_value: number }[]
+  revealed_extra_days: number; max_extra_days: number
+  ahead_bonus_coins: number; available_beyond: number
+}
+
+const EMPTY_HOMEWORK: HomeworkView = {
+  enabled: false, available: false, items: [], revealedExtraDays: 0,
+  maxExtraDays: 0, aheadBonusCoins: 0, availableBeyond: 0,
+}
+
+async function fetchHomework(childId: string, extraDays: number | null): Promise<HomeworkView> {
+  const query = extraDays === null ? '' : `?extra_days=${extraDays}`
+  const res = await fetch(`${API}/children/${childId}/homework${query}`)
+  if (!res.ok) throw new Error(`GET homework failed: ${res.status}`)
+  const data: BackendHomework = await res.json()
+  return {
+    enabled: data.enabled,
+    available: data.available,
+    items: data.items.map(i => ({
+      id: i.id, subject: i.subject, color: i.color, description: i.description,
+      dueDate: i.due_date, done: i.done, ahead: i.ahead, coinValue: i.coin_value,
+    })),
+    revealedExtraDays: data.revealed_extra_days,
+    maxExtraDays: data.max_extra_days,
+    aheadBonusCoins: data.ahead_bonus_coins,
+    availableBeyond: data.available_beyond,
+  }
+}
+
+// Whole days between today and a YYYY-MM-DD due date, in local terms.
+function daysUntil(dueDate: string): number {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const due = new Date(`${dueDate}T00:00:00`)
+  return Math.round((due.getTime() - today.getTime()) / 86_400_000)
+}
+
+function dueLabel(dueDate: string): string {
+  const delta = daysUntil(dueDate)
+  if (delta < 0) return 'en retard'
+  if (delta === 0) return "aujourd'hui"
+  if (delta === 1) return 'demain'
+  if (delta < 7) {
+    return new Date(`${dueDate}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })
+  }
+  return new Date(`${dueDate}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+}
+
+function HomeworkRow({ item, compact, onComplete }: {
+  item: HomeworkItem; compact: boolean; onComplete: (id: string) => void
+}) {
+  const late = !item.done && daysUntil(item.dueDate) < 0
+  return (
+    <button
+      disabled={item.done}
+      onClick={() => !item.done && onComplete(item.id)}
+      className={`w-full text-left rounded-xl bg-white/95 text-gray-900 transition-all
+        ${compact ? 'px-3 py-2' : 'px-4 py-3'}
+        ${item.done ? 'opacity-50 cursor-default' : 'hover:bg-white active:scale-95 cursor-pointer shadow-md'}
+      `}
+      style={late ? { border: '2px solid #dc2626' } : {}}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-lg shrink-0">{item.done ? '✅' : '⬜'}</span>
+        {/* The subject's own colour, as published by the school's system */}
+        <span className="w-1.5 self-stretch rounded-full shrink-0" style={{ background: item.color }} />
+        <div className="flex-1 min-w-0">
+          <div className={`text-sm font-bold truncate ${item.done ? 'line-through' : ''}`}>
+            {item.subject}
+          </div>
+          <div className={`text-xs text-gray-600 ${compact ? 'truncate' : ''}`}>
+            {item.description || '—'}
+          </div>
+        </div>
+        <div className="flex flex-col items-end shrink-0 gap-0.5">
+          <span className={`text-xs font-semibold ${late ? 'text-red-600' : 'text-gray-500'}`}>
+            {dueLabel(item.dueDate)}
+          </span>
+          {!item.done && item.ahead && (
+            <span className="text-xs font-bold text-amber-600">🪙 +{item.coinValue}</span>
+          )}
+        </div>
+      </div>
+    </button>
+  )
+}
+
+// The inline strip: enough to act on without opening anything, plus the way in.
+const STRIP_LIMIT = 3
+
+function HomeworkStrip({ homework, onOpen, onComplete }: {
+  homework: HomeworkView; onOpen: () => void; onComplete: (id: string) => void
+}) {
+  const outstanding = homework.items.filter(i => !i.done)
+  const shown = outstanding.slice(0, STRIP_LIMIT)
+  const hiddenHere = outstanding.length - shown.length
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={onOpen}
+        className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
+          bg-black/20 text-white/80 hover:bg-black/30 active:scale-95 transition-all"
+      >
+        <span>📚 Devoirs</span>
+        {outstanding.length > 0 && (
+          <span className="px-1.5 rounded-full bg-white/20 text-xs">{outstanding.length}</span>
+        )}
+        {!homework.available && <span className="text-xs opacity-75">⚠️</span>}
+        <span className="ml-auto text-xs opacity-75">Tout voir →</span>
+      </button>
+
+      {shown.map(i => (
+        <HomeworkRow key={i.id} item={i} compact onComplete={onComplete} />
+      ))}
+
+      {outstanding.length === 0 && homework.available && (
+        <div className="px-3 py-2 rounded-xl bg-white/15 text-white/80 text-xs">
+          Rien à faire pour demain 🎉
+        </div>
+      )}
+
+      {hiddenHere > 0 && (
+        <button onClick={onOpen} className="text-xs text-white/70 hover:text-white text-left px-2">
+          + {hiddenHere} autre{hiddenHere > 1 ? 's' : ''}…
+        </button>
+      )}
+    </div>
+  )
+}
+
+function HomeworkPanel({ homework, busy, onClose, onComplete, onRevealMore }: {
+  homework: HomeworkView; busy: boolean; onClose: () => void
+  onComplete: (id: string) => void; onRevealMore: () => void
+}) {
+  // Group by due date so the panel reads as "what's due when", which is how a
+  // child (and a parent looking over their shoulder) thinks about homework.
+  const groups: { dueDate: string; items: HomeworkItem[] }[] = []
+  for (const item of homework.items) {
+    const last = groups[groups.length - 1]
+    if (last && last.dueDate === item.dueDate) last.items.push(item)
+    else groups.push({ dueDate: item.dueDate, items: [item] })
+  }
+
+  const canRevealMore = homework.revealedExtraDays < homework.maxExtraDays
+
+  return (
+    <div className="absolute inset-0 z-40 flex flex-col bg-black/70 backdrop-blur-sm p-4 gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-extrabold text-white">📚 Mes devoirs</h2>
+        <button
+          onClick={onClose}
+          className="px-4 py-2 rounded-xl bg-white/90 text-gray-900 font-bold active:scale-95"
+        >
+          ✕ Fermer
+        </button>
+      </div>
+
+      {!homework.available && (
+        <div className="text-center text-amber-100 text-xs py-1.5 rounded-xl bg-amber-900/60">
+          ⚠️ Les devoirs ne sont pas à jour en ce moment
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col gap-4 overflow-y-auto">
+        {groups.map(group => (
+          <div key={group.dueDate} className="flex flex-col gap-2">
+            <div className="text-sm font-bold text-white/90 px-1 capitalize">
+              Pour {dueLabel(group.dueDate)}
+            </div>
+            {group.items.map(i => (
+              <HomeworkRow key={i.id} item={i} compact={false} onComplete={onComplete} />
+            ))}
+          </div>
+        ))}
+
+        {groups.length === 0 && (
+          <div className="text-center text-white/80 py-8">Aucun devoir pour l'instant 🎉</div>
+        )}
+
+        {/* The work-ahead offer. Stating the count and the bonus is the whole
+            incentive — "there is more, and it pays extra". */}
+        {homework.availableBeyond > 0 && canRevealMore && (
+          <button
+            disabled={busy}
+            onClick={onRevealMore}
+            className="w-full px-4 py-3 rounded-2xl font-bold bg-amber-400 text-amber-950
+              hover:bg-amber-300 active:scale-95 transition-all disabled:opacity-60"
+          >
+            ⭐ Prendre de l'avance : {homework.availableBeyond} devoir
+            {homework.availableBeyond > 1 ? 's' : ''} en plus
+            {homework.aheadBonusCoins > 0 && (
+              <span className="block text-xs font-semibold opacity-80">
+                +{homework.aheadBonusCoins} 🪙 bonus par devoir fait en avance
+              </span>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function TaskCard({ task, state, accent, onComplete }: {
   task: Task; state: VisualState; accent: string; onComplete: (id: string) => void
 }) {
@@ -547,7 +777,8 @@ function TaskSection({ section, nowMinutes, accent, onComplete }: {
 // ─── Child panel ──────────────────────────────────────────────────────────────
 
 type ChildPanelCache = {
-  tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]; listIssues: ListIssue[]
+  tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]
+  listIssues: ListIssue[]; homework?: HomeworkView
 }
 
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
@@ -561,6 +792,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [bonuses, setBonuses] = useState<Bonus[]>(initialCache?.data.bonuses ?? [])
   const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
   const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
+  const [homework, setHomework] = useState<HomeworkView>(initialCache?.data.homework ?? EMPTY_HOMEWORK)
+  // How many days ahead this child has chosen to reveal. null = "whatever the
+  // backend's base horizon is" — the reveal is a per-session choice, not a
+  // setting, so tomorrow's homework is what greets them each day.
+  const [extraDays, setExtraDays] = useState<number | null>(null)
+  const [homeworkOpen, setHomeworkOpen] = useState(false)
+  const [revealing, setRevealing] = useState(false)
   const [coins, setCoins] = useState(initialCache?.data.coins ?? 0)
   const [coinsToday, setCoinsToday] = useState(initialCache?.data.coinsToday ?? 0)
   // True whenever what's on screen isn't confirmed current — either it came
@@ -590,18 +828,29 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   }, [childId, onCoinsChange])
 
   const refresh = useCallback(() => {
-    Promise.all([fetchTasks(childId), fetchBonuses(childId), fetchRewards(childId).catch(() => [])])
-      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards]) => {
+    Promise.all([
+      fetchTasks(childId),
+      fetchBonuses(childId),
+      fetchRewards(childId).catch(() => []),
+      // Homework must never be able to fail the whole poll: the provider module
+      // is a separate container, and chores/coins have to keep working when it
+      // is down (ADR-0022). An unreachable module already comes back as
+      // available:false rather than an error, so this catch is for the backend
+      // itself being unreachable — which the outer catch then flags as stale.
+      fetchHomework(childId, extraDays).catch(() => EMPTY_HOMEWORK),
+    ])
+      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework]) => {
         setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
+        setHomework(homework)
         setStale(false)
         setLastSyncedAt(new Date().toISOString())
-        saveCache<ChildPanelCache>(`child_${childId}`, { tasks, coins, coinsToday, bonuses, rewards, listIssues })
+        saveCache<ChildPanelCache>(`child_${childId}`, { tasks, coins, coinsToday, bonuses, rewards, listIssues, homework })
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
       // on mount) until the next poll succeeds — just flag it as unconfirmed.
       .catch(() => { setStale(true) })
-  }, [childId, updateCoins])
+  }, [childId, updateCoins, extraDays])
 
   useEffect(() => {
     refresh()
@@ -669,6 +918,47 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       showActionError()
     }
   }, [childId, refresh, updateCoins, showActionError])
+
+  const handleCompleteHomework = useCallback(async (homeworkId: string) => {
+    setHomework(prev => ({
+      ...prev,
+      items: prev.items.map(i => i.id === homeworkId ? { ...i, done: true } : i),
+    }))
+    setCelebrating(true)
+    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+      `${API}/children/${childId}/homework/${homeworkId}/complete`
+    )
+    if (result.ok) {
+      updateCoins(result.data.balance, result.data.coins_today)
+    } else if (result.status !== 409) {
+      // 503 (module down) lands here too — the tick genuinely didn't reach the
+      // school's system, so re-sync and say so rather than leaving a tick that
+      // silently means nothing.
+      refresh()
+      showActionError()
+    }
+  }, [childId, refresh, updateCoins, showActionError])
+
+  // Reveal one more day of future homework. The backend clamps to its own max,
+  // so this can be optimistic without the screen having to police the policy.
+  const handleRevealMore = useCallback(async () => {
+    const next = Math.min(homework.revealedExtraDays + 1, homework.maxExtraDays)
+    setRevealing(true)
+    try {
+      let view = await fetchHomework(childId, next)
+      // Nothing new came into view — a weekend or a holiday gap. Keep widening
+      // rather than making the child tap once per empty day to get anywhere.
+      if (view.items.length === homework.items.length && view.availableBeyond > 0) {
+        view = await fetchHomework(childId, view.maxExtraDays)
+      }
+      setHomework(view)
+      setExtraDays(view.revealedExtraDays)
+    } catch {
+      showActionError()
+    } finally {
+      setRevealing(false)
+    }
+  }, [childId, homework.revealedExtraDays, homework.maxExtraDays, homework.items.length, showActionError])
 
   const handleClaimBonus = useCallback(async (bonusId: number) => {
     setBonuses(prev => prev.map(b => b.id === bonusId ? { ...b, claimed: true } : b))
@@ -750,6 +1040,16 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
             ))}
           </div>
         )}
+        {/* Homework sits above the chore sections: it is the part of the day
+            with an external deadline, and burying it under the chores would
+            defeat having it in the timeline at all. */}
+        {homework.enabled && (
+          <HomeworkStrip
+            homework={homework}
+            onOpen={() => setHomeworkOpen(true)}
+            onComplete={handleCompleteHomework}
+          />
+        )}
         {sections.map(section => (
           <TaskSection
             key={section.key} section={section} nowMinutes={nowMinutes}
@@ -805,6 +1105,16 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
             </button>
           </div>
         </div>
+      )}
+
+      {homeworkOpen && (
+        <HomeworkPanel
+          homework={homework}
+          busy={revealing}
+          onClose={() => setHomeworkOpen(false)}
+          onComplete={handleCompleteHomework}
+          onRevealMore={handleRevealMore}
+        />
       )}
 
       <Celebration childId={childId} visible={celebrating} onDone={() => setCelebrating(false)} />

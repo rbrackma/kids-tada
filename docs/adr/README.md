@@ -20,6 +20,8 @@
 | [0019](0019-weekday-coded-task-list-titles.md) | Weekday-coded task list titles, no more repeated hour | Accepted | 2026-09-09 |
 | [0020](0020-countdown-pressure-timers.md) | Countdown pressure timers | Accepted | 2026-09-09 |
 | [0021](0021-kiosk-offline-resilience.md) | Kiosk offline resilience | Accepted | 2026-09-09 |
+| [0022](0022-pluggable-homework-provider-module.md) | Pluggable homework provider module (Pronote) | Accepted | 2026-09-11 |
+| [0023](0023-homework-on-the-kiosk.md) | Homework on the kiosk: display policy and work-ahead incentive | Accepted | 2026-09-11 |
 
 ## Format
 

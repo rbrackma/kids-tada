@@ -46,6 +46,28 @@ class Settings(BaseSettings):
     # Any child can override this individually via CHILD_N_COIN_POOL.
     coin_mode: Literal["individual", "shared"] = "individual"
 
+    # Homework provider module (ADR-0022). Base URL of the container that
+    # serves the provider contract — Pronote here, but the backend only ever
+    # speaks the contract, never anything country-specific. Empty disables the
+    # whole homework feature, so a household without one sees no change.
+    homework_provider_url: str = ""
+
+    # What homework is on screen, and when (ADR-0023).
+    #
+    # The floor of the always-visible window: 1 = "everything due up to and
+    # including tomorrow". It is a floor, not the whole rule — when nothing is
+    # due inside it, the window stretches to the next day that does have
+    # homework, so asking on a Friday still shows Monday's work.
+    homework_base_horizon_days: int = 1
+    # How many days *past* that window a child may reveal for themselves.
+    homework_max_extra_days: int = 7
+
+    homework_coin_value: int = 1
+    # The incentive to work ahead: extra coins for completing homework due
+    # beyond the base horizon. 0 turns the incentive off without disabling
+    # the reveal-more control itself.
+    homework_ahead_bonus_coins: int = 1
+
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
     giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set
