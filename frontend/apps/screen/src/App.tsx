@@ -542,14 +542,18 @@ function HomeworkRow({ item, compact, onComplete }: {
 }
 
 // The inline strip: enough to act on without opening anything, plus the way in.
-const STRIP_LIMIT = 3
-
 function HomeworkStrip({ homework, onOpen, onComplete }: {
   homework: HomeworkView; onOpen: () => void; onComplete: (id: string) => void
 }) {
-  const outstanding = homework.items.filter(i => !i.done)
-  const shown = outstanding.slice(0, STRIP_LIMIT)
-  const hiddenHere = outstanding.length - shown.length
+  // Everything actually due — overdue, today, and the next day that has
+  // homework — is listed in full. This is the work that has to happen tonight,
+  // so a truncated list is the one thing the strip must not do: homework a
+  // child cannot see is homework they will not do, and "+ 2 autres…" reads as
+  // optional detail rather than as two more pieces of real work.
+  const dueNow = homework.items.filter(i => !i.done && !i.ahead)
+  // Work-ahead items only appear here once the child has revealed them, and
+  // they stay in the panel — they are deliberately extra, not tonight's list.
+  const aheadOutstanding = homework.items.filter(i => !i.done && i.ahead)
 
   return (
     <div className="flex flex-col gap-2">
@@ -559,26 +563,26 @@ function HomeworkStrip({ homework, onOpen, onComplete }: {
           bg-black/20 text-white/80 hover:bg-black/30 active:scale-95 transition-all"
       >
         <span>📚 Devoirs</span>
-        {outstanding.length > 0 && (
-          <span className="px-1.5 rounded-full bg-white/20 text-xs">{outstanding.length}</span>
+        {dueNow.length > 0 && (
+          <span className="px-1.5 rounded-full bg-white/20 text-xs">{dueNow.length}</span>
         )}
         {!homework.available && <span className="text-xs opacity-75">⚠️</span>}
         <span className="ml-auto text-xs opacity-75">Tout voir →</span>
       </button>
 
-      {shown.map(i => (
+      {dueNow.map(i => (
         <HomeworkRow key={i.id} item={i} compact onComplete={onComplete} />
       ))}
 
-      {outstanding.length === 0 && homework.available && (
+      {dueNow.length === 0 && homework.available && (
         <div className="px-3 py-2 rounded-xl bg-white/15 text-white/80 text-xs">
           Rien à faire pour demain 🎉
         </div>
       )}
 
-      {hiddenHere > 0 && (
+      {aheadOutstanding.length > 0 && (
         <button onClick={onOpen} className="text-xs text-white/70 hover:text-white text-left px-2">
-          + {hiddenHere} autre{hiddenHere > 1 ? 's' : ''}…
+          + {aheadOutstanding.length} en avance…
         </button>
       )}
     </div>
