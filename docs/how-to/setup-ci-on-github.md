@@ -58,12 +58,32 @@ permissions**.
 
 ### 3. Package visibility (public vs private)
 
-The first successful run creates three packages, all **private** by default (inherited
+The first successful run creates four packages, all **private** by default (inherited
 from this repo). Decide per package:
 
 - **Keep private (default):** only accounts with access to this repo can `docker pull`
   them, and pulling requires `docker login ghcr.io` with a personal access token
   (`read:packages` scope) even for the account that already has repo access.
+
+  > ⚠️ **It must be a token *(classic)*, and it cannot be scoped to this repo.** Two
+  > limitations that come as a surprise, both from GitHub rather than from anything
+  > here:
+  >
+  > 1. **Fine-grained tokens do not work with GHCR at all.** GitHub's
+  >    [Container registry docs](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+  >    state plainly: *"GitHub Packages only supports authentication using a personal
+  >    access token (classic)."* There is no permission you can add to a fine-grained
+  >    token to make `docker login ghcr.io` succeed — it is the wrong token type. (A
+  >    fine-grained token is still the right choice for `git pull` of the repo itself,
+  >    which is a separate token — see
+  >    [step 1a of the NAS guide](deploy-on-synology-nas.md#1a-github-access-for-a-private-repository).)
+  > 2. **`read:packages` is account-wide.** Classic scopes cannot be limited to one
+  >    repository or one package, so a token created "just for kids-tada" in fact
+  >    grants read access to *every* package the account owns. Naming it narrowly does
+  >    not narrow it.
+  >
+  > If least privilege matters to you, the way to get it here is to make these packages
+  > public rather than to tighten the token — then the NAS needs no credential at all.
 - **Make public (recommended for Watchtower):** the NAS's `docker compose pull` needs no
   `docker login` at all, and there's no long-lived credential on the NAS that could
   expire and silently stop Watchtower's auto-updates. Since no secrets are ever baked
@@ -76,8 +96,8 @@ To change it, **after the first push has actually created the package** (an unpu
 package has no settings page yet): open the package from this repo's **Packages**
 sidebar (or `https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2F<service>`,
 one per service — this link 404s until the first push completes) → **Package settings**
-→ **Change visibility** → **Public**. Repeat for `backend`, `screen`, and `admin`
-separately; visibility is per-package, not repo-wide.
+→ **Change visibility** → **Public**. Repeat for `backend`, `screen`, `admin` and
+`pronote` separately; visibility is per-package, not repo-wide.
 
 ## Downloading the images
 
