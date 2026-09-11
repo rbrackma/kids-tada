@@ -172,11 +172,14 @@ remote.
 > never expires, which is why it is the lower-maintenance choice for a NAS you would
 > rather not think about.
 
-> **This token does not cover the container images.** `ghcr.io` has historically rejected
-> fine-grained tokens for `docker login`, so if your GHCR packages are private you will
-> also need a **classic** token with `read:packages` — see the note in
-> [step 3](#3-pull-and-start-everything). Two tokens on the NAS is normal and fine: the
-> fine-grained one for `git pull`, the classic one for image pulls and Watchtower.
+> **This token does not cover the container images.** GHCR does not accept fine-grained
+> tokens at all — GitHub's
+> [Container registry docs](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+> state *"GitHub Packages only supports authentication using a personal access token
+> (classic)."* So if your GHCR packages are private you also need a **classic** token
+> with `read:packages` — see [step 3](#3-pull-and-start-everything). Two tokens on the
+> NAS is normal and fine: the fine-grained one for `git pull`, the classic one for image
+> pulls and Watchtower.
 
 ---
 
@@ -352,10 +355,17 @@ curl http://localhost:8000/health   # from within the NAS
 > **Option B — keep them private, log in from the NAS:**
 > 1. Create a token at [github.com/settings/tokens](https://github.com/settings/tokens)
 >    → **Generate new token (classic)** → check `read:packages` → generate.
->    It must be a **classic** token: `ghcr.io` has historically rejected fine-grained
->    ones for `docker login`, so the fine-grained token from
->    [step 1a](#1a-github-access-for-a-private-repository) will not work here. Keeping
->    two tokens on the NAS — fine-grained for `git pull`, classic for images — is normal.
+>    It must be a token **(classic)** — the fine-grained token from
+>    [step 1a](#1a-github-access-for-a-private-repository) cannot work here, whatever
+>    permissions you give it, because
+>    [GitHub Packages only supports classic tokens](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+>    Keeping two tokens on the NAS — fine-grained for `git pull`, classic for images —
+>    is normal.
+>
+>    Note that `read:packages` is **account-wide**: classic scopes cannot be restricted
+>    to one repository or one package, so this token can read *every* package the
+>    account owns. That is a good reason to prefer Option A above if the packages have
+>    no reason to be private.
 > 2. On the NAS: `sudo docker login ghcr.io -u <github-username>`. This prompts for
 >    **two** passwords in a row, both just labeled `Password:` with no other hint —
 >    the first is `sudo`'s own prompt for **your NAS account's login password**, the
