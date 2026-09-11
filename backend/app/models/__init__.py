@@ -232,6 +232,8 @@ class HomeworkCompletion(Base):
     # the item ages out of the provider's sync window.
     subject: Mapped[str] = mapped_column(String, nullable=False, default="")
     due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    # Coins granted by the *most recent* completion of this item — this is the
+    # amount an undo reverses. Zero once the re-award cap is reached.
     coins_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # True when this was completed ahead of the always-visible horizon, i.e.
     # it earned the work-ahead bonus. Kept for the admin/coin audit trail.
@@ -239,3 +241,12 @@ class HomeworkCompletion(Base):
     completed_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
+    # Set when a mistaken tick is reversed — by a parent in Admin, or
+    # automatically after the same item is un-ticked upstream (ADR-0024). The
+    # row is never deleted, matching TaskOccurrence.undone_at (ADR-0014): the
+    # coin reversal is a new negative ledger row, so history stays intact.
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # How many times this item has paid out. A misfired tick should not cost a
+    # child the coins for actually doing the work, but an undo/redo loop must
+    # not be farmable either — see MAX_AWARDS_PER_ITEM in services/homework.py.
+    times_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

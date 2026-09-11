@@ -1573,6 +1573,23 @@ async function fetchSchoolYears(): Promise<SchoolYear[]> {
   }))
 }
 
+// Completions live on the *backend*, not the module — that is where the coin
+// ledger is, and undoing has to move coins as well as un-tick upstream.
+type HomeworkCompletion = {
+  id: string; childId: string; subject: string; dueDate: string
+  coinsAwarded: number; aheadOfHorizon: boolean; completedAt: string; undoneAt: string | null
+}
+
+async function fetchHomeworkCompletions(): Promise<HomeworkCompletion[]> {
+  const res = await fetch(`${API}/homework/completions?limit=30`)
+  if (!res.ok) throw new Error(`completions ${res.status}`)
+  return (await res.json()).map((c: Record<string, never>) => ({
+    id: c['id'], childId: c['child_id'], subject: c['subject'], dueDate: c['due_date'],
+    coinsAwarded: c['coins_awarded'], aheadOfHorizon: c['ahead_of_horizon'],
+    completedAt: c['completed_at'], undoneAt: c['undone_at'],
+  }))
+}
+
 function syncStatusLabel(status: string): { text: string; className: string } {
   if (status === 'ok') return { text: 'OK', className: 'bg-green-100 text-green-700' }
   if (status === 'error') return { text: 'Erreur', className: 'bg-red-100 text-red-700' }
@@ -1621,6 +1638,59 @@ function SubjectRow({ subject, onSave }: {
   )
 }
 
+function HomeworkCompletionsCard({ completions, undoing, onUndo }: {
+  completions: HomeworkCompletion[]; undoing: string | null
+  onUndo: (c: HomeworkCompletion) => void
+}) {
+  return (
+    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
+      <h3 className="text-sm font-semibold text-gray-700 mb-1">Devoirs cochés</h3>
+      <p className="text-xs text-gray-400 mb-2">
+        Annuler rend les pièces et décoche aussi le devoir dans Pronote. Le devoir
+        redevient à faire sur le kiosque.
+      </p>
+      {completions.length === 0 && (
+        <p className="text-sm text-gray-500">Aucun devoir coché pour l'instant.</p>
+      )}
+      {completions.map(c => (
+        <div key={c.id} className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
+          <span className={`text-sm font-semibold ${c.undoneAt ? 'line-through text-gray-400' : ''}`}>
+            {c.subject}
+          </span>
+          <span className="text-xs text-gray-400">
+            pour le {new Date(`${c.dueDate}T00:00:00`).toLocaleDateString('fr-FR', {
+              day: 'numeric', month: 'short',
+            })}
+          </span>
+          {c.coinsAwarded > 0 && !c.undoneAt && (
+            <span className="text-xs font-semibold text-amber-600">
+              🪙 {c.coinsAwarded}{c.aheadOfHorizon ? ' (avance)' : ''}
+            </span>
+          )}
+          <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt)}</span>
+          <span className="ml-auto">
+            {c.undoneAt ? (
+              <span className="text-xs text-gray-400">annulé</span>
+            ) : (
+              <button
+                disabled={undoing === c.id}
+                onClick={() => onUndo(c)}
+                className={`px-3 py-1 rounded-lg text-sm font-semibold ${
+                  undoing === c.id
+                    ? 'bg-gray-100 text-gray-300'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                ↩ Annuler
+              </button>
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function HomeworkModuleManager() {
   const [status, setStatus] = useState<SyncStatus[]>([])
   const [subjects, setSubjects] = useState<ModuleSubject[]>([])
@@ -1628,8 +1698,14 @@ function HomeworkModuleManager() {
   const [reachable, setReachable] = useState<'checking' | 'ok' | 'down'>('checking')
   const [syncing, setSyncing] = useState(false)
   const [yearFilter, setYearFilter] = useState<number | null>(null)
+  const [completions, setCompletions] = useState<HomeworkCompletion[]>([])
+  const [undoing, setUndoing] = useState<string | null>(null)
 
   const reload = useCallback(() => {
+    // Completions come from the backend and must not be lost just because the
+    // module is unreachable — undo is exactly what a parent reaches for when
+    // something has gone wrong.
+    fetchHomeworkCompletions().then(setCompletions).catch(() => setCompletions([]))
     Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears()])
       .then(([s, subj, y]) => {
         setStatus(s); setSubjects(subj); setYears(y); setReachable('ok')
@@ -1651,6 +1727,25 @@ function HomeworkModuleManager() {
       setReachable('down')
     } finally {
       setSyncing(false)
+    }
+  }
+
+  const undoCompletion = async (c: HomeworkCompletion) => {
+    setUndoing(c.id)
+    try {
+      const res = await fetch(`${API}/children/${c.childId}/homework/${c.id}/uncomplete`, {
+        method: 'POST',
+      })
+      if (!res.ok) {
+        // 503 = module down, so the upstream tick could not be cleared. Saying
+        // so is better than a silent no-op that looks like it worked.
+        window.alert(res.status === 503
+          ? "Le module devoirs est injoignable — réessaie quand il sera de retour."
+          : "Impossible d'annuler ce devoir.")
+      }
+      reload()
+    } finally {
+      setUndoing(null)
     }
   }
 
@@ -1679,10 +1774,16 @@ function HomeworkModuleManager() {
     return (
       <section className="mb-8">
         <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
-        <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500">
+        <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500 mb-4">
           Module injoignable sur <code className="font-mono">{HOMEWORK_API}</code>. C'est normal
           s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">pronote</code>.
         </div>
+        {/* Still listed while the module is down: a parent looking for undo is
+            usually here *because* something went wrong. The undo itself needs
+            the module (it un-ticks upstream too) and will say so if it fails. */}
+        <HomeworkCompletionsCard
+          completions={completions} undoing={undoing} onUndo={undoCompletion}
+        />
       </section>
     )
   }
@@ -1765,6 +1866,10 @@ function HomeworkModuleManager() {
           </div>
         ))}
       </div>
+
+      <HomeworkCompletionsCard
+        completions={completions} undoing={undoing} onUndo={undoCompletion}
+      />
 
       {/* Subject colours — what the kiosk renders on each homework card */}
       <div className="bg-white rounded-2xl px-4 py-3 shadow">

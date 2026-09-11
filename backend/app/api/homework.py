@@ -5,7 +5,7 @@ talks to its own backend — the module's URL is not something a browser on the
 LAN should need to know, and coins are awarded here, where the ledger lives.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -15,12 +15,16 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.services.homework import (
     AlreadyCompletedError,
+    AlreadyUndoneError,
     HomeworkNotFoundError,
+    HomeworkNotOwnedError,
     ProviderUnavailableError,
     complete_homework,
     get_homework,
+    list_completions,
     provider_covers_child,
     provider_enabled,
+    undo_homework,
 )
 
 router = APIRouter(tags=["homework"])
@@ -57,8 +61,49 @@ class CompleteHomeworkResponse(BaseModel):
     coins_today: int
 
 
+class UndoHomeworkResponse(BaseModel):
+    coins_removed: int
+    balance: int
+    coins_today: int
+
+
+class HomeworkCompletionOut(BaseModel):
+    id: str
+    child_id: str
+    subject: str
+    due_date: date
+    coins_awarded: int
+    ahead_of_horizon: bool
+    completed_at: datetime
+    undone_at: datetime | None
+
+
 def _unknown_child(child_id: str) -> bool:
     return all(c.id != child_id for c in settings.children)
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    """Stamp naive UTC timestamps as UTC before they leave the API.
+
+    These columns carry `server_default=func.now()`, which SQLite fills with
+    UTC — but naive. Serialized without an offset, a browser parses the string
+    as *local* time, so a completion made seconds ago renders as "il y a 2 h"
+    in any household that is not on UTC.
+    """
+    return value if value is None else value.replace(tzinfo=UTC)
+
+
+def _completion_out(row) -> "HomeworkCompletionOut":
+    return HomeworkCompletionOut(
+        id=row.id,
+        child_id=row.child_id,
+        subject=row.subject,
+        due_date=row.due_date,
+        coins_awarded=row.coins_awarded,
+        ahead_of_horizon=row.ahead_of_horizon,
+        completed_at=_as_utc(row.completed_at),
+        undone_at=_as_utc(row.undone_at),
+    )
 
 
 @router.get("/children/{child_id}/homework", response_model=HomeworkOut)
@@ -145,4 +190,41 @@ def complete(
 
     return CompleteHomeworkResponse(
         coins_awarded=coins_awarded, balance=balance, coins_today=coins_today
+    )
+
+
+@router.get("/homework/completions", response_model=list[HomeworkCompletionOut])
+def list_homework_completions(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> list[HomeworkCompletionOut]:
+    """Recent completions across all children — the Admin undo list (ADR-0024)."""
+    return [_completion_out(row) for row in list_completions(db, limit)]
+
+
+@router.post(
+    "/children/{child_id}/homework/{homework_id}/uncomplete",
+    response_model=UndoHomeworkResponse,
+)
+def uncomplete(
+    child_id: str,
+    homework_id: str,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> UndoHomeworkResponse:
+    if not provider_enabled():
+        raise HTTPException(status_code=404, detail="Homework is not configured")
+
+    try:
+        coins_removed, balance, coins_today = undo_homework(db, child_id, homework_id)
+    except HomeworkNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown homework completion")
+    except HomeworkNotOwnedError:
+        raise HTTPException(status_code=403, detail="Completion belongs to a different child")
+    except AlreadyUndoneError:
+        raise HTTPException(status_code=409, detail="Already undone")
+    except ProviderUnavailableError:
+        raise HTTPException(status_code=503, detail="Homework module unavailable")
+
+    return UndoHomeworkResponse(
+        coins_removed=coins_removed, balance=balance, coins_today=coins_today
     )
