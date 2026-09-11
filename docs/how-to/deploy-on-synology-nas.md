@@ -81,6 +81,103 @@ pre-built images in step 3 below (`node_modules`, a Python venv, etc. are never 
 here) — cloning the source tree is just the simplest way to get `compose.yml` onto the
 NAS, not a switch to building from source. Needs the `git` command — see Prerequisites.
 
+### 1a. GitHub access for a private repository
+
+`kids-tada` is a **private** repo, so both the clone above and every later `git pull`
+will ask for credentials. GitHub stopped accepting account passwords over HTTPS long
+ago — the "password" is a personal access token.
+
+> ⚠️ **Repository access is a separate setting from permissions**, and missing it is the
+> single most common cause of failure here. A token with perfect permissions but no
+> repository selected fails with a *misleading* error:
+>
+> ```
+> remote: Write access to repository not granted.
+> fatal: unable to access 'https://github.com/rbrackma/kids-tada.git/':
+>        The requested URL returned error: 403
+> ```
+>
+> That message mentions *write* access, but the NAS only ever reads. It is GitHub's
+> generic 403 for "this token has no usable access to this repo at all". Do **not**
+> grant write to fix it.
+
+At [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens)
+→ **Generate new token** (fine-grained), set exactly two things:
+
+| Setting | Value |
+|---|---|
+| **Repository access** | **Only select repositories** → add `rbrackma/kids-tada` (or "All repositories") |
+| **Permissions → Repository permissions → Contents** | **Read-only** |
+
+`Metadata: Read-only` is added automatically — that is expected, leave it. Nothing else
+is needed: no `Administration`, and no write permission anywhere.
+
+Because `kids-tada` is a personal repo rather than an organisation's, there is no
+org-approval step — the token works the moment you save it.
+
+#### Making it persist
+
+Typing the token on every `git pull` defeats the point. Pick one:
+
+**Option A — credential store (simplest, survives reboots).** Git writes the token to a
+plain file, so lock it down:
+
+```bash
+git config --global credential.helper store
+git pull                       # username: rbrackma, password: <the token>
+chmod 600 ~/.git-credentials   # it is stored in plaintext — this matters
+```
+
+Every later `git pull` is then non-interactive.
+
+**Option B — SSH deploy key (no expiry to forget).** Avoids tokens entirely for git, and
+a deploy key can be scoped read-only to this one repo:
+
+```bash
+ssh-keygen -t ed25519 -C "kids-tada-nas" -f ~/.ssh/kids_tada_nas -N ""
+cat ~/.ssh/kids_tada_nas.pub
+```
+
+Add that public key at **repo → Settings → Deploy keys → Add deploy key** (leave
+*Allow write access* unchecked). Then point SSH at the key and switch the remote:
+
+```bash
+chmod 600 ~/.ssh/kids_tada_nas
+cat >> ~/.ssh/config <<'EOF'
+Host github.com
+  IdentityFile ~/.ssh/kids_tada_nas
+  IdentitiesOnly yes
+EOF
+chmod 600 ~/.ssh/config
+
+git -C /volume1/docker/kids-tada remote set-url origin git@github.com:rbrackma/kids-tada.git
+git -C /volume1/docker/kids-tada pull   # accept the host key on first connect
+```
+
+> The `~/.ssh/config` entry is **not optional** with a non-default key filename: without
+> it SSH only offers `id_rsa`/`id_ed25519` and GitHub rejects the connection. This is
+> *outbound* SSH from the NAS, so the DSM `StrictModes` / world-writable-home problem
+> described in [step 0](#0-ssh-account-and-docker-access-once-before-step-1) does not
+> apply here — that one only affects logging *in* to the NAS. The `chmod 600` on the
+> private key still matters: SSH refuses to use a key others can read.
+
+**Avoid** `credential.helper cache` — it keeps the token in memory only, so it is gone
+after a NAS reboot, which is the opposite of what an unattended box needs. Avoid
+embedding the token in the remote URL too (`https://<token>@github.com/...`): it lands
+in `.git/config` in plaintext *and* leaks into the output of anything that prints the
+remote.
+
+> **Expiry.** A fine-grained token has a maximum lifetime (1 year, or whatever you pick).
+> When it lapses, `git pull` fails loudly — easy to diagnose. A deploy key (Option B)
+> never expires, which is why it is the lower-maintenance choice for a NAS you would
+> rather not think about.
+
+> **This token does not cover the container images.** `ghcr.io` has historically rejected
+> fine-grained tokens for `docker login`, so if your GHCR packages are private you will
+> also need a **classic** token with `read:packages` — see the note in
+> [step 3](#3-pull-and-start-everything). Two tokens on the NAS is normal and fine: the
+> fine-grained one for `git pull`, the classic one for image pulls and Watchtower.
+
 ---
 
 ## 2. Set Up Credentials and Environment
@@ -255,6 +352,10 @@ curl http://localhost:8000/health   # from within the NAS
 > **Option B — keep them private, log in from the NAS:**
 > 1. Create a token at [github.com/settings/tokens](https://github.com/settings/tokens)
 >    → **Generate new token (classic)** → check `read:packages` → generate.
+>    It must be a **classic** token: `ghcr.io` has historically rejected fine-grained
+>    ones for `docker login`, so the fine-grained token from
+>    [step 1a](#1a-github-access-for-a-private-repository) will not work here. Keeping
+>    two tokens on the NAS — fine-grained for `git pull`, classic for images — is normal.
 > 2. On the NAS: `sudo docker login ghcr.io -u <github-username>`. This prompts for
 >    **two** passwords in a row, both just labeled `Password:` with no other hint —
 >    the first is `sudo`'s own prompt for **your NAS account's login password**, the
