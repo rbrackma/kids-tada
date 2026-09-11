@@ -1519,6 +1519,280 @@ function ChildCard({ child }: { child: ChildSummary }) {
   )
 }
 
+// ─── Homework provider module (ADR-0022) ────────────────────────────────────
+//
+// The admin app talks to the module directly rather than through the backend:
+// its admin surface is its own (another country's module is free to expose a
+// different one), and the backend only ever speaks the country-agnostic
+// provider contract. The module allows this origin in its CORS config.
+
+const HOMEWORK_API = `${window.location.protocol}//${window.location.hostname}:8001`
+
+type SyncStatus = {
+  childId: string; name: string; schoolClass: string; status: string; detail: string
+  lastRunAt: string | null; lastSuccessAt: string | null
+  homeworkTotal: number; pendingSync: number
+}
+
+type ModuleSubject = {
+  id: number; schoolYearId: number; name: string; displayName: string
+  color: string; homeworkCount: number
+}
+
+type SchoolYear = {
+  id: number; label: string; startsOn: string; endsOn: string
+  isActive: boolean; homeworkCount: number
+}
+
+async function fetchModuleStatus(): Promise<SyncStatus[]> {
+  const res = await fetch(`${HOMEWORK_API}/admin/status`)
+  if (!res.ok) throw new Error(`status ${res.status}`)
+  return (await res.json()).map((s: Record<string, never>) => ({
+    childId: s['child_id'], name: s['name'], schoolClass: s['school_class'],
+    status: s['status'], detail: s['detail'],
+    lastRunAt: s['last_run_at'], lastSuccessAt: s['last_success_at'],
+    homeworkTotal: s['homework_total'], pendingSync: s['pending_sync'],
+  }))
+}
+
+async function fetchModuleSubjects(): Promise<ModuleSubject[]> {
+  const res = await fetch(`${HOMEWORK_API}/admin/subjects`)
+  if (!res.ok) throw new Error(`subjects ${res.status}`)
+  return (await res.json()).map((s: Record<string, never>) => ({
+    id: s['id'], schoolYearId: s['school_year_id'], name: s['name'],
+    displayName: s['display_name'], color: s['color'], homeworkCount: s['homework_count'],
+  }))
+}
+
+async function fetchSchoolYears(): Promise<SchoolYear[]> {
+  const res = await fetch(`${HOMEWORK_API}/admin/school-years`)
+  if (!res.ok) throw new Error(`years ${res.status}`)
+  return (await res.json()).map((y: Record<string, never>) => ({
+    id: y['id'], label: y['label'], startsOn: y['starts_on'], endsOn: y['ends_on'],
+    isActive: y['is_active'], homeworkCount: y['homework_count'],
+  }))
+}
+
+function syncStatusLabel(status: string): { text: string; className: string } {
+  if (status === 'ok') return { text: 'OK', className: 'bg-green-100 text-green-700' }
+  if (status === 'error') return { text: 'Erreur', className: 'bg-red-100 text-red-700' }
+  return { text: 'Jamais lancé', className: 'bg-gray-100 text-gray-600' }
+}
+
+function SubjectRow({ subject, onSave }: {
+  subject: ModuleSubject
+  onSave: (id: number, patch: { color?: string; display_name?: string }) => void
+}) {
+  const [color, setColor] = useState(subject.color)
+  const [displayName, setDisplayName] = useState(subject.displayName)
+
+  // The module seeds colours from what the school's own system publishes, so
+  // an untouched row already looks right — this is an override, not a blank.
+  const dirty = color !== subject.color || displayName !== subject.displayName
+
+  return (
+    <div className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
+      <input
+        type="color"
+        className="w-9 h-9 rounded cursor-pointer border"
+        value={color}
+        onChange={e => setColor(e.target.value)}
+        aria-label={`Couleur ${subject.name}`}
+      />
+      <span className="text-sm font-mono text-gray-500 w-20 shrink-0">{color}</span>
+      <span className="text-sm font-semibold flex-1 min-w-[8rem]">{subject.name}</span>
+      <input
+        className="border rounded-lg px-2 py-1 text-sm w-44"
+        placeholder="Nom affiché (optionnel)"
+        value={displayName}
+        onChange={e => setDisplayName(e.target.value)}
+      />
+      <span className="text-xs text-gray-400 w-16 text-right">{subject.homeworkCount} devoirs</span>
+      <button
+        disabled={!dirty}
+        onClick={() => onSave(subject.id, { color, display_name: displayName })}
+        className={`px-3 py-1 rounded-lg text-sm font-semibold ${
+          dirty ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
+        }`}
+      >
+        Enregistrer
+      </button>
+    </div>
+  )
+}
+
+function HomeworkModuleManager() {
+  const [status, setStatus] = useState<SyncStatus[]>([])
+  const [subjects, setSubjects] = useState<ModuleSubject[]>([])
+  const [years, setYears] = useState<SchoolYear[]>([])
+  const [reachable, setReachable] = useState<'checking' | 'ok' | 'down'>('checking')
+  const [syncing, setSyncing] = useState(false)
+  const [yearFilter, setYearFilter] = useState<number | null>(null)
+
+  const reload = useCallback(() => {
+    Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears()])
+      .then(([s, subj, y]) => {
+        setStatus(s); setSubjects(subj); setYears(y); setReachable('ok')
+        if (yearFilter === null) {
+          setYearFilter(y.find(year => year.isActive)?.id ?? y[0]?.id ?? null)
+        }
+      })
+      .catch(() => setReachable('down'))
+  }, [yearFilter])
+
+  useEffect(() => { reload() }, [reload])
+
+  const runSync = async () => {
+    setSyncing(true)
+    try {
+      await fetch(`${HOMEWORK_API}/sync`, { method: 'POST' })
+      reload()
+    } catch {
+      setReachable('down')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const saveSubject = async (id: number, patch: { color?: string; display_name?: string }) => {
+    await fetch(`${HOMEWORK_API}/admin/subjects/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+    reload()
+  }
+
+  const patchYear = async (id: number, patch: { label?: string; is_active?: boolean }) => {
+    await fetch(`${HOMEWORK_API}/admin/school-years/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+    reload()
+  }
+
+  // Nothing configured at all is the normal state for a household without a
+  // school system the module supports — say so plainly instead of showing an
+  // empty dashboard that reads as breakage.
+  if (reachable === 'down') {
+    return (
+      <section className="mb-8">
+        <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
+        <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500">
+          Module injoignable sur <code className="font-mono">{HOMEWORK_API}</code>. C'est normal
+          s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">pronote</code>.
+        </div>
+      </section>
+    )
+  }
+
+  const shownSubjects = subjects.filter(s => yearFilter === null || s.schoolYearId === yearFilter)
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Les devoirs viennent du système de l'école, pas de Google Tasks. Le module garde sa
+        propre base ; ici tu règles les couleurs par matière et les années scolaires.
+      </p>
+
+      {/* Connection health, per child */}
+      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4 flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-700">Connexion</h3>
+          <button
+            disabled={syncing}
+            onClick={runSync}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${
+              syncing ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
+            }`}
+          >
+            {syncing ? 'Synchronisation…' : '🔄 Synchroniser maintenant'}
+          </button>
+        </div>
+        {status.length === 0 && (
+          <p className="text-sm text-gray-500">Aucun enfant configuré dans le module.</p>
+        )}
+        {status.map(s => {
+          const label = syncStatusLabel(s.status)
+          return (
+            <div key={s.childId} className="flex items-center gap-2 flex-wrap text-sm border-t pt-2">
+              <span className="font-semibold">{s.name}</span>
+              {s.schoolClass && <span className="text-gray-500">{s.schoolClass}</span>}
+              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${label.className}`}>
+                {label.text}
+              </span>
+              <span className="text-xs text-gray-400">
+                {s.homeworkTotal} devoirs
+                {s.pendingSync > 0 && ` · ${s.pendingSync} en attente d'envoi`}
+              </span>
+              <span className="ml-auto text-xs text-gray-400">
+                {s.lastSuccessAt ? `dernière sync ${formatRelativeTime(s.lastSuccessAt)}` : 'jamais'}
+              </span>
+              {s.status === 'error' && s.detail && (
+                <p className="w-full text-xs text-red-500 font-mono break-all">{s.detail}</p>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* School years */}
+      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
+        <h3 className="text-sm font-semibold text-gray-700 mb-2">Années scolaires</h3>
+        {years.length === 0 && <p className="text-sm text-gray-500">Aucune année pour l'instant.</p>}
+        {years.map(y => (
+          <div key={y.id} className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
+            <input
+              className="border rounded-lg px-2 py-1 text-sm w-32"
+              defaultValue={y.label}
+              onBlur={e => e.target.value !== y.label && patchYear(y.id, { label: e.target.value })}
+            />
+            <span className="text-xs text-gray-400">{y.homeworkCount} devoirs</span>
+            {y.isActive ? (
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                Année en cours
+              </span>
+            ) : (
+              <button
+                onClick={() => patchYear(y.id, { is_active: true })}
+                className="px-3 py-1 rounded-lg text-sm bg-gray-100 hover:bg-gray-200"
+              >
+                Définir comme année en cours
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Subject colours — what the kiosk renders on each homework card */}
+      <div className="bg-white rounded-2xl px-4 py-3 shadow">
+        <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+          <h3 className="text-sm font-semibold text-gray-700">Couleurs par matière</h3>
+          {years.length > 1 && (
+            <select
+              className="border rounded-lg px-2 py-1 text-sm"
+              value={yearFilter ?? ''}
+              onChange={e => setYearFilter(Number(e.target.value))}
+            >
+              {years.map(y => <option key={y.id} value={y.id}>{y.label}</option>)}
+            </select>
+          )}
+        </div>
+        {shownSubjects.length === 0 && (
+          <p className="text-sm text-gray-500">
+            Aucune matière encore — lance une synchronisation.
+          </p>
+        )}
+        {shownSubjects.map(s => (
+          <SubjectRow key={s.id} subject={s} onSave={saveSubject} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
@@ -1913,6 +2187,9 @@ export default function App() {
         onRedeem={handleRedeemReward}
         onUndoRedeem={handleUndoRedeemReward}
       />
+
+      {/* Homework provider module — its own container, its own admin surface */}
+      <HomeworkModuleManager />
 
       {/* Settings */}
       <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />

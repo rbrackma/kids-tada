@@ -2,8 +2,10 @@
 
 Synology's **Container Manager** is Docker-compatible. All commands use standard Docker/Compose syntax over SSH.
 
-Three images (`backend`, `screen`, `admin` — the docs pages are folded into `admin`, not
-a separate image) are built and published to GitHub Container Registry (GHCR) by
+Four images (`backend`, `screen`, `admin` — the docs pages are folded into `admin`, not
+a separate image — plus the optional `pronote` homework module, see
+[Enable homework](enable-homework.md)) are built and published to GitHub Container
+Registry (GHCR) by
 [`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
 on every push to `main`. Once that's run at least once, the NAS just pulls these
 pre-built images — it never needs the source tree or a build toolchain. One-time GitHub

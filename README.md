@@ -35,12 +35,36 @@ reviews each new GIF (keep/discard) from the Admin app before it's ever shown on
 See [Technical Architecture](#interactive-documentation-pages) below for the full,
 clickable breakdown of every component.
 
+## Modules
+
+Most of kids-tada is one backend plus two frontends. Some capabilities instead run as a
+**module**: a separate container the backend talks to over a small, deliberately
+country-agnostic HTTP contract. The backend never learns what is behind it, so swapping
+the implementation changes nothing else.
+
+| Module | Status | What it adds | Implementation |
+|---|---|---|---|
+| **Homework** | Optional, off by default | School homework on the kiosk — a tickable strip in the timeline, a detail panel, coins on completion, and a bonus for working ahead | [`modules/pronote`](modules/pronote/) — Pronote via the Atrium Sud ENT and EduConnect (France) |
+
+- **Turn it on:** [Enable homework](docs/how-to/enable-homework.md)
+- **How it fits together:** [Homework Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
+- **Why it is a module at all:** [ADR-0022](docs/adr/0022-pluggable-homework-provider-module.md)
+- **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md)
+
+Supporting a different country's school system means writing a sibling container that
+serves the same four endpoints (`GET /provider`, `GET /homework`,
+`POST /homework/{id}/completion`, `POST /sync`) and pointing `HOMEWORK_PROVIDER_URL` at
+it. No backend or frontend change. Running a module is never required: leave
+`HOMEWORK_PROVIDER_URL` empty and the kiosk looks exactly as it did before.
+
 ## Docs
 
 | Doc | What it covers |
 |---|---|
-| [Architecture decisions](docs/adr/README.md) | All 15 ADRs — the *why* behind every non-obvious design choice |
+| [Architecture decisions](docs/adr/README.md) | All 23 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
+| [Modules](#modules) | Optional capabilities that run as their own container — currently homework |
+| [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
 | [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
 | [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) | One-time repo config for the image-publishing workflow, plus the image download table |
@@ -150,6 +174,7 @@ Then open in a browser:
 | Page | URL | What it shows |
 |------|-----|---------------|
 | **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests |
+| **Homework Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework module contract and its Pronote implementation — see [Modules](#modules) |
 | **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today |
 | **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 6 user flows + race conditions + strict mode detail |
 
@@ -165,6 +190,8 @@ kids-tada/
 │   └── assets/
 │       ├── mermaid-tech-architecture-diagram.mmd
 │       ├── mermaid-tech-architecture-table.md
+│       ├── mermaid-homework-modules-diagram.mmd
+│       ├── mermaid-homework-modules-table.md
 │       ├── mermaid-nas-deployment-diagram.mmd
 │       └── mermaid-nas-deployment-table.md
 ├── doc-as-code-specifications/                        # Interactive functional spec (6 flows, race conditions)
@@ -180,6 +207,14 @@ kids-tada/
 │   ├── tests/
 │   ├── Dockerfile                       # python:3.11-slim, single-stage
 │   └── pyproject.toml
+├── modules/                             # Optional capabilities, each its own container (see "Modules")
+│   └── pronote/                         # Homework provider — Pronote via Atrium Sud + EduConnect
+│       ├── app/
+│       │   ├── api/                     # Provider contract (homework.py) + module admin (admin.py)
+│       │   └── services/                # pronote_client.py (ENT login), sync.py (reconciliation)
+│       ├── tests/
+│       ├── Dockerfile                   # python:3.11-slim, own image and pronote-data volume
+│       └── pyproject.toml
 ├── frontend/
 │   ├── apps/
 │   │   ├── screen/                      # Child kiosk UI — localhost:12345
@@ -196,6 +231,7 @@ kids-tada/
 │   ├── how-to/
 │   │   ├── test-locally.md              # Run backend + frontend without containers
 │   │   ├── add-an-extra-child.md        # New Google Tasks lists + one .env block
+│   │   ├── enable-homework.md           # Turn the homework module on (.env + one extra container)
 │   │   ├── setup-ci-on-github.md        # One-time GitHub repo config for the CI workflow
 │   │   ├── deploy-on-synology-nas.md    # NAS deployment — pulls pre-built images from GHCR by default
 │   │   ├── migrate-nas-deployment.md    # Rename/move a deployment without losing the DB
@@ -206,7 +242,7 @@ kids-tada/
 ├── .github/
 │   └── workflows/
 │       └── build-and-publish.yml        # Builds backend/screen/admin, pushes to ghcr.io on push to main
-├── compose.yml                          # backend + screen + admin + watchtower — pulls from GHCR by default, --build for local source
+├── compose.yml                          # backend + pronote + screen + admin + watchtower — pulls from GHCR by default, --build for local source
 ├── .dockerignore                        # Repo-root build context (used by the admin service)
 ├── .env.example                         # All config vars documented inline
 └── README.md
@@ -254,6 +290,7 @@ download table are documented in
 | `backend` | [ghcr.io/rbrackma/kids-tada/backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend) | `docker pull ghcr.io/rbrackma/kids-tada/backend:latest` |
 | `screen` | [ghcr.io/rbrackma/kids-tada/screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` |
 | `admin` | [ghcr.io/rbrackma/kids-tada/admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` |
+| `pronote` | [ghcr.io/rbrackma/kids-tada/pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` — optional, see [Modules](#modules) |
 
 (Just three — `compose.yml`'s fourth service, `watchtower`, is a third-party image
 pulled from Docker Hub, not something this repo builds or publishes.) This repo is

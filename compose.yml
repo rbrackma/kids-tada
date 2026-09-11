@@ -19,9 +19,40 @@ services:
       - ./google-api-credentials-account1.json:/app/google-api-credentials-account1.json:ro
       - ./google-api-token-account1.json:/app/google-api-token-account1.json
     env_file: .env
+    environment:
+      # Overrides the local-dev value in .env: inside the compose network the
+      # module is reachable by service name, not on the host's loopback.
+      HOMEWORK_PROVIDER_URL: http://pronote:8001
+    depends_on:
+      - pronote
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Homework provider module (ADR-0022). Its own container on purpose: the
+  # French ENT/SAML login stack is country-specific and fragile, and keeping it
+  # out of the backend means an ENT outage degrades homework only, never the
+  # kiosk's chores and coins. A different country = a sibling container
+  # speaking the same provider contract.
+  pronote:
+    image: ghcr.io/rbrackma/kids-tada/pronote:latest
+    container_name: pronote
+    build:
+      context: ./modules/pronote
+    ports:
+      - "8001:8001"
+    volumes:
+      - pronote-data:/app/data
+      # Same reason as the backend: pydantic-settings only reads the dynamic
+      # PRONOTE_CHILD_N_* fields from a real file on disk.
+      - ./.env:/app/.env:ro
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -61,8 +92,9 @@ services:
       # Only needed if the GHCR packages are private (deploy guide step 3, Option B) —
       # remove this line if you make the packages public (Option A) instead.
       - /root/.docker/config.json:/config.json:ro
-    command: ["--interval", "300", "backend", "screen", "admin"]
+    command: ["--interval", "300", "backend", "screen", "admin", "pronote"]
     restart: unless-stopped
 
 volumes:
   kids-data:
+  pronote-data:

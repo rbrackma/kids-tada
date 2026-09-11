@@ -1,0 +1,107 @@
+flowchart TD
+%% ============================================================
+%% Diagram : Homework Modules — interface and implementations
+%% Page    : doc-as-code-architecture/index.html  (#homework-modules)
+%% Rendered : http://localhost:9998/doc-as-code-architecture/#homework-modules
+%% Table   : mermaid-homework-modules-table.md
+%% ============================================================
+%%
+%% What this diagram shows:
+%%   How homework plugs into kids-tada as a *module* rather than a feature.
+%%   The kiosk backend speaks one small, country-agnostic HTTP contract
+%%   (group A) and never learns what a school system is. Any module that
+%%   implements that contract can be dropped in as a sibling container —
+%%   Pronote (group C) is simply the first implementation, for one French
+%%   ENT. Supporting another country means another container in group C and
+%%   no change anywhere else (ADR-0022).
+%%
+%%   The split is also a blast-radius decision: everything in groups C and D
+%%   can be down without chores or coins noticing.
+%%
+%% Subgraphs:
+%%   A: Provider contract  — the 4 endpoints any implementation must serve
+%%   B: Consumer           — kiosk backend: display policy + coins (ADR-0023)
+%%   C: Pronote module     — this repo's implementation, its own container
+%%   D: Upstream           — the school's actual systems, French-specific
+%%   E: Frontends          — where a parent and a child actually see it
+%%
+%% Source:
+%%   backend/app/services/homework.py, backend/app/api/homework.py,
+%%   modules/pronote/, compose.yml, docs/adr/0022-*, docs/adr/0023-*
+%%
+%% ⚠ Keep in sync: node numbers, click anchors (#mod-stepN)
+%%   and rows in mermaid-homework-modules-table.md must match 1:1.
+%%   Update all files in the same commit when nodes change.
+%% ============================================================
+
+  subgraph A["A: Provider contract — country-agnostic"]
+    CPROV([1. GET /provider\nidentity · capabilities · children])
+    CLIST([2. GET /homework\nchild + due-date window])
+    CDONE([3. POST /homework/id/completion\nwrite a tick back])
+    CSYNC([4. POST /sync\nforce a refresh])
+  end
+
+  subgraph B["B: Consumer — kiosk backend :8000"]
+    HSVC[[5. services/homework.py\ndisplay policy + provider client]]
+    HAPI{{6. api/homework.py\n/children/id/homework}}
+    HDB[(7. homework_completions\n+ coin ledger)]
+  end
+
+  subgraph C["C: Pronote module — own container :8001"]
+    PAPP{{8. FastAPI app\nmodules/pronote}}
+    PCLI[[9. pronote_client.py\nAtrium Sud + EduConnect login]]
+    PSYNC[[10. sync.py\nreconcile · kiosk-wins]]
+    PDB[(11. SQLite pronote.db\nhomework · subjects · years)]
+    PADMIN{{12. /admin endpoints\ncolours · years · status}}
+  end
+
+  subgraph D["D: Upstream — French, school-specific"]
+    CAS([13. Atrium Sud CAS\ncas delegation form])
+    EDU([14. EduConnect\nSAML IdP · 3-step login])
+    PRO([15. Pronote\nindex-education.net])
+  end
+
+  subgraph E["E: Frontends"]
+    KIOSK([16. Screen kiosk\ninline strip + detail panel])
+    ADM([17. Admin\nModule devoirs section])
+  end
+
+  HSVC -->|"speaks only this"| A
+  A -->|"implemented by"| PAPP
+  HAPI --> HSVC
+  HSVC -->|"coins on completion"| HDB
+  PAPP --> PSYNC
+  PAPP --> PADMIN
+  PSYNC --> PCLI
+  PSYNC --> PDB
+  PADMIN --> PDB
+  PCLI -->|"delegation"| CAS
+  CAS -->|"SAML"| EDU
+  EDU -->|"ticket"| PRO
+  PCLI -->|"pronotepy session"| PRO
+  KIOSK -->|"poll + tick"| HAPI
+  ADM -.->|"direct, own admin surface"| PADMIN
+
+  click CPROV href "#mod-step1" "Identity, capabilities and which children this module covers"
+  click CLIST href "#mod-step2" "The homework list, filtered by child and due-date window"
+  click CDONE href "#mod-step3" "Write a completion back upstream"
+  click CSYNC href "#mod-step4" "Force a refresh from the upstream system"
+  click HSVC href "#mod-step5" "Decides what is visible and what a tick is worth — ADR-0023"
+  click HAPI href "#mod-step6" "The only homework endpoints the kiosk browser ever calls"
+  click HDB href "#mod-step7" "New table, not a column — create_all cannot alter an existing one"
+  click PAPP href "#mod-step8" "Standalone FastAPI service with its own image and volume"
+  click PCLI href "#mod-step9" "Works around four upstream problems pronotepy does not handle"
+  click PSYNC href "#mod-step10" "Content-hash keys, kiosk-wins reconciliation, orphan pruning"
+  click PDB href "#mod-step11" "The module's own database — never the kiosk's"
+  click PADMIN href "#mod-step12" "Subject colours, school years, per-child connection health"
+  click CAS href "#mod-step13" "Two forms on one page: local account vs EduConnect delegation"
+  click EDU href "#mod-step14" "Local-storage probe, then credentials with csrf_token + typeUser"
+  click PRO href "#mod-step15" "Session-scoped homework ids — unusable as a stored key"
+  click KIOSK href "#mod-step16" "Tickable strip in the timeline, panel behind Tout voir"
+  click ADM href "#mod-step17" "Talks to the module directly, not through the backend"
+
+  style A fill:#e8f0fc,stroke:#2a5f8f
+  style B fill:#e8f4ea,stroke:#2a7d46
+  style C fill:#f3e8fc,stroke:#7b2a8f
+  style D fill:#fdf6e3,stroke:#c08a13
+  style E fill:#fce8e8,stroke:#8f2a2a

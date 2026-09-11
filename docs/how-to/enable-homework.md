@@ -1,0 +1,179 @@
+# Enable homework
+
+Homework is **optional** and off by default. Switching it on means running one extra
+container — a *homework provider module* — and pointing the backend at it.
+
+Related reading:
+
+- [ADR-0022](../adr/0022-pluggable-homework-provider-module.md) — why homework is a module in its own container
+- [ADR-0023](../adr/0023-homework-on-the-kiosk.md) — what the kiosk shows, and what a tick is worth
+- [Homework Modules diagram](../../doc-as-code-architecture/#homework-modules) — the contract and the Pronote implementation, clickable
+- [Deploy on Synology NAS](deploy-on-synology-nas.md) — the surrounding deployment this plugs into
+- [Add an extra child](add-an-extra-child.md) — the `CHILD_N_*` blocks these settings must line up with
+
+---
+
+## Before you start
+
+You need a **Pronote account reached through EduConnect**. The bundled module
+(`modules/pronote`) implements exactly one path: the Atrium Sud ENT (PACA) delegating
+to EduConnect. If your school uses a different ENT, or a different country's system
+entirely, see [Using a different school system](#using-a-different-school-system) at the
+bottom — the kiosk side is already generic, it is only this module that is French.
+
+Three things to have to hand:
+
+| | |
+|---|---|
+| The Pronote URL | The address you normally log in at, e.g. `https://0000000A.index-education.net/pronote/eleve.html` |
+| An EduConnect identifiant | Format `p.nomXX` — **not** a local Atrium account, and not FranceConnect |
+| Its password | Stored in `.env` only, never in any database |
+
+> **Which profile?** `eleve` for a student's own account, `responsable` for a parent
+> account. This matters: it is a real field in EduConnect's login form, and the wrong
+> value fails the login.
+
+---
+
+## 1. Configure
+
+All of it lives in `.env` (see `.env.example` for the annotated version). Nothing here
+is committed — `.env` is gitignored.
+
+### The module: one block per child
+
+```bash
+PRONOTE_CHILD_1_ID=child1
+PRONOTE_CHILD_1_NAME=Lina
+PRONOTE_CHILD_1_URL=https://0000000A.index-education.net/pronote/eleve.html
+PRONOTE_CHILD_1_EDUCONNECT_USERNAME=t.example
+PRONOTE_CHILD_1_EDUCONNECT_PASSWORD=...
+PRONOTE_CHILD_1_TYPE_USER=eleve
+
+# Each sync is a full ENT login, so this is far less chatty than the Google Tasks poll.
+PRONOTE_SYNC_INTERVAL_SECONDS=1800
+```
+
+> ⚠️ **`PRONOTE_CHILD_N_ID` must match the existing `CHILD_N_ID`.** That is the only
+> thing joining a Pronote account to a child on the kiosk. A mismatch produces no error —
+> just a child who never has any homework.
+
+Children without a Pronote account simply get no block, and no homework section appears
+for them.
+
+### The backend: what gets shown, and what it pays
+
+```bash
+# Empty disables homework entirely. compose.yml overrides this for the stack;
+# set it to http://127.0.0.1:8001 only for local dev.
+HOMEWORK_PROVIDER_URL=
+
+# Floor of the always-visible window. 1 = "up to and including tomorrow".
+HOMEWORK_BASE_HORIZON_DAYS=1
+# How many days PAST that window a child may reveal for themselves.
+HOMEWORK_MAX_EXTRA_DAYS=7
+
+HOMEWORK_COIN_VALUE=1
+# Extra coins for work done beyond the always-visible window.
+HOMEWORK_AHEAD_BONUS_COINS=1
+```
+
+**`HOMEWORK_BASE_HORIZON_DAYS` is a floor, not the whole rule.** When nothing is due
+inside it, the window stretches to the next day that *does* have homework. That is what
+makes "next day's homework is always shown" true on a Friday, when the literal next day
+is a Saturday with nothing on it — no school calendar or holiday table needed. Full
+reasoning in [ADR-0023](../adr/0023-homework-on-the-kiosk.md).
+
+---
+
+## 2. Start it
+
+### On the NAS
+
+```bash
+sudo docker compose build pronote && sudo docker compose up -d
+```
+
+This brings up the new `pronote` service (port `8001`, volume `pronote-data`) and
+restarts `backend` with the homework settings. `compose.yml` sets
+`HOMEWORK_PROVIDER_URL=http://pronote:8001` for you — inside the compose network the
+module is reachable by service name, not on the host's loopback.
+
+**No database migration is needed.** The new tables are created at startup.
+
+### Locally
+
+Two processes, from two directories — see [Test locally](test-locally.md) for the
+surrounding setup:
+
+```bash
+cd modules/pronote && PYTHONPATH=. python -m uvicorn app.main:app --port 8001
+```
+
+```bash
+cd backend && python -m uvicorn app.main:app --port 8000
+```
+
+with `HOMEWORK_PROVIDER_URL=http://127.0.0.1:8001` in `.env`.
+
+---
+
+## 3. Check it worked
+
+```bash
+curl http://localhost:8001/health
+# {"status":"ok","provider":"pronote","children":1}
+```
+
+Then open **Admin → 📚 Module devoirs** and press **Synchroniser maintenant**. You should
+see the child with their class, an `OK` badge and a homework count. That first sync also
+seeds the subject colours from Pronote's own palette, so the kiosk is colour-coded
+without you configuring anything.
+
+The kiosk shows homework as a tickable strip above the chores, with a **Tout voir** panel
+behind it.
+
+---
+
+## 4. Tune it (optional)
+
+In **Admin → 📚 Module devoirs**:
+
+- **Couleurs par matière** — override any subject's colour, and give it a shorter display
+  name (`HG SECTION - ALLEMAND` → `Histoire-Géo`). The kiosk uses the override everywhere.
+- **Années scolaires** — rename a year, or mark which one is current. Past years are kept,
+  never deleted.
+- **Connexion** — per-child status, when it last synced, how many ticks are still waiting
+  to reach Pronote, and the error text if a sync failed.
+
+To reward working ahead more (or not at all), change `HOMEWORK_AHEAD_BONUS_COINS`.
+Setting it to `0` keeps the "Prendre de l'avance" control but removes the bonus.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| Admin says **"Module injoignable"** | The `pronote` container isn't running, or port `8001` isn't reachable. `sudo docker compose ps` / `logs pronote`. |
+| Child shows **no homework section at all** | `PRONOTE_CHILD_N_ID` doesn't match their `CHILD_N_ID`, or they have no block. The backend asks the module which children it covers and hides the section for the rest. |
+| Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that `PRONOTE_CHILD_N_TYPE_USER` matches the account type. |
+| Homework appears, ticks **don't stick** | The module is reachable but Pronote isn't. Ticks queue (`pending_sync` in Admin) and retry on the next sync. |
+| A tick shows **"Ça n'a pas marché"** on the kiosk | The module itself was unreachable at that moment, so nothing was recorded. Tapping again is the right move. |
+| Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
+
+Nothing here can affect chores or coins: homework failures are contained by design
+([ADR-0022](../adr/0022-pluggable-homework-provider-module.md)).
+
+---
+
+## Using a different school system
+
+The kiosk backend speaks a small, country-agnostic contract and knows nothing about
+Pronote. Another system means a new container implementing four endpoints —
+`GET /provider`, `GET /homework`, `POST /homework/{id}/completion`, `POST /sync` —
+and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or frontend change.
+
+The contract, and what a new implementation must guarantee (chiefly a homework `id`
+that is stable across sessions), is documented node by node in the
+[Homework Modules diagram](../../doc-as-code-architecture/#homework-modules).
