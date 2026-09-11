@@ -23,7 +23,7 @@ Display policy, in one place:
 
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -55,6 +55,20 @@ class HomeworkNotFoundError(Exception):
 
 class AlreadyCompletedError(Exception):
     """This homework was already ticked off."""
+
+
+class AlreadyUndoneError(Exception):
+    """This completion was already reversed."""
+
+
+class HomeworkNotOwnedError(Exception):
+    """This completion belongs to a different child."""
+
+
+# A mistaken tap should not cost a child the coins for genuinely doing the work,
+# so an item can pay out again after an undo. It caps there: without a limit,
+# undo/redo would be an unlimited coin tap for anyone who noticed (ADR-0024).
+MAX_AWARDS_PER_ITEM = 2
 
 
 @dataclass
@@ -159,17 +173,80 @@ def _base_cutoff(items: list[HomeworkItem], today: date) -> date:
     return upcoming[0]
 
 
+def _reverse(db: Session, row: HomeworkCompletion, reason: str) -> int:
+    """Mark one completion undone and give back its coins. Returns coins removed.
+
+    The `undone_at IS NULL` filter is the concurrency guard: two kiosk columns
+    polling the same child at once must not both post a reversal. Whichever
+    UPDATE matches zero rows lost the race and does nothing.
+    """
+    removed = row.coins_awarded or 0
+    updated = (
+        db.query(HomeworkCompletion)
+        .filter(HomeworkCompletion.id == row.id, HomeworkCompletion.undone_at.is_(None))
+        .update({"undone_at": datetime.now(UTC)}, synchronize_session=False)
+    )
+    if not updated:
+        db.rollback()
+        return 0
+    if removed:
+        db.add(
+            CoinTransaction(
+                child_id=row.child_id,
+                task_occurrence_id=None,
+                amount=-removed,
+                reason=reason,
+            )
+        )
+    db.commit()
+    return removed
+
+
+def _reconcile_upstream_unticks(db: Session, child_id: str, raws: list[dict]) -> None:
+    """Reverse completions that have since been un-ticked upstream (ADR-0024).
+
+    This is the "I fixed it in Pronote" path. The trap it has to avoid is the
+    window right after a kiosk tick, when the provider legitimately still
+    reports `done: false` because its own push has not landed — reversing then
+    would undo the child's tick seconds after they made it. `pending_sync` is
+    exactly that signal, so an item is only treated as a genuine correction
+    once the provider says nothing is queued for it.
+    """
+    by_id = {raw["id"]: raw for raw in raws}
+    open_rows = (
+        db.query(HomeworkCompletion)
+        .filter(
+            HomeworkCompletion.child_id == child_id,
+            HomeworkCompletion.undone_at.is_(None),
+        )
+        .all()
+    )
+    for row in open_rows:
+        raw = by_id.get(row.id)
+        # Not in this window any more (aged out, or withdrawn by a teacher):
+        # no evidence either way, so leave the completion and its coins alone.
+        if raw is None or raw["done"] or raw.get("pending_sync"):
+            continue
+        logger.info("Homework %s was un-ticked upstream — reversing its coins", row.id)
+        _reverse(db, row, reason="homework_undo_upstream")
+
+
 def _build(db: Session, child_id: str, today: date) -> tuple[list[HomeworkItem], date]:
     """Every item the provider knows about, priced, plus the base cutoff."""
     raws = _fetch_window(child_id, today)
+    _reconcile_upstream_unticks(db, child_id, raws)
 
     # A local completion is authoritative for what the child sees: the provider
     # may not have caught up yet (its own push can still be queued), and a
     # ticked item flipping back to un-ticked on the next poll would be worse
-    # than briefly disagreeing with the school's system.
+    # than briefly disagreeing with the school's system. Reversed completions
+    # are excluded, which is what puts an undone item back on the to-do list.
     completed_ids = {
         row.id
-        for row in db.query(HomeworkCompletion.id).filter(HomeworkCompletion.child_id == child_id)
+        for row in db.query(HomeworkCompletion.id).filter(
+            HomeworkCompletion.child_id == child_id,
+            HomeworkCompletion.undone_at.is_(None),
+        )
     }
 
     items = [
@@ -236,32 +313,49 @@ def complete_homework(db: Session, child_id: str, homework_id: str) -> tuple[int
     if item is None:
         raise HomeworkNotFoundError(homework_id)
 
-    if db.get(HomeworkCompletion, homework_id) is not None:
+    row = db.get(HomeworkCompletion, homework_id)
+    if row is not None and row.undone_at is None:
         raise AlreadyCompletedError(homework_id)
 
     _post(f"/homework/{homework_id}/completion", {"done": True})
 
-    db.add(
-        HomeworkCompletion(
-            id=item.id,
-            child_id=child_id,
-            subject=item.subject,
-            due_date=item.due_date,
-            coins_awarded=item.coin_value,
-            ahead_of_horizon=item.ahead,
+    if row is None:
+        awarded = item.coin_value
+        db.add(
+            HomeworkCompletion(
+                id=item.id,
+                child_id=child_id,
+                subject=item.subject,
+                due_date=item.due_date,
+                coins_awarded=awarded,
+                ahead_of_horizon=item.ahead,
+                times_awarded=1,
+            )
         )
-    )
-    db.add(
-        CoinTransaction(
-            child_id=child_id,
-            # Homework is not a task occurrence, so this stays null — the
-            # unique constraint that guards chore awards does not apply, and
-            # idempotency comes from homework_completions' primary key instead.
-            task_occurrence_id=None,
-            amount=item.coin_value,
-            reason="homework_ahead" if item.ahead else "homework_completion",
+    else:
+        # Completing again after a reversal. Paying out a second time is the
+        # point — the first tick was a mistake, not the work — but the cap
+        # stops an undo/redo loop becoming a coin tap.
+        awarded = item.coin_value if row.times_awarded < MAX_AWARDS_PER_ITEM else 0
+        row.undone_at = None
+        row.completed_at = datetime.now(UTC)
+        row.due_date = item.due_date
+        row.ahead_of_horizon = item.ahead
+        row.coins_awarded = awarded  # what a later undo would reverse
+        row.times_awarded += 1 if awarded else 0
+
+    if awarded:
+        db.add(
+            CoinTransaction(
+                child_id=child_id,
+                # Homework is not a task occurrence, so this stays null — the
+                # unique constraint that guards chore awards does not apply, and
+                # idempotency comes from homework_completions' primary key instead.
+                task_occurrence_id=None,
+                amount=awarded,
+                reason="homework_ahead" if item.ahead else "homework_completion",
+            )
         )
-    )
     try:
         db.commit()
     except IntegrityError:
@@ -270,4 +364,37 @@ def complete_homework(db: Session, child_id: str, homework_id: str) -> tuple[int
         db.rollback()
         raise AlreadyCompletedError(homework_id) from None
 
-    return item.coin_value, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return awarded, get_balance(db, child_id), get_todays_earned(db, child_id)
+
+
+def undo_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, int, int]:
+    """Parent reverses a mistaken tick from Admin (ADR-0024).
+
+    The upstream system is told first, so the school's own checkbox matches
+    what the kiosk now shows — the same ordering as completion, and for the
+    same reason: never move coins for something upstream did not accept.
+
+    Returns (coins_removed, balance, coins_today).
+    """
+    row = db.get(HomeworkCompletion, homework_id)
+    if row is None:
+        raise HomeworkNotFoundError(homework_id)
+    if row.child_id != child_id:
+        raise HomeworkNotOwnedError(homework_id)
+    if row.undone_at is not None:
+        raise AlreadyUndoneError(homework_id)
+
+    _post(f"/homework/{homework_id}/completion", {"done": False})
+    removed = _reverse(db, row, reason="homework_undo")
+
+    return removed, get_balance(db, child_id), get_todays_earned(db, child_id)
+
+
+def list_completions(db: Session, limit: int = 50) -> list[HomeworkCompletion]:
+    """Most recent homework completions across all children, for Admin."""
+    return (
+        db.query(HomeworkCompletion)
+        .order_by(HomeworkCompletion.completed_at.desc())
+        .limit(limit)
+        .all()
+    )

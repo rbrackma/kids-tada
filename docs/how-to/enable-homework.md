@@ -7,6 +7,7 @@ Related reading:
 
 - [ADR-0022](../adr/0022-pluggable-homework-provider-module.md) — why homework is a module in its own container
 - [ADR-0023](../adr/0023-homework-on-the-kiosk.md) — what the kiosk shows, and what a tick is worth
+- [ADR-0024](../adr/0024-homework-undo.md) — undoing a mistaken tick
 - [Homework Modules diagram](../../doc-as-code-architecture/#homework-modules) — the contract and the Pronote implementation, clickable
 - [Deploy on Synology NAS](deploy-on-synology-nas.md) — the surrounding deployment this plugs into
 - [Add an extra child](add-an-extra-child.md) — the `CHILD_N_*` blocks these settings must line up with
@@ -99,7 +100,21 @@ restarts `backend` with the homework settings. `compose.yml` sets
 `HOMEWORK_PROVIDER_URL=http://pronote:8001` for you — inside the compose network the
 module is reachable by service name, not on the host's loopback.
 
-**No database migration is needed.** The new tables are created at startup.
+**No database migration is needed** for a first install — the tables are created at
+startup.
+
+> ⚠️ **Upgrading a deployment that already ran an earlier homework build?** This project
+> has no migration tool: `create_all` adds new *tables* but never new *columns*. If
+> `homework_completions` already exists from before [ADR-0024](../adr/0024-homework-undo.md),
+> add its two new columns by hand once:
+>
+> ```sql
+> ALTER TABLE homework_completions ADD COLUMN undone_at DATETIME;
+> ALTER TABLE homework_completions ADD COLUMN times_awarded INTEGER NOT NULL DEFAULT 0;
+> ```
+>
+> If the table is empty, dropping it is equivalent and simpler — it will be recreated
+> correctly on the next start.
 
 ### Locally
 
@@ -151,6 +166,34 @@ Setting it to `0` keeps the "Prendre de l'avance" control but removes the bonus.
 
 ---
 
+## Undoing an accidental tick
+
+A kiosk is a touchscreen at child height, so mis-taps happen — and a tap awards coins,
+hides the homework, *and* ticks it in Pronote. Two ways back, either of which fixes all
+three ([ADR-0024](../adr/0024-homework-undo.md)):
+
+**From Admin.** **📚 Module devoirs → Devoirs cochés** lists recent ticks with an
+**↩ Annuler** button. It takes the coins back, puts the homework back on the kiosk's
+to-do list, and un-ticks it in Pronote so the school's own view matches.
+
+**From Pronote.** Un-tick it on the Pronote website as you normally would. The module
+picks that up on its next sync, and the kiosk reverses the coins by itself — no Admin
+step needed.
+
+Either way the completion is never deleted: the coins come back as a *negative* entry,
+so the history stays readable, and the reason (`homework_undo` vs
+`homework_undo_upstream`) records which route was used.
+
+> **Doing the homework afterwards still pays.** A mis-tap should not cost a child the
+> coins for actually doing the work, so the item can be completed again for full value.
+> It caps at two payouts, which stops undo/redo becoming an unlimited coin tap.
+
+> ⚠️ **Undo needs the module running**, because it un-ticks upstream too. With the
+> module down the Admin button says so rather than reversing only locally and leaving
+> Pronote disagreeing.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Cause |
@@ -160,6 +203,9 @@ Setting it to `0` keeps the "Prendre de l'avance" control but removes the bonus.
 | Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that `PRONOTE_CHILD_N_TYPE_USER` matches the account type. |
 | Homework appears, ticks **don't stick** | The module is reachable but Pronote isn't. Ticks queue (`pending_sync` in Admin) and retry on the next sync. |
 | A tick shows **"Ça n'a pas marché"** on the kiosk | The module itself was unreachable at that moment, so nothing was recorded. Tapping again is the right move. |
+| Coins **went down** without anyone touching the kiosk | Expected if that homework was un-ticked in Pronote — the reversal is automatic (see [Undoing an accidental tick](#undoing-an-accidental-tick)). Admin → Devoirs cochés shows what was reversed and when. |
+| **Annuler** fails in Admin | The module is unreachable, so the upstream tick cannot be cleared. Nothing is reversed locally either, deliberately — retry once the container is back. |
+| Re-completing homework awards **no coins** | It has already paid out twice (the undo/redo cap). The tick still registers and still reaches Pronote; it just does not pay a third time. |
 | Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
 
 Nothing here can affect chores or coins: homework failures are contained by design

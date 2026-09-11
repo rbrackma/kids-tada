@@ -11,12 +11,16 @@ import pytest
 from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, HomeworkCompletion
 from app.services import homework as homework_service
+from app.services.coins import get_balance
 from app.services.homework import (
     AlreadyCompletedError,
+    AlreadyUndoneError,
     HomeworkNotFoundError,
+    HomeworkNotOwnedError,
     ProviderUnavailableError,
     complete_homework,
     get_homework,
+    undo_homework,
 )
 
 TODAY = date(2026, 9, 11)
@@ -55,20 +59,32 @@ def item(offset_days: int, subject: str = "FRANCAIS", done: bool = False, id_: s
         "description": "lire le chapitre 2",
         "due_date": due.isoformat(),
         "done": done,
+        "pending_sync": False,
     }
 
 
 @pytest.fixture
 def provider(monkeypatch):
-    """Stub the provider; `posted` records what we told it."""
+    """Stub the provider; `posted` records what we told it.
+
+    `_post` mirrors the real module: a completion is recorded locally before
+    the call returns, so the next fetch reports it as done with nothing
+    queued. A stub that ignored the write would look exactly like an upstream
+    un-tick and trip the ADR-0024 reconciliation.
+    """
     state = {"items": [], "posted": []}
 
+    def post(path: str, payload: dict) -> dict:
+        state["posted"].append((path, payload))
+        homework_id = path.split("/")[2]
+        for raw in state["items"]:
+            if raw["id"] == homework_id:
+                raw["done"] = payload["done"]
+                raw["pending_sync"] = False
+        return {"pushed_upstream": True}
+
     monkeypatch.setattr(homework_service, "_fetch_window", lambda *_a, **_k: state["items"])
-    monkeypatch.setattr(
-        homework_service,
-        "_post",
-        lambda path, payload: state["posted"].append((path, payload)) or {"pushed_upstream": True},
-    )
+    monkeypatch.setattr(homework_service, "_post", post)
     return state
 
 
@@ -149,7 +165,9 @@ class TestDisplayPolicy:
         assert provider_covers_child("child2") is False
 
     def test_a_local_tick_wins_over_a_provider_that_has_not_caught_up(self, db, provider):
-        provider["items"] = [item(1)]
+        """While the provider still has the tick queued (pending_sync), its
+        done:false is lag rather than disagreement — the local tick holds."""
+        provider["items"] = [dict(item(1), done=False, pending_sync=True)]
         db.add(
             HomeworkCompletion(
                 id="hw-FRANCAIS-1", child_id="child1", subject="FRANCAIS", due_date=TODAY
@@ -228,3 +246,169 @@ class TestCompletion:
 
         assert db.query(CoinTransaction).count() == 0
         assert db.query(HomeworkCompletion).count() == 0
+
+
+class TestUndo:
+    """Reversing a mistaken tick, from Admin or from an upstream un-tick (ADR-0024)."""
+
+    def test_admin_undo_gives_the_coins_back_and_tells_the_provider(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+        provider["posted"].clear()
+
+        removed, balance, today = undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+        assert (removed, balance, today) == (1, 0, 0)
+        assert provider["posted"] == [("/homework/hw-FRANCAIS-1/completion", {"done": False})]
+
+    def test_the_work_ahead_bonus_is_reversed_in_full(self, db, provider):
+        provider["items"] = [item(1), item(4, "MATHS")]
+        complete_homework(db, "child1", "hw-MATHS-4")
+
+        removed, balance, _ = undo_homework(db, "child1", "hw-MATHS-4")
+
+        assert (removed, balance) == (2, 0)
+
+    def test_an_undone_item_is_a_to_do_again(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+        assert get_homework(db, "child1").items[0].done is True
+
+        undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+        assert get_homework(db, "child1").items[0].done is False
+
+    def test_the_completion_row_survives_as_an_audit_trail(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+        undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+        row = db.query(HomeworkCompletion).one()
+        assert row.undone_at is not None
+        # Ledger is append-only: the award and its reversal both remain.
+        amounts = sorted(t.amount for t in db.query(CoinTransaction).all())
+        assert amounts == [-1, 1]
+
+    def test_undoing_twice_is_refused(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+        undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+        with pytest.raises(AlreadyUndoneError):
+            undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+    def test_another_childs_completion_cannot_be_undone(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        with pytest.raises(HomeworkNotOwnedError):
+            undo_homework(db, "child2", "hw-FRANCAIS-1")
+
+    def test_no_coins_move_when_the_provider_rejects_the_undo(self, db, provider, monkeypatch):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        def boom(*_a, **_k):
+            raise ProviderUnavailableError("down")
+
+        monkeypatch.setattr(homework_service, "_post", boom)
+
+        with pytest.raises(ProviderUnavailableError):
+            undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+        assert db.query(HomeworkCompletion).one().undone_at is None
+        assert get_balance(db, "child1") == 1
+
+
+class TestUpstreamUntick:
+    """The "I fixed it in Pronote" path."""
+
+    def test_an_upstream_untick_reverses_the_coins_automatically(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+        assert get_balance(db, "child1") == 1
+
+        # Un-ticked on the Pronote website; the module has caught up, so
+        # nothing is queued for it any more.
+        provider["items"] = [dict(item(1), done=False, pending_sync=False)]
+        view = get_homework(db, "child1")
+
+        assert get_balance(db, "child1") == 0
+        assert view.items[0].done is False
+        assert db.query(HomeworkCompletion).one().undone_at is not None
+
+    def test_a_tick_still_queued_upstream_is_not_mistaken_for_an_untick(self, db, provider):
+        """The race this guard exists for: right after a kiosk tick the provider
+        legitimately still reports done:false, because its push has not landed."""
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        provider["items"] = [dict(item(1), done=False, pending_sync=True)]
+        view = get_homework(db, "child1")
+
+        assert get_balance(db, "child1") == 1
+        assert view.items[0].done is True
+        assert db.query(HomeworkCompletion).one().undone_at is None
+
+    def test_an_item_that_vanishes_upstream_keeps_its_coins(self, db, provider):
+        """Aged out of the window, or withdrawn by a teacher — no evidence of an
+        un-tick, so the child keeps what they earned."""
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        provider["items"] = []
+        get_homework(db, "child1")
+
+        assert get_balance(db, "child1") == 1
+        assert db.query(HomeworkCompletion).one().undone_at is None
+
+    def test_the_reversal_happens_once_not_on_every_poll(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        provider["items"] = [dict(item(1), done=False, pending_sync=False)]
+        for _ in range(3):
+            get_homework(db, "child1")
+
+        assert get_balance(db, "child1") == 0
+        assert db.query(CoinTransaction).count() == 2  # one award, one reversal
+
+
+class TestReEarning:
+    def test_doing_the_work_after_a_mistaken_tick_pays_again(self, db, provider):
+        provider["items"] = [item(1)]
+        complete_homework(db, "child1", "hw-FRANCAIS-1")
+        undo_homework(db, "child1", "hw-FRANCAIS-1")
+        assert get_balance(db, "child1") == 0
+
+        awarded, balance, _ = complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        assert (awarded, balance) == (1, 1)
+
+    def test_undo_redo_cannot_be_farmed_for_coins(self, db, provider):
+        provider["items"] = [item(1)]
+        for _ in range(4):
+            try:
+                complete_homework(db, "child1", "hw-FRANCAIS-1")
+            except AlreadyCompletedError:
+                pass
+            undo_homework(db, "child1", "hw-FRANCAIS-1")
+
+        # Two awards at most, both since reversed.
+        assert get_balance(db, "child1") == 0
+        assert db.query(HomeworkCompletion).one().times_awarded == 2
+
+    def test_the_capped_re_completion_still_ticks_upstream(self, db, provider):
+        """Past the cap it stops paying, but it must still mark the homework
+        done — the child did the work, the coins are just not repeatable."""
+        provider["items"] = [item(1)]
+        for _ in range(2):
+            complete_homework(db, "child1", "hw-FRANCAIS-1")
+            undo_homework(db, "child1", "hw-FRANCAIS-1")
+        provider["posted"].clear()
+
+        awarded, _, _ = complete_homework(db, "child1", "hw-FRANCAIS-1")
+
+        assert awarded == 0
+        assert provider["posted"] == [("/homework/hw-FRANCAIS-1/completion", {"done": True})]
+        assert get_homework(db, "child1").items[0].done is True

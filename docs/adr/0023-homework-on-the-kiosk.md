@@ -4,7 +4,7 @@
 **Status:** Accepted
 
 **See also:** [ADR-0022](0022-pluggable-homework-provider-module.md) (why homework is a
-module at all) · [Enable homework](../how-to/enable-homework.md) (configuration reference)
+module at all) · [ADR-0024](0024-homework-undo.md) (reversing a mistaken tick) · [Enable homework](../how-to/enable-homework.md) (configuration reference)
 · [Homework Modules diagram](../../doc-as-code-architecture/#homework-modules) (how the
 pieces connect)
 

@@ -22,6 +22,7 @@
 | [0021](0021-kiosk-offline-resilience.md) | Kiosk offline resilience | Accepted | 2026-09-09 |
 | [0022](0022-pluggable-homework-provider-module.md) | Pluggable homework provider module (Pronote) | Accepted | 2026-09-11 |
 | [0023](0023-homework-on-the-kiosk.md) | Homework on the kiosk: display policy and work-ahead incentive | Accepted | 2026-09-11 |
+| [0024](0024-homework-undo.md) | Undoing a mistaken homework tick (Admin, or un-ticked upstream) | Accepted | 2026-09-11 |
 
 ## Format
 
