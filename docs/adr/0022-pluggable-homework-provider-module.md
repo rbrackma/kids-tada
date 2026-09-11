@@ -3,6 +3,11 @@
 **Date:** 2026-09-11
 **Status:** Accepted
 
+**See also:** [ADR-0023](0023-homework-on-the-kiosk.md) (what the kiosk does with it) ·
+[Enable homework](../how-to/enable-homework.md) (how to switch it on) ·
+[Homework Modules diagram](../../doc-as-code-architecture/#homework-modules) (the contract
+and this implementation, node by node)
+
 ## Context
 
 The kiosk's tasks come from Google Tasks — chores a parent types in. School

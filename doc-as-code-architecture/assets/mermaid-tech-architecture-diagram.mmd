@@ -67,6 +67,11 @@ flowchart TD
     PYTEST[[16. pytest\n53 passed · 21 skipped]]
   end
 
+  subgraph F["F: Modules — optional, own containers"]
+    HWMOD{{18. Homework provider module
+optional · see Homework Modules}}
+  end
+
   GTASKS -->|live task-list and task read| SYNC
   GAUTH --> SYNC
   CFG --> SYNC
@@ -74,6 +79,7 @@ flowchart TD
   CFG --> GIFSCHED
   API -->|invokes on every request| SYNC
   API -->|completion log + coin ledger| DB
+  API -.->|"provider contract, only if configured"| HWMOD
   API -->|candidate rows + approved files| GIFS
   GIFSCHED -->|downloads new candidates, dedup by giphy_id| GIFS
   MIGRATE -.->|schema created via create_all\nat FastAPI startup instead| DB
@@ -104,6 +110,7 @@ flowchart TD
   click COMP href "#arch-step14" "All 3 app services containerised, plus watchtower for auto-updates — see the NAS Deployment diagram"
   click VOL href "#arch-step15" "Named volume ensures SQLite DB and the GIF store both survive container rebuilds — data/gifs/ lives alongside data/kids-tasks.db"
   click PYTEST href "#arch-step16" "53 passed, 21 skipped (rewards/children-list endpoints not built yet); doctests in app/utils.py and app/services/gifs.py"
+  click HWMOD href "#arch-step18" "Optional homework provider module in its own container — the backend speaks a country-agnostic contract and never learns what a school system is (ADR-0022)"
   click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once GIPHY_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
@@ -111,5 +118,6 @@ flowchart TD
   style C fill:#fdf6e3,stroke:#c08a13
   style D fill:#f3e8fc,stroke:#7b2a8f
   style E fill:#fce8e8,stroke:#8f2a2a
+  style F fill:#eef7f0,stroke:#3f7d5a
   style MIGRATE fill:#fdecea,stroke:#c0392b
   style ADMIN fill:#fdf0e1,stroke:#e67e22

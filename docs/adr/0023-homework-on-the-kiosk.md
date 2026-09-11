@@ -3,6 +3,11 @@
 **Date:** 2026-09-11
 **Status:** Accepted
 
+**See also:** [ADR-0022](0022-pluggable-homework-provider-module.md) (why homework is a
+module at all) · [Enable homework](../how-to/enable-homework.md) (configuration reference)
+· [Homework Modules diagram](../../doc-as-code-architecture/#homework-modules) (how the
+pieces connect)
+
 ## Context
 
 ADR-0022 put homework behind a provider module. This decides what the kiosk

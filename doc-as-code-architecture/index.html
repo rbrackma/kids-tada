@@ -141,6 +141,8 @@
 <nav>
   <a href="../doc-as-code-specifications/">Spec-as-Code (Functional Flows)</a>
   &nbsp;·&nbsp;
+  <a href="#homework-modules">Homework Modules</a>
+  &nbsp;·&nbsp;
   <a href="#nas-deployment">NAS Deployment</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/rbrackma/kids-tada" target="_blank">GitHub</a>
@@ -195,6 +197,61 @@
         <li>Tests: <code>cd backend &amp;&amp; pytest -v</code></li>
         <li>Compose: <code>podman compose up -d</code></li>
       </ul>
+    </div>
+  </section>
+
+  <section id="homework-modules" style="margin-top:3rem">
+    <h2>Homework Modules</h2>
+    <p class="section-intro">
+      Homework is the first part of kids-tada built as a <strong>module</strong> rather
+      than a feature. The kiosk backend speaks one small, country-agnostic HTTP contract
+      and never learns what a school system is; any service implementing that contract
+      can be dropped in as a sibling container. Pronote is simply the first
+      implementation, for one French ENT — supporting another country means another
+      container and no change anywhere else. Click a node in the diagram to see its
+      details in the table below.
+    </p>
+
+    <h3>Module diagram</h3>
+    <div id="module-diagram-container" class="diagram-container">
+      <div class="mermaid" id="mod-diagram">Loading diagram…</div>
+    </div>
+
+    <h3>Node reference</h3>
+    <div id="mod-table" class="detail-table"><p style="padding:1rem;color:#888">Loading table…</p></div>
+
+    <div class="prose">
+      <h3>Why a separate container rather than a package?</h3>
+      <p>
+        Two reasons, and neither is about code structure. The first is
+        <strong>blast radius</strong>: the ENT/SAML login stack is fragile and
+        country-specific, and an outage in it must not be able to take chores and coins
+        down with it. The second is <strong>replaceability</strong> — other countries use
+        entirely different school systems, so the useful unit of substitution is a whole
+        service with its own dependencies and its own database, not a class behind an
+        interface in the backend image.
+      </p>
+
+      <h3>What a new implementation has to provide</h3>
+      <ul>
+        <li>The four endpoints in group A, with a <strong>stable</strong> homework
+          <code>id</code> the consumer can store across sessions.</li>
+        <li>A per-subject <code>color</code>, so the kiosk can colour-code without knowing
+          anything about subjects.</li>
+        <li>Honest <code>capabilities</code> — a read-only module that cannot write
+          completions back is a valid implementation, and the kiosk adapts.</li>
+        <li>Its own persistence and its own credentials handling. The backend stores no
+          school data beyond which items were ticked.</li>
+      </ul>
+      <p>
+        Everything else — admin endpoints, sync cadence, how logins work — is the
+        module's own business. See the
+        <a href="../docs/how-to/enable-homework.md">Enable homework how-to</a> to switch
+        the existing one on, and
+        <a href="../docs/adr/0022-pluggable-homework-provider-module.md">ADR-0022</a> /
+        <a href="../docs/adr/0023-homework-on-the-kiosk.md">ADR-0023</a> for the decisions
+        behind it.
+      </p>
     </div>
   </section>
 
@@ -256,6 +313,7 @@
 
 <footer>
   Generated from <a href="../doc-as-code-architecture/assets/mermaid-tech-architecture-diagram.mmd">mermaid-tech-architecture-diagram.mmd</a>
+  , <a href="../doc-as-code-architecture/assets/mermaid-homework-modules-diagram.mmd">mermaid-homework-modules-diagram.mmd</a>
   and <a href="../doc-as-code-architecture/assets/mermaid-nas-deployment-diagram.mmd">mermaid-nas-deployment-diagram.mmd</a>
   — edit the <code>.mmd</code> files, never this HTML file.
 </footer>
@@ -333,6 +391,8 @@
 
   initDiagram('./assets/mermaid-tech-architecture-diagram.mmd', 'arch-diagram');
   initTable('./assets/mermaid-tech-architecture-table.md', 'arch-table', 'arch');
+  initDiagram('./assets/mermaid-homework-modules-diagram.mmd', 'mod-diagram');
+  initTable('./assets/mermaid-homework-modules-table.md', 'mod-table', 'mod');
   initDiagram('./assets/mermaid-nas-deployment-diagram.mmd', 'deploy-diagram');
   initTable('./assets/mermaid-nas-deployment-table.md', 'deploy-table', 'deploy');
 </script>

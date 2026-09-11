@@ -215,7 +215,7 @@ class HomeworkCompletion(Base):
     only the local record of "our child ticked it", which is what makes the
     coin award idempotent under a double-tap or a retry: the insert either
     succeeds once or raises, exactly like `task_occurrences` does for chores
-    (ADR-0005, ADR-0008).
+    (ADR-0005).
 
     It is deliberately a *new* table rather than a column on
     `coin_transactions`: the schema is created with `create_all`, which adds
