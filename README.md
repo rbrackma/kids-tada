@@ -45,15 +45,17 @@ the implementation changes nothing else.
 | Module | Status | What it adds | Implementation |
 |---|---|---|---|
 | **Homework** | Optional, off by default | School homework on the kiosk — a tickable strip in the timeline, a detail panel, coins on completion, and a bonus for working ahead | [`modules/pronote`](modules/pronote/) — Pronote via the Atrium Sud ENT and EduConnect (France) |
+| **Timetable** | Optional, off by default (same module) | Today's and the next school day's class periods, side by side above the homework strip, colour-coded by subject so a child can see which books to pack at a glance | Same [`modules/pronote`](modules/pronote/) — a second, read-only endpoint on the same login |
 
-- **Turn it on:** [Enable homework](docs/how-to/enable-homework.md)
-- **How it fits together:** [Homework Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
+- **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable strip needs no extra config)
+- **How it fits together:** [Homework & Timetable Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
 - **Why it is a module at all:** [ADR-0022](docs/adr/0022-pluggable-homework-provider-module.md)
-- **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md)
+- **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md) (homework) · [ADR-0026](docs/adr/0026-timetable-on-the-kiosk.md) (timetable)
 
 Supporting a different country's school system means writing a sibling container that
-serves the same four endpoints (`GET /provider`, `GET /homework`,
-`POST /homework/{id}/completion`, `POST /sync`) and pointing `HOMEWORK_PROVIDER_URL` at
+serves the same four required endpoints (`GET /provider`, `GET /homework`,
+`POST /homework/{id}/completion`, `POST /sync`), plus the fifth, optional `GET /timetable`
+if it should also drive the timetable strip, and pointing `HOMEWORK_PROVIDER_URL` at
 it. No backend or frontend change. Running a module is never required: leave
 `HOMEWORK_PROVIDER_URL` empty and the kiosk looks exactly as it did before.
 
@@ -174,7 +176,7 @@ Then open in a browser:
 | Page | URL | What it shows |
 |------|-----|---------------|
 | **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests |
-| **Homework Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework module contract and its Pronote implementation — see [Modules](#modules) |
+| **Homework & Timetable Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework + timetable module contract and its Pronote implementation — see [Modules](#modules) |
 | **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today |
 | **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 6 user flows + race conditions + strict mode detail |
 
