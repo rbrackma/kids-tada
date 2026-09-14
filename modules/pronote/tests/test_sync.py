@@ -5,17 +5,22 @@ way the real Pronote does — that property is what the stable-key logic exists
 for, so the tests would be worthless without it.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 
-from app.models import Homework, SchoolYear, Subject
+from app.models import Homework, Lesson, SchoolYear, Subject
 from app.services import sync as sync_module
-from app.services.sync import stable_id, sync_child
+from app.services.sync import lesson_stable_id, stable_id, sync_child
 
 TODAY = date(2026, 9, 11)
 START_DAY = date(2026, 8, 31)
+
+
+def naive(*args) -> datetime:
+    """A lesson start/end, naive like Pronote's own and the DB column both are."""
+    return datetime(*args)  # noqa: DTZ001 - deliberately naive, matches app.core.clock's convention
 
 
 class FakeSubject:
@@ -43,20 +48,51 @@ class FakeInfo:
     class_name = "4EME 2"
 
 
+class FakeLesson:
+    def __init__(
+        self,
+        start: datetime,
+        end: datetime,
+        subject: str,
+        canceled: bool = False,
+        room: str = "B12",
+        teacher: str = "Mme Durand",
+    ):
+        self.start = start
+        self.end = end
+        self.subject = FakeSubject(subject)
+        self.teacher_name = teacher
+        self.classroom = room
+        self.canceled = canceled
+        self.background_color = "#654321"
+        self.memo = None
+
+
 class FakeClient:
-    def __init__(self, items: list[FakeHomework]):
+    def __init__(self, items: list[FakeHomework], lessons: list[FakeLesson] | None = None):
         self.items = items
+        self._lessons = lessons or []
         self.start_day = START_DAY
         self.info = FakeInfo()
 
     def homework(self, start: date, end: date) -> list[FakeHomework]:
         return [h for h in self.items if start <= h.date <= end]
 
+    def lessons(self, start: date, end: date) -> list[FakeLesson]:
+        return [lesson for lesson in self._lessons if start <= lesson.start.date() <= end]
+
+
+class FailingLessonsClient(FakeClient):
+    """A client whose homework fetch works but whose timetable does not."""
+
+    def lessons(self, start: date, end: date) -> list[FakeLesson]:
+        raise RuntimeError("Pronote's timetable endpoint is down")
+
 
 @pytest.fixture
 def use_client(monkeypatch):
-    def _install(items):
-        client = FakeClient(items)
+    def _install(items, lessons=None, client_cls=FakeClient):
+        client = client_cls(items, lessons)
         monkeypatch.setattr(sync_module, "get_client", lambda child, force_new=False: client)
         return client
 
@@ -212,3 +248,157 @@ def test_homework_outside_the_window_is_left_alone(db, child, use_client):
 
     assert result.removed == 0
     assert db.query(Homework).count() == 2
+
+
+# ─── Timetable (ADR-0026) ───────────────────────────────────────────────────
+
+
+def test_lesson_stable_id_survives_a_re_sync():
+    start = naive(2026, 9, 14, 8, 0)
+    end = naive(2026, 9, 14, 9, 0)
+    a = lesson_stable_id("child1", start, end, "FRANCAIS", "B12", "Mme Durand")
+    b = lesson_stable_id("child1", start, end, "FRANCAIS", "B12", "Mme Durand")
+    assert a == b
+
+
+def test_lesson_stable_id_splits_a_same_time_group_split():
+    """Real Pronote data: two groups of the same subject can start at the
+    exact same time in different rooms with different teachers."""
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    group_a = lesson_stable_id("child1", start, end, "ANGLAIS LV2", "A202", "Mme Durand")
+    group_b = lesson_stable_id("child1", start, end, "ANGLAIS LV2", "A307", "M. Rojas")
+    assert group_a != group_b
+
+
+def test_a_same_time_group_split_does_not_collide_or_crash_the_sync(db, child, use_client):
+    """Regression: a real class split into two groups of the same subject at
+    the same start time produced a lessons.id UNIQUE collision that crashed
+    the whole sync via a PendingRollbackError on the final commit — silently
+    losing homework's own successful result along with it."""
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    use_client(
+        [FakeHomework(TODAY + timedelta(days=1), "FRANCAIS", "lire le chapitre 2")],
+        lessons=[
+            FakeLesson(start, end, "ANGLAIS LV2", room="A202", teacher="Mme Durand"),
+            FakeLesson(start, end, "ANGLAIS LV2", room="A307", teacher="M. Rojas"),
+        ],
+    )
+
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.created == 1  # homework's own success must survive
+    assert result.lessons_synced == 2
+    assert db.query(Lesson).count() == 2
+
+
+def test_a_lesson_sync_failure_does_not_lose_homeworks_own_success(db, child, use_client, monkeypatch):
+    """Even a failure this test cannot anticipate must not take homework's
+    already-flushed result down with it — the savepoint around lesson sync
+    is what guarantees that, not just the specific bug it was added for."""
+    use_client([FakeHomework(TODAY + timedelta(days=1), "FRANCAIS", "lire le chapitre 2")])
+    client = sync_module.get_client(child)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("unexpected upstream shape")
+
+    monkeypatch.setattr(client, "lessons", boom)
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.created == 1
+    assert result.lessons_synced == 0
+    assert db.query(Homework).count() == 1
+
+
+def test_lessons_are_synced_alongside_homework(db, child, use_client):
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    use_client(
+        [FakeHomework(TODAY + timedelta(days=1), "FRANCAIS", "lire le chapitre 2")],
+        lessons=[FakeLesson(start, end, "ANGLAIS LV2")],
+    )
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.lessons_synced == 1
+    lesson = db.query(Lesson).one()
+    assert lesson.room == "B12"
+    assert lesson.teacher == "Mme Durand"
+    assert lesson.canceled is False
+    subject = db.get(Subject, lesson.subject_id)
+    assert subject.name == "ANGLAIS LV2"
+    assert subject.color == "#654321"
+
+
+def test_a_lesson_shares_the_subject_row_homework_already_created(db, child, use_client):
+    """One palette for both surfaces: whichever sync step meets a subject
+    first assigns its colour, and the other reuses that same row."""
+    due = TODAY + timedelta(days=1)
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    use_client(
+        [FakeHomework(due, "FRANCAIS", "lire le chapitre 2")],
+        lessons=[FakeLesson(start, end, "FRANCAIS")],
+    )
+    sync_child(db, child, today=TODAY)
+
+    assert db.query(Subject).filter_by(name="FRANCAIS").count() == 1
+    lesson = db.query(Lesson).one()
+    homework = db.query(Homework).one()
+    assert lesson.subject_id == homework.subject_id
+
+
+def test_a_lesson_is_replaced_wholesale_not_reconciled(db, child, use_client):
+    """Unlike homework, a changed lesson has no local state to preserve —
+    the whole window is simply dropped and reinserted each sync."""
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    use_client([], lessons=[FakeLesson(start, end, "FRANCAIS", canceled=False)])
+    sync_child(db, child, today=TODAY)
+    assert db.query(Lesson).one().canceled is False
+
+    # The same period, now reported cancelled.
+    use_client([], lessons=[FakeLesson(start, end, "FRANCAIS", canceled=True)])
+    sync_child(db, child, today=TODAY)
+
+    assert db.query(Lesson).count() == 1
+    assert db.query(Lesson).one().canceled is True
+
+
+def test_a_lesson_withdrawn_upstream_disappears_on_the_next_sync(db, child, use_client):
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    use_client([], lessons=[FakeLesson(start, end, "FRANCAIS")])
+    sync_child(db, child, today=TODAY)
+    assert db.query(Lesson).count() == 1
+
+    use_client([], lessons=[])
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.lessons_synced == 0
+    assert db.query(Lesson).count() == 0
+
+
+def test_a_failed_timetable_fetch_does_not_fail_the_homework_sync(db, child, use_client):
+    use_client(
+        [FakeHomework(TODAY + timedelta(days=1), "FRANCAIS", "lire le chapitre 2")],
+        client_cls=FailingLessonsClient,
+    )
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.created == 1  # homework still synced fine
+    assert result.lessons_synced == 0
+
+
+def test_a_failed_timetable_fetch_keeps_the_previous_window(db, child, use_client):
+    start = naive(2026, 9, 12, 8, 0)
+    end = naive(2026, 9, 12, 9, 0)
+    use_client([], lessons=[FakeLesson(start, end, "FRANCAIS")])
+    sync_child(db, child, today=TODAY)
+    assert db.query(Lesson).count() == 1
+
+    use_client([], client_cls=FailingLessonsClient)
+    sync_child(db, child, today=TODAY)
+
+    # The failed fetch never reached the delete step, so the cached copy stays.
+    assert db.query(Lesson).count() == 1

@@ -1,6 +1,6 @@
 flowchart TD
 %% ============================================================
-%% Diagram : Homework Modules — interface and implementations
+%% Diagram : Homework & Timetable Modules — interface and implementations
 %% Page    : doc-as-code-architecture/index.html  (#homework-modules)
 %% Rendered : http://localhost:9998/doc-as-code-architecture/#homework-modules
 %% Table   : mermaid-homework-modules-table.md
@@ -18,8 +18,14 @@ flowchart TD
 %%   The split is also a blast-radius decision: everything in groups C and D
 %%   can be down without chores or coins noticing.
 %%
+%%   Nodes 18-21 (ADR-0026) add a second, read-only data type to the same
+%%   module: the class timetable. It reuses the Pronote login and the
+%%   contract's group A, but has no completion state and no write side —
+%%   the school's timetable is the whole truth, end to end — and renders in
+%%   its own strip *above* the homework strip on the kiosk.
+%%
 %% Subgraphs:
-%%   A: Provider contract  — the 4 endpoints any implementation must serve
+%%   A: Provider contract  — the endpoints any implementation must serve
 %%   B: Consumer           — kiosk backend: display policy + coins (ADR-0023)
 %%   C: Pronote module     — this repo's implementation, its own container
 %%   D: Upstream           — the school's actual systems, French-specific
@@ -27,7 +33,8 @@ flowchart TD
 %%
 %% Source:
 %%   backend/app/services/homework.py, backend/app/api/homework.py,
-%%   modules/pronote/, compose.yml, docs/adr/0022-*, docs/adr/0023-*
+%%   backend/app/services/timetable.py, backend/app/api/timetable.py,
+%%   modules/pronote/, compose.yml, docs/adr/0022-*, docs/adr/0023-*, docs/adr/0026-*
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#mod-stepN)
 %%   and rows in mermaid-homework-modules-table.md must match 1:1.
@@ -39,19 +46,22 @@ flowchart TD
     CLIST([2. GET /homework\nchild + due-date window])
     CDONE([3. POST /homework/id/completion\nwrite a tick back])
     CSYNC([4. POST /sync\nforce a refresh])
+    CTIME([18. GET /timetable\nchild + date window · read-only])
   end
 
   subgraph B["B: Consumer — kiosk backend :8000"]
     HSVC[[5. services/homework.py\ndisplay policy + provider client]]
     HAPI{{6. api/homework.py\n/children/id/homework}}
     HDB[(7. homework_completions\n+ coin ledger)]
+    TSVC[[19. services/timetable.py\nnext-school-day resolution, no calendar]]
+    TAPI{{20. api/timetable.py\n/children/id/timetable}}
   end
 
   subgraph C["C: Pronote module — own container :8001"]
     PAPP{{8. FastAPI app\nmodules/pronote}}
     PCLI[[9. pronote_client.py\nAtrium Sud + EduConnect login]]
-    PSYNC[[10. sync.py\nreconcile · kiosk-wins]]
-    PDB[(11. SQLite pronote.db\nhomework · subjects · years)]
+    PSYNC[[10. sync.py\nreconcile homework · replace lessons]]
+    PDB[(11. SQLite pronote.db\nhomework · subjects · years · lessons)]
     PADMIN{{12. /admin endpoints\ncolours · years · status}}
   end
 
@@ -64,11 +74,14 @@ flowchart TD
   subgraph E["E: Frontends"]
     KIOSK([16. Screen kiosk\ninline strip + detail panel])
     ADM([17. Admin\nModule devoirs section])
+    TSTRIP([21. Timetable strip\ntop of screen, above homework])
   end
 
   HSVC -->|"speaks only this"| A
+  TSVC -->|"speaks only this, read-only"| A
   A -->|"implemented by"| PAPP
   HAPI --> HSVC
+  TAPI --> TSVC
   HSVC -->|"coins on completion"| HDB
   PAPP --> PSYNC
   PAPP --> PADMIN
@@ -80,6 +93,8 @@ flowchart TD
   EDU -->|"ticket"| PRO
   PCLI -->|"pronotepy session"| PRO
   KIOSK -->|"poll + tick"| HAPI
+  TSTRIP -->|"poll, no tick"| TAPI
+  TSTRIP -.->|"renders above"| KIOSK
   ADM -.->|"direct, own admin surface"| PADMIN
 
   click CPROV href "#mod-step1" "Identity, capabilities and which children this module covers"
@@ -91,7 +106,7 @@ flowchart TD
   click HDB href "#mod-step7" "New table, not a column — create_all cannot alter an existing one"
   click PAPP href "#mod-step8" "Standalone FastAPI service with its own image and volume"
   click PCLI href "#mod-step9" "Works around four upstream problems pronotepy does not handle"
-  click PSYNC href "#mod-step10" "Content-hash keys, kiosk-wins reconciliation, orphan pruning"
+  click PSYNC href "#mod-step10" "Content-hash keys, kiosk-wins reconciliation, orphan pruning — plus a wholesale lesson replace per run (ADR-0026)"
   click PDB href "#mod-step11" "The module's own database — never the kiosk's"
   click PADMIN href "#mod-step12" "Subject colours, school years, per-child connection health"
   click CAS href "#mod-step13" "Two forms on one page: local account vs EduConnect delegation"
@@ -99,6 +114,10 @@ flowchart TD
   click PRO href "#mod-step15" "Session-scoped homework ids — unusable as a stored key"
   click KIOSK href "#mod-step16" "Tickable strip in the timeline, panel behind Tout voir"
   click ADM href "#mod-step17" "Talks to the module directly, not through the backend"
+  click CTIME href "#mod-step18" "Read-only lesson list — no completion field, no write endpoint (ADR-0026)"
+  click TSVC href "#mod-step19" "Computes today + the next day that actually has a lesson, no calendar needed — ADR-0026"
+  click TAPI href "#mod-step20" "The only timetable endpoint the kiosk browser ever calls"
+  click TSTRIP href "#mod-step21" "Two columns, small colour-coded chips, not tickable — ADR-0026"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46

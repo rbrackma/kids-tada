@@ -24,6 +24,7 @@
 | [0023](0023-homework-on-the-kiosk.md) | Homework on the kiosk: display policy and work-ahead incentive | Accepted | 2026-09-11 |
 | [0024](0024-homework-undo.md) | Undoing a mistaken homework tick (Admin, or un-ticked upstream) | Accepted | 2026-09-11 |
 | [0025](0025-additive-schema-repair.md) | Additive schema repair from Admin (the gap create_all leaves) | Accepted | 2026-09-11 |
+| [0026](0026-timetable-on-the-kiosk.md) | Timetable (emploi du temps) — today and the next school day, above homework | Accepted | 2026-09-14 |
 
 ## Format
 

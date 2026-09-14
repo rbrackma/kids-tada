@@ -201,15 +201,19 @@
   </section>
 
   <section id="homework-modules" style="margin-top:3rem">
-    <h2>Homework Modules</h2>
+    <h2>Homework &amp; Timetable Modules</h2>
     <p class="section-intro">
       Homework is the first part of kids-tada built as a <strong>module</strong> rather
       than a feature. The kiosk backend speaks one small, country-agnostic HTTP contract
       and never learns what a school system is; any service implementing that contract
       can be dropped in as a sibling container. Pronote is simply the first
       implementation, for one French ENT — supporting another country means another
-      container and no change anywhere else. Click a node in the diagram to see its
-      details in the table below.
+      container and no change anywhere else. The same module also serves a second,
+      read-only data type — the class <strong>timetable</strong> (<em>emploi du
+      temps</em>), rendered in its own strip above the homework strip so a child can see
+      today's and the next school day's periods, colour-coded by subject, at a glance
+      (nodes 18-21, <a href="../docs/adr/0026-timetable-on-the-kiosk.md">ADR-0026</a>).
+      Click a node in the diagram to see its details in the table below.
     </p>
 
     <h3>Module diagram</h3>
@@ -234,14 +238,17 @@
 
       <h3>What a new implementation has to provide</h3>
       <ul>
-        <li>The four endpoints in group A, with a <strong>stable</strong> homework
-          <code>id</code> the consumer can store across sessions.</li>
+        <li>The four homework endpoints in group A, with a <strong>stable</strong>
+          homework <code>id</code> the consumer can store across sessions.</li>
         <li>A per-subject <code>color</code>, so the kiosk can colour-code without knowing
-          anything about subjects.</li>
+          anything about subjects — shared between homework and the timetable.</li>
         <li>Honest <code>capabilities</code> — a read-only module that cannot write
-          completions back is a valid implementation, and the kiosk adapts.</li>
+          completions back, or one that never implements <code>GET /timetable</code>
+          at all, is a valid implementation, and the kiosk adapts by hiding just that
+          section rather than erroring.</li>
         <li>Its own persistence and its own credentials handling. The backend stores no
-          school data beyond which items were ticked.</li>
+          school data beyond which items were ticked, and none at all for the
+          timetable — it has nothing local worth persisting.</li>
       </ul>
       <p>
         Everything else — admin endpoints, sync cadence, how logins work — is the
@@ -249,7 +256,8 @@
         <a href="../docs/how-to/enable-homework.md">Enable homework how-to</a> to switch
         the existing one on, and
         <a href="../docs/adr/0022-pluggable-homework-provider-module.md">ADR-0022</a> /
-        <a href="../docs/adr/0023-homework-on-the-kiosk.md">ADR-0023</a> for the decisions
+        <a href="../docs/adr/0023-homework-on-the-kiosk.md">ADR-0023</a> /
+        <a href="../docs/adr/0026-timetable-on-the-kiosk.md">ADR-0026</a> for the decisions
         behind it.
       </p>
     </div>

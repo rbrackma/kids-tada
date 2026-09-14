@@ -15,13 +15,13 @@ stays `push_pending` and the next scheduled sync retries it.
 import hashlib
 import logging
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.core.clock import now_utc, today_local
 from app.core.config import PronoteChildConfig, settings
-from app.models import Homework, SchoolYear, Subject, SyncState
+from app.models import Homework, Lesson, SchoolYear, Subject, SyncState
 from app.services.pronote_client import create_client
 
 logger = logging.getLogger("uvicorn.error")
@@ -52,6 +52,7 @@ class SyncResult:
     pushed: int
     removed: int
     school_class: str
+    lessons_synced: int = 0
 
 
 def stable_id(child_id: str, due: date, subject: str, description: str) -> str:
@@ -68,6 +69,25 @@ def stable_id(child_id: str, due: date, subject: str, description: str) -> str:
     prune at the end of each sync clears the superseded one.
     """
     raw = f"{child_id}|{due.isoformat()}|{subject}|{description}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def lesson_stable_id(
+    child_id: str, start: datetime, end: datetime, subject: str, room: str, teacher: str
+) -> str:
+    """A lesson key that keeps an unchanged period stable across syncs.
+
+    Nothing here needs to survive a session the way homework's id does — a
+    lesson is never written back to — but a stable id still keeps the kiosk's
+    rendering from churning on every poll for periods that did not change.
+
+    Start + subject alone is not enough: a class split into groups can have
+    two lessons of the *same* subject starting at the *same* time in
+    different rooms with different teachers (seen in real Pronote data), so
+    room and teacher are part of the key — the same reason homework's key
+    includes the description rather than stopping at subject + date.
+    """
+    raw = f"{child_id}|{start.isoformat()}|{end.isoformat()}|{subject}|{room}|{teacher}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
@@ -116,6 +136,67 @@ def _ensure_subject(db: Session, year: SchoolYear, name: str, pronote_color: str
 
 def _push(client, remote_homework, done: bool) -> None:
     remote_homework.set_done(done)
+
+
+def _sync_lessons(
+    db: Session,
+    client,
+    child: PronoteChildConfig,
+    year: SchoolYear,
+    window_start: date,
+    window_end: date,
+) -> int:
+    """Replace this child's synced timetable window wholesale (ADR-0026).
+
+    Unlike homework, a lesson carries no local state that could have
+    diverged, so there is nothing to reconcile row by row — delete the window,
+    reinsert what Pronote reports now. A fetch failure here is swallowed by
+    the caller and leaves the previous window untouched, the same "keep the
+    cached copy" policy the kiosk itself uses for an unreachable module.
+    """
+    remote_lessons = client.lessons(window_start, window_end)
+
+    db.query(Lesson).filter(
+        Lesson.child_id == child.id,
+        Lesson.day >= window_start,
+        Lesson.day <= window_end,
+    ).delete(synchronize_session=False)
+
+    count = 0
+    seen_ids: set[str] = set()
+    for lesson in remote_lessons:
+        if lesson.start is None or lesson.end is None:
+            continue
+        subject_name = lesson.subject.name if lesson.subject else (lesson.memo or "Cours")
+        room = getattr(lesson, "classroom", None) or ""
+        teacher = getattr(lesson, "teacher_name", None) or ""
+        key = lesson_stable_id(child.id, lesson.start, lesson.end, subject_name, room, teacher)
+        if key in seen_ids:
+            # Genuinely identical on every field that makes up the key —
+            # Pronote reporting the same period twice is not something a
+            # dropped kiosk tick should follow from, so skip rather than crash.
+            continue
+        seen_ids.add(key)
+
+        subject = _ensure_subject(
+            db, year, subject_name, getattr(lesson, "background_color", None)
+        )
+        db.add(
+            Lesson(
+                id=key,
+                child_id=child.id,
+                subject_id=subject.id,
+                day=lesson.start.date(),
+                start=lesson.start,
+                end=lesson.end,
+                room=room,
+                teacher=teacher,
+                canceled=bool(getattr(lesson, "canceled", False)),
+            )
+        )
+        count += 1
+    db.flush()
+    return count
 
 
 def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = None) -> SyncResult:
@@ -209,6 +290,19 @@ def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = N
         removed = stale.count()
         stale.delete(synchronize_session=False)
 
+        try:
+            # A SAVEPOINT, not the outer transaction: a failure here must only
+            # undo the lesson delete/reinsert, never the homework changes
+            # already flushed above — otherwise a lesson-sync error would
+            # silently take homework's own successful sync down with it.
+            with db.begin_nested():
+                lessons_synced = _sync_lessons(db, client, child, year, window_start, window_end)
+        except Exception:  # noqa: BLE001 - a lesson-fetch failure must not fail homework's sync
+            logger.warning(
+                "Pronote: timetable sync failed for %s, keeping the previous window", child.id
+            )
+            lessons_synced = 0
+
         state.status = "ok"
         state.detail = ""
         state.last_success_at = now
@@ -220,6 +314,7 @@ def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = N
             updated=updated,
             pushed=pushed,
             removed=removed,
+            lessons_synced=lessons_synced,
             school_class=state.school_class,
         )
     except Exception as exc:

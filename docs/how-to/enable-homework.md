@@ -8,7 +8,8 @@ Related reading:
 - [ADR-0022](../adr/0022-pluggable-homework-provider-module.md) — why homework is a module in its own container
 - [ADR-0023](../adr/0023-homework-on-the-kiosk.md) — what the kiosk shows, and what a tick is worth
 - [ADR-0024](../adr/0024-homework-undo.md) — undoing a mistaken tick
-- [Homework Modules diagram](../../doc-as-code-architecture/#homework-modules) — the contract and the Pronote implementation, clickable
+- [ADR-0026](../adr/0026-timetable-on-the-kiosk.md) — the timetable strip above homework, today + next school day
+- [Homework & Timetable Modules diagram](../../doc-as-code-architecture/#homework-modules) — the contract and the Pronote implementation, clickable
 - [Deploy on Synology NAS](deploy-on-synology-nas.md) — the surrounding deployment this plugs into
 - [Add an extra child](add-an-extra-child.md) — the `CHILD_N_*` blocks these settings must line up with
 
@@ -166,6 +167,26 @@ behind it.
 
 ---
 
+## 3bis. The timetable strip (automatic — no extra config)
+
+Once step 3 shows an `OK` sync, a second strip appears **above** the homework strip — the very
+top of the screen: today's periods and the next school day's, side by side, each a small
+colour-coded chip per lesson (same colours as homework, from **Couleurs par matière**). It needs
+no configuration of its own — it reuses the same `PRONOTE_CHILD_N_*` credentials, the same sync,
+and the same subject-colour table homework already set up. See
+[ADR-0026](../adr/0026-timetable-on-the-kiosk.md) for the full design.
+
+It is read-only: nothing to tick, no coins, no panel to open — the point is a glance fast enough
+to tell which books to pack.
+
+> **Older module images.** The timetable strip needs a module build that advertises
+> `read_timetable` in `GET /provider`'s `capabilities`. Rebuild `pronote`
+> (`sudo docker compose build pronote && sudo docker compose up -d`) if the strip does not
+> appear even though homework works fine — an older image simply never gained the capability,
+> and the kiosk correctly hides the section rather than erroring.
+
+---
+
 ## 4. Tune it (optional)
 
 In **Admin → 📚 Module devoirs**:
@@ -223,6 +244,8 @@ so the history stays readable, and the reason (`homework_undo` vs
 | **Annuler** fails in Admin | The module is unreachable, so the upstream tick cannot be cleared. Nothing is reversed locally either, deliberately — retry once the container is back. |
 | Re-completing homework awards **no coins** | It has already paid out twice (the undo/redo cap). The tick still registers and still reaches Pronote; it just does not pay a third time. |
 | Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
+| **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → 📚 Module devoirs → Connexion** for a recent successful sync. |
+| Timetable's **next school day column is empty** | Expected during a long holiday: nothing was found within the synced lookahead window. It resolves itself as soon as new lessons enter that window. |
 
 Nothing here can affect chores or coins: homework failures are contained by design
 ([ADR-0022](../adr/0022-pluggable-homework-provider-module.md)).
@@ -232,10 +255,13 @@ Nothing here can affect chores or coins: homework failures are contained by desi
 ## Using a different school system
 
 The kiosk backend speaks a small, country-agnostic contract and knows nothing about
-Pronote. Another system means a new container implementing four endpoints —
+Pronote. Another system means a new container implementing the four required endpoints —
 `GET /provider`, `GET /homework`, `POST /homework/{id}/completion`, `POST /sync` —
-and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or frontend change.
+and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or frontend change. `GET /timetable`
+is a fifth, **optional** endpoint ([ADR-0026](../adr/0026-timetable-on-the-kiosk.md)): omit it
+(and leave `read_timetable` out of `capabilities`) and the kiosk simply shows no timetable
+strip — homework still works.
 
 The contract, and what a new implementation must guarantee (chiefly a homework `id`
 that is stable across sessions), is documented node by node in the
-[Homework Modules diagram](../../doc-as-code-architecture/#homework-modules).
+[Homework & Timetable Modules diagram](../../doc-as-code-architecture/#homework-modules).
