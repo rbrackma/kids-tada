@@ -869,14 +869,40 @@ function taskVisualState(task: Task, nowMinutes: number): VisualState {
   return 'active'
 }
 
+// ─── Auto-focus scrolling (ADR-0027) ───────────────────────────────────────
+//
+// The task column ratchets its scroll focus forward through sections, one at
+// a time, never backward: a section is "cleared" once every one of its tasks
+// is ticked, or once the *next* section's own earliest timed task (the same
+// per-task HH:MM that drives taskVisualState, since a list itself carries no
+// time — ADR-0019) has arrived, whichever comes first. Chained, so clearing
+// several sections at once (e.g. after being away from the screen a while)
+// walks the focus all the way to wherever it now belongs.
+
+function sectionAllDone(section: Section): boolean {
+  return section.tasks.length > 0 && section.tasks.every(t => t.completed)
+}
+
+// The earliest own-title time among a section's tasks, or Infinity when none
+// of them carry one — such a section never triggers the time-based advance,
+// only the all-done one.
+function sectionStartMinutes(section: Section): number {
+  let min = Infinity
+  for (const t of section.tasks) {
+    if (t.startIso) min = Math.min(min, timeToMinutes(t.startIso.slice(11, 16)))
+  }
+  return min
+}
+
 // ─── Task section ─────────────────────────────────────────────────────────────
 
-function TaskSection({ section, nowMinutes, accent, onComplete }: {
+function TaskSection({ section, nowMinutes, accent, onComplete, registerRef }: {
   section: Section; nowMinutes: number; accent: string
   onComplete: (id: string) => void
+  registerRef?: (el: HTMLDivElement | null) => void
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={registerRef} className="flex flex-col gap-2">
       {section.label && (
         <div className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold bg-black/20 text-white/80">
           <span>{section.label}</span>
@@ -1014,10 +1040,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     return () => clearInterval(id)
   }, [pendingTask])
 
+  const [today, setToday] = useState(() => new Date().toDateString())
   useEffect(() => {
     const tick = () => {
       const now = new Date()
       setNowMinutes(now.getHours() * 60 + now.getMinutes())
+      setToday(now.toDateString())
     }
     const id = setInterval(tick, 60_000)
     return () => clearInterval(id)
@@ -1125,6 +1153,34 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     [bonuses]
   )
 
+  // ── Auto-focus scrolling (ADR-0027) ──
+  const sectionRefs = useRef(new Map<string, HTMLDivElement>())
+  const [focusIndex, setFocusIndex] = useState(0)
+
+  // A new day starts the ratchet over, back at the first section.
+  useEffect(() => { setFocusIndex(0) }, [today])
+
+  // Walk the focus forward while the current section is fully ticked, or the
+  // next one's own time has already arrived — chained, so several sections
+  // can clear in one pass. Never walks backward.
+  useEffect(() => {
+    setFocusIndex(prev => {
+      let idx = Math.min(prev, Math.max(sections.length - 1, 0))
+      while (idx < sections.length - 1) {
+        const nextStarted = sectionStartMinutes(sections[idx + 1]) <= nowMinutes
+        if (!sectionAllDone(sections[idx]) && !nextStarted) break
+        idx++
+      }
+      return idx
+    })
+  }, [sections, nowMinutes])
+
+  const focusKey = sections[focusIndex]?.key ?? null
+  useEffect(() => {
+    if (!focusKey) return
+    sectionRefs.current.get(focusKey)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [focusKey])
+
   return (
     <div className="relative flex flex-col h-full p-5 gap-3" style={{ background: bg }}>
       {/* Failed completion/claim, even after the retry — tells the child to tap again
@@ -1159,7 +1215,30 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 
       <RewardBanner rewards={rewards} balance={coins} />
 
-      <div className="flex-1 flex flex-col gap-4 overflow-y-auto">
+      {/* Fixed top/bottom split (ADR-0027): homework has an external deadline and
+          must never scroll out of view chasing the chore lists below it, so it gets
+          its own half of the screen instead of sharing the chores' scroll column.
+          Collapses away when neither timetable nor homework is enabled — nothing to
+          keep pinned, so the chore column below takes the full height. */}
+      {(timetable.enabled || homework.enabled) && (
+        <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
+          {/* Timetable sits above even homework — the very top of the timeline
+              (ADR-0026): it answers "what do I need this morning/tonight",
+              which is a faster, more time-pressured question than homework. */}
+          {timetable.enabled && <TimetableStrip timetable={timetable} />}
+          {homework.enabled && (
+            <HomeworkStrip
+              homework={homework}
+              onOpen={() => setHomeworkOpen(true)}
+              onComplete={handleCompleteHomework}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Chore column: auto-scrolls its own focus forward (ADR-0027) as sections
+          clear or the next one's time arrives — independent of the fixed strip above. */}
+      <div className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto">
         {sortedBonuses.length > 0 && (
           <div className="flex flex-col gap-2">
             {sortedBonuses.map(b => (
@@ -1167,24 +1246,14 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
             ))}
           </div>
         )}
-        {/* Timetable sits above even homework — the very top of the timeline
-            (ADR-0026): it answers "what do I need this morning/tonight",
-            which is a faster, more time-pressured question than homework. */}
-        {timetable.enabled && <TimetableStrip timetable={timetable} />}
-        {/* Homework sits above the chore sections: it is the part of the day
-            with an external deadline, and burying it under the chores would
-            defeat having it in the timeline at all. */}
-        {homework.enabled && (
-          <HomeworkStrip
-            homework={homework}
-            onOpen={() => setHomeworkOpen(true)}
-            onComplete={handleCompleteHomework}
-          />
-        )}
         {sections.map(section => (
           <TaskSection
             key={section.key} section={section} nowMinutes={nowMinutes}
             accent={accent} onComplete={handlePress}
+            registerRef={el => {
+              if (el) sectionRefs.current.set(section.key, el)
+              else sectionRefs.current.delete(section.key)
+            }}
           />
         ))}
       </div>
