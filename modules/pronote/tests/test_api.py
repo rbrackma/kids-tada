@@ -4,16 +4,21 @@ These pin the *shapes*, not the Pronote-specific behaviour — a module for
 another country is expected to satisfy exactly this.
 """
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.db.session import get_db
-from app.models import Homework, SchoolYear, Subject
+from app.models import Homework, Lesson, SchoolYear, Subject
 from app.services import sync as sync_module
 
 DUE = date(2026, 9, 14)
+
+
+def naive(*args) -> datetime:
+    """A lesson start/end, naive like Pronote's own and the DB column both are."""
+    return datetime(*args)  # noqa: DTZ001 - deliberately naive, matches app.core.clock's convention
 
 
 @pytest.fixture
@@ -65,7 +70,7 @@ def seeded(db):
 def test_provider_advertises_its_capabilities(client):
     body = client.get("/provider").json()
     assert body["provider"] == "pronote"
-    assert set(body["capabilities"]) == {"read_homework", "write_completion"}
+    assert set(body["capabilities"]) == {"read_homework", "write_completion", "read_timetable"}
 
 
 def test_health_is_serviceable(client):
@@ -123,3 +128,62 @@ def test_activating_a_school_year_retires_the_others(client, seeded, db):
 
     assert db.get(SchoolYear, 1).is_active is False
     assert db.get(SchoolYear, 2).is_active is True
+
+
+def test_timetable_carries_the_same_subject_colour_as_homework(client, seeded, db):
+    db.add(
+        Lesson(
+            id="lesson-french",
+            child_id="child1",
+            subject_id=1,
+            day=DUE,
+            start=naive(2026, 9, 14, 8, 0),
+            end=naive(2026, 9, 14, 9, 0),
+            room="B12",
+            teacher="Mme Durand",
+            canceled=False,
+        )
+    )
+    db.commit()
+
+    items = client.get("/timetable", params={"child_id": "child1"}).json()
+    assert len(items) == 1
+    assert items[0]["subject"] == "FRANCAIS"
+    assert items[0]["color"] == "#4EC2EE"  # same palette as GET /homework
+    assert items[0]["room"] == "B12"
+    assert items[0]["canceled"] is False
+
+
+def test_timetable_has_no_completion_field(client, seeded, db):
+    db.add(
+        Lesson(
+            id="lesson-french",
+            child_id="child1",
+            subject_id=1,
+            day=DUE,
+            start=naive(2026, 9, 14, 8, 0),
+            end=naive(2026, 9, 14, 9, 0),
+        )
+    )
+    db.commit()
+
+    item = client.get("/timetable").json()[0]
+    assert "done" not in item
+    assert "pending_sync" not in item
+
+
+def test_timetable_can_be_filtered_by_date(client, seeded, db):
+    db.add(
+        Lesson(
+            id="lesson-out-of-range",
+            child_id="child1",
+            subject_id=1,
+            day=date(2026, 9, 20),
+            start=naive(2026, 9, 20, 8, 0),
+            end=naive(2026, 9, 20, 9, 0),
+        )
+    )
+    db.commit()
+
+    assert client.get("/timetable", params={"date_to": "2026-09-14"}).json() == []
+    assert len(client.get("/timetable", params={"date_from": "2026-09-20"}).json()) == 1

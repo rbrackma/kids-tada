@@ -419,6 +419,118 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
   )
 }
 
+// ─── Timetable (ADR-0026) ───────────────────────────────────────────────────
+//
+// Today's and the next school day's class periods, read-only, above the
+// homework strip — the first thing on screen. A lesson has nothing to tick;
+// the whole point is a glance fast enough to answer "which books do I need".
+
+type LessonItem = {
+  id: string; subject: string; color: string
+  start: string; end: string; room: string; teacher: string; canceled: boolean
+}
+
+type TimetableView = {
+  enabled: boolean; available: boolean
+  today: LessonItem[]; nextSchoolDay: LessonItem[]; nextSchoolDayDate: string | null
+}
+
+type BackendLesson = {
+  id: string; subject: string; color: string; start: string; end: string
+  room: string; teacher: string; canceled: boolean
+}
+
+type BackendTimetable = {
+  enabled: boolean; available: boolean
+  today: BackendLesson[]; next_school_day: BackendLesson[]; next_school_day_date: string | null
+}
+
+const EMPTY_TIMETABLE: TimetableView = {
+  enabled: false, available: false, today: [], nextSchoolDay: [], nextSchoolDayDate: null,
+}
+
+function timetableLessonFromBackend(l: BackendLesson): LessonItem {
+  return {
+    id: l.id, subject: l.subject, color: l.color, start: l.start, end: l.end,
+    room: l.room, teacher: l.teacher, canceled: l.canceled,
+  }
+}
+
+async function fetchTimetable(childId: string): Promise<TimetableView> {
+  const res = await fetch(`${API}/children/${childId}/timetable`)
+  if (!res.ok) throw new Error(`GET timetable failed: ${res.status}`)
+  const data: BackendTimetable = await res.json()
+  return {
+    enabled: data.enabled,
+    available: data.available,
+    today: data.today.map(timetableLessonFromBackend),
+    nextSchoolDay: data.next_school_day.map(timetableLessonFromBackend),
+    nextSchoolDayDate: data.next_school_day_date,
+  }
+}
+
+function lessonTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+}
+
+function nextSchoolDayLabel(isoDate: string | null): string {
+  if (!isoDate) return ''
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })
+}
+
+function LessonChip({ lesson }: { lesson: LessonItem }) {
+  return (
+    <div
+      className={`flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/95 text-gray-900 text-xs
+        ${lesson.canceled ? 'opacity-50' : ''}`}
+    >
+      {/* Same subject colour as homework — one palette, so a child recognises
+          "the blue one" whether it's on today's schedule or tonight's devoirs. */}
+      <span className="w-1.5 self-stretch rounded-full shrink-0" style={{ background: lesson.color }} />
+      <span
+        className="font-semibold truncate flex-1 min-w-0"
+        style={lesson.canceled ? { textDecoration: 'line-through' } : {}}
+      >
+        {lesson.subject}
+      </span>
+      <span className="text-gray-500 shrink-0">{lessonTime(lesson.start)}</span>
+    </div>
+  )
+}
+
+function TimetableColumn({ label, lessons }: { label: string; lessons: LessonItem[] }) {
+  return (
+    <div className="flex-1 flex flex-col gap-1 min-w-0">
+      <div className="text-xs font-bold text-white/80 capitalize px-1">{label}</div>
+      {lessons.length === 0 && (
+        <div className="px-2 py-1 rounded-lg bg-white/10 text-white/60 text-xs">Pas cours</div>
+      )}
+      {lessons.map(l => <LessonChip key={l.id} lesson={l} />)}
+    </div>
+  )
+}
+
+// Two columns, no interaction: unlike homework there is nothing to tick or
+// reveal further, so this is deliberately just a fast glance — no open state,
+// no panel, nothing to tap.
+function TimetableStrip({ timetable }: { timetable: TimetableView }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 px-2 text-sm font-semibold text-white/80">
+        <span>🗓️ Emploi du temps</span>
+        {!timetable.available && <span className="text-xs opacity-75">⚠️</span>}
+      </div>
+      <div className="flex gap-2">
+        <TimetableColumn label="Aujourd'hui" lessons={timetable.today} />
+        <TimetableColumn
+          label={nextSchoolDayLabel(timetable.nextSchoolDayDate) || '…'}
+          lessons={timetable.nextSchoolDay}
+        />
+      </div>
+    </div>
+  )
+}
+
 // ─── Task card ────────────────────────────────────────────────────────────────
 
 const STATE_OPACITY: Record<VisualState, string> = {
@@ -782,7 +894,7 @@ function TaskSection({ section, nowMinutes, accent, onComplete }: {
 
 type ChildPanelCache = {
   tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]
-  listIssues: ListIssue[]; homework?: HomeworkView
+  listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView
 }
 
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
@@ -797,6 +909,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
   const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
   const [homework, setHomework] = useState<HomeworkView>(initialCache?.data.homework ?? EMPTY_HOMEWORK)
+  const [timetable, setTimetable] = useState<TimetableView>(
+    initialCache?.data.timetable ?? EMPTY_TIMETABLE
+  )
   // How many days ahead this child has chosen to reveal. null = "whatever the
   // backend's base horizon is" — the reveal is a per-session choice, not a
   // setting, so tomorrow's homework is what greets them each day.
@@ -842,14 +957,20 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       // available:false rather than an error, so this catch is for the backend
       // itself being unreachable — which the outer catch then flags as stale.
       fetchHomework(childId, extraDays).catch(() => EMPTY_HOMEWORK),
+      // Same isolation for the timetable (ADR-0026): its own fetch is caught
+      // separately so it can never take homework or chores down with it.
+      fetchTimetable(childId).catch(() => EMPTY_TIMETABLE),
     ])
-      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework]) => {
+      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework, timetable]) => {
         setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
         setHomework(homework)
+        setTimetable(timetable)
         setStale(false)
         setLastSyncedAt(new Date().toISOString())
-        saveCache<ChildPanelCache>(`child_${childId}`, { tasks, coins, coinsToday, bonuses, rewards, listIssues, homework })
+        saveCache<ChildPanelCache>(`child_${childId}`, {
+          tasks, coins, coinsToday, bonuses, rewards, listIssues, homework, timetable,
+        })
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
       // on mount) until the next poll succeeds — just flag it as unconfirmed.
@@ -1044,6 +1165,10 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
             ))}
           </div>
         )}
+        {/* Timetable sits above even homework — the very top of the timeline
+            (ADR-0026): it answers "what do I need this morning/tonight",
+            which is a faster, more time-pressured question than homework. */}
+        {timetable.enabled && <TimetableStrip timetable={timetable} />}
         {/* Homework sits above the chore sections: it is the part of the day
             with an external deadline, and burying it under the chores would
             defeat having it in the timeline at all. */}

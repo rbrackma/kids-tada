@@ -117,3 +117,29 @@ class SyncState(Base):
     last_success_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String, nullable=False, default="never_run")
     detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class Lesson(Base):
+    """One class period pulled from Pronote's timetable (ADR-0026).
+
+    Unlike `Homework`, a lesson has no local state to protect: the school's
+    timetable is the whole truth, end to end. Each sync therefore replaces the
+    synced window wholesale (delete, then reinsert) rather than reconciling
+    row by row — there is nothing that could have diverged locally. `id` is a
+    content hash so an unchanged lesson keeps the same id across syncs, which
+    keeps the kiosk's rendering stable rather than churning on every poll.
+    """
+
+    __tablename__ = "lessons"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    subject_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("subjects.id"), nullable=False, index=True
+    )
+    day: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    room: Mapped[str] = mapped_column(String, nullable=False, default="")
+    teacher: Mapped[str] = mapped_column(String, nullable=False, default="")
+    canceled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
