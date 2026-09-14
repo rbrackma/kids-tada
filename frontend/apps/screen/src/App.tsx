@@ -485,8 +485,10 @@ function LessonChip({ lesson }: { lesson: LessonItem }) {
         ${lesson.canceled ? 'opacity-50' : ''}`}
     >
       {/* Same subject colour as homework — one palette, so a child recognises
-          "the blue one" whether it's on today's schedule or tonight's devoirs. */}
-      <span className="w-1.5 self-stretch rounded-full shrink-0" style={{ background: lesson.color }} />
+          "the blue one" whether it's on today's schedule or tonight's devoirs.
+          Wider than homework's own bar (w-1.5): a fast colour glance is the
+          whole point of this strip, so the swatch gets more real estate here. */}
+      <span className="w-6 self-stretch rounded-full shrink-0" style={{ background: lesson.color }} />
       <span
         className="font-semibold truncate flex-1 min-w-0"
         style={lesson.canceled ? { textDecoration: 'line-through' } : {}}
