@@ -162,12 +162,32 @@ def _sync_lessons(
         Lesson.day <= window_end,
     ).delete(synchronize_session=False)
 
+    def _subject_name(lesson) -> str:
+        return lesson.subject.name if lesson.subject else (lesson.memo or "Cours")
+
+    # A room or teacher change publishes the *old* slot as a separate,
+    # canceled lesson alongside the new one, same subject and time — not a
+    # real cancellation, just Pronote's way of reporting the change. Left
+    # alone, both survive dedup (room/teacher differ) and the kiosk shows the
+    # same subject twice in one slot. A canceled slot only earns its
+    # strikethrough chip when nothing live has taken its place.
+    live_slots = {
+        (lesson.start, lesson.end, _subject_name(lesson))
+        for lesson in remote_lessons
+        if lesson.start is not None
+        and lesson.end is not None
+        and not getattr(lesson, "canceled", False)
+    }
+
     count = 0
     seen_ids: set[str] = set()
     for lesson in remote_lessons:
         if lesson.start is None or lesson.end is None:
             continue
-        subject_name = lesson.subject.name if lesson.subject else (lesson.memo or "Cours")
+        subject_name = _subject_name(lesson)
+        canceled = bool(getattr(lesson, "canceled", False))
+        if canceled and (lesson.start, lesson.end, subject_name) in live_slots:
+            continue
         room = getattr(lesson, "classroom", None) or ""
         teacher = getattr(lesson, "teacher_name", None) or ""
         key = lesson_stable_id(child.id, lesson.start, lesson.end, subject_name, room, teacher)
@@ -191,7 +211,7 @@ def _sync_lessons(
                 end=lesson.end,
                 room=room,
                 teacher=teacher,
-                canceled=bool(getattr(lesson, "canceled", False)),
+                canceled=canceled,
             )
         )
         count += 1

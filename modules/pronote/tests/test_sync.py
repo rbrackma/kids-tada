@@ -293,6 +293,43 @@ def test_a_same_time_group_split_does_not_collide_or_crash_the_sync(db, child, u
     assert db.query(Lesson).count() == 2
 
 
+def test_a_room_change_drops_the_superseded_canceled_slot(db, child, use_client):
+    """Regression: Pronote reports a room change as two lessons at the same
+    time — the old room marked canceled, the new room not — not a real
+    cancellation. Left alone, both survive dedup (room differs) and the
+    kiosk shows the same subject twice in one slot."""
+    start = naive(2026, 9, 16, 8, 0)
+    end = naive(2026, 9, 16, 9, 0)
+    use_client(
+        [],
+        lessons=[
+            FakeLesson(start, end, "FRANCAIS", canceled=True, room="A 206", teacher="Mme Durand"),
+            FakeLesson(start, end, "FRANCAIS", canceled=False, room="B 318", teacher="Mme Durand"),
+        ],
+    )
+
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.lessons_synced == 1
+    lesson = db.query(Lesson).one()
+    assert lesson.room == "B 318"
+    assert lesson.canceled is False
+
+
+def test_a_genuine_cancellation_with_no_replacement_is_kept(db, child, use_client):
+    """A canceled lesson with nothing live at the same slot is a real
+    cancellation, not a room-change artifact — it must still show up
+    (struck through) so the kiosk reflects "no class today"."""
+    start = naive(2026, 9, 16, 8, 0)
+    end = naive(2026, 9, 16, 9, 0)
+    use_client([], lessons=[FakeLesson(start, end, "FRANCAIS", canceled=True)])
+
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.lessons_synced == 1
+    assert db.query(Lesson).one().canceled is True
+
+
 def test_a_lesson_sync_failure_does_not_lose_homeworks_own_success(db, child, use_client, monkeypatch):
     """Even a failure this test cannot anticipate must not take homework's
     already-flushed result down with it — the savepoint around lesson sync
