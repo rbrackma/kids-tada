@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db.session import get_db
-from app.models import Homework, Lesson, SchoolYear, Subject
+from app.models import Grade, Homework, Lesson, SchoolYear, Subject
 from app.services import sync as sync_module
 
 DUE = date(2026, 9, 14)
@@ -70,7 +70,9 @@ def seeded(db):
 def test_provider_advertises_its_capabilities(client):
     body = client.get("/provider").json()
     assert body["provider"] == "pronote"
-    assert set(body["capabilities"]) == {"read_homework", "write_completion", "read_timetable"}
+    assert set(body["capabilities"]) == {
+        "read_homework", "write_completion", "read_timetable", "read_grades",
+    }
 
 
 def test_health_is_serviceable(client):
@@ -187,3 +189,50 @@ def test_timetable_can_be_filtered_by_date(client, seeded, db):
 
     assert client.get("/timetable", params={"date_to": "2026-09-14"}).json() == []
     assert len(client.get("/timetable", params={"date_from": "2026-09-20"}).json()) == 1
+
+
+def test_grades_carry_the_same_subject_colour_as_homework(client, seeded, db):
+    db.add(
+        Grade(
+            id="grade-french",
+            child_id="child1",
+            subject_id=1,
+            grade_value=18,
+            out_of=20,
+            date=DUE,
+            comment="Bon travail",
+        )
+    )
+    db.commit()
+
+    items = client.get("/grades", params={"child_id": "child1"}).json()
+    assert len(items) == 1
+    assert items[0]["subject"] == "FRANCAIS"
+    assert items[0]["color"] == "#4EC2EE"  # same palette as GET /homework
+    assert items[0]["grade_value"] == 18
+    assert items[0]["out_of"] == 20
+    assert items[0]["comment"] == "Bon travail"
+
+
+def test_grades_have_no_completion_field(client, seeded, db):
+    db.add(
+        Grade(id="grade-french", child_id="child1", subject_id=1, grade_value=18, out_of=20, date=DUE)
+    )
+    db.commit()
+
+    item = client.get("/grades").json()[0]
+    assert "done" not in item
+    assert "pending_sync" not in item
+
+
+def test_grades_can_be_filtered_by_child(client, seeded, db):
+    db.add(
+        Grade(id="grade-french", child_id="child1", subject_id=1, grade_value=18, out_of=20, date=DUE)
+    )
+    db.add(
+        Grade(id="grade-other-child", child_id="child2", subject_id=1, grade_value=12, out_of=20, date=DUE)
+    )
+    db.commit()
+
+    assert len(client.get("/grades", params={"child_id": "child1"}).json()) == 1
+    assert len(client.get("/grades").json()) == 2

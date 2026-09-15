@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     # the reveal-more control itself.
     homework_ahead_bonus_coins: int = 1
 
+    # Grades on the kiosk (ADR-0028). Reuses `homework_provider_url` — same
+    # module, no separate URL to configure. What counts as "good enough to
+    # show and pay a coin for" is admin-editable at runtime (GradeSettings),
+    # so unlike the homework coin value this has no per-item bonus concept.
+    grade_coin_value: int = 1
+
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
     giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set

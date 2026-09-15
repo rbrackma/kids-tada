@@ -65,7 +65,7 @@ def _to_out(row: Homework, subject: Subject, year: SchoolYear) -> HomeworkOut:
 def describe_provider() -> dict:
     return {
         "provider": PROVIDER,
-        "capabilities": ["read_homework", "write_completion", "read_timetable"],
+        "capabilities": ["read_homework", "write_completion", "read_timetable", "read_grades"],
         "children": [{"id": c.id, "name": c.name} for c in settings.children],
     }
 

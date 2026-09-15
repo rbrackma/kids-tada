@@ -1995,6 +1995,132 @@ function HomeworkModuleManager() {
   )
 }
 
+// ─── Grades on the kiosk (ADR-0028) ─────────────────────────────────────────
+//
+// One household-wide setting: the grading scale (e.g. France's 0-20) and the
+// range within it that is "good enough" — both to show a child at all, and
+// to pay a coin for. Lives on the backend (it's coin/display policy, not
+// Pronote data), unlike the module-hosted subject colours above.
+
+type GradeSettings = { scaleMax: number; coinThresholdMin: number; coinThresholdMax: number }
+
+type BackendGradeSettings = {
+  scale_max: number; coin_threshold_min: number; coin_threshold_max: number
+}
+
+function fromBackendGradeSettings(d: BackendGradeSettings): GradeSettings {
+  return { scaleMax: d.scale_max, coinThresholdMin: d.coin_threshold_min, coinThresholdMax: d.coin_threshold_max }
+}
+
+async function fetchGradeSettings(): Promise<GradeSettings> {
+  const res = await fetch(`${API}/admin/grade-settings`)
+  if (!res.ok) throw new Error(`grade-settings ${res.status}`)
+  return fromBackendGradeSettings(await res.json())
+}
+
+function saveGradeSettings(settings: GradeSettings): Promise<Response> {
+  return fetch(`${API}/admin/grade-settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      scale_max: settings.scaleMax,
+      coin_threshold_min: settings.coinThresholdMin,
+      coin_threshold_max: settings.coinThresholdMax,
+    }),
+  })
+}
+
+function GradeSettingsManager() {
+  const [saved, setSaved] = useState<GradeSettings | null>(null)
+  const [scaleMax, setScaleMax] = useState(20)
+  const [min, setMin] = useState(16)
+  const [max, setMax] = useState(20)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    fetchGradeSettings().then(s => {
+      setSaved(s); setScaleMax(s.scaleMax); setMin(s.coinThresholdMin); setMax(s.coinThresholdMax)
+    }).catch(() => setSaved(null))
+  }, [])
+
+  const dirty = saved !== null && (
+    scaleMax !== saved.scaleMax || min !== saved.coinThresholdMin || max !== saved.coinThresholdMax
+  )
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const res = await saveGradeSettings({ scaleMax, coinThresholdMin: min, coinThresholdMax: max })
+      if (res.ok) {
+        const updated = fromBackendGradeSettings(await res.json())
+        setSaved(updated)
+      } else {
+        window.alert("Plage invalide — vérifie que min ≤ max ≤ note maximale.")
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // A slider's own onChange can't see the other slider's value mid-drag, so
+  // each clamps against the other's *current* state rather than trusting the
+  // dragged value alone — otherwise a fast drag could momentarily invert them.
+  const onMinChange = (value: number) => setMin(Math.min(value, max))
+  const onMaxChange = (value: number) => setMax(Math.max(value, min))
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">🌟 Notes (Pronote)</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Une nouvelle note dans cette plage apparaît tout en haut de l'écran du kiosque ; l'enfant
+        la coche pour gagner une pièce. En dehors de la plage, la note n'est simplement pas
+        montrée — pas de mise en avant inutile des mauvaises notes.
+      </p>
+      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-4">
+        <label className="flex items-center gap-3 text-sm">
+          <span className="font-medium text-gray-700 shrink-0">Notée sur</span>
+          <input
+            type="number"
+            min={1}
+            className="border rounded-lg px-2 py-1 w-20 text-sm"
+            value={scaleMax}
+            onChange={e => setScaleMax(Number(e.target.value))}
+          />
+        </label>
+
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-medium text-gray-700">Plage qui rapporte une pièce</span>
+            <span className="font-mono text-gray-500">{min} – {max} / {scaleMax}</span>
+          </div>
+          <input
+            type="range" min={0} max={scaleMax} step={0.5}
+            value={min}
+            onChange={e => onMinChange(Number(e.target.value))}
+            aria-label="Note minimum"
+          />
+          <input
+            type="range" min={0} max={scaleMax} step={0.5}
+            value={max}
+            onChange={e => onMaxChange(Number(e.target.value))}
+            aria-label="Note maximum"
+          />
+        </div>
+
+        <button
+          disabled={!dirty || saving}
+          onClick={save}
+          className={`px-4 py-2 rounded-xl font-semibold self-start ${
+            dirty && !saving ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
+          }`}
+        >
+          {saving ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
@@ -2392,6 +2518,9 @@ export default function App() {
 
       {/* Homework provider module — its own container, its own admin surface */}
       <HomeworkModuleManager />
+
+      {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
+      <GradeSettingsManager />
 
       {/* Settings */}
       <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />

@@ -9,6 +9,7 @@ Related reading:
 - [ADR-0023](../adr/0023-homework-on-the-kiosk.md) — what the kiosk shows, and what a tick is worth
 - [ADR-0024](../adr/0024-homework-undo.md) — undoing a mistaken tick
 - [ADR-0026](../adr/0026-timetable-on-the-kiosk.md) — the timetable strip above homework, today + next school day
+- [ADR-0028](../adr/0028-grades-on-the-kiosk.md) — grades ("Mes notes") at the very top, admin-filtered and coin-earning
 - [Homework & Timetable Modules diagram](../../doc-as-code-architecture/#homework-modules) — the contract and the Pronote implementation, clickable
 - [Deploy on Synology NAS](deploy-on-synology-nas.md) — the surrounding deployment this plugs into
 - [Add an extra child](add-an-extra-child.md) — the `CHILD_N_*` blocks these settings must line up with
@@ -78,6 +79,11 @@ HOMEWORK_MAX_EXTRA_DAYS=7
 HOMEWORK_COIN_VALUE=1
 # Extra coins for work done beyond the always-visible window.
 HOMEWORK_AHEAD_BONUS_COINS=1
+
+# Grades ("Mes notes", ADR-0028). Reuses HOMEWORK_PROVIDER_URL above — same
+# module, no separate URL. What counts as "good enough to show" is set in
+# Admin, not here (a household-wide slider, not an env var).
+GRADE_COIN_VALUE=1
 ```
 
 **`HOMEWORK_BASE_HORIZON_DAYS` is a floor, not the whole rule.** When nothing is due
@@ -187,6 +193,28 @@ to tell which books to pack.
 
 ---
 
+## 3ter. Grades (automatic — one setting to check)
+
+A third strip can appear **above the timetable, at the very top of the screen**: a new grade from
+"Mes notes", but only one an admin has said counts as good. See [ADR-0028](../adr/0028-grades-on-the-kiosk.md)
+for the full design.
+
+Open **Admin → 🌟 Notes (Pronote)** and check the grading scale matches the school's (France's
+usual 0–20 is the default) and the two sliders cover the range worth a coin — 16–20 by default.
+That range is *both* the display filter and the coin range: a grade outside it never appears on
+the kiosk at all.
+
+The strip only ever shows up when there is something new to see — tapping a grade acknowledges it
+(awards `GRADE_COIN_VALUE` coins) and removes it for good, and once nothing is left the whole strip
+disappears. There is no "Tout voir" panel and, unlike homework, **no undo** — a mistaken tap is
+corrected with Admin's existing manual coin-adjustment tool (**🪙 Ajuster les pièces**).
+
+> **Older module images.** Same story as the timetable: the module needs to advertise
+> `read_grades`. Rebuild `pronote` if the strip never appears even though grades genuinely exist
+> in "Mes notes" and are inside the admin's configured range.
+
+---
+
 ## 4. Tune it (optional)
 
 In **Admin → 📚 Module devoirs**:
@@ -246,6 +274,9 @@ so the history stays readable, and the reason (`homework_undo` vs
 | Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
 | **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → 📚 Module devoirs → Connexion** for a recent successful sync. |
 | Timetable's **next school day column is empty** | Expected during a long holiday: nothing was found within the synced lookahead window. It resolves itself as soon as new lessons enter that window. |
+| **No grades strip**, even though "Mes notes" clearly has one | Either the module image predates `read_grades` (rebuild `pronote`), or the grade is genuinely outside **Admin → 🌟 Notes (Pronote)**'s configured range — check the sliders before assuming a bug. |
+| Grade **not numeric** never appears at all | Expected — "Absent", "Dispensé", "Non noté" and similar can't be compared against a threshold, so the sync never stores them (not a bug, and not something Admin can override). |
+| Tapping a grade **awarded no coin** / **got a 409** | It had already been acknowledged (by a double-tap, or a previous session) or had just fallen out of the admin's range — either way it will not appear again; nothing to redo. |
 
 Nothing here can affect chores or coins: homework failures are contained by design
 ([ADR-0022](../adr/0022-pluggable-homework-provider-module.md)).
@@ -260,7 +291,9 @@ Pronote. Another system means a new container implementing the four required end
 and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or frontend change. `GET /timetable`
 is a fifth, **optional** endpoint ([ADR-0026](../adr/0026-timetable-on-the-kiosk.md)): omit it
 (and leave `read_timetable` out of `capabilities`) and the kiosk simply shows no timetable
-strip — homework still works.
+strip — homework still works. `GET /grades` is a sixth, likewise **optional** endpoint
+([ADR-0028](../adr/0028-grades-on-the-kiosk.md)): omit it (and leave `read_grades` out of
+`capabilities`) and the kiosk simply shows no grades strip.
 
 The contract, and what a new implementation must guarantee (chiefly a homework `id`
 that is stable across sessions), is documented node by node in the

@@ -26,6 +26,7 @@
 | [0025](0025-additive-schema-repair.md) | Additive schema repair from Admin (the gap create_all leaves) | Accepted | 2026-09-11 |
 | [0026](0026-timetable-on-the-kiosk.md) | Timetable (emploi du temps) — today and the next school day, above homework | Accepted | 2026-09-14 |
 | [0027](0027-kiosk-auto-focus-scrolling.md) | Kiosk auto-focus scrolling and a fixed homework half | Accepted | 2026-09-14 |
+| [0028](0028-grades-on-the-kiosk.md) | Grades on the kiosk ("Mes notes") — admin-filtered, coin-earning, and self-clearing | Accepted | 2026-09-15 |
 
 ## Format
 

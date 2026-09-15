@@ -17,6 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
+from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
 from app.api.timetable import router as timetable_router
 from app.core.config import ENV_FILE, settings
@@ -77,6 +78,7 @@ app.add_middleware(
 
 app.include_router(homework_router)
 app.include_router(timetable_router)
+app.include_router(grades_router)
 app.include_router(admin_router)
 
 

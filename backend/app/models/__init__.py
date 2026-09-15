@@ -6,7 +6,17 @@ back up the whole state with a plain SQLite client (`sqlite3 data/kids-tasks.db`
 """
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -250,3 +260,51 @@ class HomeworkCompletion(Base):
     # child the coins for actually doing the work, but an undo/redo loop must
     # not be farmable either — see MAX_AWARDS_PER_ITEM in services/homework.py.
     times_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class GradeAcknowledgement(Base):
+    """One grade this child has acknowledged on the kiosk (ADR-0028).
+
+    Grades live in the provider module, never here — this is only the local
+    record of "our child saw it and tapped it", which is what makes the coin
+    award idempotent under a double-tap (same PK-collision idempotency as
+    `HomeworkCompletion`/`task_occurrences`) and also what keeps an
+    acknowledged grade from reappearing after it ages out of the module's own
+    synced set.
+
+    Unlike homework there is no upstream push (a grade is not a checkbox) and
+    no undo — a mistaken tap is corrected with the existing manual
+    coin-adjustment tool in Admin instead, so this table stays a plain,
+    append-only record with none of `HomeworkCompletion`'s undo columns.
+    """
+
+    __tablename__ = "grade_acknowledgements"
+
+    # The provider's own stable grade id (contract-level, not Pronote's).
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    # Copied at acknowledgement time so the coin history stays readable even
+    # after the grade ages out of the provider's synced set.
+    subject: Mapped[str] = mapped_column(String, nullable=False, default="")
+    grade_value: Mapped[float] = mapped_column(Float, nullable=False)
+    out_of: Mapped[float] = mapped_column(Float, nullable=False)
+    coins_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    acknowledged_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+
+
+class GradeSettings(Base):
+    """The one household-wide grade-display policy (ADR-0028): the grading
+    scale (e.g. France's 0-20) and the range within it that is "good enough"
+    to show a child at all and to pay a coin for — one slider serving both
+    purposes, per how the feature was asked for. A single row, not per child:
+    confirmed as the simpler, sufficient scope for this household.
+    """
+
+    __tablename__ = "grade_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    scale_max: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
+    coin_threshold_min: Mapped[float] = mapped_column(Float, nullable=False, default=16.0)
+    coin_threshold_max: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)

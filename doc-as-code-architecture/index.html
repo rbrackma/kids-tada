@@ -201,7 +201,7 @@
   </section>
 
   <section id="homework-modules" style="margin-top:3rem">
-    <h2>Homework &amp; Timetable Modules</h2>
+    <h2>Homework, Timetable &amp; Grades Modules</h2>
     <p class="section-intro">
       Homework is the first part of kids-tada built as a <strong>module</strong> rather
       than a feature. The kiosk backend speaks one small, country-agnostic HTTP contract
@@ -213,6 +213,13 @@
       temps</em>), rendered in its own strip above the homework strip so a child can see
       today's and the next school day's periods, colour-coded by subject, at a glance
       (nodes 18-21, <a href="../docs/adr/0026-timetable-on-the-kiosk.md">ADR-0026</a>).
+      A third data type, <strong>grades</strong> (<em>Mes notes</em>), is likewise
+      read-only upstream but pairs with local backend bookkeeping much like homework's
+      own completion tracking: an admin sets a grading scale and a coin-eligible range
+      (one household-wide slider, doubling as both the display filter and the
+      coin-eligible range), and a new grade inside it surfaces in its own strip above
+      even the timetable — tapping it awards a coin and clears the strip for good
+      (nodes 22-27, <a href="../docs/adr/0028-grades-on-the-kiosk.md">ADR-0028</a>).
       Click a node in the diagram to see its details in the table below.
     </p>
 

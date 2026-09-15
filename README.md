@@ -46,27 +46,29 @@ the implementation changes nothing else.
 |---|---|---|---|
 | **Homework** | Optional, off by default | School homework on the kiosk — a tickable strip in the timeline, a detail panel, coins on completion, and a bonus for working ahead | [`modules/pronote`](modules/pronote/) — Pronote via the Atrium Sud ENT and EduConnect (France) |
 | **Timetable** | Optional, off by default (same module) | Today's and the next school day's class periods, side by side above the homework strip, colour-coded by subject so a child can see which books to pack at a glance | Same [`modules/pronote`](modules/pronote/) — a second, read-only endpoint on the same login |
+| **Grades** | Optional, off by default (same module) | New grades from "Mes notes" that fall inside an admin-configured range (a grading scale plus a coin-eligible slider, default 16–20 on 0–20) surface at the very top of the kiosk — tap to acknowledge for a coin, and the strip disappears once nothing new/good remains | Same [`modules/pronote`](modules/pronote/) — a third, read-only endpoint on the same login; filtering, coins and settings live on the backend |
 
-- **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable strip needs no extra config)
-- **How it fits together:** [Homework & Timetable Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
+- **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
+- **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
 - **Why it is a module at all:** [ADR-0022](docs/adr/0022-pluggable-homework-provider-module.md)
-- **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md) (homework) · [ADR-0026](docs/adr/0026-timetable-on-the-kiosk.md) (timetable)
+- **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md) (homework) · [ADR-0026](docs/adr/0026-timetable-on-the-kiosk.md) (timetable) · [ADR-0028](docs/adr/0028-grades-on-the-kiosk.md) (grades)
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
-`POST /homework/{id}/completion`, `POST /sync`), plus the fifth, optional `GET /timetable`
-if it should also drive the timetable strip, and pointing `HOMEWORK_PROVIDER_URL` at
-it. No backend or frontend change. Running a module is never required: leave
-`HOMEWORK_PROVIDER_URL` empty and the kiosk looks exactly as it did before.
+`POST /homework/{id}/completion`, `POST /sync`), plus two further **optional** ones: `GET
+/timetable` if it should also drive the timetable strip, and `GET /grades` if it should
+also drive grade compensation, and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or
+frontend change. Running a module is never required: leave `HOMEWORK_PROVIDER_URL` empty
+and the kiosk looks exactly as it did before.
 
 ## Docs
 
 | Doc | What it covers |
 |---|---|
-| [Architecture decisions](docs/adr/README.md) | All 23 ADRs — the *why* behind every non-obvious design choice |
+| [Architecture decisions](docs/adr/README.md) | All 28 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
-| [Modules](#modules) | Optional capabilities that run as their own container — currently homework |
-| [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows |
+| [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
+| [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
 | [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
 | [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) | One-time repo config for the image-publishing workflow, plus the image download table |
@@ -176,7 +178,7 @@ Then open in a browser:
 | Page | URL | What it shows |
 |------|-----|---------------|
 | **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests |
-| **Homework & Timetable Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework + timetable module contract and its Pronote implementation — see [Modules](#modules) |
+| **Homework, Timetable & Grades Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework + timetable + grades module contract and its Pronote implementation — see [Modules](#modules) |
 | **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today |
 | **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 6 user flows + race conditions + strict mode detail |
 
@@ -210,9 +212,9 @@ kids-tada/
 │   ├── Dockerfile                       # python:3.11-slim, single-stage
 │   └── pyproject.toml
 ├── modules/                             # Optional capabilities, each its own container (see "Modules")
-│   └── pronote/                         # Homework provider — Pronote via Atrium Sud + EduConnect
+│   └── pronote/                         # Homework + timetable + grades provider — Pronote via Atrium Sud + EduConnect
 │       ├── app/
-│       │   ├── api/                     # Provider contract (homework.py) + module admin (admin.py)
+│       │   ├── api/                     # Provider contract (homework.py, timetable.py, grades.py) + module admin (admin.py)
 │       │   └── services/                # pronote_client.py (ENT login), sync.py (reconciliation)
 │       ├── tests/
 │       ├── Dockerfile                   # python:3.11-slim, own image and pronote-data volume
@@ -229,7 +231,7 @@ kids-tada/
 │       ├── types/                       # Shared TypeScript interfaces
 │       └── ui/                          # Shared React components
 ├── docs/
-│   ├── adr/                             # Architecture Decision Records (0001–0015)
+│   ├── adr/                             # Architecture Decision Records (0001–0028)
 │   ├── how-to/
 │   │   ├── test-locally.md              # Run backend + frontend without containers
 │   │   ├── add-an-extra-child.md        # New Google Tasks lists + one .env block

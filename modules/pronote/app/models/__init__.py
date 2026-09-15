@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -143,3 +144,28 @@ class Lesson(Base):
     room: Mapped[str] = mapped_column(String, nullable=False, default="")
     teacher: Mapped[str] = mapped_column(String, nullable=False, default="")
     canceled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Grade(Base):
+    """One grade pulled from Pronote's "Mes notes" for the current period.
+
+    Like `Lesson`, this has no local state to protect — Pronote is the whole
+    truth for a grade, end to end, so each sync replaces the child's rows
+    wholesale rather than reconciling row by row. `id` is a content hash so an
+    unchanged grade keeps the same id across syncs; that stability is what
+    lets the backend track "has this one already been acknowledged" by id,
+    even after it ages out of the module's own table (same relationship as
+    `HomeworkCompletion` outliving a pruned `Homework` row).
+    """
+
+    __tablename__ = "grades"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    subject_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("subjects.id"), nullable=False, index=True
+    )
+    grade_value: Mapped[float] = mapped_column(Float, nullable=False)
+    out_of: Mapped[float] = mapped_column(Float, nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    comment: Mapped[str] = mapped_column(Text, nullable=False, default="")

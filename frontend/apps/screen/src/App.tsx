@@ -419,6 +419,90 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
   )
 }
 
+// ─── Grades (ADR-0028) ──────────────────────────────────────────────────────
+//
+// "Mes notes" grades that clear the admin's threshold — the very top of the
+// screen, above even the timetable, since a new good grade is a moment worth
+// celebrating on sight. Unlike homework/timetable there is no persistent
+// empty state: the strip only ever mounts while something new is here to see,
+// and tapping a grade removes it for good, so the whole strip can vanish
+// again — grades stay an occasional celebration, not a fixture.
+
+type GradeItem = {
+  id: string; subject: string; color: string
+  gradeValue: number; outOf: number; date: string; coinValue: number
+}
+
+type GradesView = { enabled: boolean; available: boolean; items: GradeItem[] }
+
+type BackendGrade = {
+  id: string; subject: string; color: string
+  grade_value: number; out_of: number; date: string; coin_value: number
+}
+
+type BackendGrades = { enabled: boolean; available: boolean; items: BackendGrade[] }
+
+const EMPTY_GRADES: GradesView = { enabled: false, available: false, items: [] }
+
+function gradeFromBackend(g: BackendGrade): GradeItem {
+  return {
+    id: g.id, subject: g.subject, color: g.color,
+    gradeValue: g.grade_value, outOf: g.out_of, date: g.date, coinValue: g.coin_value,
+  }
+}
+
+async function fetchGrades(childId: string): Promise<GradesView> {
+  const res = await fetch(`${API}/children/${childId}/grades`)
+  if (!res.ok) throw new Error(`GET grades failed: ${res.status}`)
+  const data: BackendGrades = await res.json()
+  return { enabled: data.enabled, available: data.available, items: data.items.map(gradeFromBackend) }
+}
+
+// A grade fraction, trimming a whole-number value's trailing ".0" — Pronote
+// grades are sometimes fractional (15,5) and sometimes not, and "18/20" reads
+// better than "18.0/20" for the common case.
+function formatGradeValue(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toLocaleString('fr-FR')
+}
+
+function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id: string) => void }) {
+  return (
+    <button
+      onClick={() => onAcknowledge(item.id)}
+      className="w-full text-left rounded-xl bg-white/95 text-gray-900 px-4 py-3
+        hover:bg-white active:scale-95 transition-all shadow-md"
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-lg shrink-0">🎉</span>
+        <span className="w-1.5 self-stretch rounded-full shrink-0" style={{ background: item.color }} />
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-bold truncate">{item.subject}</div>
+          <div className="text-xs text-gray-600">
+            {formatGradeValue(item.gradeValue)}/{formatGradeValue(item.outOf)}
+          </div>
+        </div>
+        <span className="text-xs font-bold text-amber-600 shrink-0">🪙 +{item.coinValue}</span>
+      </div>
+    </button>
+  )
+}
+
+function GradesStrip({ grades, onAcknowledge }: {
+  grades: GradesView; onAcknowledge: (id: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 px-2 text-sm font-semibold text-white/80">
+        <span>🌟 Nouvelle note</span>
+        {!grades.available && <span className="text-xs opacity-75">⚠️</span>}
+      </div>
+      {grades.items.map(g => (
+        <GradeRow key={g.id} item={g} onAcknowledge={onAcknowledge} />
+      ))}
+    </div>
+  )
+}
+
 // ─── Timetable (ADR-0026) ───────────────────────────────────────────────────
 //
 // Today's and the next school day's class periods, read-only, above the
@@ -922,7 +1006,7 @@ function TaskSection({ section, nowMinutes, accent, onComplete, registerRef }: {
 
 type ChildPanelCache = {
   tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]
-  listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView
+  listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView; grades?: GradesView
 }
 
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
@@ -940,6 +1024,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [timetable, setTimetable] = useState<TimetableView>(
     initialCache?.data.timetable ?? EMPTY_TIMETABLE
   )
+  const [grades, setGrades] = useState<GradesView>(initialCache?.data.grades ?? EMPTY_GRADES)
   // How many days ahead this child has chosen to reveal. null = "whatever the
   // backend's base horizon is" — the reveal is a per-session choice, not a
   // setting, so tomorrow's homework is what greets them each day.
@@ -988,16 +1073,20 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       // Same isolation for the timetable (ADR-0026): its own fetch is caught
       // separately so it can never take homework or chores down with it.
       fetchTimetable(childId).catch(() => EMPTY_TIMETABLE),
+      // Same isolation for grades (ADR-0028): a down grades fetch must never
+      // take chores, homework or the timetable down with it either.
+      fetchGrades(childId).catch(() => EMPTY_GRADES),
     ])
-      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework, timetable]) => {
+      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework, timetable, grades]) => {
         setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
         setHomework(homework)
         setTimetable(timetable)
+        setGrades(grades)
         setStale(false)
         setLastSyncedAt(new Date().toISOString())
         saveCache<ChildPanelCache>(`child_${childId}`, {
-          tasks, coins, coinsToday, bonuses, rewards, listIssues, homework, timetable,
+          tasks, coins, coinsToday, bonuses, rewards, listIssues, homework, timetable, grades,
         })
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
@@ -1089,6 +1178,23 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       // 503 (module down) lands here too — the tick genuinely didn't reach the
       // school's system, so re-sync and say so rather than leaving a tick that
       // silently means nothing.
+      refresh()
+      showActionError()
+    }
+  }, [childId, refresh, updateCoins, showActionError])
+
+  // Acknowledging a grade removes it for good (ADR-0028) — there is no
+  // "done" state to render, unlike homework, since the whole point is that
+  // the strip vanishes once nothing new/good remains.
+  const handleAcknowledgeGrade = useCallback(async (gradeId: string) => {
+    setGrades(prev => ({ ...prev, items: prev.items.filter(i => i.id !== gradeId) }))
+    setCelebrating(true)
+    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+      `${API}/children/${childId}/grades/${gradeId}/acknowledge`
+    )
+    if (result.ok) {
+      updateCoins(result.data.balance, result.data.coins_today)
+    } else if (result.status !== 409) {
       refresh()
       showActionError()
     }
@@ -1218,13 +1324,22 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       {/* Fixed top/bottom split (ADR-0027): homework has an external deadline and
           must never scroll out of view chasing the chore lists below it, so it gets
           its own half of the screen instead of sharing the chores' scroll column.
-          Collapses away when neither timetable nor homework is enabled — nothing to
-          keep pinned, so the chore column below takes the full height. */}
-      {(timetable.enabled || homework.enabled) && (
+          Collapses away when nothing is enabled — nothing to keep pinned, so the
+          chore column below takes the full height. A grades-only moment (no
+          homework/timetable configured, or both simply empty right now) still
+          has to open this area, since grades otherwise have nowhere to render. */}
+      {(timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)) && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
-          {/* Timetable sits above even homework — the very top of the timeline
-              (ADR-0026): it answers "what do I need this morning/tonight",
-              which is a faster, more time-pressured question than homework. */}
+          {/* Grades sit above even the timetable (ADR-0028) — the very top of
+              the screen, since a new good grade is a moment worth seeing
+              first. No persistent empty state: it only ever mounts while
+              there is something new to celebrate. */}
+          {grades.enabled && grades.items.length > 0 && (
+            <GradesStrip grades={grades} onAcknowledge={handleAcknowledgeGrade} />
+          )}
+          {/* Timetable sits above homework — it answers "what do I need this
+              morning/tonight" (ADR-0026), which is a faster, more
+              time-pressured question than homework. */}
           {timetable.enabled && <TimetableStrip timetable={timetable} />}
           {homework.enabled && (
             <HomeworkStrip

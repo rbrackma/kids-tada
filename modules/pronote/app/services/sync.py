@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.clock import now_utc, today_local
 from app.core.config import PronoteChildConfig, settings
-from app.models import Homework, Lesson, SchoolYear, Subject, SyncState
+from app.models import Grade, Homework, Lesson, SchoolYear, Subject, SyncState
 from app.services.pronote_client import create_client
 
 logger = logging.getLogger("uvicorn.error")
@@ -53,6 +53,7 @@ class SyncResult:
     removed: int
     school_class: str
     lessons_synced: int = 0
+    grades_synced: int = 0
 
 
 def stable_id(child_id: str, due: date, subject: str, description: str) -> str:
@@ -89,6 +90,31 @@ def lesson_stable_id(
     """
     raw = f"{child_id}|{start.isoformat()}|{end.isoformat()}|{subject}|{room}|{teacher}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def grade_stable_id(
+    child_id: str, subject: str, day: date, grade_value: float, out_of: float, comment: str
+) -> str:
+    """A grade key that survives across sessions, the same content-hash shape
+    as `lesson_stable_id` — a grade has no upstream id worth trusting either,
+    and this is also what lets the backend recognise "already acknowledged"
+    by id even after the grade ages out of this module's own table (a period
+    change reinserts a fresh window)."""
+    raw = f"{child_id}|{day.isoformat()}|{subject}|{grade_value}|{out_of}|{comment}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def _parse_grade_value(raw: str | None) -> float | None:
+    """Pronote grades are French-locale strings, and not always numeric at all
+    ("Absent", "Dispensé", "Non noté" all come back as `note`/`bareme`). A
+    value that cannot be scored cannot be compared against the admin's
+    threshold, so it is simply not something this sync can use."""
+    if raw is None:
+        return None
+    try:
+        return float(raw.strip().replace(",", "."))
+    except (ValueError, AttributeError):
+        return None
 
 
 def get_client(child: PronoteChildConfig, *, force_new: bool = False):
@@ -219,6 +245,50 @@ def _sync_lessons(
     return count
 
 
+def _sync_grades(db: Session, client, child: PronoteChildConfig, year: SchoolYear) -> int:
+    """Replace this child's grades wholesale from "Mes notes" for the current
+    period (ADR-0028). Same reasoning as `_sync_lessons`: a grade has no local
+    state that could have diverged, so there is nothing to reconcile row by
+    row — delete what is here, reinsert what Pronote reports now.
+    """
+    remote_grades = client.current_period.grades
+
+    db.query(Grade).filter(Grade.child_id == child.id).delete(synchronize_session=False)
+
+    count = 0
+    for grade in remote_grades:
+        grade_value = _parse_grade_value(getattr(grade, "grade", None))
+        out_of = _parse_grade_value(getattr(grade, "out_of", None))
+        if grade_value is None or out_of is None or out_of <= 0:
+            # Not a scoreable grade ("Absent", "Dispensé", a missing bareme…) —
+            # nothing the admin's threshold could ever compare against.
+            continue
+
+        subject_name = grade.subject.name if grade.subject else (grade.comment or "Matière")
+        comment = getattr(grade, "comment", None) or ""
+        key = grade_stable_id(child.id, subject_name, grade.date, grade_value, out_of, comment)
+
+        # A Grade's subject carries no colour of its own (unlike a lesson or
+        # homework item) — `_ensure_subject` reuses the shared Subject row's
+        # existing colour, or assigns a fallback the first time this subject
+        # is ever seen from any of the three syncs.
+        subject = _ensure_subject(db, year, subject_name, None)
+        db.add(
+            Grade(
+                id=key,
+                child_id=child.id,
+                subject_id=subject.id,
+                grade_value=grade_value,
+                out_of=out_of,
+                date=grade.date,
+                comment=comment,
+            )
+        )
+        count += 1
+    db.flush()
+    return count
+
+
 def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = None) -> SyncResult:
     """Pull the configured window of homework for one child and reconcile it."""
     today = today or today_local()
@@ -323,6 +393,18 @@ def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = N
             )
             lessons_synced = 0
 
+        try:
+            # Its own savepoint too, for the same reason as lessons above: a
+            # grades-fetch failure must only undo the grades delete/reinsert,
+            # never homework's or the timetable's own already-flushed result.
+            with db.begin_nested():
+                grades_synced = _sync_grades(db, client, child, year)
+        except Exception:  # noqa: BLE001 - a grades-fetch failure must not fail the rest of the sync
+            logger.warning(
+                "Pronote: grades sync failed for %s, keeping the previous set", child.id
+            )
+            grades_synced = 0
+
         state.status = "ok"
         state.detail = ""
         state.last_success_at = now
@@ -335,6 +417,7 @@ def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = N
             pushed=pushed,
             removed=removed,
             lessons_synced=lessons_synced,
+            grades_synced=grades_synced,
             school_class=state.school_class,
         )
     except Exception as exc:

@@ -24,6 +24,13 @@ flowchart TD
 %%   the school's timetable is the whole truth, end to end — and renders in
 %%   its own strip *above* the homework strip on the kiosk.
 %%
+%%   Nodes 22-27 (ADR-0028) add a third data type: grades ("Mes notes"). Like
+%%   the timetable it is read-only upstream (no push, no write endpoint), but
+%%   like homework it does have local backend state — an acknowledgement plus
+%%   a coin, filtered through an admin-configurable, household-wide threshold
+%%   (node 25) rather than shown unfiltered. Renders in its own strip *above
+%%   even the timetable strip* — the very top of the kiosk.
+%%
 %% Subgraphs:
 %%   A: Provider contract  — the endpoints any implementation must serve
 %%   B: Consumer           — kiosk backend: display policy + coins (ADR-0023)
@@ -34,7 +41,9 @@ flowchart TD
 %% Source:
 %%   backend/app/services/homework.py, backend/app/api/homework.py,
 %%   backend/app/services/timetable.py, backend/app/api/timetable.py,
-%%   modules/pronote/, compose.yml, docs/adr/0022-*, docs/adr/0023-*, docs/adr/0026-*
+%%   backend/app/services/grades.py, backend/app/api/grades.py,
+%%   modules/pronote/, compose.yml,
+%%   docs/adr/0022-*, docs/adr/0023-*, docs/adr/0026-*, docs/adr/0028-*
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#mod-stepN)
 %%   and rows in mermaid-homework-modules-table.md must match 1:1.
@@ -47,6 +56,7 @@ flowchart TD
     CDONE([3. POST /homework/id/completion\nwrite a tick back])
     CSYNC([4. POST /sync\nforce a refresh])
     CTIME([18. GET /timetable\nchild + date window · read-only])
+    CGRADE([22. GET /grades\nchild · current period · read-only])
   end
 
   subgraph B["B: Consumer — kiosk backend :8000"]
@@ -55,13 +65,16 @@ flowchart TD
     HDB[(7. homework_completions\n+ coin ledger)]
     TSVC[[19. services/timetable.py\nnext-school-day resolution, no calendar]]
     TAPI{{20. api/timetable.py\n/children/id/timetable}}
+    GSVC[[23. services/grades.py\nnormalize · threshold filter · acknowledge]]
+    GAPI{{24. api/grades.py\n/children/id/grades + /admin/grade-settings}}
+    GDB[(25. grade_acknowledgements\n+ grade_settings + coin ledger)]
   end
 
   subgraph C["C: Pronote module — own container :8001"]
     PAPP{{8. FastAPI app\nmodules/pronote}}
     PCLI[[9. pronote_client.py\nAtrium Sud + EduConnect login]]
-    PSYNC[[10. sync.py\nreconcile homework · replace lessons]]
-    PDB[(11. SQLite pronote.db\nhomework · subjects · years · lessons)]
+    PSYNC[[10. sync.py\nreconcile homework · replace lessons · replace grades]]
+    PDB[(11. SQLite pronote.db\nhomework · subjects · years · lessons · grades)]
     PADMIN{{12. /admin endpoints\ncolours · years · status}}
   end
 
@@ -75,14 +88,19 @@ flowchart TD
     KIOSK([16. Screen kiosk\ninline strip + detail panel])
     ADM([17. Admin\nModule devoirs section])
     TSTRIP([21. Timetable strip\ntop of screen, above homework])
+    GSTRIP([26. Grades strip\nvery top of screen, above timetable])
+    GADM([27. Admin\nNotes Pronote section — scale + threshold slider])
   end
 
   HSVC -->|"speaks only this"| A
   TSVC -->|"speaks only this, read-only"| A
+  GSVC -->|"speaks only this, read-only"| A
   A -->|"implemented by"| PAPP
   HAPI --> HSVC
   TAPI --> TSVC
+  GAPI --> GSVC
   HSVC -->|"coins on completion"| HDB
+  GSVC -->|"coins on acknowledgement"| GDB
   PAPP --> PSYNC
   PAPP --> PADMIN
   PSYNC --> PCLI
@@ -95,7 +113,10 @@ flowchart TD
   KIOSK -->|"poll + tick"| HAPI
   TSTRIP -->|"poll, no tick"| TAPI
   TSTRIP -.->|"renders above"| KIOSK
+  GSTRIP -->|"poll + acknowledge"| GAPI
+  GSTRIP -.->|"renders above"| TSTRIP
   ADM -.->|"direct, own admin surface"| PADMIN
+  GADM -->|"reads/writes threshold"| GAPI
 
   click CPROV href "#mod-step1" "Identity, capabilities and which children this module covers"
   click CLIST href "#mod-step2" "The homework list, filtered by child and due-date window"
@@ -118,6 +139,12 @@ flowchart TD
   click TSVC href "#mod-step19" "Computes today + the next day that actually has a lesson, no calendar needed — ADR-0026"
   click TAPI href "#mod-step20" "The only timetable endpoint the kiosk browser ever calls"
   click TSTRIP href "#mod-step21" "Two columns, small colour-coded chips, not tickable — ADR-0026"
+  click CGRADE href "#mod-step22" "Current-period grades only ('Mes notes') — read-only, no write endpoint (ADR-0028)"
+  click GSVC href "#mod-step23" "Normalizes to the admin's scale, filters to the threshold range, re-derives on acknowledge"
+  click GAPI href "#mod-step24" "Kiosk endpoints plus the admin scale/threshold settings — both live on the backend, not the module"
+  click GDB href "#mod-step25" "New tables, not columns — same create_all reasoning as node 7"
+  click GSTRIP href "#mod-step26" "No persistent empty state — mounts only while something new/good exists, above even the timetable"
+  click GADM href "#mod-step27" "Grading scale plus a slider that is both the display filter and the coin-eligible range"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46

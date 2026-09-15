@@ -19,6 +19,13 @@ flowchart TD
 %%   and redemption approval are still UI-only placeholder — no backend
 %%   exists for them yet.
 %%
+%%   Flow 8 is a separate source entirely: school data pulled through the
+%%   pluggable Pronote provider module (ADR-0022) rather than Google
+%%   Tasks. One ENT login feeds three kiosk surfaces — tickable homework
+%%   (ADR-0023), a read-only timetable (ADR-0026), and an admin-filtered,
+%%   coin-earning grades strip (ADR-0028) that is the only one of the
+%%   three with no persistent "nothing to show" state.
+%%
 %% Subgraphs:
 %%   A: Flow 1 — Parent Setup via Google Tasks
 %%   B: Flow 2 — Live Google Tasks fetch (per API request, no scheduler)
@@ -27,13 +34,18 @@ flowchart TD
 %%   E: Flow 5 — Parent corrections & incentives — ⚠ PARTIAL (undo real, rewards not)
 %%   F: Flow 6 — Coin bonuses (admin grants, child claims, admin can revoke)
 %%   G: Flow 7 — Celebration GIF pipeline (daily download → parent review → kiosk)
+%%   H: Flow 8 — School module: homework, timetable & grade compensation (Pronote)
 %%
 %% Source:
 %%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py, gifs.py,
 %%   backend/app/api/tasks.py, bonuses.py, gifs.py,
 %%   frontend/apps/screen/src/App.tsx, Celebration.tsx,
 %%   frontend/apps/admin/src/App.tsx,
-%%   docs/adr/0003 0005 0008 0009 0010 0012 0013 0014
+%%   docs/adr/0003 0005 0008 0009 0010 0012 0013 0014,
+%%   backend/app/services/homework.py, timetable.py, grades.py,
+%%   backend/app/api/homework.py, timetable.py, grades.py,
+%%   modules/pronote/,
+%%   docs/adr/0022 0023 0024 0026 0028
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#flow-stepN)
 %%   and rows in mermaid-functional-flows-table.md must match 1:1.
@@ -125,6 +137,26 @@ flowchart TD
     PARENT_GIF -.->|G.8 re-review via 'GIFs gardés' — retire to free the disk cap| GIFAPPROVED
   end
 
+  subgraph H["H: Flow 8 — School Module (Homework, Timetable & Grades)"]
+    PARENT_PRONOTE([35. Parent — configures Pronote\nEduConnect credentials, one .env block per child])
+    SCHOOL_SYNC{{36. sync_child\none ENT login → homework + lessons + grades}}
+    HW_STRIP([37. Homework strip on kiosk\ntickable, grouped by due date])
+    HW_COMPLETE{{38. POST .../homework/id/complete}}
+    TT_STRIP([39. Timetable strip on kiosk\nread-only, today + next school day])
+    GRADE_STRIP(["40. Grades strip on kiosk\nonly a new grade inside the admin's range"])
+    GRADE_ACK{{41. POST .../grades/id/acknowledge}}
+    ADMIN_GRADES([42. Admin — Notes Pronote\ngrading scale + coin-eligible slider])
+    ADMIN_HW([43. Admin — Module devoirs\nsubject colours, sync status, undo])
+    PARENT_PRONOTE -->|H.1 credentials in .env| SCHOOL_SYNC
+    SCHOOL_SYNC -->|H.2 feeds| HW_STRIP
+    SCHOOL_SYNC -->|H.3 feeds, read-only| TT_STRIP
+    SCHOOL_SYNC -->|H.4 feeds, filtered by node 42's range| GRADE_STRIP
+    HW_STRIP -->|H.5 tick — coins + upstream tick| HW_COMPLETE
+    GRADE_STRIP -->|H.6 tick — coins, no upstream push| GRADE_ACK
+    ADMIN_GRADES -.->|H.7 sets the range node 40 filters by| GRADE_STRIP
+    ADMIN_HW -.->|H.8 recolour a subject, undo a mistaken tick| HW_STRIP
+  end
+
   GTASKS_T -->|lists and tasks, live read| SYNC
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
@@ -161,6 +193,15 @@ flowchart TD
   click GIFDECIDE href "#flow-step32" "Single endpoint for both review sections — app/services/gifs.py::decide_gif. A decided GIF is filtered out of the Admin list client-side immediately"
   click GIFAPPROVED href "#flow-step33" "Served to the kiosk via a StaticFiles mount at /gif-files/<child_id>/<giphy_id>.gif"
   click GIFCELEB href "#flow-step34" "Celebration.tsx fetches GET /children/{id}/gifs and picks one at random — falls back to a static ⭐️ if the child has no approved GIFs yet"
+  click PARENT_PRONOTE href "#flow-step35" "One PRONOTE_CHILD_N_* block per child (EduConnect identifiant + password), plus HOMEWORK_PROVIDER_URL pointing the backend at the module — see the Enable homework how-to"
+  click SCHOOL_SYNC href "#flow-step36" "sync_child() in modules/pronote/app/services/sync.py — one Atrium Sud/EduConnect login feeds homework, lessons and grades, each replaced in its own savepoint so one failing does not fail the others (ADR-0022, ADR-0026, ADR-0028)"
+  click HW_STRIP href "#flow-step37" "Everything actually due — overdue, today, the next day with homework — shown in full, never truncated; work revealed further ahead pays a bonus (ADR-0023)"
+  click HW_COMPLETE href "#flow-step38" "Tells the provider module first, records locally second — coins are only ever awarded for a completion Pronote actually accepted (ADR-0022, ADR-0023)"
+  click TT_STRIP href "#flow-step39" "Two columns, small colour-coded chips — not tickable, no detail panel, since there is nothing to incentivise (ADR-0026)"
+  click GRADE_STRIP href "#flow-step40" "No persistent empty state, unlike nodes 37/39 — mounts only while an eligible, unacknowledged grade exists, above even the timetable strip (ADR-0028)"
+  click GRADE_ACK href "#flow-step41" "Re-derives the grade from the current eligible list before paying out — a grade the admin has since excluded, or one already acknowledged, cannot be tapped twice (ADR-0028)"
+  click ADMIN_GRADES href "#flow-step42" "A number field for the grading scale (default 20) plus two range sliders for the coin-eligible band (default 16-20) — one shared setting for the whole household, not per child (ADR-0028)"
+  click ADMIN_HW href "#flow-step43" "Per-subject colour/display-name override (shared by all three surfaces), per-child sync health, and a Devoirs cochés list with an ↩ Annuler undo — grades have no undo, unlike homework (ADR-0024, ADR-0028)"
 
   style A fill:#e8f4ea,stroke:#2a7d46
   style B fill:#f3e8fc,stroke:#7b2a8f
@@ -169,4 +210,5 @@ flowchart TD
   style E fill:#fdf0e1,stroke:#e67e22
   style F fill:#fff4d6,stroke:#b8860b
   style G fill:#e0f7f4,stroke:#0f766e
+  style H fill:#fce8f3,stroke:#9d2a6b
   style REWARDS_BIS fill:#fdecea,stroke:#c0392b

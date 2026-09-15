@@ -10,9 +10,9 @@ from uuid import uuid4
 
 import pytest
 
-from app.models import Homework, Lesson, SchoolYear, Subject
+from app.models import Grade, Homework, Lesson, SchoolYear, Subject
 from app.services import sync as sync_module
-from app.services.sync import lesson_stable_id, stable_id, sync_child
+from app.services.sync import grade_stable_id, lesson_stable_id, stable_id, sync_child
 
 TODAY = date(2026, 9, 11)
 START_DAY = date(2026, 8, 31)
@@ -68,10 +68,37 @@ class FakeLesson:
         self.memo = None
 
 
+class FakeGrade:
+    def __init__(
+        self,
+        day: date,
+        subject: str,
+        grade: str = "15",
+        out_of: str = "20",
+        comment: str = "",
+    ):
+        self.date = day
+        self.subject = FakeSubject(subject)
+        self.grade = grade
+        self.out_of = out_of
+        self.comment = comment
+
+
+class FakePeriod:
+    def __init__(self, grades: list[FakeGrade]):
+        self.grades = grades
+
+
 class FakeClient:
-    def __init__(self, items: list[FakeHomework], lessons: list[FakeLesson] | None = None):
+    def __init__(
+        self,
+        items: list[FakeHomework],
+        lessons: list[FakeLesson] | None = None,
+        grades: list[FakeGrade] | None = None,
+    ):
         self.items = items
         self._lessons = lessons or []
+        self.current_period = FakePeriod(grades or [])
         self.start_day = START_DAY
         self.info = FakeInfo()
 
@@ -89,10 +116,22 @@ class FailingLessonsClient(FakeClient):
         raise RuntimeError("Pronote's timetable endpoint is down")
 
 
+class FailingGradesClient(FakeClient):
+    """A client whose homework and timetable fetch work but whose grades do not."""
+
+    @property
+    def current_period(self):
+        raise RuntimeError("Pronote's grades endpoint is down")
+
+    @current_period.setter
+    def current_period(self, _value):
+        pass  # FakeClient.__init__ assigns it; the property above shadows the read
+
+
 @pytest.fixture
 def use_client(monkeypatch):
-    def _install(items, lessons=None, client_cls=FakeClient):
-        client = client_cls(items, lessons)
+    def _install(items, lessons=None, grades=None, client_cls=FakeClient):
+        client = client_cls(items, lessons, grades)
         monkeypatch.setattr(sync_module, "get_client", lambda child, force_new=False: client)
         return client
 
@@ -439,3 +478,79 @@ def test_a_failed_timetable_fetch_keeps_the_previous_window(db, child, use_clien
 
     # The failed fetch never reached the delete step, so the cached copy stays.
     assert db.query(Lesson).count() == 1
+
+
+def test_grade_stable_id_survives_a_re_sync():
+    day = date(2026, 9, 12)
+    a = grade_stable_id("child1", "FRANCAIS", day, 18, 20, "Bon travail")
+    b = grade_stable_id("child1", "FRANCAIS", day, 18, 20, "Bon travail")
+    assert a == b
+
+
+def test_grades_are_synced_alongside_homework(db, child, use_client):
+    use_client(
+        [],
+        grades=[FakeGrade(date(2026, 9, 12), "FRANCAIS", grade="18", out_of="20")],
+    )
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.grades_synced == 1
+    grade = db.query(Grade).one()
+    assert grade.grade_value == 18
+    assert grade.out_of == 20
+    subject = db.get(Subject, grade.subject_id)
+    assert subject.name == "FRANCAIS"
+
+
+def test_a_comma_decimal_grade_is_parsed(db, child, use_client):
+    use_client([], grades=[FakeGrade(date(2026, 9, 12), "FRANCAIS", grade="15,5", out_of="20")])
+    sync_child(db, child, today=TODAY)
+    assert db.query(Grade).one().grade_value == 15.5
+
+
+def test_a_non_numeric_grade_is_skipped(db, child, use_client):
+    """"Absent", "Dispensé", "Non noté"… none of these can ever be compared
+    against the admin's threshold, so they are simply never stored."""
+    use_client([], grades=[FakeGrade(date(2026, 9, 12), "FRANCAIS", grade="Absent", out_of="20")])
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.grades_synced == 0
+    assert db.query(Grade).count() == 0
+
+
+def test_a_grade_is_replaced_wholesale_not_reconciled(db, child, use_client):
+    """Unlike homework, a grade has no local state to preserve — the whole
+    set is simply dropped and reinserted each sync."""
+    use_client([], grades=[FakeGrade(date(2026, 9, 12), "FRANCAIS", grade="12", out_of="20")])
+    sync_child(db, child, today=TODAY)
+    assert db.query(Grade).one().grade_value == 12
+
+    # A correction, or simply the next period's fetch replacing the set.
+    use_client([], grades=[FakeGrade(date(2026, 9, 12), "FRANCAIS", grade="18", out_of="20")])
+    sync_child(db, child, today=TODAY)
+
+    assert db.query(Grade).count() == 1
+    assert db.query(Grade).one().grade_value == 18
+
+
+def test_a_failed_grades_fetch_does_not_fail_the_homework_sync(db, child, use_client):
+    use_client(
+        [FakeHomework(TODAY + timedelta(days=1), "FRANCAIS", "lire le chapitre 2")],
+        client_cls=FailingGradesClient,
+    )
+    result = sync_child(db, child, today=TODAY)
+
+    assert result.created == 1  # homework still synced fine
+    assert result.grades_synced == 0
+
+
+def test_a_failed_grades_fetch_keeps_the_previous_set(db, child, use_client):
+    use_client([], grades=[FakeGrade(date(2026, 9, 12), "FRANCAIS", grade="18", out_of="20")])
+    sync_child(db, child, today=TODAY)
+    assert db.query(Grade).count() == 1
+
+    use_client([], client_cls=FailingGradesClient)
+    sync_child(db, child, today=TODAY)
+
+    # The failed fetch never reached the delete step, so the cached copy stays.
+    assert db.query(Grade).count() == 1
