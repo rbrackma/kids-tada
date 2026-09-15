@@ -111,3 +111,42 @@ jobs:
             ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ needs.version.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  # A GitHub Release for the tag `version` already pushed, so there is one page with
+  # both the changelog and where to actually get this version's images — until now
+  # neither existed anywhere except the raw git tag (see docs/how-to/setup-ci-on-github.md).
+  # Deliberately runs after every image has published successfully: a failed matrix leg
+  # means no Release appears at all, rather than one whose linked images don't exist yet.
+  release:
+    needs: [version, build-and-push]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history, for the changelog range)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          IFS='/' read -r owner repo <<< "${{ github.repository }}"
+
+          {
+            echo "## Container images"
+            echo
+            echo "| Service | This version | Package page |"
+            echo "|---|---|---|"
+            for service in backend pronote screen admin; do
+              echo "| \`$service\` | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"
+            done
+            echo
+            echo "See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) for pulling a private package, and [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) for using a version like this one in \`compose.yml\`."
+          } > release-notes.md
+
+          gh release create "v${VERSION}" \
+            --verify-tag \
+            --title "v${VERSION}" \
+            --notes "$(cat release-notes.md)" \
+            --generate-notes

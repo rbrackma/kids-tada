@@ -27,6 +27,8 @@ them until a package's visibility is deliberately changed (see [Package visibili
   ways: `:latest`, `:<full commit SHA>` (what [manual rollback](deploy-on-synology-nas.md#8-manual-update-or-rollback)
   in the NAS guide pulls by name), and `:<version>` (e.g. `:1.2.0` — see
   [Versioning](#versioning) below).
+- **Creates a GitHub Release** for that version's tag, once every image above has
+  published successfully — see [Releases](#releases) below.
 - **Authenticates with the built-in `GITHUB_TOKEN`** — a short-lived token GitHub
   generates automatically for every workflow run. No personal access token, no repo
   secret to create; this is why the workflow has no `secrets.*` reference besides
@@ -123,6 +125,25 @@ gh api /orgs/rbrackma/packages/container/kids-tada%2Fbackend/versions 2>/dev/nul
 ```
 (personal account vs. org account use different API paths — try both, as above).
 
+## Releases
+
+Every successful run also creates a [GitHub Release](https://github.com/rbrackma/kids-tada/releases)
+for that version's tag — one page with both the changelog and where to actually get the
+images, rather than the two living in unrelated places. Its body has two parts:
+
+- **Container images** — a table of `docker pull` commands and package-page links, one
+  row per service, all pointing at this exact version.
+- **What changed** — GitHub's own auto-generated notes (`gh release create --generate-notes`):
+  every PR merged since the previous release, grouped and linked, plus a full-diff link.
+  Since every trigger of this workflow bumps the version (see below), this is effectively
+  the changelog between consecutive versions, not just "since the last handwritten release".
+
+The `release` job runs **after** every image in the matrix has published — a failed build
+means no Release appears at all that run, rather than one whose linked images don't exist
+yet. Pushing a git tag alone (what happened before this) does not create a Release; GitHub
+only shows an auto-generated tag page with source-code archives as its "assets", which is
+what led to this addition — see [ADR-0029](../adr/0029-github-release-per-version.md).
+
 ## Versioning
 
 There was no version scheme before this — images only ever carried `:latest` and a raw
@@ -136,13 +157,15 @@ the short version:
   A major bump (a breaking change) would be a **manual** git tag pushed by a human, not
   something CI infers.
 - This happens on **every** trigger of the workflow — a real push to `main`, or a manual
-  `workflow_dispatch` rerun — not just "real" feature merges. There's no branch/PR
-  process on this repo yet for CI to distinguish those from, so every trigger is treated
-  as one release.
+  `workflow_dispatch` rerun — not just "real" feature merges. Every trigger gets its own
+  version, and (as of [ADR-0029](../adr/0029-github-release-per-version.md)) its own
+  GitHub Release.
 - The `version` job in the workflow computes this and pushes the git tag *before* the
   matrix build runs, so if a build then fails, the git tag can end up slightly ahead of
   the last successfully *published* image version — a known, accepted trade-off (see the
-  ADR's Consequences section).
+  ADR's Consequences section). The Release is the more reliable signal of the two: it is
+  only created once every image has actually published (see [Releases](#releases) above),
+  so a tag with no matching Release means exactly that failure mode.
 
 To see the current version without digging through tags:
 ```bash
