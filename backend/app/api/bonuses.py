@@ -67,11 +67,16 @@ def claim(
     child_id: str, bonus_id: int, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
 ) -> ClaimBonusResponse:
     try:
-        coins_awarded, balance, coins_today = claim_bonus(db, child_id, bonus_id)
+        coins_awarded, balance, coins_gained_today, coins_lost_today = claim_bonus(
+            db, child_id, bonus_id
+        )
     except BonusNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown bonus")
     except BonusNotOwnedError:
         raise HTTPException(status_code=403, detail="This bonus is not assigned to this child")
     except BonusUnavailableError:
         raise HTTPException(status_code=409, detail="Already claimed or revoked")
-    return ClaimBonusResponse(coins_awarded=coins_awarded, balance=balance, coins_today=coins_today)
+    return ClaimBonusResponse(
+        coins_awarded=coins_awarded, balance=balance,
+        coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
+    )

@@ -118,11 +118,14 @@ class TestUndoTask:
         self._seed_completed_occurrence(db, "child1", "evt_a_2026-09-06", "evt_a", amount=3)
         assert get_balance(db, "child1") == 3
 
-        coins_removed, balance, coins_today = undo_task(db, "child1", "evt_a_2026-09-06")
+        coins_removed, balance, coins_gained_today, coins_lost_today = undo_task(
+            db, "child1", "evt_a_2026-09-06"
+        )
 
         assert coins_removed == 3
         assert balance == 0
-        assert coins_today == 0  # +3 earned today, -3 reversed today (same-day net)
+        assert coins_gained_today == 3  # +3 earned today
+        assert coins_lost_today == 3  # -3 reversed today — shown separately, not netted
 
     def test_marks_the_occurrence_undone_without_deleting_it(self, db):
         from app.models import TaskOccurrence

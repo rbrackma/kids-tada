@@ -54,11 +54,12 @@ class TestClaimBonus:
         from app.services.bonuses import claim_bonus, create_bonus
 
         bonus = create_bonus(db, "child1", amount=5, time_band="08:00")
-        coins_awarded, balance, coins_today = claim_bonus(db, "child1", bonus.id)
+        coins_awarded, balance, coins_gained_today, coins_lost_today = claim_bonus(db, "child1", bonus.id)
 
         assert coins_awarded == 5
         assert balance == 5
-        assert coins_today == 5
+        assert coins_gained_today == 5
+        assert coins_lost_today == 0
 
     def test_double_claim_raises(self, db, monkeypatch):
         _children(monkeypatch)

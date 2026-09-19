@@ -158,14 +158,14 @@ def list_grades(db: Session, child_id: str) -> list[GradeItem]:
     return items
 
 
-def acknowledge_grade(db: Session, child_id: str, grade_id: str) -> tuple[int, int, int]:
+def acknowledge_grade(db: Session, child_id: str, grade_id: str) -> tuple[int, int, int, int]:
     """A child taps a good grade: award the coin, and make sure it never
     shows again. Re-derives the grade from the *current* eligible list rather
     than trusting the id alone, so a grade that has fallen out of range (the
     admin just tightened the slider) or already been acknowledged cannot be
     tapped for a second coin.
 
-    Returns (coins_awarded, balance, coins_today).
+    Returns (coins_awarded, balance, coins_gained_today, coins_lost_today).
     """
     items = list_grades(db, child_id)
     item = next((i for i in items if i.id == grade_id), None)
@@ -197,4 +197,4 @@ def acknowledge_grade(db: Session, child_id: str, grade_id: str) -> tuple[int, i
         db.rollback()
         raise GradeNotEligibleError(grade_id) from None
 
-    return item.coin_value, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return item.coin_value, get_balance(db, child_id), *get_todays_earned(db, child_id)

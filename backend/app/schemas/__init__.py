@@ -32,20 +32,23 @@ class ListIssueOut(BaseModel):
 class TasksResponse(BaseModel):
     tasks: list[TaskOut]
     coins: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
     list_issues: list[ListIssueOut] = []
 
 
 class CompleteTaskResponse(BaseModel):
     coins_awarded: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class UndoTaskResponse(BaseModel):
     coins_removed: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class CreateBonusRequest(BaseModel):
@@ -68,7 +71,8 @@ class BonusOut(BaseModel):
 class ClaimBonusResponse(BaseModel):
     coins_awarded: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class AdjustCoinsRequest(BaseModel):
@@ -80,7 +84,8 @@ class AdjustCoinsRequest(BaseModel):
 class AdjustCoinsResponse(BaseModel):
     amount_applied: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class CreateCountdownRequest(BaseModel):
@@ -110,7 +115,8 @@ class CountdownOut(BaseModel):
 class CountdownActionResponse(BaseModel):
     countdown: CountdownOut
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class GifCandidateOut(BaseModel):

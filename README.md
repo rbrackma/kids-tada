@@ -141,7 +141,8 @@ Example response:
     }
   ],
   "coins": 27,
-  "coins_today": 4,
+  "coins_gained_today": 4,
+  "coins_lost_today": 0,
   "list_issues": []
 }
 ```
@@ -153,7 +154,7 @@ The app adds the fields the UI actually needs:
 - `section_label`: grouping label, taken from the containing Google Tasks list's title, for example `Morning`
 - `section_id`: the containing Google Tasks list's own id — which section a task groups into
 - `list_issues`: any Google Tasks lists matched to this child whose title doesn't follow the `DAYCODE - Childname - Label` convention (see [ADR-0019](docs/adr/0019-weekday-coded-task-list-titles.md)), each as `{list_title, reason, suggestion}`
-- `coins` and `coins_today`: local account totals derived from our own ledger, not from Google
+- `coins`, `coins_gained_today` and `coins_lost_today`: local account totals derived from our own ledger, not from Google — gained/lost are reported separately rather than netted, so a same-day loss (a reward redemption, a countdown penalty) doesn't cancel out what was earned
 
 In short: Google provides the raw task list, while the app layer adds the family-specific completion and reward logic that the screen renders.
 

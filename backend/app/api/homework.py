@@ -58,13 +58,15 @@ class HomeworkOut(BaseModel):
 class CompleteHomeworkResponse(BaseModel):
     coins_awarded: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class UndoHomeworkResponse(BaseModel):
     coins_removed: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class HomeworkCompletionOut(BaseModel):
@@ -178,7 +180,9 @@ def complete(
         raise HTTPException(status_code=404, detail="Homework is not configured")
 
     try:
-        coins_awarded, balance, coins_today = complete_homework(db, child_id, homework_id)
+        coins_awarded, balance, coins_gained_today, coins_lost_today = complete_homework(
+            db, child_id, homework_id
+        )
     except HomeworkNotFoundError:
         raise HTTPException(status_code=403, detail="Homework is not assigned to this child")
     except AlreadyCompletedError:
@@ -189,7 +193,8 @@ def complete(
         raise HTTPException(status_code=503, detail="Homework module unavailable")
 
     return CompleteHomeworkResponse(
-        coins_awarded=coins_awarded, balance=balance, coins_today=coins_today
+        coins_awarded=coins_awarded, balance=balance,
+        coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
     )
 
 
@@ -215,7 +220,9 @@ def uncomplete(
         raise HTTPException(status_code=404, detail="Homework is not configured")
 
     try:
-        coins_removed, balance, coins_today = undo_homework(db, child_id, homework_id)
+        coins_removed, balance, coins_gained_today, coins_lost_today = undo_homework(
+            db, child_id, homework_id
+        )
     except HomeworkNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown homework completion")
     except HomeworkNotOwnedError:
@@ -226,5 +233,6 @@ def uncomplete(
         raise HTTPException(status_code=503, detail="Homework module unavailable")
 
     return UndoHomeworkResponse(
-        coins_removed=coins_removed, balance=balance, coins_today=coins_today
+        coins_removed=coins_removed, balance=balance,
+        coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
     )

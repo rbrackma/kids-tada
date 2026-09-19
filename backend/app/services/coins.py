@@ -36,6 +36,7 @@ def _scoped_to_child(query: Query, child_id: str) -> Query:
 
     Shared logic behind get_balance() and get_todays_earned() — a pooled child
     (ADR-0013) is scoped to every pooled child's rows, never just their own.
+    Also used for both legs (gained/lost) of get_todays_earned()'s breakdown.
     """
     child = next((c for c in settings.children if c.id == child_id), None)
     if child and child.coin_pool:
@@ -85,13 +86,23 @@ def start_of_today_utc_naive() -> datetime:
     return local_midnight.astimezone(UTC).replace(tzinfo=None)
 
 
-def get_todays_earned(db: Session, child_id: str) -> int:
-    """Net coins added today (household local day) — earned minus any same-day reversals.
+def get_todays_earned(db: Session, child_id: str) -> tuple[int, int]:
+    """Coins gained and coins lost today (household local day), as two separate,
+    non-negative totals — not netted against each other. A big same-day loss
+    (a reward redemption, a countdown penalty) would otherwise cancel out
+    what was actually earned and show a confusing net figure like "-195" on
+    the kiosk/Admin "today" summary.
 
     Same pooling scope as get_balance(): a pooled child sees today's combined
-    total for the whole pool.
+    totals for the whole pool. Returns (gained, lost).
     """
-    query = db.query(func.coalesce(func.sum(CoinTransaction.amount), 0)).filter(
-        CoinTransaction.created_at >= start_of_today_utc_naive()
+    today_filter = CoinTransaction.created_at >= start_of_today_utc_naive()
+    gained_query = db.query(func.coalesce(func.sum(CoinTransaction.amount), 0)).filter(
+        today_filter, CoinTransaction.amount > 0
     )
-    return int(_scoped_to_child(query, child_id).scalar())
+    lost_query = db.query(func.coalesce(func.sum(CoinTransaction.amount), 0)).filter(
+        today_filter, CoinTransaction.amount < 0
+    )
+    gained = int(_scoped_to_child(gained_query, child_id).scalar())
+    lost = int(_scoped_to_child(lost_query, child_id).scalar())
+    return gained, -lost

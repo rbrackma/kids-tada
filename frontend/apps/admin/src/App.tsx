@@ -14,7 +14,9 @@ const DOCS_ORIGIN = import.meta.env.DEV
   : ''
 
 type ChildSummary = {
-  id: string; name: string; coins: number; coinsToday: number; color: string; coinPool: boolean
+  id: string; name: string; coins: number
+  coinsGainedToday: number; coinsLostToday: number
+  color: string; coinPool: boolean
 }
 
 // ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─
@@ -83,11 +85,16 @@ type BackendListIssue = { list_title: string; reason: string; suggestion: string
 
 async function fetchTasksForChild(
   childId: string
-): Promise<{ tasks: Task[]; coins: number; coinsToday: number; listIssues: ListIssue[] }> {
+): Promise<{
+  tasks: Task[]; coins: number; coinsGainedToday: number; coinsLostToday: number
+  listIssues: ListIssue[]
+}> {
   const res = await fetch(`${API}/children/${childId}/tasks`)
   if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
   const data: {
-    tasks: BackendTask[]; coins: number; coins_today: number; list_issues: BackendListIssue[]
+    tasks: BackendTask[]; coins: number
+    coins_gained_today: number; coins_lost_today: number
+    list_issues: BackendListIssue[]
   } = await res.json()
   return {
     tasks: data.tasks.map(t => ({
@@ -96,7 +103,8 @@ async function fetchTasksForChild(
       completed: t.completed, completedAt: null,
     })),
     coins: data.coins,
-    coinsToday: data.coins_today,
+    coinsGainedToday: data.coins_gained_today,
+    coinsLostToday: data.coins_lost_today,
     listIssues: data.list_issues.map(i => ({
       listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
     })),
@@ -1601,6 +1609,18 @@ function RewardsManager({
   )
 }
 
+// Today's gained/lost coins shown side by side rather than netted — a big
+// same-day loss (a reward redemption, a countdown penalty) would otherwise
+// cancel out what was earned and show a confusing net figure like "-195".
+function TodaySummary({ gained, lost }: { gained: number; lost: number }) {
+  return (
+    <>
+      <span className="text-green-600">+{gained}</span>
+      {lost > 0 && <span className="text-red-500"> -{lost}</span>}
+    </>
+  )
+}
+
 function ChildCard({ child }: { child: ChildSummary }) {
   return (
     <div
@@ -1611,7 +1631,9 @@ function ChildCard({ child }: { child: ChildSummary }) {
         <span className="text-xl font-bold">{child.name}</span>
         <span className="text-2xl font-semibold">🪙 {child.coins}</span>
       </div>
-      <span className="text-xs text-gray-400">+{child.coinsToday} 🪙 aujourd'hui</span>
+      <span className="text-xs text-gray-400">
+        <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> 🪙 aujourd'hui
+      </span>
     </div>
   )
 }
@@ -2125,7 +2147,8 @@ export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
-  const [coinsToday, setCoinsToday] = useState<Record<string, number>>({})
+  const [coinsGainedToday, setCoinsGainedToday] = useState<Record<string, number>>({})
+  const [coinsLostToday, setCoinsLostToday] = useState<Record<string, number>>({})
   const [listIssuesByChild, setListIssuesByChild] = useState<Record<string, ListIssue[]>>({})
   const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
   const [health, setHealth] = useState<'checking' | 'ok' | 'down'>('checking')
@@ -2145,7 +2168,7 @@ export default function App() {
           id: string; name: string; color: string; coin_pool?: boolean
         }) => ({
           id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
-          coins: 0, coinsToday: 0,
+          coins: 0, coinsGainedToday: 0, coinsLostToday: 0,
         }))
         setChildren(loaded)
       })
@@ -2166,13 +2189,15 @@ export default function App() {
         fetchTasksForChild(child.id)
           .then(result => ({ childId: child.id, ...result }))
           .catch(() => ({
-            childId: child.id, tasks: [] as Task[], coins: 0, coinsToday: 0, listIssues: [] as ListIssue[],
+            childId: child.id, tasks: [] as Task[], coins: 0,
+            coinsGainedToday: 0, coinsLostToday: 0, listIssues: [] as ListIssue[],
           }))
       )
     ).then(results => {
       setTasks(results.flatMap(r => r.tasks))
       setCoins(Object.fromEntries(results.map(r => [r.childId, r.coins])))
-      setCoinsToday(Object.fromEntries(results.map(r => [r.childId, r.coinsToday])))
+      setCoinsGainedToday(Object.fromEntries(results.map(r => [r.childId, r.coinsGainedToday])))
+      setCoinsLostToday(Object.fromEntries(results.map(r => [r.childId, r.coinsLostToday])))
       setListIssuesByChild(Object.fromEntries(results.map(r => [r.childId, r.listIssues])))
     })
   }, [children])
@@ -2375,12 +2400,14 @@ export default function App() {
   }
 
   const childrenWithCoins: ChildSummary[] = children.map(c => ({
-    ...c, coins: coins[c.id] ?? 0, coinsToday: coinsToday[c.id] ?? 0,
+    ...c, coins: coins[c.id] ?? 0,
+    coinsGainedToday: coinsGainedToday[c.id] ?? 0, coinsLostToday: coinsLostToday[c.id] ?? 0,
   }))
   const pooledChildren = childrenWithCoins.filter(c => c.coinPool)
   const individualChildren = childrenWithCoins.filter(c => !c.coinPool)
   const familyCoins = pooledChildren[0]?.coins ?? 0
-  const familyCoinsToday = pooledChildren[0]?.coinsToday ?? 0
+  const familyCoinsGainedToday = pooledChildren[0]?.coinsGainedToday ?? 0
+  const familyCoinsLostToday = pooledChildren[0]?.coinsLostToday ?? 0
 
   return (
     <div className="min-h-screen p-6 font-sans">
@@ -2451,7 +2478,9 @@ export default function App() {
                 </span>
                 <span className="text-2xl font-semibold">🪙 {familyCoins}</span>
               </div>
-              <span className="text-xs text-gray-400">+{familyCoinsToday} 🪙 aujourd'hui</span>
+              <span className="text-xs text-gray-400">
+                <TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> 🪙 aujourd'hui
+              </span>
             </div>
           )}
           {individualChildren.map(c => <ChildCard key={c.id} child={c} />)}

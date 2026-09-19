@@ -108,11 +108,11 @@ def test_a_working_provider_returns_eligible_grades(client, monkeypatch):
 
 def test_acknowledging_awards_a_coin(client, monkeypatch):
     monkeypatch.setattr(settings, "homework_provider_url", "http://pronote:8001")
-    monkeypatch.setattr("app.api.grades.acknowledge_grade", lambda _db, _cid, _gid: (1, 5, 1))
+    monkeypatch.setattr("app.api.grades.acknowledge_grade", lambda _db, _cid, _gid: (1, 5, 1, 0))
 
     body = client.post("/children/child1/grades/g1/acknowledge").json()
 
-    assert body == {"coins_awarded": 1, "balance": 5, "coins_today": 1}
+    assert body == {"coins_awarded": 1, "balance": 5, "coins_gained_today": 1, "coins_lost_today": 0}
 
 
 def test_acknowledging_a_no_longer_eligible_grade_is_a_409(client, monkeypatch):

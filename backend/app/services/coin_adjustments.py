@@ -24,8 +24,9 @@ When = Literal["today", "yesterday"]
 
 def adjust_coins(
     db: Session, child_id: str, amount: int, reason: str | None = None, when: When = "today"
-) -> tuple[int, int, int]:
-    """Apply an immediate coin adjustment. Returns (amount_applied, new_balance, coins_today).
+) -> tuple[int, int, int, int]:
+    """Apply an immediate coin adjustment. Returns (amount_applied, new_balance,
+    coins_gained_today, coins_lost_today).
 
     `amount` may be positive (add) or negative (remove) but not zero — raises
     ValueError otherwise. A pooled child (ADR-0013) can be posted against
@@ -55,4 +56,4 @@ def adjust_coins(
         transaction.created_at = created_at
     db.add(transaction)
     db.commit()
-    return amount, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return amount, get_balance(db, child_id), *get_todays_earned(db, child_id)

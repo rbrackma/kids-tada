@@ -42,8 +42,10 @@ def _to_out(c: Countdown) -> CountdownOut:
 
 def _action_response(db: Session, countdown: Countdown) -> CountdownActionResponse:
     child_id = penalized_child_id(countdown)
+    coins_gained_today, coins_lost_today = get_todays_earned(db, child_id)
     return CountdownActionResponse(
-        countdown=_to_out(countdown), balance=get_balance(db, child_id), coins_today=get_todays_earned(db, child_id),
+        countdown=_to_out(countdown), balance=get_balance(db, child_id),
+        coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
     )
 
 

@@ -54,7 +54,8 @@ class GradesOut(BaseModel):
 class AcknowledgeGradeResponse(BaseModel):
     coins_awarded: int
     balance: int
-    coins_today: int
+    coins_gained_today: int
+    coins_lost_today: int
 
 
 class GradeSettingsOut(BaseModel):
@@ -119,14 +120,17 @@ def acknowledge(
         raise HTTPException(status_code=404, detail="Grades are not configured")
 
     try:
-        coins_awarded, balance, coins_today = acknowledge_grade(db, child_id, grade_id)
+        coins_awarded, balance, coins_gained_today, coins_lost_today = acknowledge_grade(
+            db, child_id, grade_id
+        )
     except GradeNotEligibleError:
         raise HTTPException(status_code=409, detail="Grade is no longer available to acknowledge")
     except ProviderUnavailableError:
         raise HTTPException(status_code=503, detail="Grades module unavailable")
 
     return AcknowledgeGradeResponse(
-        coins_awarded=coins_awarded, balance=balance, coins_today=coins_today
+        coins_awarded=coins_awarded, balance=balance,
+        coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
     )
 
 

@@ -74,8 +74,9 @@ def list_bonuses_for_child(db: Session, child_id: str) -> list[CoinBonus]:
     )
 
 
-def claim_bonus(db: Session, child_id: str, bonus_id: int) -> tuple[int, int, int]:
-    """Child taps to claim a bonus. Returns (coins_awarded, new_balance, coins_today)."""
+def claim_bonus(db: Session, child_id: str, bonus_id: int) -> tuple[int, int, int, int]:
+    """Child taps to claim a bonus. Returns (coins_awarded, new_balance,
+    coins_gained_today, coins_lost_today)."""
     bonus = db.query(CoinBonus).filter(CoinBonus.id == bonus_id).first()
     if bonus is None:
         raise BonusNotFoundError(bonus_id)
@@ -102,7 +103,7 @@ def claim_bonus(db: Session, child_id: str, bonus_id: int) -> tuple[int, int, in
         child_id=child_id, task_occurrence_id=None, amount=bonus.amount, reason="bonus",
     ))
     db.commit()
-    return bonus.amount, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return bonus.amount, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
 def revoke_bonus(db: Session, bonus_id: int) -> CoinBonus:
