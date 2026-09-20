@@ -295,7 +295,7 @@ their PRs merge.
 ### Continuous Integration
 
 [`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml)
-builds and publishes three images to GitHub Container Registry on every push to `main`
+builds and publishes six images to GitHub Container Registry on every push to `main`
 (or manually via `workflow_dispatch`), using the built-in `GITHUB_TOKEN` — no secrets to
 configure. Each image also gets a version tag — a minor-only counter starting at
 `1.0.0` (see [ADR-0015](docs/adr/0015-minor-only-version-tagging.md)), no changelog
@@ -310,17 +310,58 @@ download table are documented in
 | `screen` | [ghcr.io/rbrackma/kids-tada/screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` |
 | `admin` | [ghcr.io/rbrackma/kids-tada/admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` |
 | `pronote` | [ghcr.io/rbrackma/kids-tada/pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` — optional, see [Modules](#modules) |
+| `scan` | [ghcr.io/rbrackma/kids-tada/scan](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscan) | `docker pull ghcr.io/rbrackma/kids-tada/scan:latest` — optional, see [Modules](#modules) |
+| `classify` | [ghcr.io/rbrackma/kids-tada/classify](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fclassify) | `docker pull ghcr.io/rbrackma/kids-tada/classify:latest` — optional, see [Modules](#modules) |
 
-(Just three — `compose.yml`'s fourth service, `watchtower`, is a third-party image
-pulled from Docker Hub, not something this repo builds or publishes.) This repo is
+(`compose.yml`'s other service, `kids-tada-watchtower`, is a third-party image pulled from
+Docker Hub, not something this repo builds or publishes. The image names above are not the
+container names — see [ADR-0035](docs/adr/0035-container-and-volume-naming.md).) This repo is
 **private**, so these packages default to private too — see the how-to above for making
 them public, which is what lets the NAS `docker compose pull` without a `docker login`.
 The links above go live after the first successful workflow run.
 
+### What it costs to run
+
+What each container needs to download and to run, measured on the author's Synology DS925+
+(4 GB of RAM, no GPU) on 2026-09-20 with images built from `main`. All figures are in MiB.
+
+| Container | Image | Needed when | Download | RAM idle | RAM peak so far |
+|---|---|---|---:|---:|---:|
+| `kids-tada-backend` | `backend` | Always | 92 | 77 | 89 |
+| `kids-tada-kiosk-ui` | `screen` | Always | 19 | 10 | 11 |
+| `kids-tada-admin-ui` | `admin` | Always | 20 | 10 | 10 |
+| `kids-tada-watchtower` | `containrrr/watchtower` | Always (automatic updates) | 5 | 11 | 17 |
+| `kids-tada-school-pronote` | `pronote` | Homework, timetable and grades | 70 | 73 | 94 |
+| `kids-tada-scanner-scansnap` | `scan` | Scanning | 185 | 37 | 43 \* |
+| `kids-tada-classify` | `classify` | Sorting scans | 67 | 91 | 109 |
+| **Everything** | | | **459** | **309** | **374** |
+| **Without the optional modules** (first four rows) | | | **136** | **108** | **127** |
+
+\* **Not a real peak for the scanner.** It was read before any document had been scanned, so it
+does not include OCR (Ghostscript and Tesseract), which is when this container uses the most
+memory. Treat 43 MiB as a floor, not a ceiling, until it is measured under load.
+
+How these were measured, so you can compare against your own machine:
+
+- **Download** is the compressed size of each image (`docker save <image> | gzip | wc -c`), which
+  is about what a first `docker pull` transfers. An *update* is far smaller, because layers you
+  already have (the Python and Debian base layers, most of a dependency install) are not fetched
+  again.
+- **RAM idle** is a `docker stats --no-stream` snapshot with nothing happening.
+- **RAM peak so far** is the container's cgroup high-water mark since it last started
+  (`memory.max_usage_in_bytes`). It **includes file cache**, so it is an upper bound on what the
+  container really needs, and it only reflects what has happened since the container started.
+- Totals are computed from the unrounded figures, so they may differ by a MiB from the sum of the
+  rounded rows above.
+- **Disk space used** by the images once unpacked is larger than the download and is not listed
+  here; it has not been measured.
+
+The whole stack sits at roughly a third of a GB of RAM, which matters on a small NAS.
+
 ### Running It
 
 `compose.yml` sets both `image:` (pulled from GHCR by default) and `build:` (local
-source, via `docker compose up -d --build`) for each of the three services above, plus
+source, via `docker compose up -d --build`) for each of the app services above, plus
 a `kids-tada-watchtower` service that auto-updates containers when a newer image is published. Containers and volumes are named `kids-tada-<role>` ([ADR-0035](docs/adr/0035-container-and-volume-naming.md)).
 
 ```bash
