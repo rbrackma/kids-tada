@@ -26,6 +26,7 @@ MAX_WORDS = 500
 MAX_CHILDREN = 20
 
 Word = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Folder = Annotated[str, StringConstraints(min_length=1, max_length=100)]
 
 
 class WordOut(BaseModel):
@@ -102,6 +103,44 @@ class ReclassifyOut(BaseModel):
 
 class SavedRulesOut(BaseModel):
     rules: RulesOut
+    reclassified: ReclassifyOut
+
+
+class CourseSubjectOut(BaseModel):
+    name: str
+    # Folders whose names look like this subject, worked out from what is on disk.
+    suggested: list[str]
+    # The parent's own choice, or null when the suggestion stands. An empty list is a
+    # deliberate "no folder for this subject".
+    override: list[str] | None
+    # What is actually used: the override if there is one, else the suggestion.
+    effective: list[str]
+
+
+class CourseChildOut(BaseModel):
+    id: str
+    name: str
+    # The folders that exist for this child now — the only places a document can be filed.
+    folders: list[str]
+    subjects: list[CourseSubjectOut]
+
+
+class CoursesOut(BaseModel):
+    # False when CLASSIFY_COURSE_FOLDERS is off: the mapping is then stored but unused.
+    enabled: bool
+    ignore: list[str]
+    children: list[CourseChildOut]
+
+
+class CoursesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # {child id: {subject: [folder, ...]}} — only the choices that differ from the suggestion.
+    children: dict[str, dict[str, list[Folder]]] = {}
+
+
+class SavedCoursesOut(BaseModel):
+    courses: CoursesOut
     reclassified: ReclassifyOut
 
 
@@ -211,6 +250,66 @@ def reset_rules(request: Request) -> SavedRulesOut:
     report = _service(request).clear_overrides()
     return SavedRulesOut(
         rules=_rules_out(request),
+        reclassified=ReclassifyOut(checked=report.checked, changed=report.changed),
+    )
+
+
+def _courses_out(request: Request) -> CoursesOut:
+    service = _service(request)
+    settings = request.app.state.settings
+    rules = service.rules()
+    children = []
+    for child in request.app.state.children.get():
+        view = service.course_view(child.id, rules)
+        children.append(
+            CourseChildOut(
+                id=child.id,
+                name=child.names[0],
+                folders=view.folders,
+                subjects=[
+                    CourseSubjectOut(
+                        name=subject.name,
+                        suggested=view.suggested[subject.name],
+                        override=view.overrides.get(subject.name),
+                        effective=view.effective[subject.name],
+                    )
+                    for subject in rules.subjects
+                ],
+            )
+        )
+    return CoursesOut(
+        enabled=settings.course_folders, ignore=list(settings.course_ignore), children=children
+    )
+
+
+@router.get("/courses", response_model=CoursesOut)
+def get_courses(request: Request) -> CoursesOut:
+    """Each child's course folders and which subject files into which (ADR-0039)."""
+    return _courses_out(request)
+
+
+@router.put("/courses", response_model=SavedCoursesOut)
+def put_courses(body: CoursesIn, request: Request) -> SavedCoursesOut:
+    """Replace the parent's mapping edits, then re-propose what is still waiting."""
+    data = {child: mapping for child, mapping in body.children.items() if mapping}
+    if len(data) > MAX_CHILDREN or any(len(m) > MAX_SUBJECTS for m in data.values()):
+        raise HTTPException(422, "Too many children or subjects")
+    try:
+        report = _service(request).save_course_overrides(data)
+    except svc.InvalidCourseMap as exc:
+        raise HTTPException(422, str(exc)) from None
+    return SavedCoursesOut(
+        courses=_courses_out(request),
+        reclassified=ReclassifyOut(checked=report.checked, changed=report.changed),
+    )
+
+
+@router.delete("/courses", response_model=SavedCoursesOut)
+def reset_courses(request: Request) -> SavedCoursesOut:
+    """Back to the suggestions, discarding every edit."""
+    report = _service(request).clear_course_overrides()
+    return SavedCoursesOut(
+        courses=_courses_out(request),
         reclassified=ReclassifyOut(checked=report.checked, changed=report.changed),
     )
 

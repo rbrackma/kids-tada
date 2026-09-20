@@ -101,6 +101,12 @@ class TestListing:
 
         assert ("GET", "http://classify:8002/documents", {"child_id": "child1"}) in module.calls
 
+    def test_the_subjects_asked_for_are_this_childs_own(self, module):
+        # With course folders on, the module answers per child: their folders, not one list.
+        list_documents("child1")
+
+        assert ("GET", "http://classify:8002/subjects", {"child_id": "child1"}) in module.calls
+
     def test_a_document_with_no_proposal_is_still_listed_so_the_child_can_choose(self, module):
         module.documents = [raw_document(subject=None, alternatives=[], doc_type=None)]
 

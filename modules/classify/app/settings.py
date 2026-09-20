@@ -33,6 +33,12 @@ class Settings:
     # stop your own DSM account from renaming or deleting what is inside them.
     output_uid: int | None
     output_gid: int | None
+    # File into the folders that already exist for a child (their school-year course folders)
+    # instead of the built-in subject names — ADR-0039. Off by default: off, behaviour is
+    # exactly as before.
+    course_folders: bool = False
+    # Folders that are never offered as a place to file (compared ignoring case and accents).
+    course_ignore: tuple[str, ...] = ("templates",)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -63,6 +69,21 @@ class Settings:
                 raise SettingsError(f"{name}={raw} must not be negative")
             return value
 
+        def flag(name: str) -> bool:
+            raw = env.get(name, "").strip().lower()
+            if raw in ("", "0", "false", "no", "off"):
+                return False
+            if raw in ("1", "true", "yes", "on"):
+                return True
+            raise SettingsError(f"{name}={raw!r} is not true or false")
+
+        ignore = env.get("CLASSIFY_COURSE_IGNORE")
+        course_ignore = (
+            cls.course_ignore
+            if ignore is None or not ignore.strip()
+            else tuple(part.strip() for part in ignore.split(",") if part.strip())
+        )
+
         return cls(
             scan_dir=Path(text("CLASSIFY_SCAN_DIR", "/scans")),
             database_url=text("CLASSIFY_DATABASE_URL", "sqlite:///./data/classify.db"),
@@ -73,4 +94,6 @@ class Settings:
             timezone=text("TIMEZONE", "Europe/Paris"),
             output_uid=owner("CLASSIFY_OUTPUT_UID"),
             output_gid=owner("CLASSIFY_OUTPUT_GID"),
+            course_folders=flag("CLASSIFY_COURSE_FOLDERS"),
+            course_ignore=course_ignore,
         )

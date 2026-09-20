@@ -235,6 +235,38 @@ Open it under *Derniers documents* to see that "volume" is what triggered it, re
 from Mathématiques, and watch it become *Matière inconnue* — and disappear from the child's
 kiosk, since it has nothing to propose.
 
+## Filing into your own course folders (optional)
+
+By default a document is filed under the classifier's subject names (`Mathématiques`,
+`Français`, …). If each child already has a folder per course — for example the school-year
+folder a OneDrive sync keeps (`maths`, `francais`, `hist-geo`, …) — turn this on and documents
+go **into those folders instead**, and no second set of folders appears next to them
+([ADR-0039](../adr/0039-classify-files-into-course-folders.md)):
+
+```
+CLASSIFY_COURSE_FOLDERS=true
+```
+
+then `docker compose up -d` again. What changes:
+
+- **The choices a child sees are the folders that exist** in `<scans>/<child name>/`, read from
+  disk each time, plus « Autre ». Hidden folders, links and `templates` (change it with
+  `CLASSIFY_COURSE_IGNORE`) are not offered.
+- **The classifier still decides what a document is about**; the folders decide where it goes.
+  « Mathématiques » is proposed as `maths`, « Histoire-Géographie » as `hist-geo`, « Anglais » as
+  `english`, and so on, worked out from the names.
+- **One matching folder → it is proposed. Two (say two German teachers) → nothing is proposed and
+  the child taps the right one.** A subject with no folder proposes nothing either. It never guesses
+  between folders, and it never creates a course folder — « Autre » is the only one it can add.
+- **Correct the matching in Admin → 🗂️ Classement des scans → Dossiers par matière.** Each subject
+  shows the folders it was matched to; pick others, or none. Saving applies to the documents already
+  waiting.
+- **Each school year the folders change.** Point the folder sync at the new year's folder; the
+  matching is suggested afresh, so review it once in September.
+
+The folder must exist before a child can file into it: create it (on the PC or the NAS) and it is
+offered at the next look, within seconds.
+
 ## Troubleshooting
 
 | Symptom | Fix |

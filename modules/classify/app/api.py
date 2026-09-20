@@ -82,9 +82,14 @@ def _to_out(request: Request, row: Document, detail: bool) -> DocumentOut:
 
 
 @router.get("/subjects", response_model=SubjectsOut)
-def subjects(request: Request) -> SubjectsOut:
-    """The fixed list a document can be filed under."""
-    return SubjectsOut(subjects=svc.filing_subjects(_service(request).rules()))
+def subjects(
+    request: Request,
+    child_id: str | None = Query(
+        None, description="With course folders on: this child's own folders, not the fixed list"
+    ),
+) -> SubjectsOut:
+    """What a document can be filed under: the fixed list, or (course folders) a child's folders."""
+    return SubjectsOut(subjects=_service(request).filing_targets(child_id))
 
 
 @router.get("/documents", response_model=list[DocumentOut])

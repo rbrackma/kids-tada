@@ -69,6 +69,21 @@ class RuleOverrides(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime)
 
 
+class CourseOverrides(Base):
+    """A parent's corrections to which folders a subject files into, per child (ADR-0039).
+
+    A single row (id 1) holding `{child_id: {subject: [folder, ...]}}`. Only the *edits* are
+    stored: the suggestion is recomputed from the folders on disk each time, so a new school
+    year's folders are suggested afresh and an edit only outlives a folder that still exists.
+    """
+
+    __tablename__ = "course_overrides"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Store:
     def __init__(self, url: str) -> None:
         self._url = url

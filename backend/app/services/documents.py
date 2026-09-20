@@ -118,7 +118,7 @@ def list_documents(child_id: str) -> DocumentsView:
     """The child's own pending documents, newest first, and the subjects they may choose from."""
     try:
         raws = _get("/documents", {"child_id": child_id})
-        subjects = _get("/subjects")["subjects"]
+        subjects = _get("/subjects", {"child_id": child_id})["subjects"]
         return DocumentsView(subjects=list(subjects), items=[_to_item(r) for r in raws])
     except (KeyError, TypeError, ValueError) as exc:
         # A module that answers, but not in the shape agreed, is unavailable to us.
