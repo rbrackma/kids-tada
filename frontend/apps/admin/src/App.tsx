@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import ClassifyManager from './ClassifyManager'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
@@ -2550,6 +2551,9 @@ export default function App() {
 
       {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
       <GradeSettingsManager />
+
+      {/* Scanned-document classification — its own container and admin surface (ADR-0034) */}
+      <ClassifyManager children={childrenWithCoins} />
 
       {/* Settings */}
       <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />

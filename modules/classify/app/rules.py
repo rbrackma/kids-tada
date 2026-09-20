@@ -1,7 +1,9 @@
-"""Load the household's `classify.toml` over the built-in categories.
+"""The household's rules: built-in categories plus their own additions and removals.
 
-The file is optional. It can name the children (until the backend supplies them),
-add words to a built-in category, add a whole new category, or replace a built-in
+The same shape comes from two places — a `classify.toml` file (the command-line tuning
+tool) and the database (what a parent edits in Admin) — so both go through
+`rules_from_data`. It can name extra words for a child, add words to a built-in
+category, remove built-in words, add a whole new category, or replace a built-in
 category's words outright:
 
     [[children]]
@@ -11,6 +13,9 @@ category's words outright:
     [subjects."Mathématiques"]           # extends the built-in category
     keywords = ["théorème de Pythagore"]
 
+    [subjects."Mathématiques"]
+    remove = ["volume"]                  # drop a built-in word that misleads here
+
     [subjects."Chorale"]                 # a category the built-ins do not have
     strong = ["chorale"]
 
@@ -19,6 +24,7 @@ category's words outright:
     strong = ["eps", "sport"]
 """
 
+import re
 import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -26,6 +32,11 @@ from pathlib import Path
 
 from .taxonomy import DEFAULT_DOC_TYPES, DEFAULT_SUBJECTS, DETECTABLE_LANGUAGES, Category
 from .textnorm import normalize
+
+# "Autre" is what a child picks when nothing fits (see service.py), so a subject of that
+# name would make the choice ambiguous. The rest keep a subject name usable as a folder.
+RESERVED_SUBJECT = "autre"
+_BAD_SUBJECT_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 class RulesError(ValueError):
@@ -46,7 +57,7 @@ class RuleSet:
     doc_types: tuple[Category, ...]
 
 
-_CATEGORY_KEYS = {"keywords", "strong", "language", "replace"}
+_CATEGORY_KEYS = {"keywords", "strong", "language", "replace", "remove"}
 _CHILD_KEYS = {"id", "names"}
 _TOP_KEYS = {"children", "subjects", "doc_types"}
 
@@ -66,11 +77,17 @@ def load_rules(path: Path | None, children: Sequence[Child] = ()) -> RuleSet:
         raise RulesError(f"{path} does not exist") from None
     except tomllib.TOMLDecodeError as exc:
         raise RulesError(f"{path} is not valid TOML: {exc}") from None
+    return rules_from_data(data, children, source=str(path))
 
+
+def rules_from_data(data: dict, children: Sequence[Child] = (), source: str = "rules") -> RuleSet:
+    """Built-in rules with `data` applied over them and `children` merged in."""
+    if not isinstance(data, dict):
+        raise RulesError(f"{source}: expected a table, not {type(data).__name__}")
     unknown = set(data) - _TOP_KEYS
     if unknown:
         raise RulesError(
-            f"{path}: unknown section(s) {sorted(unknown)}; allowed: {sorted(_TOP_KEYS)}"
+            f"{source}: unknown section(s) {sorted(unknown)}; allowed: {sorted(_TOP_KEYS)}"
         )
 
     return RuleSet(
@@ -138,10 +155,16 @@ def _merge_categories(
             )
         keywords = _strings(entry.get("keywords", []), f"{section}.{name}.keywords")
         strong = _strings(entry.get("strong", []), f"{section}.{name}.strong")
+        removed = {
+            normalize(word)
+            for word in _strings(entry.get("remove", []), f"{section}.{name}.remove")
+        }
         key = normalize(name)
         existing = by_name.get(key)
 
         if existing is None:
+            if section == "subjects":
+                _check_subject_name(name)
             by_name[key] = Category(name, keywords, strong, language)
             order.append(key)
         elif entry.get("replace", False):
@@ -153,8 +176,85 @@ def _merge_categories(
                 strong=_extend(existing.strong, strong),
                 language=language or existing.language,
             )
+        if removed:
+            # After extending, so a word can be removed whether it was built in or added.
+            category = by_name[key]
+            by_name[key] = replace(
+                category,
+                keywords=tuple(w for w in category.keywords if normalize(w) not in removed),
+                strong=tuple(w for w in category.strong if normalize(w) not in removed),
+            )
     return tuple(by_name[key] for key in order)
+
+
+def _check_subject_name(name: str) -> None:
+    """A new subject's name becomes a folder on the NAS, so it must be a safe one."""
+    stripped = name.strip()
+    if not stripped or stripped.strip(".") == "":
+        raise RulesError(f"subject name {name!r} is not usable as a folder name")
+    if _BAD_SUBJECT_NAME.search(name):
+        raise RulesError(f"subject name {name!r} contains a character not allowed in a folder name")
+    if normalize(name) == RESERVED_SUBJECT:
+        raise RulesError(f"subject name {name!r} is reserved for documents that fit nothing")
+    if len(stripped) > 60:
+        raise RulesError(f"subject name {name!r} is longer than 60 characters")
 
 
 def _extend(existing: tuple[str, ...], extra: tuple[str, ...]) -> tuple[str, ...]:
     return existing + tuple(word for word in extra if word not in existing)
+
+
+def describe_subjects(data: dict) -> list[dict]:
+    """Every subject with each of its words, and where each word came from.
+
+    For the Admin screen, which has to show built-in words a parent can remove and their
+    own words they can delete, and tell the two apart. `data` must already be valid (it
+    has been through `rules_from_data`); this only reports what that would produce.
+    """
+    overrides = data.get("subjects", {}) if isinstance(data, dict) else {}
+    by_key = {normalize(name): entry for name, entry in overrides.items()}
+    builtin_keys = {normalize(c.name) for c in DEFAULT_SUBJECTS}
+
+    def words(builtin: tuple[str, ...], extra: Sequence[str], removed: set[str], replaced: bool):
+        out = [
+            {"word": w, "source": "builtin", "removed": replaced or normalize(w) in removed}
+            for w in builtin
+        ]
+        known = {w for w in builtin}
+        out += [
+            {"word": w, "source": "custom", "removed": normalize(w) in removed}
+            for w in extra
+            if w not in known
+        ]
+        return out
+
+    described = []
+    for category in DEFAULT_SUBJECTS:
+        entry = by_key.get(normalize(category.name), {})
+        removed = {normalize(w) for w in entry.get("remove", [])}
+        replaced = bool(entry.get("replace", False))
+        described.append(
+            {
+                "name": category.name,
+                "builtin": True,
+                "language": entry.get("language") or category.language,
+                "customised": bool(entry),
+                "strong": words(category.strong, entry.get("strong", []), removed, replaced),
+                "keywords": words(category.keywords, entry.get("keywords", []), removed, replaced),
+            }
+        )
+    for name, entry in overrides.items():
+        if normalize(name) in builtin_keys:
+            continue
+        removed = {normalize(w) for w in entry.get("remove", [])}
+        described.append(
+            {
+                "name": name,
+                "builtin": False,
+                "language": entry.get("language"),
+                "customised": True,
+                "strong": words((), entry.get("strong", []), removed, False),
+                "keywords": words((), entry.get("keywords", []), removed, False),
+            }
+        )
+    return described

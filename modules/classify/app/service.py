@@ -16,9 +16,9 @@ from pathlib import Path
 
 from .children import ChildrenSource
 from .classifier import Classification, classify
-from .db import FILED, GONE, PENDING, Document, Store
+from .db import FILED, GONE, PENDING, Document, RuleOverrides, Store
 from .extract import extract_text
-from .rules import RuleSet, default_rules
+from .rules import RulesError, RuleSet, default_rules, rules_from_data
 from .settings import Settings
 
 log = logging.getLogger(__name__)
@@ -51,6 +51,13 @@ class NotPending(ServiceError):
 
 class FileMissing(ServiceError):
     pass
+
+
+@dataclass
+class ReclassifyReport:
+    checked: int = 0
+    # How many now have a different child or subject than before.
+    changed: int = 0
 
 
 @dataclass
@@ -92,7 +99,79 @@ class DocumentService:
         self._lock = threading.Lock()
 
     def rules(self) -> RuleSet:
-        return default_rules(self._children.get())
+        """The built-in rules with the household's edits and the children applied.
+
+        Stored edits that no longer validate (say, a later version dropped something they
+        rely on) must not stop documents being found: fall back to the built-in words and
+        say so, rather than taking the whole service down over a rules edit.
+        """
+        children = self._children.get()
+        try:
+            return rules_from_data(self.overrides(), children, source="stored rules")
+        except RulesError as exc:
+            log.error("Ignoring the stored rules, using the built-in ones: %s", exc)
+            return default_rules(children)
+
+    # -- the household's rule edits -------------------------------------------------
+
+    def overrides(self) -> dict:
+        with self._store.session() as db:
+            row = db.get(RuleOverrides, 1)
+            return dict(row.data) if row else {}
+
+    def save_overrides(self, data: dict) -> ReclassifyReport:
+        """Store `data` after checking it produces valid rules, and apply it at once.
+
+        Applying means re-classifying what is still waiting: a parent who has just fixed a
+        rule expects to see the effect, and a proposal that is now wrong should not stay on
+        a child's screen. Filed documents are history and are left alone.
+        """
+        rules_from_data(data, self._children.get(), source="rules")  # raises RulesError
+        with self._store.session() as db:
+            row = db.get(RuleOverrides, 1)
+            if row is None:
+                row = RuleOverrides(id=1)
+                db.add(row)
+            row.data = data
+            row.updated_at = datetime.now(UTC).replace(tzinfo=None)
+            db.commit()
+        return self.reclassify_pending()
+
+    def clear_overrides(self) -> ReclassifyReport:
+        with self._store.session() as db:
+            row = db.get(RuleOverrides, 1)
+            if row is not None:
+                db.delete(row)
+                db.commit()
+        return self.reclassify_pending()
+
+    def reclassify_pending(self) -> ReclassifyReport:
+        with self._lock:
+            rules = self.rules()
+            wall = datetime.now(UTC).replace(tzinfo=None)
+            report = ReclassifyReport()
+            with self._store.session() as db:
+                for row in db.query(Document).filter(Document.state == PENDING).all():
+                    path = self._settings.scan_dir / row.filename
+                    if not path.is_file():
+                        continue  # the next scan pass marks it gone
+                    before = (row.child_id, row.subject)
+                    self._apply(row, self._classify(path, rules), wall)
+                    report.checked += 1
+                    if (row.child_id, row.subject) != before:
+                        report.changed += 1
+                db.commit()
+            # What the children look like has not changed, but the rules have: remember that
+            # these documents are current so the next scan pass does not redo the work.
+            self._classified_with = tuple((c.id, c.names) for c in rules.children)
+            return report
+
+    # -- the parent's view ----------------------------------------------------------
+
+    def recent(self, limit: int = 50) -> list[Document]:
+        """Newest documents of any state, with everything the parent needs to judge them."""
+        with self._store.session() as db:
+            return db.query(Document).order_by(Document.scanned_at.desc()).limit(limit).all()
 
     # -- discovering --------------------------------------------------------------
 

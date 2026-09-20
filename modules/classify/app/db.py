@@ -51,6 +51,20 @@ class Document(Base):
     filed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class RuleOverrides(Base):
+    """The household's edits to the built-in rules, as one JSON document.
+
+    A single row (id 1) holding the same shape a `classify.toml` does — see rules.py —
+    so a rule change made in Admin and one made in the file mean exactly the same thing.
+    """
+
+    __tablename__ = "rule_overrides"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Store:
     def __init__(self, url: str) -> None:
         self._url = url
