@@ -1,9 +1,21 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import ClassifyManager from './ClassifyManager'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
+
+// ─── Reward unit icon (admin-configurable: coin/star/heart, ADR-0036) ──────
+//
+// Purely cosmetic — the ledger underneath is always "coins", and every French
+// label keeps saying "pièce(s)". Fetched once via /config (alongside the
+// children list) and provided through context so the many components that
+// render the currency symbol don't need it threaded through as a prop.
+const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️' }
+const RewardUnitContext = createContext(UNIT_ICONS.coin)
+function useRewardUnitIcon(): string {
+  return useContext(RewardUnitContext)
+}
 
 // In production this app is served by the same nginx container that also serves
 // doc-as-code-architecture/ and doc-as-code-specifications/ (see frontend/apps/admin/Dockerfile
@@ -155,6 +167,7 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   onCreate: (childId: string, amount: number, timeBand: string, message: string) => void
   onRevoke: (bonusId: number) => void
 }) {
+  const icon = useRewardUnitIcon()
   const [childId, setChildId] = useState(children[0]?.id ?? '')
   const [amount, setAmount] = useState('')
   const [timeBand, setTimeBand] = useState(BONUS_TIME_OPTIONS[0])
@@ -200,7 +213,7 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
           <input
             type="number" min={1}
             className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder="🪙 nombre"
+            placeholder={`${icon} nombre`}
             value={amount}
             onChange={e => setAmount(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
@@ -242,7 +255,7 @@ function BonusManager({ children, bonuses, onCreate, onRevoke }: {
               >
                 <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? b.childId}</span>
                 <span className={`flex-1 text-sm ${b.revoked ? 'line-through text-gray-400' : 'text-gray-700'}`}>
-                  🪙 {b.amount} · {b.timeBand}
+                  {icon} {b.amount} · {b.timeBand}
                   {b.message && <span className="text-gray-400 italic"> — {b.message}</span>}
                 </span>
                 <span className="text-xs text-gray-400 italic">
@@ -280,6 +293,7 @@ function CoinAdjustmentManager({ children, onAdjust }: {
   children: ChildSummary[]
   onAdjust: (childId: string, amount: number, reason: string, when: 'today' | 'yesterday') => Promise<void>
 }) {
+  const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
   const individual = children.filter(c => !c.coinPool)
   const targets = [
@@ -309,7 +323,7 @@ function CoinAdjustmentManager({ children, onAdjust }: {
     setError('')
     onAdjust(resolvedChildId, value * sign, reason.trim(), when)
       .then(() => {
-        setStatus(`${sign > 0 ? '+' : '−'}${value} 🪙 appliqué`)
+        setStatus(`${sign > 0 ? '+' : '−'}${value} ${icon} appliqué`)
         setAmount('')
         setReason('')
         window.setTimeout(() => setStatus(''), 3000)
@@ -319,7 +333,7 @@ function CoinAdjustmentManager({ children, onAdjust }: {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🪙 Ajuster les pièces</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">{icon} Ajuster les pièces</h2>
       <p className="text-xs text-white/50 mb-3">
         Ajoute ou retire des pièces immédiatement, sans que l'enfant ait besoin de taper dessus —
         pour corriger une erreur ou appliquer une conséquence. « Hier » écarte l'ajustement du
@@ -340,7 +354,7 @@ function CoinAdjustmentManager({ children, onAdjust }: {
           <input
             type="number" min={1}
             className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder="🪙 nombre"
+            placeholder={`${icon} nombre`}
             value={amount}
             onChange={e => setAmount(e.target.value)}
           />
@@ -451,6 +465,7 @@ function CountdownManager({ children, countdowns, onStart, onCancel, onEnforce }
   onCancel: (id: number) => void
   onEnforce: (id: number) => void
 }) {
+  const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
   const individual = children.filter(c => !c.coinPool)
   const targets = [
@@ -519,7 +534,7 @@ function CountdownManager({ children, countdowns, onStart, onCancel, onEnforce }
           <input
             type="number" min={1}
             className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder="🪙 perdues"
+            placeholder={`${icon} perdues`}
             value={penaltyCoins}
             onChange={e => setPenaltyCoins(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
@@ -546,7 +561,7 @@ function CountdownManager({ children, countdowns, onStart, onCancel, onEnforce }
                   {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
                 </span>
                 <span className="flex-1 text-sm text-gray-700">
-                  {c.label} · {Math.round(c.durationSeconds / 60)} min (+{c.graceSeconds}s de grâce) · −🪙{c.penaltyCoins}
+                  {c.label} · {Math.round(c.durationSeconds / 60)} min (+{c.graceSeconds}s de grâce) · −{icon}{c.penaltyCoins}
                 </span>
                 <span className={`text-xs px-2 py-1 rounded-full font-semibold ${status.className}`}>
                   {status.text}
@@ -1004,6 +1019,7 @@ function TodaysTasks({
   children: ChildSummary[]
   onUndo: (task: Task) => void
 }) {
+  const icon = useRewardUnitIcon()
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">Tâches du jour</h2>
@@ -1041,7 +1057,7 @@ function TodaysTasks({
                           <span className="text-sm font-bold text-orange-700 shrink-0">{timeLabel}</span>
                         )}
                         {task.completed && (
-                          <span className="text-xs text-green-600 font-medium shrink-0">+1 🪙</span>
+                          <span className="text-xs text-green-600 font-medium shrink-0">+1 {icon}</span>
                         )}
                         {task.completed ? (
                           <button
@@ -1405,6 +1421,7 @@ function OwnerRewardList({
   onRedeem: (id: number) => void
   onUndoRedeem: (id: number) => void
 }) {
+  const icon = useRewardUnitIcon()
   const [form, setForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editForm, setEditForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
@@ -1469,7 +1486,7 @@ function OwnerRewardList({
                   value={editForm.coinCost}
                   onChange={e => setEditForm(f => ({ ...f, coinCost: e.target.value }))}
                 />
-                <span className="text-gray-400 text-sm">🪙</span>
+                <span className="text-gray-400 text-sm">{icon}</span>
                 <button onClick={submitEdit} className="shrink-0 text-green-600 font-semibold text-sm hover:underline">Sauver</button>
                 <button onClick={cancelEdit} className="shrink-0 text-gray-400 text-sm hover:underline">Annuler</button>
               </>
@@ -1490,7 +1507,7 @@ function OwnerRewardList({
                     : 'bg-gray-100 text-gray-600'
                   }`}
                 >
-                  🪙 {r.coinCost}
+                  {icon} {r.coinCost}
                 </span>
                 {r.redeemed ? (
                   <button
@@ -1519,7 +1536,7 @@ function OwnerRewardList({
                       className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-purple-500 text-white hover:bg-purple-600 active:scale-95 font-semibold transition-all"
                       title="Marque cette récompense comme utilisée et débite les pièces"
                     >
-                      🪙 Utiliser
+                      {icon} Utiliser
                     </button>
                   </>
                 )}
@@ -1545,7 +1562,7 @@ function OwnerRewardList({
           <input
             type="number" min={1}
             className="w-20 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder="🪙"
+            placeholder={icon}
             value={form.coinCost}
             onChange={e => setForm(f => ({ ...f, coinCost: e.target.value }))}
             onKeyDown={e => e.key === 'Enter' && submitNew()}
@@ -1623,6 +1640,7 @@ function TodaySummary({ gained, lost }: { gained: number; lost: number }) {
 }
 
 function ChildCard({ child }: { child: ChildSummary }) {
+  const icon = useRewardUnitIcon()
   return (
     <div
       className="rounded-2xl p-5 shadow flex flex-col gap-2"
@@ -1630,10 +1648,10 @@ function ChildCard({ child }: { child: ChildSummary }) {
     >
       <div className="flex items-center justify-between">
         <span className="text-xl font-bold">{child.name}</span>
-        <span className="text-2xl font-semibold">🪙 {child.coins}</span>
+        <span className="text-2xl font-semibold">{icon} {child.coins}</span>
       </div>
       <span className="text-xs text-gray-400">
-        <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> 🪙 aujourd'hui
+        <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> {icon} aujourd'hui
       </span>
     </div>
   )
@@ -1762,6 +1780,7 @@ function HomeworkCompletionsCard({ completions, undoing, onUndo }: {
   completions: HomeworkCompletion[]; undoing: string | null
   onUndo: (c: HomeworkCompletion) => void
 }) {
+  const icon = useRewardUnitIcon()
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
       <h3 className="text-sm font-semibold text-gray-700 mb-1">Devoirs cochés</h3>
@@ -1784,7 +1803,7 @@ function HomeworkCompletionsCard({ completions, undoing, onUndo }: {
           </span>
           {c.coinsAwarded > 0 && !c.undoneAt && (
             <span className="text-xs font-semibold text-amber-600">
-              🪙 {c.coinsAwarded}{c.aheadOfHorizon ? ' (avance)' : ''}
+              {icon} {c.coinsAwarded}{c.aheadOfHorizon ? ' (avance)' : ''}
             </span>
           )}
           <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt)}</span>
@@ -2144,8 +2163,89 @@ function GradeSettingsManager() {
   )
 }
 
+// ─── Reward unit icon (ADR-0036) ────────────────────────────────────────────
+//
+// Which glyph the kiosk and Admin render for the reward currency — cosmetic
+// only, no effect on coin math or on any of the French "pièce(s)" copy.
+
+const REWARD_UNIT_OPTIONS: { value: string; label: string }[] = [
+  { value: 'coin', label: '🪙 Pièces' },
+  { value: 'star', label: '⭐ Étoiles' },
+  { value: 'heart', label: '❤️ Cœurs' },
+]
+
+async function fetchRewardUnit(): Promise<string> {
+  const res = await fetch(`${API}/admin/reward-unit`)
+  if (!res.ok) throw new Error(`reward-unit ${res.status}`)
+  return (await res.json()).unit
+}
+
+function saveRewardUnit(unit: string): Promise<Response> {
+  return fetch(`${API}/admin/reward-unit`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ unit }),
+  })
+}
+
+function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void }) {
+  const [saved, setSaved] = useState<string | null>(null)
+  const [unit, setUnit] = useState('coin')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    fetchRewardUnit().then(u => { setSaved(u); setUnit(u) }).catch(() => setSaved(null))
+  }, [])
+
+  const dirty = saved !== null && unit !== saved
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      const res = await saveRewardUnit(unit)
+      if (res.ok) {
+        const updated: string = (await res.json()).unit
+        setSaved(updated)
+        onSaved(updated)
+      } else {
+        window.alert("Ça n'a pas marché — réessaie.")
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">🪙 Unité de récompense</h2>
+      <p className="text-xs text-white/50 mb-3">
+        Le symbole affiché partout sur le kiosque et dans Admin à la place des pièces.
+      </p>
+      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-wrap items-center gap-3">
+        <select
+          className="border rounded-lg px-2 py-2 text-sm"
+          value={unit}
+          onChange={e => setUnit(e.target.value)}
+        >
+          {REWARD_UNIT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <button
+          disabled={!dirty || saving}
+          onClick={save}
+          className={`px-4 py-2 rounded-xl font-semibold ${
+            dirty && !saving ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
+          }`}
+        >
+          {saving ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
+  const [rewardUnit, setRewardUnit] = useState('coin')
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
   const [coinsGainedToday, setCoinsGainedToday] = useState<Record<string, number>>({})
@@ -2172,6 +2272,7 @@ export default function App() {
           coins: 0, coinsGainedToday: 0, coinsLostToday: 0,
         }))
         setChildren(loaded)
+        setRewardUnit(data.reward_unit ?? 'coin')
       })
       .catch(() => {})
   }, [])
@@ -2409,8 +2510,10 @@ export default function App() {
   const familyCoins = pooledChildren[0]?.coins ?? 0
   const familyCoinsGainedToday = pooledChildren[0]?.coinsGainedToday ?? 0
   const familyCoinsLostToday = pooledChildren[0]?.coinsLostToday ?? 0
+  const rewardUnitIcon = UNIT_ICONS[rewardUnit] ?? UNIT_ICONS.coin
 
   return (
+    <RewardUnitContext.Provider value={rewardUnitIcon}>
     <div className="min-h-screen p-6 font-sans">
       {/* Header */}
       <div className="flex items-center justify-between mb-2">
@@ -2477,10 +2580,10 @@ export default function App() {
                     ({pooledChildren.map(c => c.name).join(', ')})
                   </span>
                 </span>
-                <span className="text-2xl font-semibold">🪙 {familyCoins}</span>
+                <span className="text-2xl font-semibold">{rewardUnitIcon} {familyCoins}</span>
               </div>
               <span className="text-xs text-gray-400">
-                <TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> 🪙 aujourd'hui
+                <TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> {rewardUnitIcon} aujourd'hui
               </span>
             </div>
           )}
@@ -2552,6 +2655,9 @@ export default function App() {
       {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
       <GradeSettingsManager />
 
+      {/* Reward-unit icon — coin/star/heart, shown throughout the kiosk and Admin (ADR-0036) */}
+      <RewardUnitManager onSaved={setRewardUnit} />
+
       {/* Scanned-document classification — its own container and admin surface (ADR-0034) */}
       <ClassifyManager children={childrenWithCoins} />
 
@@ -2570,5 +2676,6 @@ export default function App() {
         <DeploymentBadge label="Admin" info={adminVersion} />
       </footer>
     </div>
+    </RewardUnitContext.Provider>
   )
 }
