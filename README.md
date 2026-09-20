@@ -71,6 +71,7 @@ and the kiosk looks exactly as it did before.
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
+| [Classify scans](docs/how-to/classify-scans.md) | Run the rule-based document classifier over your scanned PDFs and tune it: which child, which subject, and exactly why (not yet part of the running stack) |
 | [Enable scanning](docs/how-to/enable-scanning.md) | Press a ScanSnap iX500's button, get a searchable PDF in a NAS folder: USB check, share folder, `.env`, first-scan checklist |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
 | [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
@@ -222,10 +223,14 @@ kids-tada/
 │   │   ├── tests/
 │   │   ├── Dockerfile                   # python:3.11-slim, own image and pronote-data volume
 │   │   └── pyproject.toml
-│   └── scan/                            # ScanSnap iX500 button → searchable PDF on the NAS (no link to the kiosk)
-│       ├── app/                         # scanner.py (SANE via scanimage), pdf.py (blank skip, img2pdf, OCR), watcher.py (poll loop)
+│   ├── scan/                            # ScanSnap iX500 button → searchable PDF on the NAS (no link to the kiosk)
+│   │   ├── app/                         # scanner.py (SANE via scanimage), pdf.py (blank skip, img2pdf, OCR), watcher.py (poll loop)
+│   │   ├── tests/
+│   │   ├── Dockerfile                   # debian:12-slim + sane-utils + ocrmypdf, own image
+│   │   └── pyproject.toml
+│   └── classify/                        # Which child, which subject: keyword rules over the scans' OCR text (engine + CLI; not yet in compose.yml)
+│       ├── app/                         # classifier.py (scoring), rules.py (classify.toml), taxonomy.py (built-in words), extract.py, cli.py
 │       ├── tests/
-│       ├── Dockerfile                   # debian:12-slim + sane-utils + ocrmypdf, own image
 │       └── pyproject.toml
 ├── frontend/
 │   ├── apps/
