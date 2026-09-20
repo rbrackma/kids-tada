@@ -127,7 +127,8 @@ class TestSharedCoinMode:
 
 
 class TestTodaysEarned:
-    """Net coins added today — used for the kiosk's "coins earned today" figure."""
+    """Coins gained and lost today, as separate totals — used for the kiosk's
+    "coins earned today" figure."""
 
     @staticmethod
     def _child(child_id: str, coin_pool: bool):
@@ -153,9 +154,13 @@ class TestTodaysEarned:
         ))
         db.commit()
 
-        assert get_todays_earned(db, "child1") == 2
+        assert get_todays_earned(db, "child1") == (2, 0)
 
-    def test_nets_out_a_same_day_reversal(self, db, monkeypatch):
+    def test_keeps_a_same_day_reversal_separate_not_netted(self, db, monkeypatch):
+        """A same-day loss (undo, penalty, redemption) must not cancel out what
+        was earned — the two totals are reported separately so a big loss can't
+        make the "gained today" figure look wrong or produce a confusing net
+        negative like "-195"."""
         from app.core.config import settings
         from app.models import CoinTransaction
         from app.services.coins import award_coin, get_todays_earned
@@ -168,7 +173,7 @@ class TestTodaysEarned:
         ))
         db.commit()
 
-        assert get_todays_earned(db, "child1") == 3
+        assert get_todays_earned(db, "child1") == (5, 2)
 
     def test_respects_pooling(self, db, monkeypatch):
         from app.core.config import settings
@@ -182,5 +187,5 @@ class TestTodaysEarned:
         award_coin(db, "child1", "evt_a", coin_value=3)
         award_coin(db, "child2", "evt_b", coin_value=4)
 
-        assert get_todays_earned(db, "child1") == 7
-        assert get_todays_earned(db, "child2") == 7
+        assert get_todays_earned(db, "child1") == (7, 0)
+        assert get_todays_earned(db, "child2") == (7, 0)

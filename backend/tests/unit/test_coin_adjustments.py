@@ -23,29 +23,31 @@ class TestAdjustCoins:
         _children(monkeypatch)
         from app.services.coin_adjustments import adjust_coins
 
-        applied, balance, coins_today = adjust_coins(db, "child1", 5)
+        applied, balance, coins_gained_today, coins_lost_today = adjust_coins(db, "child1", 5)
 
         assert applied == 5
         assert balance == 5
-        assert coins_today == 5
+        assert coins_gained_today == 5
+        assert coins_lost_today == 0
 
     def test_negative_amount_decreases_balance(self, db, monkeypatch):
         _children(monkeypatch)
         from app.services.coin_adjustments import adjust_coins
 
         adjust_coins(db, "child1", 10)
-        applied, balance, coins_today = adjust_coins(db, "child1", -3)
+        applied, balance, coins_gained_today, coins_lost_today = adjust_coins(db, "child1", -3)
 
         assert applied == -3
         assert balance == 7
-        assert coins_today == 7
+        assert coins_gained_today == 10
+        assert coins_lost_today == 3
 
     def test_balance_can_go_negative(self, db, monkeypatch):
         """A parent can dock more than the child currently has — no floor at zero."""
         _children(monkeypatch)
         from app.services.coin_adjustments import adjust_coins
 
-        _, balance, _ = adjust_coins(db, "child1", -3)
+        _, balance, _, _ = adjust_coins(db, "child1", -3)
 
         assert balance == -3
 
@@ -101,9 +103,10 @@ class TestAdjustCoinsWhen:
         _children(monkeypatch)
         from app.services.coin_adjustments import adjust_coins
 
-        _, _, coins_today = adjust_coins(db, "child1", 5)
+        _, _, coins_gained_today, coins_lost_today = adjust_coins(db, "child1", 5)
 
-        assert coins_today == 5
+        assert coins_gained_today == 5
+        assert coins_lost_today == 0
 
     def test_yesterday_excludes_it_from_todays_count(self, db, monkeypatch):
         """A backdated adjustment still moves the balance, but doesn't swing the
@@ -113,12 +116,15 @@ class TestAdjustCoinsWhen:
         from app.services.coin_adjustments import adjust_coins
         from app.services.coins import get_balance
 
-        applied, balance, coins_today = adjust_coins(db, "child1", -5, when="yesterday")
+        applied, balance, coins_gained_today, coins_lost_today = adjust_coins(
+            db, "child1", -5, when="yesterday"
+        )
 
         assert applied == -5
         assert balance == -5
         assert get_balance(db, "child1") == -5
-        assert coins_today == 0
+        assert coins_gained_today == 0
+        assert coins_lost_today == 0
 
     def test_yesterday_adjustment_is_backdated(self, db, monkeypatch):
         _children(monkeypatch)

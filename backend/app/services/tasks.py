@@ -86,10 +86,10 @@ def _all_google_tasks(child: ChildConfig) -> list[dict]:
     return tasks_by_child.get(child.id, [])
 
 
-def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, list[dict]]:
+def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, int, list[dict]]:
     """Today's tasks for one child, merged with local completion state, plus their balance,
-    how many coins were added today (net of any same-day reversals), and any Google Tasks
-    list-title compliance issues (ADR-0019) — see `_list_issues`."""
+    how many coins were gained and lost today (as separate totals, not netted), and any
+    Google Tasks list-title compliance issues (ADR-0019) — see `_list_issues`."""
     child = _child_config(child_id)
     today = _today_local()
     google_tasks = _all_google_tasks(child)
@@ -119,7 +119,10 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
         for task in google_tasks
         for occurrence_id in [make_occurrence_id(task["id"], today.isoformat())]
     ]
-    return tasks, get_balance(db, child_id), get_todays_earned(db, child_id), _list_issues(child)
+    return (
+        tasks, get_balance(db, child_id),
+        *get_todays_earned(db, child_id), _list_issues(child),
+    )
 
 
 def _list_issues(child: ChildConfig) -> list[dict]:
@@ -174,11 +177,12 @@ def _start_iso(task: dict, today: date) -> str | None:
 
 def complete_task(
     db: Session, child_id: str, task_occurrence_id: str, coin_value: int
-) -> tuple[int, int, int]:
+) -> tuple[int, int, int, int]:
     """Mark a task occurrence complete and award its coin, as a single atomic write.
 
-    Returns (coins_awarded, new_balance, coins_today). Raises UnknownChildError,
-    TaskNotFoundError (ADR-0008), or AlreadyCompletedError (ADR-0005).
+    Returns (coins_awarded, new_balance, coins_gained_today, coins_lost_today).
+    Raises UnknownChildError, TaskNotFoundError (ADR-0008), or
+    AlreadyCompletedError (ADR-0005).
 
     The occurrence row and the coin transaction are added and committed together
     in one transaction, not two separate ones (award_coin() commits on its own,
@@ -221,7 +225,7 @@ def complete_task(
 
     _mirror_to_google(child, matching_task, complete_google_task)
 
-    return coin_value, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return coin_value, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
 def _mirror_to_google(child: ChildConfig, task: dict, patch_fn) -> None:
@@ -237,8 +241,9 @@ def _mirror_to_google(child: ChildConfig, task: dict, patch_fn) -> None:
         )
 
 
-def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int, int, int]:
-    """Parent reverses a mistaken completion. Returns (coins_removed, new_balance, coins_today).
+def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int, int, int, int]:
+    """Parent reverses a mistaken completion. Returns (coins_removed, new_balance,
+    coins_gained_today, coins_lost_today).
 
     The row is never deleted (ADR-0014, same pattern as CoinBonus.revoked_at) —
     only `undone_at` is set, so history stays intact and get_todays_tasks() shows
@@ -278,7 +283,7 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
 
     _mirror_undo_to_google(occurrence)
 
-    return coins_removed, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return coins_removed, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
 def _mirror_undo_to_google(occurrence: TaskOccurrence) -> None:

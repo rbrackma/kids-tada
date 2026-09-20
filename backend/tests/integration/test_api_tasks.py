@@ -140,7 +140,7 @@ class TestCompleteTaskEndpoint:
         occurrence_id = f"evt_a_{TODAY}"
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         assert response.status_code == 200
-        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_today": 1}
+        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_gained_today": 1, "coins_lost_today": 0}
 
     def test_wrong_child_returns_403(self, client, mocked_children):
         """A child cannot complete another child's task (ADR-0008)."""
@@ -232,7 +232,7 @@ class TestCompleteTaskEndpoint:
 
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         assert response.status_code == 200
-        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_today": 1}
+        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_gained_today": 1, "coins_lost_today": 0}
 
     def test_google_write_back_failure_does_not_block_completion(self, client, mocked_children):
         """A Google Tasks API error on the mirror write must not affect the
@@ -243,7 +243,7 @@ class TestCompleteTaskEndpoint:
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
 
         assert response.status_code == 200
-        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_today": 1}
+        assert response.json() == {"coins_awarded": 1, "balance": 1, "coins_gained_today": 1, "coins_lost_today": 0}
 
 
 class TestUncompleteTaskEndpoint:
@@ -284,7 +284,7 @@ class TestUncompleteTaskEndpoint:
         response = client.post(f"/children/child1/tasks/{occurrence_id}/uncomplete")
 
         assert response.status_code == 200
-        assert response.json() == {"coins_removed": 1, "balance": 0, "coins_today": 0}
+        assert response.json() == {"coins_removed": 1, "balance": 0, "coins_gained_today": 1, "coins_lost_today": 1}
 
 
 class TestListCompliance:

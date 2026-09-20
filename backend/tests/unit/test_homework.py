@@ -202,15 +202,15 @@ class TestCompletion:
     def test_completing_awards_coins_and_tells_the_provider(self, db, provider):
         provider["items"] = [item(1)]
 
-        awarded, balance, today = complete_homework(db, "child1", "hw-FRANCAIS-1")
+        awarded, balance, gained_today, lost_today = complete_homework(db, "child1", "hw-FRANCAIS-1")
 
-        assert (awarded, balance, today) == (1, 1, 1)
+        assert (awarded, balance, gained_today, lost_today) == (1, 1, 1, 0)
         assert provider["posted"] == [("/homework/hw-FRANCAIS-1/completion", {"done": True})]
 
     def test_completing_ahead_awards_the_bonus_and_is_labelled_in_the_ledger(self, db, provider):
         provider["items"] = [item(1), item(4, "MATHS")]
 
-        awarded, balance, _ = complete_homework(db, "child1", "hw-MATHS-4")
+        awarded, balance, _, _ = complete_homework(db, "child1", "hw-MATHS-4")
 
         assert (awarded, balance) == (2, 2)
         row = db.query(HomeworkCompletion).one()
@@ -256,16 +256,16 @@ class TestUndo:
         complete_homework(db, "child1", "hw-FRANCAIS-1")
         provider["posted"].clear()
 
-        removed, balance, today = undo_homework(db, "child1", "hw-FRANCAIS-1")
+        removed, balance, gained_today, lost_today = undo_homework(db, "child1", "hw-FRANCAIS-1")
 
-        assert (removed, balance, today) == (1, 0, 0)
+        assert (removed, balance, gained_today, lost_today) == (1, 0, 1, 1)
         assert provider["posted"] == [("/homework/hw-FRANCAIS-1/completion", {"done": False})]
 
     def test_the_work_ahead_bonus_is_reversed_in_full(self, db, provider):
         provider["items"] = [item(1), item(4, "MATHS")]
         complete_homework(db, "child1", "hw-MATHS-4")
 
-        removed, balance, _ = undo_homework(db, "child1", "hw-MATHS-4")
+        removed, balance, _, _ = undo_homework(db, "child1", "hw-MATHS-4")
 
         assert (removed, balance) == (2, 0)
 
@@ -381,7 +381,7 @@ class TestReEarning:
         undo_homework(db, "child1", "hw-FRANCAIS-1")
         assert get_balance(db, "child1") == 0
 
-        awarded, balance, _ = complete_homework(db, "child1", "hw-FRANCAIS-1")
+        awarded, balance, _, _ = complete_homework(db, "child1", "hw-FRANCAIS-1")
 
         assert (awarded, balance) == (1, 1)
 
@@ -407,7 +407,7 @@ class TestReEarning:
             undo_homework(db, "child1", "hw-FRANCAIS-1")
         provider["posted"].clear()
 
-        awarded, _, _ = complete_homework(db, "child1", "hw-FRANCAIS-1")
+        awarded, _, _, _ = complete_homework(db, "child1", "hw-FRANCAIS-1")
 
         assert awarded == 0
         assert provider["posted"] == [("/homework/hw-FRANCAIS-1/completion", {"done": True})]

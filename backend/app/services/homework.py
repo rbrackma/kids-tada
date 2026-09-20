@@ -297,7 +297,7 @@ def get_homework(db: Session, child_id: str, extra_days: int | None = None) -> H
     )
 
 
-def complete_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, int, int]:
+def complete_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, int, int, int]:
     """Tick one homework item off: upstream first, then coins.
 
     The provider is told before anything is recorded locally, so coins are only
@@ -305,7 +305,7 @@ def complete_homework(db: Session, child_id: str, homework_id: str) -> tuple[int
     is responsible for getting it to the school's system from there — including
     queueing it if that system is unreachable.
 
-    Returns (coins_awarded, balance, coins_today).
+    Returns (coins_awarded, balance, coins_gained_today, coins_lost_today).
     """
     today = _today_local()
     items, _ = _build(db, child_id, today)
@@ -364,17 +364,17 @@ def complete_homework(db: Session, child_id: str, homework_id: str) -> tuple[int
         db.rollback()
         raise AlreadyCompletedError(homework_id) from None
 
-    return awarded, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return awarded, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
-def undo_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, int, int]:
+def undo_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, int, int, int]:
     """Parent reverses a mistaken tick from Admin (ADR-0024).
 
     The upstream system is told first, so the school's own checkbox matches
     what the kiosk now shows — the same ordering as completion, and for the
     same reason: never move coins for something upstream did not accept.
 
-    Returns (coins_removed, balance, coins_today).
+    Returns (coins_removed, balance, coins_gained_today, coins_lost_today).
     """
     row = db.get(HomeworkCompletion, homework_id)
     if row is None:
@@ -387,7 +387,7 @@ def undo_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, in
     _post(f"/homework/{homework_id}/completion", {"done": False})
     removed = _reverse(db, row, reason="homework_undo")
 
-    return removed, get_balance(db, child_id), get_todays_earned(db, child_id)
+    return removed, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
 def list_completions(db: Session, limit: int = 50) -> list[HomeworkCompletion]:

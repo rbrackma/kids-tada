@@ -86,7 +86,7 @@ class TestAcknowledgement:
     def test_acknowledging_an_eligible_grade_awards_a_coin(self, db, provider):
         provider["grades"] = [grade("FRANCAIS", 18, id_="g1")]
 
-        awarded, balance, _ = acknowledge_grade(db, "child1", "g1")
+        awarded, balance, _, _ = acknowledge_grade(db, "child1", "g1")
 
         assert awarded == 1
         assert balance == 1

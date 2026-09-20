@@ -114,13 +114,17 @@ type TasksResponse = {
     start_iso: string | null; section_label: string | null; section_id: string | null
   }[]
   coins: number
-  coins_today: number
+  coins_gained_today: number
+  coins_lost_today: number
   list_issues: { list_title: string; reason: string; suggestion: string }[]
 }
 
 async function fetchTasks(
   childId: string
-): Promise<{ tasks: Task[]; coins: number; coinsToday: number; listIssues: ListIssue[] }> {
+): Promise<{
+  tasks: Task[]; coins: number; coinsGainedToday: number; coinsLostToday: number
+  listIssues: ListIssue[]
+}> {
   const res = await fetch(`${API}/children/${childId}/tasks`)
   if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
   const data: TasksResponse = await res.json()
@@ -130,7 +134,8 @@ async function fetchTasks(
       startIso: t.start_iso, sectionLabel: t.section_label, sectionId: t.section_id,
     })),
     coins: data.coins,
-    coinsToday: data.coins_today,
+    coinsGainedToday: data.coins_gained_today,
+    coinsLostToday: data.coins_lost_today,
     listIssues: data.list_issues.map(i => ({
       listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
     })),
@@ -1158,17 +1163,31 @@ function TaskSection({ section, nowMinutes, accent, onComplete, registerRef }: {
   )
 }
 
+// Today's gained/lost coins shown side by side rather than netted — a big
+// same-day loss (a reward redemption, a countdown penalty) would otherwise
+// cancel out what was earned and show a confusing net figure like "-195".
+function TodaySummary({ gained, lost }: { gained: number; lost: number }) {
+  return (
+    <>
+      <span className="text-emerald-300">+{gained}</span>
+      {lost > 0 && <span className="text-rose-300"> -{lost}</span>}
+    </>
+  )
+}
+
 // ─── Child panel ──────────────────────────────────────────────────────────────
 
 type ChildPanelCache = {
-  tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]
+  tasks: Task[]; coins: number; coinsGainedToday: number; coinsLostToday: number
+  bonuses: Bonus[]; rewards: Reward[]
   listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView; grades?: GradesView
   documents?: DocumentsView
 }
 
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   childId: string; name: string; bg: string; accent: string
-  coinPool: boolean; onCoinsChange: (childId: string, coins: number, coinsToday: number) => void
+  coinPool: boolean
+  onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
 }) {
   // Read once at mount — the cache this panel was hydrated from, if any.
   // Never re-read afterwards; refresh() below is what keeps it up to date.
@@ -1192,7 +1211,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [homeworkOpen, setHomeworkOpen] = useState(false)
   const [revealing, setRevealing] = useState(false)
   const [coins, setCoins] = useState(initialCache?.data.coins ?? 0)
-  const [coinsToday, setCoinsToday] = useState(initialCache?.data.coinsToday ?? 0)
+  const [coinsGainedToday, setCoinsGainedToday] = useState(initialCache?.data.coinsGainedToday ?? 0)
+  const [coinsLostToday, setCoinsLostToday] = useState(initialCache?.data.coinsLostToday ?? 0)
   // True whenever what's on screen isn't confirmed current — either it came
   // straight from cache on mount, or the most recent poll failed.
   const [stale, setStale] = useState(initialCache !== null)
@@ -1213,10 +1233,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     if (actionErrorTimeout.current) window.clearTimeout(actionErrorTimeout.current)
   }, [])
 
-  const updateCoins = useCallback((value: number, todayValue: number) => {
+  const updateCoins = useCallback((value: number, gainedToday: number, lostToday: number) => {
     setCoins(value)
-    setCoinsToday(todayValue)
-    onCoinsChange(childId, value, todayValue)
+    setCoinsGainedToday(gainedToday)
+    setCoinsLostToday(lostToday)
+    onCoinsChange(childId, value, gainedToday, lostToday)
   }, [childId, onCoinsChange])
 
   const refresh = useCallback(() => {
@@ -1241,10 +1262,10 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       fetchDocuments(childId).catch(() => EMPTY_DOCUMENTS),
     ])
       .then(([
-        { tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework, timetable, grades,
+        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues }, bonuses, rewards, homework, timetable, grades,
         documents,
       ]) => {
-        setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
+        setTasks(tasks); updateCoins(coins, coinsGainedToday, coinsLostToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
         setHomework(homework)
         setTimetable(timetable)
@@ -1253,7 +1274,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         setStale(false)
         setLastSyncedAt(new Date().toISOString())
         saveCache<ChildPanelCache>(`child_${childId}`, {
-          tasks, coins, coinsToday, bonuses, rewards, listIssues, homework, timetable, grades,
+          tasks, coins, coinsGainedToday, coinsLostToday, bonuses, rewards, listIssues, homework, timetable, grades,
           documents,
         })
       })
@@ -1317,11 +1338,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       : t
     ))
     setCelebrating(true)
-    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+    const result = await postWithRetry<{ balance: number; coins_gained_today: number; coins_lost_today: number }>(
       `${API}/children/${childId}/tasks/${occurrenceId}/complete`
     )
     if (result.ok) {
-      updateCoins(result.data.balance, result.data.coins_today)
+      updateCoins(result.data.balance, result.data.coins_gained_today, result.data.coins_lost_today)
     } else if (result.status !== 409) {
       // Rejected (e.g. 403 stale/foreign task) or still failing after the retry —
       // re-sync with the server's view and let the child know it didn't stick,
@@ -1337,11 +1358,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       items: prev.items.map(i => i.id === homeworkId ? { ...i, done: true } : i),
     }))
     setCelebrating(true)
-    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+    const result = await postWithRetry<{ balance: number; coins_gained_today: number; coins_lost_today: number }>(
       `${API}/children/${childId}/homework/${homeworkId}/complete`
     )
     if (result.ok) {
-      updateCoins(result.data.balance, result.data.coins_today)
+      updateCoins(result.data.balance, result.data.coins_gained_today, result.data.coins_lost_today)
     } else if (result.status !== 409) {
       // 503 (module down) lands here too — the tick genuinely didn't reach the
       // school's system, so re-sync and say so rather than leaving a tick that
@@ -1357,11 +1378,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const handleAcknowledgeGrade = useCallback(async (gradeId: string) => {
     setGrades(prev => ({ ...prev, items: prev.items.filter(i => i.id !== gradeId) }))
     setCelebrating(true)
-    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+    const result = await postWithRetry<{ balance: number; coins_gained_today: number; coins_lost_today: number }>(
       `${API}/children/${childId}/grades/${gradeId}/acknowledge`
     )
     if (result.ok) {
-      updateCoins(result.data.balance, result.data.coins_today)
+      updateCoins(result.data.balance, result.data.coins_gained_today, result.data.coins_lost_today)
     } else if (result.status !== 409) {
       refresh()
       showActionError()
@@ -1407,11 +1428,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const handleClaimBonus = useCallback(async (bonusId: number) => {
     setBonuses(prev => prev.map(b => b.id === bonusId ? { ...b, claimed: true } : b))
     setCelebrating(true)
-    const result = await postWithRetry<{ balance: number; coins_today: number }>(
+    const result = await postWithRetry<{ balance: number; coins_gained_today: number; coins_lost_today: number }>(
       `${API}/children/${childId}/bonuses/${bonusId}/claim`
     )
     if (result.ok) {
-      updateCoins(result.data.balance, result.data.coins_today)
+      updateCoins(result.data.balance, result.data.coins_gained_today, result.data.coins_lost_today)
     } else if (result.status !== 409) {
       // Rejected (e.g. revoked in the meantime) or still failing after the retry.
       refresh()
@@ -1497,7 +1518,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         {!coinPool && (
           <div className="flex flex-col items-end">
             <div className="flex items-center gap-1 text-2xl font-bold text-white">🪙 {coins}</div>
-            <span className="text-xs text-white/80">+{coinsToday} aujourd'hui</span>
+            <span className="text-xs text-white/80">
+              <TodaySummary gained={coinsGainedToday} lost={coinsLostToday} /> aujourd'hui
+            </span>
           </div>
         )}
       </div>
@@ -1639,7 +1662,8 @@ export default function App() {
     () => loadCache<ChildConfig[]>('config')?.data ?? []
   )
   const [familyCoins, setFamilyCoins] = useState(0)
-  const [familyCoinsToday, setFamilyCoinsToday] = useState(0)
+  const [familyCoinsGainedToday, setFamilyCoinsGainedToday] = useState(0)
+  const [familyCoinsLostToday, setFamilyCoinsLostToday] = useState(0)
   const [screenVersion, setScreenVersion] = useState<VersionInfo | null>(null)
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
   const [networkIssue, setNetworkIssue] = useState(false)
@@ -1714,9 +1738,16 @@ export default function App() {
 
   // Every pooled child's balance is already the same family total (ADR-0013) —
   // whichever one reports last is correct, and self-corrects within one poll cycle.
-  const handleCoinsChange = useCallback((childId: string, coins: number, coinsToday: number) => {
-    if (pooledIds.has(childId)) { setFamilyCoins(coins); setFamilyCoinsToday(coinsToday) }
-  }, [pooledIds])
+  const handleCoinsChange = useCallback(
+    (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => {
+      if (pooledIds.has(childId)) {
+        setFamilyCoins(coins)
+        setFamilyCoinsGainedToday(coinsGainedToday)
+        setFamilyCoinsLostToday(coinsLostToday)
+      }
+    },
+    [pooledIds]
+  )
 
   // Rewards assigned to the shared "common bucket" (not any one child) — only
   // fetched once a coin pool actually exists to redeem them against.
@@ -1776,7 +1807,9 @@ export default function App() {
           <>
             <span className="shrink-0">👨‍👩‍👧‍👦 Cagnotte familiale</span>
             <span className="shrink-0">🪙 {familyCoins}</span>
-            <span className="text-sm font-normal text-white/75 shrink-0">(+{familyCoinsToday} aujourd'hui)</span>
+            <span className="text-sm font-normal text-white/75 shrink-0">
+              (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> aujourd'hui)
+            </span>
           </>
         )}
         <button
