@@ -1,0 +1,46 @@
+# OneDrive sync engines (ADR-0038) — one service per child.
+#
+# NOT loaded by default. Turn it on by adding it to COMPOSE_FILE in `.env`:
+#
+#   COMPOSE_FILE=compose.yml:compose.storage.yml
+#   COMPOSE_PROFILES=...,storage
+#
+# and follow docs/how-to/enable-storage.md. It is a separate file, not part of compose.yml, for a
+# reason that matters: an engine started without a folder to sync would try to sync the child's
+# ENTIRE OneDrive, in both directions. Every value below is therefore required (`:?`) — a missing
+# one stops `docker compose` with a message instead of starting something too big.
+#
+# One block per child. To add a child, copy the service and its volume, rename `child1` in the
+# service name, container name and volume (use the child's id from .env), and add matching
+# STORAGE_<CHILD>_FOLDER / STORAGE_<CHILD>_REMOTE variables.
+#
+# This is somebody else's image, pinned by digest and deliberately NOT in Watchtower's list: an
+# unattended update of a sync client that can delete files is not wanted. Update it by hand,
+# after reading the release notes, by changing the digest.
+
+services:
+  kids-tada-storage-onedrive-child1:
+    # driveone/onedrive as pulled on 2026-09-21 (the tested one).
+    image: driveone/onedrive@sha256:ffbd8cb47176c3cabcafef4632173a48b3c30c4e5e4dabc340b80592e810038e
+    container_name: kids-tada-storage-onedrive-child1
+    profiles: ["storage"]
+    volumes:
+      # The sign-in token and the client's own database. Losing it means signing in again.
+      - kids-tada-storage-onedrive-child1-data:/onedrive/conf
+      # The client mirrors the whole remote path under its sync folder. This host folder holds an
+      # otherwise empty skeleton of that path (created once, see the how-to)...
+      - ${STORAGE_ENGINE_DIR:?set STORAGE_ENGINE_DIR in .env}/child1:/onedrive/data
+      # ...and the child's real folder is mounted at the place the remote folder goes, so the
+      # course folders end up directly inside <share>/<child folder>/ (verified in the spike).
+      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${STORAGE_CHILD1_FOLDER:?set STORAGE_CHILD1_FOLDER in .env}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
+    environment:
+      # Must not be root: the client refuses to run on a folder owned by root.
+      ONEDRIVE_UID: ${STORAGE_UID:?set STORAGE_UID in .env (your DSM user id, not 0)}
+      ONEDRIVE_GID: ${STORAGE_GID:?set STORAGE_GID in .env (your DSM group id)}
+      # Only this OneDrive folder, from the root of the drive — never the whole account.
+      ONEDRIVE_SINGLE_DIRECTORY: ${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
+    restart: unless-stopped
+
+volumes:
+  kids-tada-storage-onedrive-child1-data:
+    name: kids-tada-storage-onedrive-child1-data

@@ -83,6 +83,11 @@ jobs:
           - service: classify
             context: ./modules/classify
             dockerfile: ./modules/classify/Dockerfile
+          # Optional storage observer (ADR-0038). Same reasoning as the modules above: compose.yml
+          # names this image and Watchtower watches it.
+          - service: storage
+            context: ./modules/storage
+            dockerfile: ./modules/storage/Dockerfile
           - service: screen
             context: ./frontend
             dockerfile: ./frontend/apps/screen/Dockerfile
@@ -150,7 +155,7 @@ jobs:
             echo
             echo "| Service | This version | Package page |"
             echo "|---|---|---|"
-            for service in backend pronote scan classify screen admin; do
+            for service in backend pronote scan classify storage screen admin; do
               echo "| \`$service\` | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"
             done
             echo

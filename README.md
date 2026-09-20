@@ -55,6 +55,9 @@ the implementation changes nothing else.
 - **Why it is a module at all:** [ADR-0022](docs/adr/0022-pluggable-homework-provider-module.md)
 - **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md) (homework) · [ADR-0026](docs/adr/0026-timetable-on-the-kiosk.md) (timetable) · [ADR-0028](docs/adr/0028-grades-on-the-kiosk.md) (grades)
 - **Scanning:** [Enable scanning](docs/how-to/enable-scanning.md) to set it up, [ADR-0030](docs/adr/0030-scan-to-nas-module.md) for why it works the way it does
+| **OneDrive sync** | Optional, off by default (`COMPOSE_PROFILES=storage`) | Each child's school folder on the NAS is kept in step with their OneDrive **in both directions** — a file the child saves on their PC appears on the NAS, one filed from the kiosk (a scan a child accepts) reaches OneDrive. **Admin shows which files were added, changed or removed** (**☁️ Fichiers récents**). Like scanning it has **no link to the kiosk** | [`modules/storage`](modules/storage/) — a read-only folder observer, plus the off-the-shelf [`abraunegg/onedrive`](https://github.com/abraunegg/onedrive) client per child ([`compose.storage.yml`](compose.storage.yml)) |
+
+- **Turn it on:** [Enable OneDrive sync](docs/how-to/enable-storage.md) · **Why it is built this way:** [ADR-0038](docs/adr/0038-external-storage-module.md)
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
@@ -73,6 +76,7 @@ and the kiosk looks exactly as it did before.
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
 | [Classify scans](docs/how-to/classify-scans.md) | Run the rule-based document classifier over your scanned PDFs and tune it: which child, which subject, and exactly why (not yet part of the running stack) |
+| [Enable OneDrive sync](docs/how-to/enable-storage.md) | Keep each child's school folder on the NAS and in their OneDrive in step, both ways, and see what changed in Admin: sign-in, the safe first sync, permissions, what to verify |
 | [Enable scanning](docs/how-to/enable-scanning.md) | Press a ScanSnap iX500's button, get a searchable PDF in a NAS folder: USB check, share folder, `.env`, first-scan checklist |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
 | [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
@@ -295,7 +299,7 @@ their PRs merge.
 ### Continuous Integration
 
 [`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml)
-builds and publishes six images to GitHub Container Registry on every push to `main`
+builds and publishes seven images to GitHub Container Registry on every push to `main`
 (or manually via `workflow_dispatch`), using the built-in `GITHUB_TOKEN` — no secrets to
 configure. Each image also gets a version tag — a minor-only counter starting at
 `1.0.0` (see [ADR-0015](docs/adr/0015-minor-only-version-tagging.md)), no changelog
@@ -336,6 +340,10 @@ What each container needs to download and to run, measured on the author's Synol
 | `kids-tada-classify` | `classify` | Sorting scans | 67 | 91 | 109 |
 | **Everything** | | | **459** | **309** | **374** |
 | **Without the optional modules** (first four rows) | | | **136** | **108** | **127** |
+
+The `kids-tada-storage` container (a small read-only Python service, like `classify` without its
+OCR and PDF libraries) and the per-child `driveone/onedrive` sync engines were added after these
+figures were taken and are **not yet measured**.
 
 \* **Not a real peak for the scanner.** It was read before any document had been scanned, so it
 does not include OCR (Ghostscript and Tesseract), which is when this container uses the most

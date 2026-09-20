@@ -50,6 +50,7 @@ def test_the_container_names_are_the_agreed_ones(services):
         "kids-tada-school-pronote",
         "kids-tada-scanner-scansnap",
         "kids-tada-classify",
+        "kids-tada-storage",
         "kids-tada-watchtower",
     }
 
@@ -115,10 +116,11 @@ def test_the_published_image_names_did_not_change(services):
     images = {s["image"].split(":")[0] for s in app_services(services).values()}
 
     assert images == {f"ghcr.io/rbrackma/kids-tada/{n}" for n in
-                      ("backend", "screen", "admin", "pronote", "scan", "classify")}
+                      ("backend", "screen", "admin", "pronote", "scan", "classify", "storage")}
 
 
 def test_feature_profiles_kept_their_names_so_an_existing_env_still_works(services):
     # COMPOSE_PROFILES=scan,classify in a household's .env must not need editing.
     assert services["kids-tada-scanner-scansnap"]["profiles"] == ["scan"]
     assert services["kids-tada-classify"]["profiles"] == ["classify"]
+    assert services["kids-tada-storage"]["profiles"] == ["storage"]
