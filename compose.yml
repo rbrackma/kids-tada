@@ -57,6 +57,49 @@ services:
       timeout: 5s
       retries: 3
 
+  # Scanner module (ADR-0030): press the ScanSnap's button, get a searchable PDF on the
+  # NAS. Behind a profile because it needs a scanner plugged into the NAS's USB port and
+  # a folder to write to — neither exists for a household that just wants the kiosk. Turn
+  # it on with COMPOSE_PROFILES=scan in .env (docs/how-to/enable-scanning.md).
+  #
+  # No `env_file:` and no `.env` mount, deliberately: this container needs none of the
+  # Google or Pronote secrets in there. The SCAN_* values below are compose interpolation
+  # from .env; an unset one arrives empty and the module falls back to its own default.
+  scan:
+    image: ghcr.io/rbrackma/kids-tada/scan:latest
+    container_name: scan
+    profiles: ["scan"]
+    build:
+      context: ./modules/scan
+    # `privileged` rather than a narrower `devices:` entry, on purpose: the iX500 powers
+    # off when its cover closes and gets a NEW /dev/bus/usb node each time it is powered
+    # on, and a static device mapping only contains the nodes that existed at start-up.
+    privileged: true
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+      # Docker on Synology does not create a missing host folder — it must already exist.
+      - ${SCAN_SHARE_PATH:-/volume1/scans}:/scans
+    environment:
+      TZ: ${TIMEZONE:-Europe/Paris}
+      SCAN_DEVICE: ${SCAN_DEVICE:-}
+      SCAN_SOURCE: ${SCAN_SOURCE:-}
+      SCAN_MODE: ${SCAN_MODE:-}
+      SCAN_RESOLUTION: ${SCAN_RESOLUTION:-}
+      SCAN_SKIP_BLANK_PAGES: ${SCAN_SKIP_BLANK_PAGES:-}
+      SCAN_BLANK_PAGE_THRESHOLD: ${SCAN_BLANK_PAGE_THRESHOLD:-}
+      SCAN_OCR: ${SCAN_OCR:-}
+      SCAN_OCR_LANGUAGES: ${SCAN_OCR_LANGUAGES:-}
+      SCAN_OUTPUT_UID: ${SCAN_OUTPUT_UID:-}
+      SCAN_OUTPUT_GID: ${SCAN_OUTPUT_GID:-}
+    restart: unless-stopped
+    healthcheck:
+      # The module touches this file every 10 s from a thread of its own, so a long
+      # scan-plus-OCR does not look like a hang.
+      test: ["CMD-SHELL", "find /tmp/scan-heartbeat -mmin -1 | grep -q ."]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   screen:
     image: ghcr.io/rbrackma/kids-tada/screen:latest
     container_name: screen
@@ -92,7 +135,7 @@ services:
       # Only needed if the GHCR packages are private (deploy guide step 3, Option B) —
       # remove this line if you make the packages public (Option A) instead.
       - /root/.docker/config.json:/config.json:ro
-    command: ["--interval", "300", "backend", "screen", "admin", "pronote"]
+    command: ["--interval", "300", "backend", "screen", "admin", "pronote", "scan"]
     restart: unless-stopped
 
 volumes:

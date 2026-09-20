@@ -47,11 +47,13 @@ the implementation changes nothing else.
 | **Homework** | Optional, off by default | School homework on the kiosk — a tickable strip in the timeline, a detail panel, coins on completion, and a bonus for working ahead | [`modules/pronote`](modules/pronote/) — Pronote via the Atrium Sud ENT and EduConnect (France) |
 | **Timetable** | Optional, off by default (same module) | Today's and the next school day's class periods, side by side above the homework strip, colour-coded by subject so a child can see which books to pack at a glance | Same [`modules/pronote`](modules/pronote/) — a second, read-only endpoint on the same login |
 | **Grades** | Optional, off by default (same module) | New grades from "Mes notes" that fall inside an admin-configured range (a grading scale plus a coin-eligible slider, default 16–20 on 0–20) surface at the very top of the kiosk — tap to acknowledge for a coin, and the strip disappears once nothing new/good remains | Same [`modules/pronote`](modules/pronote/) — a third, read-only endpoint on the same login; filtering, coins and settings live on the backend |
+| **Scanning** | Optional, off by default (`COMPOSE_PROFILES=scan`) | Press a ScanSnap iX500's button and a searchable PDF appears in a NAS folder. Unlike the rows above it has **no link to the kiosk** and does not use the provider contract — it shares only the NAS and the deployment | [`modules/scan`](modules/scan/) — SANE (`scanimage`) driving the scanner over USB, `img2pdf` + `ocrmypdf` |
 
 - **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
 - **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
 - **Why it is a module at all:** [ADR-0022](docs/adr/0022-pluggable-homework-provider-module.md)
 - **What the kiosk does with it:** [ADR-0023](docs/adr/0023-homework-on-the-kiosk.md) (homework) · [ADR-0026](docs/adr/0026-timetable-on-the-kiosk.md) (timetable) · [ADR-0028](docs/adr/0028-grades-on-the-kiosk.md) (grades)
+- **Scanning:** [Enable scanning](docs/how-to/enable-scanning.md) to set it up, [ADR-0030](docs/adr/0030-scan-to-nas-module.md) for why it works the way it does
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
@@ -69,6 +71,7 @@ and the kiosk looks exactly as it did before.
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
+| [Enable scanning](docs/how-to/enable-scanning.md) | Press a ScanSnap iX500's button, get a searchable PDF in a NAS folder: USB check, share folder, `.env`, first-scan checklist |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
 | [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
 | [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) | One-time repo config for the image-publishing workflow, plus the image download table |
@@ -213,12 +216,17 @@ kids-tada/
 │   ├── Dockerfile                       # python:3.11-slim, single-stage
 │   └── pyproject.toml
 ├── modules/                             # Optional capabilities, each its own container (see "Modules")
-│   └── pronote/                         # Homework + timetable + grades provider — Pronote via Atrium Sud + EduConnect
-│       ├── app/
-│       │   ├── api/                     # Provider contract (homework.py, timetable.py, grades.py) + module admin (admin.py)
-│       │   └── services/                # pronote_client.py (ENT login), sync.py (reconciliation)
+│   ├── pronote/                         # Homework + timetable + grades provider — Pronote via Atrium Sud + EduConnect
+│   │   ├── app/
+│   │   │   ├── api/                     # Provider contract (homework.py, timetable.py, grades.py) + module admin (admin.py)
+│   │   │   └── services/                # pronote_client.py (ENT login), sync.py (reconciliation)
+│   │   ├── tests/
+│   │   ├── Dockerfile                   # python:3.11-slim, own image and pronote-data volume
+│   │   └── pyproject.toml
+│   └── scan/                            # ScanSnap iX500 button → searchable PDF on the NAS (no link to the kiosk)
+│       ├── app/                         # scanner.py (SANE via scanimage), pdf.py (blank skip, img2pdf, OCR), watcher.py (poll loop)
 │       ├── tests/
-│       ├── Dockerfile                   # python:3.11-slim, own image and pronote-data volume
+│       ├── Dockerfile                   # debian:12-slim + sane-utils + ocrmypdf, own image
 │       └── pyproject.toml
 ├── frontend/
 │   ├── apps/

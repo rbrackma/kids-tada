@@ -1,0 +1,168 @@
+# Enable scanning
+
+Scanning is **optional** and off by default. Switching it on runs one extra container that
+watches a ScanSnap iX500 plugged into the NAS: **press the scanner's button, and a
+searchable PDF appears in a NAS folder.** Nothing in the kiosk or Admin changes — this
+module has nothing to do with chores, coins or homework.
+
+Related reading:
+
+- [ADR-0030](../adr/0030-scan-to-nas-module.md) — why it works this way, and what has and has not been verified
+- [Deploy on Synology NAS](deploy-on-synology-nas.md) — the deployment this plugs into (SSH, `sudo docker`, `.env`)
+
+---
+
+## Before you start
+
+| | |
+|---|---|
+| A ScanSnap iX500 | Other ScanSnap models may work through the same SANE driver; only the iX500 has been tried |
+| A free USB port on the NAS | The scanner must be **cabled** to the NAS. Its Wi-Fi cannot be used for this |
+| An x86 Synology on DSM 7.2+ | With Container Manager, as in the deploy guide. The published image is `linux/amd64` only |
+| SSH and `sudo` | As in [step 0 of the deploy guide](deploy-on-synology-nas.md#0-ssh-account-and-docker-access-once-before-step-1) |
+
+> **The iX500 has no power switch.** It turns itself on when you open the paper cover and
+> off when you close it. While it is off it is not on the USB bus at all, so the module
+> simply waits — that is normal, not an error.
+
+---
+
+## 1. Check the NAS can see the scanner
+
+Plug the scanner into the NAS, **open its cover** so it powers on, then over SSH:
+
+```bash
+sudo docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb debian:12-slim bash -c "apt-get update -qq && apt-get install -y -qq sane-utils usbutils >/dev/null && lsusb && scanimage -L"
+```
+
+You want a `Fujitsu ... ScanSnap iX500` line from `lsusb` and then
+`device 'fujitsu:ScanSnap iX500:…' is a FUJITSU ScanSnap iX500 scanner` from `scanimage -L`.
+
+| You see | Meaning |
+|---|---|
+| Both lines | Good — carry on |
+| `lsusb` lists it but `scanimage -L` prints nothing | A driver or permissions problem; run the command with `--privileged` exactly as above |
+| `lsusb` does not list it | Cover closed (scanner off), bad cable, or try another USB port |
+
+## 2. Create the folder the PDFs land in
+
+Easiest is in DSM: **Control Panel → Shared Folder → Create**, named `scans`. That gives you
+`/volume1/scans` *and* makes it browsable from your PC over the network.
+
+> **Docker on Synology will not create it for you.** If the folder does not exist, the
+> container fails to start with `Bind mount failed: '…' does not exist`. Create it first
+> (`sudo mkdir -p /volume1/scans` also works, but then it is not a DSM shared folder and
+> your PC cannot browse it).
+
+## 3. Configure `.env`
+
+In the deployment directory's `.env` (see [`.env.example`](../../.env.example) for the full
+list):
+
+```bash
+# Creates the scan container when you run `docker compose up -d`
+COMPOSE_PROFILES=scan
+
+# Only if your folder is not /volume1/scans
+SCAN_SHARE_PATH=/volume1/scans
+
+# Who owns the PDFs — see below
+SCAN_OUTPUT_UID=1026
+SCAN_OUTPUT_GID=100
+```
+
+**Set the owner.** Left unset, PDFs are owned by `root`, and your own DSM account may then
+be unable to rename or delete them from the network share. Over SSH, `id your-dsm-user`
+prints your `uid` and `gid`.
+
+## 4. Start it
+
+```bash
+cd /volume1/docker/kids-tada
+sudo docker compose pull
+sudo docker compose up -d
+sudo docker compose logs -f scan
+```
+
+Because of `COMPOSE_PROFILES=scan`, ordinary `docker compose` commands include the scanner
+from now on. Watchtower keeps it updated like the other services.
+
+> **Not published to GHCR yet?** Build it on the NAS instead, as in the deploy guide's
+> [Build from Source](deploy-on-synology-nas.md#build-from-source-advanced) section:
+> `sudo docker compose --profile scan up -d --build scan`. The first build downloads a few
+> hundred MB (Tesseract and Ghostscript for OCR).
+
+The log should show something like:
+
+```
+kids-tada scan module <version>
+Watching for the scan button (source=ADF Duplex, mode=Color, 300 dpi, blank-skip=True, ocr=on (fra+eng)) -> /scans
+```
+
+## 5. First scan — checklist
+
+This is the part worth watching once, because it exercises everything at once.
+
+1. **Open the scanner's cover.** Within a few seconds the log shows `Scanner connected: fujitsu:ScanSnap iX500:…`.
+2. Load a sheet (or a few) in the feeder and **press the button**. The log shows `Scan button pressed; scanning`, then, after the pages and OCR finish, `Saved /scans/2026-…pdf (2 pages, 1 blank skipped)`.
+3. Open the PDF from the network share. Check that: the **page order** is right, a **single-sided sheet's blank back is gone**, the **text is selectable** (try searching for a word), and you can **rename and delete it** from your PC.
+4. Close the cover, wait, reopen it, and scan again — this proves the scanner is picked up again after powering off.
+
+If any of those is wrong, see the table below.
+
+---
+
+## Settings
+
+All optional. Set them in `.env`; an unset value uses the default shown.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `SCAN_SHARE_PATH` | `/volume1/scans` | The NAS folder the PDFs are written to |
+| `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` | *(root)* | Owner of the PDFs |
+| `SCAN_SOURCE` | `ADF Duplex` | `ADF Front`, `ADF Back` or `ADF Duplex` (both sides of every sheet) |
+| `SCAN_MODE` | `Color` | `Color`, `Gray`, `Lineart` or `Halftone` |
+| `SCAN_RESOLUTION` | `300` | dpi. `200` makes smaller files and faster scans; small print prefers `300` |
+| `SCAN_SKIP_BLANK_PAGES` | `true` | Drop pages that are just the blank back of a single-sided sheet |
+| `SCAN_BLANK_PAGE_THRESHOLD` | `0.0005` | A page with less ink than this fraction of its area counts as blank. Raise it if sparse pages are being dropped; lower it if blank backs survive |
+| `SCAN_OCR` | `true` | Add a searchable text layer |
+| `SCAN_OCR_LANGUAGES` | `fra+eng` | Tesseract language codes joined with `+`. The image includes `eng`, `fra` and `deu` |
+| `SCAN_DEVICE` | *(first found)* | Pin one scanner. Rarely needed |
+
+Files are named by the time of the scan: `2026-09-20_09-40-00.pdf`. Two scans in the same
+second get `-2` on the second.
+
+### Another OCR language
+
+Add its Debian package (`tesseract-ocr-<code>`, e.g. `tesseract-ocr-ita`) to the `apt-get
+install` list in [`modules/scan/Dockerfile`](../../modules/scan/Dockerfile), rebuild, and
+name the code in `SCAN_OCR_LANGUAGES` (e.g. `ita+eng`).
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Nothing is logged after the start-up lines | Normal while the cover is closed — the scanner is off. Open it |
+| Container exits at start with `Output folder /scans does not exist` or `Bind mount failed` | The host folder does not exist. [Step 2](#2-create-the-folder-the-pdfs-land-in) |
+| `Scanner connected` never appears with the cover open | Re-run the [step 1](#1-check-the-nas-can-see-the-scanner) check. If that works, `sudo docker compose logs scan` for the reason; the container must be `privileged` (it is, in `compose.yml`) |
+| Pressing the button does nothing, and the log shows no `Scan button pressed` | The press was missed between two reads. Press and hold it for a second. If it is unreliable, that is the known limitation described in [ADR-0030](../adr/0030-scan-to-nas-module.md#consequences) — please report it |
+| `Nothing was scanned — is a document loaded in the feeder?` | The feeder was empty when the button was pressed |
+| `Scan did not finish cleanly: … jammed` | A paper jam. The pages scanned before it are still saved; clear the jam and rescan the rest |
+| A single-sided page's blank back is kept | Raise `SCAN_BLANK_PAGE_THRESHOLD` (e.g. `0.002`) |
+| A nearly-empty page (a signature page, say) is dropped | Lower `SCAN_BLANK_PAGE_THRESHOLD` (e.g. `0.0001`), or set `SCAN_SKIP_BLANK_PAGES=false` |
+| `OCR failed` in the log | The PDF was still saved, just without selectable text. The log line has the reason; a wrong `SCAN_OCR_LANGUAGES` code is the usual cause |
+| PDFs cannot be renamed or deleted from your PC | They are owned by root — set `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)) |
+| `docker compose ps` shows the scanner `unhealthy` | The module stopped touching `/tmp/scan-heartbeat`; `sudo docker compose logs scan` for the crash, then `sudo docker compose restart scan` |
+| Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
+
+## Turning it off
+
+Remove `COMPOSE_PROFILES=scan` from `.env`, then:
+
+```bash
+sudo docker compose rm -sf scan
+```
+
+The PDFs already in the folder are untouched.
