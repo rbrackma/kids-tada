@@ -1,4 +1,4 @@
-# ADR-0036: Assigning a Document to a Child by Hand, and a Forced-Child Rule
+# ADR-0037: Assigning a Document to a Child by Hand, and a Forced-Child Rule
 
 **Date:** 2026-09-20
 **Status:** Accepted

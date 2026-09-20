@@ -90,7 +90,7 @@ none. The kiosk still goes through the backend; only Admin uses this port.
   and the resets; the previous state is not kept.
 - **Not built:** undoing a misfiled document, and editing a subject's language. Assigning a
   document to a child by hand, including one with no printed name at all, was added in
-  [ADR-0036](0036-manual-child-assignment-and-forced-rule.md).
+  [ADR-0037](0037-manual-child-assignment-and-forced-rule.md).
 - **Verified against the real service in a browser, not on the NAS.** The screen was driven
   against the real classify service — a nickname taught (the bulletin then reached the
   kiosk's list for that child), a misleading word removed (a wrongly-filed page became
