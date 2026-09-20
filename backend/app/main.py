@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
 
 from app.api.bonuses import router as bonuses_router
 from app.api.coins import router as coins_router
@@ -16,13 +17,14 @@ from app.api.documents import router as documents_router
 from app.api.gifs import router as gifs_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
+from app.api.reward_unit import router as reward_unit_router
 from app.api.rewards import router as rewards_router
 from app.api.schema import router as schema_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
 from app.core.config import ENV_FILE, ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
-from app.db.session import init_db
+from app.db.session import get_db, init_db
 from app.services.countdowns import sweep_expired_countdowns
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 
@@ -119,6 +121,7 @@ app.include_router(documents_router)
 app.include_router(gifs_router)
 app.include_router(grades_router)
 app.include_router(homework_router)
+app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
 app.include_router(timetable_router)
@@ -141,12 +144,14 @@ def get_version() -> dict:
 
 
 @app.get("/config")
-def get_config() -> dict:
+def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
+    from app.services.reward_unit import get_reward_unit
 
     return {
         "children": [
             {"id": c.id, "name": c.name, "color": c.color, "coin_pool": c.coin_pool}
             for c in settings.children
-        ]
+        ],
+        "reward_unit": get_reward_unit(db),
     }

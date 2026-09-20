@@ -1,9 +1,21 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Celebration from './Celebration'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
+
+// ─── Reward unit icon (admin-configurable: coin/star/heart) ────────────────
+//
+// Purely cosmetic — the ledger underneath is always "coins". Fetched once
+// via /config (alongside the children list) and provided through context
+// so every component that renders the currency symbol doesn't need it
+// threaded through as a prop.
+const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️' }
+const RewardUnitContext = createContext(UNIT_ICONS.coin)
+function useRewardUnitIcon(): string {
+  return useContext(RewardUnitContext)
+}
 
 // ─── Local cache (offline resilience) ──────────────────────────────────────
 //
@@ -187,6 +199,7 @@ async function fetchBonuses(childId: string): Promise<Bonus[]> {
 }
 
 function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => void }) {
+  const icon = useRewardUnitIcon()
   // Revoked wins even if it was already claimed first — the child must see it no longer counts,
   // not the normal "claimed" success state.
   if (bonus.revoked) {
@@ -195,7 +208,7 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🚫</span>
           <span className="flex-1 text-base line-through text-gray-600">
-            Bonus annulé{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} 🪙 ne comptent plus)
+            Bonus annulé{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} {icon} ne comptent plus)
           </span>
         </div>
       </div>
@@ -207,7 +220,7 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🎉</span>
           <span className="flex-1 text-base line-through text-gray-700">
-            Maman & Papa sont contents{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} 🪙)
+            Maman & Papa sont contents{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} {icon})
           </span>
         </div>
       </div>
@@ -223,7 +236,7 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
       <div className="flex items-center gap-2">
         <span className="text-2xl shrink-0">⭐</span>
         <span className="flex-1 text-base">
-          Bravo, tu as bien fait{bonus.message ? ` — ${bonus.message}` : ''} ! +{bonus.amount} 🪙 — clique ici
+          Bravo, tu as bien fait{bonus.message ? ` — ${bonus.message}` : ''} ! +{bonus.amount} {icon} — clique ici
         </span>
       </div>
     </button>
@@ -264,6 +277,7 @@ async function fetchRewards(ownerId: string): Promise<Reward[]> {
 // then green. A redeemed reward is a parent-only concept (greyed out, with
 // an undo) — it never reaches the kiosk's own list at all.
 function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number }) {
+  const icon = useRewardUnitIcon()
   const active = rewards.filter(r => !r.redeemed)
   if (active.length === 0) return null
   const next = active[0]
@@ -272,7 +286,7 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-black/25">
       <span className="text-xs font-bold text-white shrink-0">
-        {remaining === 0 ? `🎉 « ${next.title} » débloqué !` : `🎯 ${remaining} 🪙 avant « ${next.title} »`}
+        {remaining === 0 ? `🎉 « ${next.title} » débloqué !` : `🎯 ${remaining} ${icon} avant « ${next.title} »`}
       </span>
       <div className="flex gap-1 flex-wrap">
         {active.map(r => (
@@ -282,7 +296,7 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
               r.affordable ? 'bg-green-500 text-white' : 'bg-white/20 text-white/70'
             }`}
           >
-            {r.title} · 🪙{r.coinCost}
+            {r.title} · {icon}{r.coinCost}
           </span>
         ))}
       </div>
@@ -353,6 +367,7 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
   accent: string
   onAcknowledge: () => void
 }) {
+  const icon = useRewardUnitIcon()
   const [now, setNow] = useState(() => Date.now())
   const [acknowledging, setAcknowledging] = useState(false)
 
@@ -377,7 +392,7 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
     const outcome = countdown.acknowledged
       ? { icon: '✅', text: `${childLabel} a dit stop à temps`, className: 'bg-green-600' }
       : countdown.penaltyApplied
-      ? { icon: '⚡', text: `${childLabel} n'a pas répondu à temps — -${countdown.penaltyCoins} 🪙`, className: 'bg-red-700' }
+      ? { icon: '⚡', text: `${childLabel} n'a pas répondu à temps — -${countdown.penaltyCoins} ${icon}`, className: 'bg-red-700' }
       : null
     if (!outcome) return null
     return (
@@ -410,8 +425,8 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
       </span>
       <span className="text-sm text-white/80">
         {inGrace
-          ? `Dernière chance — sinon -${countdown.penaltyCoins} 🪙`
-          : `Si pas de réponse à temps : -${countdown.penaltyCoins} 🪙`}
+          ? `Dernière chance — sinon -${countdown.penaltyCoins} ${icon}`
+          : `Si pas de réponse à temps : -${countdown.penaltyCoins} ${icon}`}
       </span>
       <button
         disabled={acknowledging}
@@ -474,6 +489,7 @@ function formatGradeValue(value: number): string {
 }
 
 function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id: string) => void }) {
+  const icon = useRewardUnitIcon()
   return (
     <button
       onClick={() => onAcknowledge(item.id)}
@@ -489,7 +505,7 @@ function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id
             {formatGradeValue(item.gradeValue)}/{formatGradeValue(item.outOf)}
           </div>
         </div>
-        <span className="text-xs font-bold text-amber-600 shrink-0">🪙 +{item.coinValue}</span>
+        <span className="text-xs font-bold text-amber-600 shrink-0">{icon} +{item.coinValue}</span>
       </div>
     </button>
   )
@@ -864,6 +880,7 @@ function dueLabel(dueDate: string): string {
 function HomeworkRow({ item, compact, onComplete }: {
   item: HomeworkItem; compact: boolean; onComplete: (id: string) => void
 }) {
+  const icon = useRewardUnitIcon()
   const late = !item.done && daysUntil(item.dueDate) < 0
   return (
     <button
@@ -892,7 +909,7 @@ function HomeworkRow({ item, compact, onComplete }: {
             {dueLabel(item.dueDate)}
           </span>
           {!item.done && item.ahead && (
-            <span className="text-xs font-bold text-amber-600">🪙 +{item.coinValue}</span>
+            <span className="text-xs font-bold text-amber-600">{icon} +{item.coinValue}</span>
           )}
         </div>
       </div>
@@ -952,6 +969,7 @@ function HomeworkPanel({ homework, busy, onClose, onComplete, onRevealMore }: {
   homework: HomeworkView; busy: boolean; onClose: () => void
   onComplete: (id: string) => void; onRevealMore: () => void
 }) {
+  const icon = useRewardUnitIcon()
   // Group by due date so the panel reads as "what's due when", which is how a
   // child (and a parent looking over their shoulder) thinks about homework.
   const groups: { dueDate: string; items: HomeworkItem[] }[] = []
@@ -1010,7 +1028,7 @@ function HomeworkPanel({ homework, busy, onClose, onComplete, onRevealMore }: {
             {homework.availableBeyond > 1 ? 's' : ''} en plus
             {homework.aheadBonusCoins > 0 && (
               <span className="block text-xs font-semibold opacity-80">
-                +{homework.aheadBonusCoins} 🪙 bonus par devoir fait en avance
+                +{homework.aheadBonusCoins} {icon} bonus par devoir fait en avance
               </span>
             )}
           </button>
@@ -1189,6 +1207,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   coinPool: boolean
   onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
 }) {
+  const icon = useRewardUnitIcon()
   // Read once at mount — the cache this panel was hydrated from, if any.
   // Never re-read afterwards; refresh() below is what keeps it up to date.
   const [initialCache] = useState(() => loadCache<ChildPanelCache>(`child_${childId}`))
@@ -1517,7 +1536,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
         {!coinPool && (
           <div className="flex flex-col items-end">
-            <div className="flex items-center gap-1 text-2xl font-bold text-white">🪙 {coins}</div>
+            <div className="flex items-center gap-1 text-2xl font-bold text-white">{icon} {coins}</div>
             <span className="text-xs text-white/80">
               <TodaySummary gained={coinsGainedToday} lost={coinsLostToday} /> aujourd'hui
             </span>
@@ -1661,6 +1680,9 @@ export default function App() {
   const [children, setChildren] = useState<ChildConfig[]>(
     () => loadCache<ChildConfig[]>('config')?.data ?? []
   )
+  const [rewardUnitIcon, setRewardUnitIcon] = useState<string>(
+    () => UNIT_ICONS[loadCache<string>('rewardUnit')?.data ?? ''] ?? UNIT_ICONS.coin
+  )
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsGainedToday, setFamilyCoinsGainedToday] = useState(0)
   const [familyCoinsLostToday, setFamilyCoinsLostToday] = useState(0)
@@ -1679,6 +1701,9 @@ export default function App() {
         }) => ({ id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false }))
         setChildren(loaded)
         saveCache('config', loaded)
+        const unit: string = data.reward_unit ?? 'coin'
+        setRewardUnitIcon(UNIT_ICONS[unit] ?? UNIT_ICONS.coin)
+        saveCache('rewardUnit', unit)
       })
       .catch(() => {})
   }, [])
@@ -1798,6 +1823,7 @@ export default function App() {
   }, [children])
 
   return (
+    <RewardUnitContext.Provider value={rewardUnitIcon}>
     <div className="flex flex-col h-full w-full">
       <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
         <span className="tabular-nums shrink-0">
@@ -1806,7 +1832,7 @@ export default function App() {
         {hasPool && (
           <>
             <span className="shrink-0">👨‍👩‍👧‍👦 Cagnotte familiale</span>
-            <span className="shrink-0">🪙 {familyCoins}</span>
+            <span className="shrink-0">{rewardUnitIcon} {familyCoins}</span>
             <span className="text-sm font-normal text-white/75 shrink-0">
               (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> aujourd'hui)
             </span>
@@ -1867,5 +1893,6 @@ export default function App() {
         <DeploymentBadge label="Screen" info={screenVersion} />
       </div>
     </div>
+    </RewardUnitContext.Provider>
   )
 }

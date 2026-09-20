@@ -294,6 +294,20 @@ class GradeAcknowledgement(Base):
     )
 
 
+class RewardUnitSettings(Base):
+    """The one household-wide choice of reward-unit icon shown throughout the
+    kiosk and Admin — coin, star, or heart. Purely cosmetic: the underlying
+    ledger and every other coin/text label stay unchanged, only the glyph
+    rendered next to a balance or cost differs. A single row, same pattern as
+    GradeSettings above.
+    """
+
+    __tablename__ = "reward_unit_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    unit: Mapped[str] = mapped_column(String, nullable=False, default="coin")
+
+
 class GradeSettings(Base):
     """The one household-wide grade-display policy (ADR-0028): the grading
     scale (e.g. France's 0-20) and the range within it that is "good enough"
