@@ -4,6 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "pypdf>=3.4",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "sqlalchemy>=2.0",
+    "httpx>=0.28",
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

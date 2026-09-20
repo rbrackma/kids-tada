@@ -140,6 +140,54 @@ name the code in `SCAN_OCR_LANGUAGES` (e.g. `ita+eng`).
 
 ---
 
+## Sorting the scans (optional)
+
+A second container, `classify`, can look at each new PDF and propose **which child and which
+subject** it belongs to; when a child accepts on the kiosk, the PDF is moved to
+`<child>/<subject>/` inside the same folder. See
+[ADR-0032](../adr/0032-classify-service-and-filing.md) for exactly what it may and may not do.
+
+> **Status.** The container works and can be tried, but the **kiosk screen that shows
+> proposals to a child is not built yet**, so nothing reaches a child today. Turning it on
+> now is for trying the service and checking file permissions on your NAS. Nothing is ever
+> moved unless something calls the filing endpoint, and nothing does yet.
+
+**Turn it on.** In `.env`, add `classify` to the profiles (keeping `scan`), then start it:
+
+```bash
+COMPOSE_PROFILES=scan,classify
+```
+
+```bash
+sudo docker compose up -d
+sudo docker compose logs -f classify
+```
+
+It needs no other configuration: it reads the same folder as the scanner and asks the
+backend for the children's names. It publishes no port.
+
+**Look at what it proposes** (run after scanning a document with a child's name on it):
+
+```bash
+sudo docker exec classify python -c "import urllib.request,json; print(json.dumps(json.load(urllib.request.urlopen('http://localhost:8002/documents?detail=true')), ensure_ascii=False, indent=2))"
+```
+
+Each document shows the `child_id` it was assigned to (or `null`), the proposed subject,
+the runners-up, and `reasons` — the words that led there. A document with no child in it
+is left unassigned on purpose; it is never guessed.
+
+**File one, as the kiosk will** (replace the id with one from the output above, and use that
+document's `child_id`):
+
+```bash
+sudo docker exec classify python -c "import urllib.request,json; r=urllib.request.Request('http://localhost:8002/documents/DOCUMENT_ID/file', data=json.dumps({'child_id':'child1','subject':'Mathématiques'}).encode(), headers={'content-type':'application/json'}); print(urllib.request.urlopen(r).read().decode())"
+```
+
+The PDF moves to `<child name>/<subject>/` in the scans share. **Check in Windows** that you
+can open, rename and delete both the file and the new folders — if you cannot, set
+`SCAN_OUTPUT_UID` and `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)); the classifier uses the
+same two settings for the folders it creates.
+
 ## Troubleshooting
 
 | Symptom | Fix |

@@ -48,6 +48,7 @@ the implementation changes nothing else.
 | **Timetable** | Optional, off by default (same module) | Today's and the next school day's class periods, side by side above the homework strip, colour-coded by subject so a child can see which books to pack at a glance | Same [`modules/pronote`](modules/pronote/) — a second, read-only endpoint on the same login |
 | **Grades** | Optional, off by default (same module) | New grades from "Mes notes" that fall inside an admin-configured range (a grading scale plus a coin-eligible slider, default 16–20 on 0–20) surface at the very top of the kiosk — tap to acknowledge for a coin, and the strip disappears once nothing new/good remains | Same [`modules/pronote`](modules/pronote/) — a third, read-only endpoint on the same login; filtering, coins and settings live on the backend |
 | **Scanning** | Optional, off by default (`COMPOSE_PROFILES=scan`) | Press a ScanSnap iX500's button and a searchable PDF appears in a NAS folder. Unlike the rows above it has **no link to the kiosk** and does not use the provider contract — it shares only the NAS and the deployment | [`modules/scan`](modules/scan/) — SANE (`scanimage`) driving the scanner over USB, `img2pdf` + `ocrmypdf` |
+| **Sorting scans** | Optional, off by default (`COMPOSE_PROFILES=scan,classify`) | Proposes which child and subject each scan belongs to, from its text and with no language model, and files it into `<child>/<subject>/` when a child accepts. **Service only so far** — the kiosk screen that shows proposals is not built yet | [`modules/classify`](modules/classify/) — keyword rules over the OCR text; children's names come from the backend |
 
 - **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
 - **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
@@ -228,8 +229,8 @@ kids-tada/
 │   │   ├── tests/
 │   │   ├── Dockerfile                   # debian:12-slim + sane-utils + ocrmypdf, own image
 │   │   └── pyproject.toml
-│   └── classify/                        # Which child, which subject: keyword rules over the scans' OCR text (engine + CLI; not yet in compose.yml)
-│       ├── app/                         # classifier.py (scoring), rules.py (classify.toml), taxonomy.py (built-in words), extract.py, cli.py
+│   └── classify/                        # Which child, which subject: keyword rules over the scans' OCR text, proposals kept, filed on a child's accept
+│       ├── app/                         # classifier.py, rules.py, taxonomy.py (the rules); service.py, api.py, main.py (the container); cli.py (tuning)
 │       ├── tests/
 │       └── pyproject.toml
 ├── frontend/

@@ -1,0 +1,73 @@
+"""SQLite storage for the classify container.
+
+Its own database, separate from the kiosk's: what the system *proposed* for a scan is
+this module's business, and the kiosk only ever sees it over HTTP.
+"""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+from sqlalchemy import JSON, DateTime, Float, Integer, String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+
+# A document is waiting for a decision, has been filed, or has left the folder on its own.
+PENDING = "pending"
+FILED = "filed"
+GONE = "gone"
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    # A hash of the filename: stable across restarts, and safe to put in a URL.
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255), index=True)
+    state: Mapped[str] = mapped_column(String(16), default=PENDING, index=True)
+
+    # What the classifier decided (see classifier.py). Kept, not recomputed, so a proposal
+    # does not change under a child's finger between two looks at the kiosk.
+    status: Mapped[str] = mapped_column(String(16))
+    child_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    subject: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    doc_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    alternatives: Mapped[list] = mapped_column(JSON, default=list)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    text_chars: Mapped[int] = mapped_column(Integer, default=0)
+
+    scanned_at: Mapped[datetime] = mapped_column(DateTime)  # UTC, naive
+    classified_at: Mapped[datetime] = mapped_column(DateTime)
+
+    # Where it went, and what the child actually chose. Comparing `filed_subject` with
+    # `subject` is how a wrong guess shows up later, when the rules are tuned.
+    filed_subject: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    filed_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    filed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Store:
+    def __init__(self, url: str) -> None:
+        self._url = url
+        self._engine = create_engine(url, connect_args={"check_same_thread": False})
+        self._sessions = sessionmaker(bind=self._engine, expire_on_commit=False)
+
+    def init(self) -> None:
+        if self._url.startswith("sqlite:///") and not self._url.startswith("sqlite:////"):
+            Path(self._url.removeprefix("sqlite:///")).resolve().parent.mkdir(
+                parents=True, exist_ok=True
+            )
+        Base.metadata.create_all(self._engine)
+
+    @contextmanager
+    def session(self) -> Iterator[Session]:
+        with self._sessions() as session:
+            yield session
+
+    def dispose(self) -> None:
+        self._engine.dispose()

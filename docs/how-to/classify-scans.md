@@ -4,8 +4,10 @@ This runs the document classifier over your scanned PDFs and shows what it would
 for each — the **child**, the **subject**, the kind of document — and, more importantly,
 **why**. It only reads; nothing is moved, renamed or written.
 
-It is not part of the running stack yet. It is the tool for **tuning the rules against
-your own documents** before anything is built on top of them.
+This is the tool for **tuning the rules against your own documents**. The same rules run
+inside the `classify` container ([Enable scanning](enable-scanning.md#sorting-the-scans-optional)),
+and editing them from the Admin screen is planned; until then a `classify.toml` and this
+command are how you see the effect of a change.
 
 Related reading:
 
