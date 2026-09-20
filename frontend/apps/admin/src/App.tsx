@@ -1896,7 +1896,7 @@ function HomeworkModuleManager() {
         <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
         <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500 mb-4">
           Module injoignable sur <code className="font-mono">{HOMEWORK_API}</code>. C'est normal
-          s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">pronote</code>.
+          s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">kids-tada-school-pronote</code>.
         </div>
         {/* Still listed while the module is down: a parent looking for undo is
             usually here *because* something went wrong. The undo itself needs

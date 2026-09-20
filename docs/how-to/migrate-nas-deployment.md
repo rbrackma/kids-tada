@@ -3,18 +3,106 @@
 How to move an existing running deployment to a new directory and/or a new Docker
 Compose project name (e.g. after renaming the project) **without losing data**.
 
-## Why this needs more than just copying files
+## Upgrading from the old container names
 
-Docker Compose derives a project name from the deployment directory's name unless one
-is pinned explicitly. `compose.yml`'s `kids-data` volume has no `name:` override, so its
-**real, full volume name is `<project-name>_kids-data`** — e.g. a deployment at
-`/volume1/docker/kids-dashboard/` gets the volume `kids-dashboard_kids-data`.
+Since [ADR-0035](../adr/0035-container-and-volume-naming.md) every container, compose service
+and data volume is named `kids-tada-<role>`. **If you deployed before that, do this once** —
+Docker cannot rename a volume, and Compose treats a differently-named volume as a *new, empty*
+one, so starting the renamed stack without it would put the backend on a fresh database and
+orphan your coins, tasks and history in the old volume.
 
-If you just copy the repo to a new directory and run `docker compose up -d` there,
-Compose computes a **new** project name from the **new** directory, and therefore a
-**new, empty** volume — your existing SQLite database (tasks, coins, bonus history) is
-silently orphaned in the old volume, not carried over. The fix is to explicitly copy the
-volume's data across as its own step.
+| Old container | New container (= compose service) | Old volume | New volume |
+|---|---|---|---|
+| `backend` | `kids-tada-backend` | `kids-data` | `kids-tada-backend-data` |
+| `screen` | `kids-tada-kiosk-ui` | | |
+| `admin` | `kids-tada-admin-ui` | | |
+| `pronote` | `kids-tada-school-pronote` | `pronote-data` | `kids-tada-school-pronote-data` |
+| `scan` | `kids-tada-scanner-scansnap` | | |
+| `classify` | `kids-tada-classify` | `classify-data` | `kids-tada-classify-data` |
+| `kids-tada-watchtower-1` | `kids-tada-watchtower` | | |
+
+**Not renamed:** the container *images* on GHCR (`…/kids-tada/backend`, `/screen`, `/admin`, …
+— those are published packages with their own visibility settings), the feature profiles
+(`COMPOSE_PROFILES=scan,classify` still means what it did), and every port.
+
+On the NAS, in the deployment directory (SSH as in
+[step 0 of the deploy how-to](deploy-on-synology-nas.md#0-ssh-account-and-docker-access-once-before-step-1)):
+
+**1. Get the new `compose.yml` and the script.**
+```bash
+git pull
+```
+
+**2. Look before you leap** — a dry run stops and copies nothing:
+```bash
+sudo ./scripts/migrate-container-names.sh --dry-run
+```
+It lists the old containers it found and the old volume it matched to each new one. If it
+says a volume name is *ambiguous* (say two projects each have a `kids-data`), it stops and
+lists them — resolve that first rather than letting anything guess.
+
+**3. Run it.** It asks before stopping anything:
+```bash
+sudo ./scripts/migrate-container-names.sh
+```
+It stops the old containers gracefully (SQLite must not be copied while the backend has it
+open), copies each old volume into its new one, and **verifies each copy by checksum**. It
+never deletes an old volume and never overwrites a new volume that already has data, so it is
+safe to run again.
+
+> **Do not run `docker compose up -d` before this step.** The old containers would still be
+> running, so the new ones would fail on "port is already allocated" — and a backend that did
+> start would create a new, empty database.
+
+**4. Start the renamed stack.**
+```bash
+sudo docker compose pull && sudo docker compose up -d
+```
+Your `.env` needs **no changes**: `COMPOSE_PROFILES` still works, and any non-empty
+`DOCUMENTS_PROVIDER_URL` (even the old `http://classify:8002`) is replaced by compose with the
+right address.
+
+**5. Verify the data really carried over** — a fresh empty database also answers `200`:
+```bash
+curl http://localhost:8000/children/child1/tasks     # a task you know was done still says completed
+sudo docker ps --format '{{.Names}}'                  # only kids-tada-* names
+sudo docker compose logs kids-tada-watchtower         # it now lists the kids-tada-* containers
+```
+Also open the kiosk and Admin as usual — coin balances should match what you had.
+
+**6. Only when everything checks out**, remove the old volumes. The script prints the exact
+commands but never runs them:
+```bash
+sudo docker volume rm <the old volume names it printed>
+```
+
+**If something is wrong**, nothing was lost: the old volumes are untouched. Check out the
+previous `compose.yml` (`git checkout <previous commit> -- compose.yml`), `sudo docker compose up -d`, and
+you are back on the old names with your data as it was at the moment you migrated. (Anything
+written to the *new* volumes since then would not be in the old ones.)
+
+## Moving a deployment to a different directory
+
+Since ADR-0035 the data volumes have **explicit names**, so a deployment's volumes are called
+exactly `kids-tada-backend-data` etc. whatever directory it runs from — moving the directory no
+longer orphans them. To move one that is already on the new names: `docker compose down` (never
+`-v`), copy the files, `docker compose up -d` in the new place.
+
+The rest of this guide is for a deployment that **predates** ADR-0035, whose volumes were named
+after the directory. It is kept because that is exactly the situation the upgrade above starts
+from if you also want to move at the same time.
+
+### Why the old layout needed more than copying files
+
+Docker Compose derived a project name from the deployment directory's name unless one was
+pinned explicitly, and `compose.yml`'s old `kids-data` volume had no `name:` override, so its
+**real, full volume name was `<project-name>_kids-data`** — e.g. a deployment at
+`/volume1/docker/kids-dashboard/` got the volume `kids-dashboard_kids-data`.
+
+Copying the repo to a new directory and running `docker compose up -d` there computed a **new**
+project name from the **new** directory, and therefore a **new, empty** volume — the existing
+SQLite database (tasks, coins, bonus history) was silently orphaned in the old volume. The fix
+was to copy the volume's data across as its own step.
 
 ## Prerequisites
 
@@ -26,6 +114,9 @@ volume's data across as its own step.
   ```
 
 ## Steps
+
+**These steps use the pre-ADR-0035 volume names** (`<directory>_kids-data`). On the new names, skip step 4
+entirely — the volume already has the same name in any directory.
 
 Substitute your own old/new directory names and volume names throughout — this example
 uses `kids-dashboard` → `kids-tada` (a real rename performed on this project).

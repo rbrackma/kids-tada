@@ -33,6 +33,7 @@
 | [0032](0032-classify-service-and-filing.md) | The classify service — proposals kept, filing only on a child's accept | Accepted | 2026-09-20 |
 | [0033](0033-documents-on-the-kiosk.md) | Documents on the kiosk — accept or correct a proposed subject | Accepted | 2026-09-20 |
 | [0034](0034-admin-classification.md) | Classification in Admin — editing the rules and reviewing recent scans | Accepted | 2026-09-20 |
+| [0035](0035-container-and-volume-naming.md) | Container, service and volume naming — `kids-tada-<role>` | Accepted | 2026-09-20 |
 
 ## Format
 

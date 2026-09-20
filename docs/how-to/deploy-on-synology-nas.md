@@ -323,10 +323,13 @@ what each of these variables does and their defaults.
 
 ## 3. Pull and Start Everything
 
-This one `docker compose up -d` creates and starts **all four** containers
-(`backend`, `screen`, `admin`, `watchtower`) — see step 6 for why this first run can't
-be skipped or narrowed down to just one of them, even though only `watchtower` runs
-continuously "watching" afterward.
+This one `docker compose up -d` creates and starts **every** container of the default
+set — `kids-tada-backend`, `kids-tada-kiosk-ui`, `kids-tada-admin-ui`,
+`kids-tada-school-pronote` and `kids-tada-watchtower` — see step 6 for why this first run
+can't be skipped or narrowed down to just one of them, even though only
+`kids-tada-watchtower` runs continuously "watching" afterward. (Container names follow
+[ADR-0035](../adr/0035-container-and-volume-naming.md); already running an older
+deployment? See [Upgrading from the old container names](migrate-nas-deployment.md#upgrading-from-the-old-container-names).)
 
 ```bash
 cd /volume1/docker/kids-tada
@@ -337,7 +340,7 @@ sudo docker compose up -d
 Verify all containers are running:
 ```bash
 sudo docker compose ps
-sudo docker compose logs backend
+sudo docker compose logs kids-tada-backend
 curl http://localhost:8000/health   # from within the NAS
 ```
 
@@ -377,10 +380,10 @@ curl http://localhost:8000/health   # from within the NAS
 > 4. **Watchtower needs this too, separately.** `docker login` only writes
 >    credentials to `/root/.docker/config.json` on the NAS host — Watchtower runs in
 >    its own container and never sees that file unless it's mounted in, which is why
->    `compose.yml`'s `watchtower` service already bind-mounts
+>    `compose.yml`'s `kids-tada-watchtower` service already bind-mounts
 >    `/root/.docker/config.json:/config.json:ro`. If Watchtower was already running
 >    *before* you pulled this `compose.yml`, apply the new mount once:
->    `sudo docker compose up -d watchtower` — otherwise it keeps failing every check
+>    `sudo docker compose up -d kids-tada-watchtower` — otherwise it keeps failing every check
 >    with `unauthorized`/`403` in its logs even though `docker pull` on the host
 >    works fine. This login is then a one-time step for both; it keeps working
 >    unattended unless the token is later revoked or expires.
@@ -411,7 +414,7 @@ The `compose.yml` already includes `restart: unless-stopped` on every service. C
 
 To confirm auto-restart is enabled:
 ```bash
-sudo docker inspect backend | grep RestartPolicy
+sudo docker inspect kids-tada-backend | grep RestartPolicy
 # Should show: "Name": "unless-stopped"
 ```
 
@@ -422,26 +425,28 @@ sudo docker inspect backend | grep RestartPolicy
 **Watchtower only *updates* containers that already exist — it never creates the first
 one.** It works by polling GHCR and, when it finds a newer image than the one a running
 container is using, swapping that container to the new image and restarting it. If
-`backend`/`screen`/`admin` were never started in the first place, there's nothing for it
+the app containers were never started in the first place, there's nothing for it
 to swap — it has no bootstrap capability at all, by design (it deliberately doesn't have
 `docker compose`'s own privileges to create new services from a compose file).
 
-That's *why* step 3's one `docker compose up -d` has to bring up all four containers
-together, including `watchtower` itself: a human has to do that once, on every
+That's *why* step 3's one `docker compose up -d` has to bring up all the containers
+together, including `kids-tada-watchtower` itself: a human has to do that once, on every
 from-scratch deployment, no way around it. After that one-time step, Watchtower takes
-over completely for `backend`/`screen`/`admin` — polling GHCR every 5 min and
-auto-restarting whichever of those three has a newer image published, with **no further
-SSH session ever required** for routine updates. (`watchtower` doesn't watch itself —
-updating Watchtower's own image, if ever needed, is a manual `docker compose pull
-watchtower && docker compose up -d watchtower`.)
+over completely for the app containers (the backend, kiosk, admin, homework module and,
+if enabled, the scanner and classifier) — polling GHCR every 5 min and auto-restarting
+whichever has a newer image published, with **no further SSH session ever required** for
+routine updates. (`kids-tada-watchtower` doesn't watch itself — updating Watchtower's own
+image, if ever needed, is a manual `docker compose pull kids-tada-watchtower && docker
+compose up -d kids-tada-watchtower`.) Watchtower matches by **container name**, so the list
+in `compose.yml` must always be exactly the app containers' names; a test enforces that.
 
 Check it's working:
 ```bash
-sudo docker compose logs watchtower
+sudo docker compose logs kids-tada-watchtower
 ```
 
 To change the poll interval, edit the `--interval` value (seconds) in `compose.yml`'s
-`watchtower` service and re-run `sudo docker compose up -d`. To update immediately
+`kids-tada-watchtower` service and re-run `sudo docker compose up -d`. To update immediately
 instead of waiting for the next poll, see step 8 below.
 
 ---
@@ -481,13 +486,12 @@ then point that service's `image:` line in `compose.yml` at the same tag and run
 
 ## 9. Backup
 
-The SQLite database lives in the `kids-data` Docker volume:
+The SQLite database lives in the `kids-tada-backend-data` Docker volume (its name is
+pinned in `compose.yml`, so it is the same whatever directory you deploy from):
 
 ```bash
-# Locate the volume on disk — the exact path depends on your deployment directory
-# name (Docker Compose derives the volume's full name from it), so look it up
-# rather than guessing:
-mountpoint="$(sudo docker volume inspect kids-data --format '{{ .Mountpoint }}')"
+# Locate the volume on disk rather than guessing the path:
+mountpoint="$(sudo docker volume inspect kids-tada-backend-data --format '{{ .Mountpoint }}')"
 
 # Back it up, using that discovered path
 mkdir -p "/volume1/backup/kids-tada/$(date +%Y%m%d)"
@@ -511,8 +515,8 @@ sudo cp -r "$mountpoint/" "/volume1/backup/kids-tada/$(date +%Y%m%d)/"
 | Task sync not working | Verify your `google-api-token-*.json` file is present in the deployment directory and not expired — regenerate on your dev machine and re-copy |
 | `docker compose pull` fails with `unauthorized` | The GHCR packages are private — `sudo docker login ghcr.io` first (see step 3), or make them public from the package's GitHub Settings page |
 | `sudo docker login ghcr.io` fails even with a correct token | It prompts for two passwords in a row, both labeled just `Password:` — the first is `sudo`'s prompt for your NAS login password, the second is `docker login`'s prompt for the token. Typing the token into the first one fails silently before Docker ever sees it. |
-| Watchtower isn't picking up a new image | `sudo docker compose logs watchtower` — confirm it lists `backend`/`screen`/`admin` by the exact `container_name` set in `compose.yml` |
-| Watchtower logs `unauthorized`/`403 Forbidden` on every check, but `sudo docker pull <image>` works fine on the host | The GHCR packages are private and Watchtower isn't sharing the host's login — see step 3, Option B, point 4. `sudo docker compose up -d watchtower` to apply `compose.yml`'s `/root/.docker/config.json` mount if it was added after Watchtower was already running. |
+| Watchtower isn't picking up a new image | `sudo docker compose logs kids-tada-watchtower` — confirm it lists the app containers by the exact `container_name` set in `compose.yml` (`kids-tada-backend`, `kids-tada-kiosk-ui`, …) |
+| Watchtower logs `unauthorized`/`403 Forbidden` on every check, but `sudo docker pull <image>` works fine on the host | The GHCR packages are private and Watchtower isn't sharing the host's login — see step 3, Option B, point 4. `sudo docker compose up -d kids-tada-watchtower` to apply `compose.yml`'s `/root/.docker/config.json` mount if it was added after Watchtower was already running. |
 
 ---
 
