@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "modules/**"
       - "frontend/**"
       - "doc-as-code-architecture/**"
       - "doc-as-code-specifications/**"
@@ -71,6 +72,12 @@ jobs:
           - service: pronote
             context: ./modules/pronote
             dockerfile: ./modules/pronote/Dockerfile
+          # Optional scanner module (ADR-0030). Same reasoning as pronote above: compose.yml
+          # names this image and Watchtower watches it, so it has to exist on GHCR even
+          # for households that never switch the `scan` profile on.
+          - service: scan
+            context: ./modules/scan
+            dockerfile: ./modules/scan/Dockerfile
           - service: screen
             context: ./frontend
             dockerfile: ./frontend/apps/screen/Dockerfile
@@ -138,7 +145,7 @@ jobs:
             echo
             echo "| Service | This version | Package page |"
             echo "|---|---|---|"
-            for service in backend pronote screen admin; do
+            for service in backend pronote scan screen admin; do
               echo "| \`$service\` | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"
             done
             echo

@@ -28,6 +28,7 @@
 | [0027](0027-kiosk-auto-focus-scrolling.md) | Kiosk auto-focus scrolling and a fixed homework half | Accepted | 2026-09-14 |
 | [0028](0028-grades-on-the-kiosk.md) | Grades on the kiosk ("Mes notes") — admin-filtered, coin-earning, and self-clearing | Accepted | 2026-09-15 |
 | [0029](0029-github-release-per-version.md) | A GitHub Release per version — changelog and images on one page | Accepted | 2026-09-15 |
+| [0030](0030-scan-to-nas-module.md) | Scan to the NAS — a button-driven scanner module | Accepted | 2026-09-20 |
 
 ## Format
 

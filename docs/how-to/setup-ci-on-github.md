@@ -98,8 +98,8 @@ To change it, **after the first push has actually created the package** (an unpu
 package has no settings page yet): open the package from this repo's **Packages**
 sidebar (or `https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2F<service>`,
 one per service — this link 404s until the first push completes) → **Package settings**
-→ **Change visibility** → **Public**. Repeat for `backend`, `screen`, `admin` and
-`pronote` separately; visibility is per-package, not repo-wide.
+→ **Change visibility** → **Public**. Repeat for `backend`, `screen`, `admin`,
+`pronote` and `scan` separately; visibility is per-package, not repo-wide.
 
 ## Downloading the images
 
@@ -114,6 +114,7 @@ Requires `docker login ghcr.io` first unless the package has been made public (s
 | `screen` | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` | `docker pull ghcr.io/rbrackma/kids-tada/screen:1.0.0` | [Packages → screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) |
 | `admin` | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` | `docker pull ghcr.io/rbrackma/kids-tada/admin:1.0.0` | [Packages → admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) |
 | `pronote` | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` | `docker pull ghcr.io/rbrackma/kids-tada/pronote:1.0.0` | [Packages → pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) |
+| `scan` | `docker pull ghcr.io/rbrackma/kids-tada/scan:latest` | `docker pull ghcr.io/rbrackma/kids-tada/scan:1.0.0` | [Packages → scan](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscan) |
 
 Package page links (and the `:1.0.0` pulls above, which name the very first version)
 only resolve once the workflow has actually run at least once — see
