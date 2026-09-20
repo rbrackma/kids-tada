@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import JSON, DateTime, Float, Integer, String, create_engine
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 # A document is waiting for a decision, has been filed, or has left the folder on its own.
@@ -34,6 +34,10 @@ class Document(Base):
     # does not change under a child's finger between two looks at the kiosk.
     status: Mapped[str] = mapped_column(String(16))
     child_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # True once a parent has set `child_id` by hand from Admin, overriding the guess.
+    # A locked child survives a rule change or reclassify; only a fresh scan of the same
+    # filename (state was filed or gone) starts over and clears it.
+    child_manual: Mapped[bool] = mapped_column(Boolean, default=False)
     subject: Mapped[str | None] = mapped_column(String(64), nullable=True)
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
     doc_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -70,6 +74,10 @@ class Store:
         self._url = url
         self._engine = create_engine(url, connect_args={"check_same_thread": False})
         self._sessions = sessionmaker(bind=self._engine, expire_on_commit=False)
+
+    @property
+    def engine(self):
+        return self._engine
 
     def init(self) -> None:
         if self._url.startswith("sqlite:///") and not self._url.startswith("sqlite:////"):

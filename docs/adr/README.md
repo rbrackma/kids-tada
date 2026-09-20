@@ -35,6 +35,7 @@
 | [0034](0034-admin-classification.md) | Classification in Admin — editing the rules and reviewing recent scans | Accepted | 2026-09-20 |
 | [0035](0035-container-and-volume-naming.md) | Container, service and volume naming — `kids-tada-<role>` | Accepted | 2026-09-20 |
 | [0036](0036-configurable-reward-unit-icon.md) | Configurable reward-unit icon (coin / star / heart) | Accepted | 2026-09-20 |
+| [0037](0037-manual-child-assignment-and-forced-rule.md) | Assigning a document to a child by hand, and a forced-child rule | Accepted | 2026-09-20 |
 
 ## Format
 

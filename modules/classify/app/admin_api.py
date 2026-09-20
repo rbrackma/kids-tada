@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from . import service as svc
 from .db import Document
 from .rules import RulesError, describe_subjects
+from .schema import apply_schema, inspect_schema
 from .taxonomy import DETECTABLE_LANGUAGES
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -50,6 +51,9 @@ class ChildRulesOut(BaseModel):
     # The display name the backend knows; matched automatically, and not editable here.
     name: str
     aliases: list[str]
+    # A hard rule: every document goes to this child, name-matching skipped entirely.
+    # At most one child can have this set.
+    forced: bool
 
 
 class RulesOut(BaseModel):
@@ -74,6 +78,14 @@ class ChildIn(BaseModel):
 
     id: str
     names: list[Word]
+    forced: bool = False
+
+
+class ChildAssignIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # None clears the assignment back to "no child".
+    child_id: str | None = None
 
 
 class RulesIn(BaseModel):
@@ -120,8 +132,11 @@ def _rules_out(request: Request) -> RulesOut:
     service = _service(request)
     overrides = service.overrides()
     aliases: dict[str, list[str]] = {}
+    forced_id: str | None = None
     for entry in overrides.get("children", []):
-        aliases.setdefault(entry["id"], []).extend(entry["names"])
+        aliases.setdefault(entry["id"], []).extend(entry.get("names", []))
+        if entry.get("forced"):
+            forced_id = entry["id"]
 
     children = []
     for child in request.app.state.children.get():
@@ -131,6 +146,7 @@ def _rules_out(request: Request) -> RulesOut:
                 id=child.id,
                 name=own_name,
                 aliases=[a for a in aliases.get(child.id, []) if a != own_name],
+                forced=child.id == forced_id,
             )
         )
     return RulesOut(
@@ -147,7 +163,14 @@ def _to_data(body: RulesIn) -> dict:
         raise HTTPException(422, "Too many subjects or children")
     data: dict = {}
 
-    children = [{"id": c.id, "names": c.names} for c in body.children if c.names]
+    children = []
+    for c in body.children:
+        if not c.names and not c.forced:
+            continue
+        entry: dict = {"id": c.id, "names": c.names}
+        if c.forced:
+            entry["forced"] = True
+        children.append(entry)
     if children:
         data["children"] = children
 
@@ -192,35 +215,35 @@ def reset_rules(request: Request) -> SavedRulesOut:
     )
 
 
+def _document_out(row: Document, zone: ZoneInfo) -> AdminDocumentOut:
+    def local(value: datetime | None) -> datetime | None:
+        return None if value is None else value.replace(tzinfo=UTC).astimezone(zone)
+
+    return AdminDocumentOut(
+        id=row.id,
+        filename=row.filename,
+        scanned_at=local(row.scanned_at),
+        state=row.state,
+        status=row.status,
+        child_id=row.child_id,
+        subject=row.subject,
+        confidence=round(row.confidence, 2),
+        alternatives=row.alternatives,
+        doc_type=row.doc_type,
+        reasons=row.reasons,
+        filed_subject=row.filed_subject,
+        filed_path=row.filed_path,
+        filed_at=local(row.filed_at),
+    )
+
+
 @router.get("/documents", response_model=list[AdminDocumentOut])
 def recent_documents(
     request: Request, limit: int = Query(30, ge=1, le=200)
 ) -> list[AdminDocumentOut]:
     """Recent scans of any state, each with the words behind what was decided."""
     zone = ZoneInfo(request.app.state.settings.timezone)
-
-    def local(value: datetime | None) -> datetime | None:
-        return None if value is None else value.replace(tzinfo=UTC).astimezone(zone)
-
-    def out(row: Document) -> AdminDocumentOut:
-        return AdminDocumentOut(
-            id=row.id,
-            filename=row.filename,
-            scanned_at=local(row.scanned_at),
-            state=row.state,
-            status=row.status,
-            child_id=row.child_id,
-            subject=row.subject,
-            confidence=round(row.confidence, 2),
-            alternatives=row.alternatives,
-            doc_type=row.doc_type,
-            reasons=row.reasons,
-            filed_subject=row.filed_subject,
-            filed_path=row.filed_path,
-            filed_at=local(row.filed_at),
-        )
-
-    return [out(row) for row in _service(request).recent(limit)]
+    return [_document_out(row, zone) for row in _service(request).recent(limit)]
 
 
 @router.post("/documents/reclassify", response_model=ReclassifyOut)
@@ -228,3 +251,76 @@ def reclassify(request: Request) -> ReclassifyOut:
     """Re-run the current rules over every document still waiting."""
     report = _service(request).reclassify_pending()
     return ReclassifyOut(checked=report.checked, changed=report.changed)
+
+
+@router.post("/documents/{doc_id}/child", response_model=AdminDocumentOut)
+def assign_child(doc_id: str, body: ChildAssignIn, request: Request) -> AdminDocumentOut:
+    """Say by hand which child a pending document is for — or that it is nobody's.
+
+    For when the classifier guessed wrong, or could not decide: the kiosk only ever
+    shows a document to the child it is already assigned to, so that is otherwise
+    stuck. The document must still be pending; a filed or gone one is history.
+    """
+    try:
+        row = _service(request).set_child(doc_id, body.child_id)
+    except svc.UnknownChild:
+        raise HTTPException(422, f"{body.child_id!r} is not a known child") from None
+    except svc.DocumentNotFound:
+        raise HTTPException(404, "Document not found") from None
+    except svc.NotPending:
+        raise HTTPException(409, "Only a pending document can be reassigned") from None
+    return _document_out(row, ZoneInfo(request.app.state.settings.timezone))
+
+
+# --- database schema (ADR-0025) --------------------------------------------------------
+
+
+class PendingColumnOut(BaseModel):
+    table: str
+    column: str
+    definition: str
+
+
+class BlockedColumnOut(BaseModel):
+    table: str
+    column: str
+    reason: str
+
+
+class SchemaStatusOut(BaseModel):
+    up_to_date: bool
+    pending: list[PendingColumnOut]
+    blocked: list[BlockedColumnOut]
+
+
+class SchemaUpgradeOut(BaseModel):
+    applied: list[str]
+    up_to_date: bool
+    blocked: list[BlockedColumnOut]
+
+
+@router.get("/schema", response_model=SchemaStatusOut)
+def schema_status(request: Request) -> SchemaStatusOut:
+    """Whether this module's own database is missing a column the running code declares.
+
+    Its own SQLite database has the same `create_all()` limitation as the backend's (see
+    `.schema`): a release that adds a column, as this one does, leaves an existing
+    deployment a step behind until this is run.
+    """
+    pending, blocked = inspect_schema(request.app.state.store.engine)
+    return SchemaStatusOut(
+        up_to_date=not pending and not blocked,
+        pending=[PendingColumnOut(**vars(p)) for p in pending],
+        blocked=[BlockedColumnOut(**vars(b)) for b in blocked],
+    )
+
+
+@router.post("/schema/upgrade", response_model=SchemaUpgradeOut)
+def upgrade_schema(request: Request) -> SchemaUpgradeOut:
+    applied = apply_schema(request.app.state.store.engine)
+    pending, blocked = inspect_schema(request.app.state.store.engine)
+    return SchemaUpgradeOut(
+        applied=applied,
+        up_to_date=not pending and not blocked,
+        blocked=[BlockedColumnOut(**vars(b)) for b in blocked],
+    )

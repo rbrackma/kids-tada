@@ -19,13 +19,13 @@ type SubjectRules = {
   strong: Word[]; keywords: Word[]
 }
 
-type ChildRules = { id: string; name: string; aliases: string[] }
+type ChildRules = { id: string; name: string; aliases: string[]; forced: boolean }
 
 type Rules = { children: ChildRules[]; subjects: SubjectRules[]; customised: boolean; languages: string[] }
 
 // What is sent back: the household's edits only, never the built-in words themselves.
 type Overrides = {
-  children: { id: string; names: string[] }[]
+  children: { id: string; names: string[]; forced?: boolean }[]
   subjects: Record<string, { strong: string[]; keywords: string[]; remove: string[]; language?: string }>
 }
 
@@ -58,7 +58,9 @@ function toOverrides(rules: Rules): Overrides {
     subjects[s.name] = { strong, keywords, remove, ...(language ? { language } : {}) }
   }
   return {
-    children: rules.children.filter(c => c.aliases.length).map(c => ({ id: c.id, names: c.aliases })),
+    children: rules.children
+      .filter(c => c.aliases.length || c.forced)
+      .map(c => ({ id: c.id, names: c.aliases, ...(c.forced ? { forced: true } : {}) })),
     subjects,
   }
 }
@@ -104,6 +106,33 @@ async function sendRules(method: 'PUT' | 'DELETE', body?: Overrides): Promise<Sa
   } catch {
     return { ok: false, error: "Le module de classement est injoignable." }
   }
+}
+
+async function assignChild(docId: string, childId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`${CLASSIFY_API}/admin/documents/${docId}/child`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ child_id: childId }),
+    })
+    if (!res.ok) return { ok: false, error: `Erreur ${res.status}` }
+    return { ok: true }
+  } catch {
+    return { ok: false, error: "Le module de classement est injoignable." }
+  }
+}
+
+type SchemaStatus = {
+  upToDate: boolean
+  pending: { table: string; column: string; definition: string }[]
+  blocked: { table: string; column: string; reason: string }[]
+}
+
+async function fetchSchemaStatus(): Promise<SchemaStatus> {
+  const res = await fetch(`${CLASSIFY_API}/admin/schema`)
+  if (!res.ok) throw new Error(`schema ${res.status}`)
+  const d = await res.json()
+  return { upToDate: d.up_to_date, pending: d.pending, blocked: d.blocked }
 }
 
 // ─── pure edits: each returns the new rules, leaving the input untouched ────────────
@@ -191,6 +220,17 @@ function removeAlias(rules: Rules, childId: string, alias: string): Rules {
   }
 }
 
+// Setting it for one child clears it for every other: only one hard rule at a time.
+function setForced(rules: Rules, childId: string, forced: boolean): Rules {
+  return {
+    ...rules,
+    children: rules.children.map(c => {
+      if (c.id === childId) return { ...c, forced }
+      return forced ? { ...c, forced: false } : c
+    }),
+  }
+}
+
 // ─── small pieces ───────────────────────────────────────────────────────────────────
 
 function formatWhen(iso: string): string {
@@ -274,10 +314,12 @@ function Chip({ word, onRemove, onRestore, disabled }: {
 
 // ─── the sections ───────────────────────────────────────────────────────────────────
 
-function ChildrenNames({ rules, colors, busy, onAdd, onRemove }: {
+function ChildrenNames({ rules, colors, busy, onAdd, onRemove, onForce }: {
   rules: Rules; colors: Record<string, string>; busy: boolean
   onAdd: (childId: string, alias: string) => void; onRemove: (childId: string, alias: string) => void
+  onForce: (childId: string, forced: boolean) => void
 }) {
+  const hasForced = rules.children.some(c => c.forced)
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
       <h3 className="text-sm font-semibold text-gray-700 mb-1">Prénoms et surnoms</h3>
@@ -319,6 +361,19 @@ function ChildrenNames({ rules, colors, busy, onAdd, onRemove }: {
               disabled={busy}
               onAdd={value => onAdd(child.id, value)}
             />
+            <label className="flex items-start gap-1.5 text-xs text-gray-500 mt-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={child.forced}
+                disabled={busy || (hasForced && !child.forced)}
+                onChange={e => onForce(child.id, e.target.checked)}
+              />
+              <span>
+                Règle stricte : tout scan est rangé chez {child.name}, sans regarder le nom
+                {hasForced && !child.forced && ' (déjà active pour un autre enfant)'}
+              </span>
+            </label>
           </div>
         ))}
       </div>
@@ -441,9 +496,10 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
   )
 }
 
-function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh }: {
+function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh, onAssign }: {
   docs: ScanDoc[]; rules: Rules; colors: Record<string, string>; busy: boolean
   onReclassify: () => void; onRefresh: () => void
+  onAssign: (docId: string, childId: string | null) => void
 }) {
   const nameOf = (id: string | null) => rules.children.find(c => c.id === id)?.name ?? id
   const pending = docs.filter(d => d.state === 'pending').length
@@ -507,11 +563,99 @@ function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh }:
                 {d.reasons.length === 0 && <div className="text-gray-400">Aucun mot reconnu.</div>}
                 {d.reasons.map(reason => <div key={reason}>• {reason}</div>)}
                 {d.alternatives.length > 0 && <div>Aussi envisagé : {d.alternatives.join(', ')}</div>}
+                {d.state === 'pending' && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <span>Assigner à :</span>
+                    <select
+                      className="border rounded-lg px-2 py-1 text-xs text-gray-700"
+                      value={d.childId ?? ''}
+                      disabled={busy}
+                      onChange={e => onAssign(d.id, e.target.value || null)}
+                    >
+                      <option value="">— aucun enfant —</option>
+                      {rules.children.map(c => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             </details>
           )
         })}
       </div>
+    </div>
+  )
+}
+
+// ─── database schema (ADR-0025) — this module's own SQLite database ────────────────
+
+function ClassifySchemaSection() {
+  const [status, setStatus] = useState<SchemaStatus | null>(null)
+  const [applying, setApplying] = useState(false)
+
+  const reload = useCallback(() => {
+    fetchSchemaStatus().then(setStatus).catch(() => setStatus(null))
+  }, [])
+
+  useEffect(() => { reload() }, [reload])
+
+  const apply = async () => {
+    if (!window.confirm(
+      "Mettre à jour la base du module de classement ?\n\n" +
+      "Seules des colonnes seront ajoutées — rien n'est supprimé ni modifié."
+    )) return
+    setApplying(true)
+    try {
+      const res = await fetch(`${CLASSIFY_API}/admin/schema/upgrade`, { method: 'POST' })
+      if (!res.ok) window.alert("La mise à jour a échoué — regarde les logs du module.")
+      reload()
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  if (status === null || (status.upToDate && status.blocked.length === 0)) return null
+
+  return (
+    <div className="bg-white rounded-2xl px-4 py-4 shadow mb-4 flex flex-col gap-3">
+      <h3 className="text-sm font-semibold text-gray-700">🗄️ Base du module de classement</h3>
+      {status.pending.length > 0 && (
+        <>
+          <p className="text-xs text-gray-500">
+            La base est en retard sur le code : {status.pending.length} colonne
+            {status.pending.length > 1 ? 's' : ''} manquante
+            {status.pending.length > 1 ? 's' : ''}. Cela arrive après une mise à jour
+            qui ajoute un champ.
+          </p>
+          <ul className="text-xs font-mono text-gray-500 bg-gray-50 rounded-lg p-2">
+            {status.pending.map(p => (
+              <li key={`${p.table}.${p.column}`}>
+                ALTER TABLE {p.table} ADD COLUMN {p.definition}
+              </li>
+            ))}
+          </ul>
+          <button
+            disabled={applying}
+            onClick={apply}
+            className={`text-xs px-3 py-2 rounded-lg font-semibold self-start ${
+              applying ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
+            }`}
+          >
+            {applying ? 'Mise à jour…' : 'Mettre à jour la base'}
+          </button>
+        </>
+      )}
+      {status.blocked.length > 0 && (
+        <div className="text-xs text-red-600">
+          <p className="font-semibold">Intervention manuelle nécessaire :</p>
+          <ul className="font-mono mt-1">
+            {status.blocked.map(b => (
+              <li key={`${b.table}.${b.column}`}>{b.table}.{b.column} — {b.reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
@@ -556,6 +700,18 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
   }
 
   const save = (next: Rules) => apply(() => sendRules('PUT', toOverrides(next)))
+
+  const assign = async (docId: string, childId: string | null) => {
+    setBusy(true)
+    setMessage(null)
+    const result = await assignChild(docId, childId)
+    if (result.ok) {
+      setDocs(await fetchDocuments())
+    } else {
+      setMessage({ kind: 'error', text: result.error })
+    }
+    setBusy(false)
+  }
 
   const reclassify = async () => {
     setBusy(true)
@@ -615,6 +771,7 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
         rules={rules} colors={colors} busy={busy}
         onAdd={(id, alias) => save(addAlias(rules, id, alias))}
         onRemove={(id, alias) => save(removeAlias(rules, id, alias))}
+        onForce={(id, forced) => save(setForced(rules, id, forced))}
       />
 
       <SubjectWords
@@ -626,8 +783,10 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
 
       <RecentDocuments
         docs={docs} rules={rules} colors={colors} busy={busy}
-        onReclassify={reclassify} onRefresh={reload}
+        onReclassify={reclassify} onRefresh={reload} onAssign={assign}
       />
+
+      <ClassifySchemaSection />
 
       {rules.customised && (
         <button

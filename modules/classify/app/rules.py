@@ -10,6 +10,10 @@ category's words outright:
     id = "child1"
     names = ["Lina Martin", "Lili"]     # full name and any nicknames
 
+    [[children]]
+    id = "child2"
+    forced = true                        # every document goes to this child, no matching
+
     [subjects."Mathématiques"]           # extends the built-in category
     keywords = ["théorème de Pythagore"]
 
@@ -48,6 +52,10 @@ class Child:
     id: str
     # Full names ("Lina Martin") and single-word aliases ("Lili").
     names: tuple[str, ...]
+    # A hard rule: every document goes to this child, name-matching skipped entirely.
+    # For a household where only one child ever scans, or as an escape hatch when the
+    # vocabulary keeps guessing wrong.
+    forced: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,7 +66,7 @@ class RuleSet:
 
 
 _CATEGORY_KEYS = {"keywords", "strong", "language", "replace", "remove"}
-_CHILD_KEYS = {"id", "names"}
+_CHILD_KEYS = {"id", "names", "forced"}
 _TOP_KEYS = {"children", "subjects", "doc_types"}
 
 
@@ -107,20 +115,35 @@ def _read_children(raw: object) -> list[Child]:
         unknown = set(entry) - _CHILD_KEYS
         if unknown:
             raise RulesError(f"[[children]]: unknown key(s) {sorted(unknown)}")
-        if not entry.get("id") or not entry.get("names"):
-            raise RulesError("each [[children]] needs an `id` and a non-empty `names` list")
-        children.append(Child(str(entry["id"]), _strings(entry["names"], "children.names")))
+        forced = bool(entry.get("forced", False))
+        if not entry.get("id") or not (entry.get("names") or forced):
+            raise RulesError(
+                "each [[children]] needs an `id` and a non-empty `names` list, or `forced = true`"
+            )
+        names = _strings(entry["names"], "children.names") if entry.get("names") else ()
+        children.append(Child(str(entry["id"]), names, forced))
     return children
 
 
 def _merge_children(*groups: Sequence[Child]) -> tuple[Child, ...]:
     """Same id in two places (file and command line) means one child with all the names."""
     merged: dict[str, list[str]] = {}
+    forced: dict[str, bool] = {}
+    order: list[str] = []
     for group in groups:
         for child in group:
+            if child.id not in merged:
+                order.append(child.id)
             names = merged.setdefault(child.id, [])
             names.extend(n for n in child.names if n not in names)
-    return tuple(Child(child_id, tuple(names)) for child_id, names in merged.items())
+            forced[child.id] = forced.get(child.id, False) or child.forced
+    result = tuple(Child(child_id, tuple(merged[child_id]), forced[child_id]) for child_id in order)
+    forced_ids = [c.id for c in result if c.forced]
+    if len(forced_ids) > 1:
+        raise RulesError(
+            f"only one child can have `forced = true` at a time; found: {', '.join(forced_ids)}"
+        )
+    return result
 
 
 def _strings(value: object, where: str) -> tuple[str, ...]:

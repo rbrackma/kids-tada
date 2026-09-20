@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None, children: ChildrenSource | None
     app.state.settings = settings
     app.state.documents = documents
     app.state.children = children
+    app.state.store = store
 
     app.add_middleware(
         CORSMiddleware,

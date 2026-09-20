@@ -84,6 +84,25 @@ def test_a_detectable_language_can_be_declared_for_a_new_subject(tmp_path):
     assert subject(load_rules(path), "Néerlandais").language == "de"
 
 
+def test_a_child_can_be_forced_without_naming_any_alias(tmp_path):
+    path = write(tmp_path, '[[children]]\nid = "lina"\nforced = true\n')
+
+    rules = load_rules(path, [Child("lina", ("Lina Martin",))])
+
+    lina = next(c for c in rules.children if c.id == "lina")
+    assert lina.forced is True and lina.names == ("Lina Martin",)
+
+
+def test_two_children_cannot_both_be_forced(tmp_path):
+    path = write(
+        tmp_path,
+        '[[children]]\nid = "a"\nforced = true\n[[children]]\nid = "b"\nforced = true\n',
+    )
+
+    with pytest.raises(RulesError, match="only one child can have"):
+        load_rules(path)
+
+
 def test_a_language_that_could_never_be_detected_is_an_error_not_a_silent_no_op(tmp_path):
     path = write(
         tmp_path,

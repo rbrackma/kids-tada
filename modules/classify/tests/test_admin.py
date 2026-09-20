@@ -321,3 +321,110 @@ class TestDocumentsApi:
         client.post("/documents/rescan")
 
         assert client.post("/admin/documents/reclassify").json() == {"checked": 1, "changed": 0}
+
+    def test_a_parent_can_assign_a_document_to_a_child_by_hand(self, client, settings):
+        scan(settings, "letter.pdf", CANTEEN_LETTER)
+        client.post("/documents/rescan")
+        doc_id = svc.document_id("letter.pdf")
+
+        response = client.post(f"/admin/documents/{doc_id}/child", json={"child_id": "lina"})
+
+        assert response.status_code == 200
+        assert response.json()["child_id"] == "lina"
+        assert client.get("/admin/documents").json()[0]["child_id"] == "lina"
+
+    def test_a_parent_can_clear_an_assignment(self, client, settings):
+        scan(settings, "a.pdf", MATHS_FOR_LINA)
+        client.post("/documents/rescan")
+        doc_id = svc.document_id("a.pdf")
+
+        response = client.post(f"/admin/documents/{doc_id}/child", json={"child_id": None})
+
+        assert response.json()["child_id"] is None
+
+    def test_assigning_to_an_unknown_child_is_rejected(self, client, settings):
+        scan(settings, "letter.pdf", CANTEEN_LETTER)
+        client.post("/documents/rescan")
+        doc_id = svc.document_id("letter.pdf")
+
+        response = client.post(f"/admin/documents/{doc_id}/child", json={"child_id": "nobody"})
+
+        assert response.status_code == 422
+
+    def test_assigning_an_unknown_document_is_a_404(self, client):
+        response = client.post(
+            "/admin/documents/0123456789abcdef/child", json={"child_id": "lina"}
+        )
+
+        assert response.status_code == 404
+
+    def test_a_filed_document_cannot_be_reassigned_from_admin(self, client, settings):
+        scan(settings, "a.pdf", MATHS_FOR_LINA)
+        client.post("/documents/rescan")
+        doc_id = svc.document_id("a.pdf")
+        client.post(
+            f"/documents/{doc_id}/file", json={"child_id": "lina", "subject": "Mathématiques"}
+        )
+
+        response = client.post(f"/admin/documents/{doc_id}/child", json={"child_id": "jade"})
+
+        assert response.status_code == 409
+
+
+class TestForcedChildRule:
+    def test_a_forced_child_is_proposed_without_any_name_in_the_text(self, client, settings):
+        scan(settings, "letter.pdf", CANTEEN_LETTER)
+        client.post("/documents/rescan")
+
+        response = client.put(
+            "/admin/rules", json={"children": [{"id": "lina", "names": [], "forced": True}]}
+        )
+
+        assert response.status_code == 200
+        rules = response.json()["rules"]
+        assert next(c for c in rules["children"] if c["id"] == "lina")["forced"] is True
+        assert next(c for c in rules["children"] if c["id"] == "jade")["forced"] is False
+        docs = client.get("/admin/documents").json()
+        assert docs[0]["child_id"] == "lina"
+
+    def test_two_children_cannot_both_be_forced(self, client):
+        response = client.put(
+            "/admin/rules",
+            json={
+                "children": [
+                    {"id": "lina", "names": [], "forced": True},
+                    {"id": "jade", "names": [], "forced": True},
+                ]
+            },
+        )
+
+        assert response.status_code == 422
+        assert "only one child" in response.json()["detail"]
+
+
+class TestSchemaApi:
+    def test_a_freshly_created_database_is_up_to_date(self, client):
+        response = client.get("/admin/schema")
+
+        assert response.json() == {"up_to_date": True, "pending": [], "blocked": []}
+
+    def test_a_missing_column_is_reported_and_can_be_added(self, client, settings):
+        from sqlalchemy import text as sql
+
+        engine = client.app.state.store.engine
+        with engine.begin() as connection:
+            connection.execute(sql("ALTER TABLE documents DROP COLUMN child_manual"))
+
+        status = client.get("/admin/schema").json()
+        assert status["up_to_date"] is False
+        assert status["pending"] == [
+            {
+                "table": "documents",
+                "column": "child_manual",
+                "definition": '"child_manual" BOOLEAN NOT NULL DEFAULT 0',
+            }
+        ]
+
+        upgraded = client.post("/admin/schema/upgrade").json()
+        assert upgraded["up_to_date"] is True
+        assert client.get("/admin/schema").json()["up_to_date"] is True

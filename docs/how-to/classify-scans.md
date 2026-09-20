@@ -114,6 +114,12 @@ names = ["Lina Martin", "Lili"]
 id = "jade"
 names = ["Jade Martin", "Jaja"]
 
+# A hard rule instead of name-matching: every document goes to this child. At most one
+# child can have this set.
+# [[children]]
+# id = "jade"
+# forced = true
+
 # Add words to a built-in subject: it keeps its existing words and gains these.
 #   "strong"   = the subject's own name and abbreviations; worth 3 each
 #   "keywords" = vocabulary that suggests it; worth 1 each
