@@ -83,15 +83,16 @@ existing policy for the two frontend ports already permits.
 **Costs and risks**
 
 - **A tap cannot be undone from the kiosk.** Filing under the wrong subject leaves the
-  PDF in the wrong folder until someone moves it on the share; the Admin screen with an
-  undo is still to come. This is why filing is limited to a fixed list and can never
+  PDF in the wrong folder until someone moves it on the share. Admin can now tune the
+  rules ([ADR-0034](0034-admin-classification.md)) but does not yet offer an undo. This is why filing is limited to a fixed list and can never
   delete.
 - **A child cannot see the document.** The card shows when it was scanned and what type it
   looks like, not a thumbnail, so two scans made in the same minute look alike. They will
   usually be holding the paper they just scanned; a preview would need the module to serve
   page images and is a later question.
-- **Unassigned documents are invisible to children by design**, so they wait for the
-  Admin screen and stay where the scanner put them.
+- **Unassigned documents are invisible to children by design**, so they stay where the
+  scanner put them until a parent teaches the classifier the child's name in Admin and the
+  document is re-classified ([ADR-0034](0034-admin-classification.md)).
 - **Verified in a browser, not on the kiosk hardware.** The strip was exercised in a real
   browser against a stand-in API (accept, correct, and a failing module), and the whole
   chain — real backend, real classify service, a real CORS preflight — was run end to end.

@@ -162,7 +162,7 @@ sudo docker compose logs -f classify
 ```
 
 It reads the same folder as the scanner and asks the backend for the children's names, so
-nothing else needs configuring. It publishes no port. Within a minute of a scan being saved,
+nothing else needs configuring. Within a minute of a scan being saved,
 **"📄 Document à ranger" appears in that child's column on the kiosk**, below the timetable
 and homework. The child taps **Ranger dans …** to file it under the proposed subject, or
 **Ce n'est pas ça** to pick another; the PDF then moves to `<child name>/<subject>/` in the
@@ -194,6 +194,43 @@ can open, rename and delete both the file and the new folders — if you cannot,
 `SCAN_OUTPUT_UID` and `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)); the classifier uses the
 same two settings for the folders it creates.
 
+## Tuning the rules in Admin
+
+The classifier's built-in word lists are a starting point and will be wrong for some of your
+documents. **Admin → 🗂️ Classement des scans** is where you correct that, and see the result.
+It needs the `classify` container running (see above); Admin talks to it directly on port 8002,
+so that port must be reachable from the browser you use for Admin.
+
+**Prénoms et surnoms.** A document goes to a child when their name is on it. The name shown on
+the kiosk is recognised already; add nicknames, or the full name (« Lina Martin ») to tell
+two children apart. This is the fix for a scan that shows up as **Enfant inconnu**.
+
+**Mots par matière.** Pick a subject. *Mots forts* (the subject's own name, worth three) and
+*Mots-clés* (typical vocabulary, worth one) are shown as chips:
+
+| Chip | What it is | What × does |
+|---|---|---|
+| Grey | A built-in word | Strikes it through — it stops counting, and clicking it brings it back |
+| Blue | A word you added | Deletes it |
+
+Type in the field to add a word or phrase. **↺ Défaut** puts a subject back as it was. *Nouvelle
+matière* creates a subject of your own; it becomes a folder and appears in the list offered to
+children (before « Autre »). « Autre » itself is reserved, and a subject name cannot contain
+characters that are not allowed in a folder name.
+
+**Derniers documents.** Each recent scan with what was decided — its status, child, subject and
+how sure — and, when you open it, the exact words that led there. A document that was filed
+shows what the child chose next to what was proposed, so a *corrected* one stands out.
+
+**Saving applies immediately** to the documents still waiting (« 5 document(s) en attente
+revu(s), 1 modifié(s) »); documents already filed are never touched. **🔄 Reclasser** repeats
+that on demand.
+
+A typical session: a scan of a soup recipe is filed as Mathématiques because it says « volume ».
+Open it under *Derniers documents* to see that "volume" is what triggered it, remove that word
+from Mathématiques, and watch it become *Matière inconnue* — and disappear from the child's
+kiosk, since it has nothing to propose.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -212,6 +249,7 @@ same two settings for the folders it creates.
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
 | A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL=http://classify:8002` is in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `classify` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
 | The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `classify` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs classify` |
+| Admin says « Module injoignable » under Classement des scans | The `classify` container is not running, or port 8002 is not reachable from your browser. `sudo docker compose ps` should list `classify`; the section works only while it is up. (Children's kiosks are unaffected — they reach it through the backend.) |
 
 ## Turning it off
 

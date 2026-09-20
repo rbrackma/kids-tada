@@ -70,8 +70,10 @@ therefore visible later, when the rules are tuned, instead of vanishing into a f
 (`COMPOSE_PROFILES=scan,classify`), because a household with no scanner has no scans to
 sort. Like the scanner it takes **no `.env` mount and no `env_file:`** — it is the one
 container besides the scanner that can write to the scans folder, so it holds none of the
-household's secrets — and it publishes **no port**: only the backend, over the Compose
-network, can reach it.
+household's secrets. (It first published no port at all, since only the backend called it;
+[ADR-0034](0034-admin-classification.md) later published 8002 so the Admin app can reach it
+directly, exactly as it reaches the homework module. The kiosk still goes through the
+backend.)
 
 ## Consequences
 
@@ -87,15 +89,16 @@ network, can reach it.
 
 **Costs and risks**
 
-- **Unassigned documents wait for the Admin screen.** A document with no child in it is on
-  no kiosk (see [ADR-0033](0033-documents-on-the-kiosk.md)) and stays where the scanner
-  put it until a parent deals with it.
+- **Unassigned documents wait for a parent.** A document with no child in it is on no
+  kiosk (see [ADR-0033](0033-documents-on-the-kiosk.md)) and stays where the scanner put it
+  until the rules learn the child's name ([ADR-0034](0034-admin-classification.md)).
 - **The kiosk's display name is what it matches on.** If `CHILD_N_NAME` is a first name
   only, a document is matched on that first name — enough to assign it — but a nickname
-  or full name needs extra words, which is the Admin tuning still to come.
+  or full name is added as a nickname in Admin ([ADR-0034](0034-admin-classification.md)).
 - **Renaming a child changes their folder.** Folders are named from the display name at
   the time of filing, so a rename starts a new one; existing files are not moved.
 - **Subjects are the built-in list for now.** Taking them from what Pronote syncs for the
-  child's school year, and letting a parent edit the words, are later steps.
+  child's school year is a later step; a parent can now edit the words in Admin
+  ([ADR-0034](0034-admin-classification.md)).
 - **Runs as root in its container**, like the scanner, so ownership on the share depends on
   `SCAN_OUTPUT_UID/GID` being set; the rename itself preserves the file's existing owner.

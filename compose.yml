@@ -106,15 +106,21 @@ services:
   # the same reason as `scan`: a household with no scanner has no scans to sort.
   # Enable with COMPOSE_PROFILES=scan,classify in .env (docs/how-to/enable-scanning.md).
   #
-  # No `env_file:`, no `.env` mount, no published port: this container can write to the
-  # scans folder, so it holds none of the household's secrets, and only the backend
-  # (over the compose network) talks to it. The children's names come from the backend.
+  # No `env_file:` and no `.env` mount: this container can write to the scans folder, so it
+  # holds none of the household's secrets. The children's names come from the backend.
+  #
+  # Port 8002 is published because the Admin app (ADR-0034) edits the classification rules
+  # and reviews recent scans by calling this container directly from the parent's browser,
+  # the same way it calls the homework module on 8001. The kiosk never does — it goes
+  # through the backend. Like every other port here it is reachable from the LAN only.
   classify:
     image: ghcr.io/rbrackma/kids-tada/classify:latest
     container_name: classify
     profiles: ["classify"]
     build:
       context: ./modules/classify
+    ports:
+      - "8002:8002"
     volumes:
       - classify-data:/app/data
       # Same folder the scan module writes to. Docker on Synology will not create it.

@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .admin_api import router as admin_router
 from .api import router
 from .children import ChildrenSource
 from .db import Store
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None, children: ChildrenSource | None
         allow_headers=["*"],
     )
     app.include_router(router)
+    app.include_router(admin_router)
 
     @app.get("/health")
     def health() -> dict:

@@ -4,10 +4,12 @@ This runs the document classifier over your scanned PDFs and shows what it would
 for each — the **child**, the **subject**, the kind of document — and, more importantly,
 **why**. It only reads; nothing is moved, renamed or written.
 
-This is the tool for **tuning the rules against your own documents**. The same rules run
-inside the `classify` container ([Enable scanning](enable-scanning.md#sorting-the-scans-optional)),
-and editing them from the Admin screen is planned; until then a `classify.toml` and this
-command are how you see the effect of a change.
+This is the command-line way to **tune the rules against your own documents**. For everyday
+use, edit them in **Admin → 🗂️ Classement des scans** instead
+([how](enable-scanning.md#tuning-the-rules-in-admin)): it stores your edits in the running
+classifier and shows their effect on recent scans immediately. This tool is still useful to try
+a batch of copied scans on a PC without touching the NAS, and a `classify.toml` accepts exactly
+the same settings.
 
 Related reading:
 
@@ -117,6 +119,7 @@ names = ["Jade Martin", "Jaja"]
 #   "keywords" = vocabulary that suggests it; worth 1 each
 [subjects."Mathématiques"]
 keywords = ["théorème de Pythagore", "sinus", "cosinus"]
+remove = ["volume"]     # drop a built-in word that misleads (accents and capitals are ignored)
 
 # A subject the built-ins do not have.
 [subjects."Chorale"]

@@ -93,8 +93,8 @@ accept.
    accepts it and moves the PDF to `<child>/<subject>/`; the child can pick another
    subject from a fixed list to correct it. Subjects come from what Pronote already
    syncs for the child's school year, plus *Administratif* and *Bulletins*.
-3. Admin: a screen for documents no child could be determined for, and a way to move a
-   misfiled one back.
+3. Admin: rule editing and a view of recent scans are built ([ADR-0034](0034-admin-classification.md)).
+   Still to come: assigning a document to a child by hand, and a way to move a misfiled one back.
 
 Decisions already made for those steps: a document with no identified child goes to the
 Admin screen, not to any kiosk; a child can only choose within the fixed list and can
