@@ -147,15 +147,13 @@ subject** it belongs to; when a child accepts on the kiosk, the PDF is moved to
 `<child>/<subject>/` inside the same folder. See
 [ADR-0032](../adr/0032-classify-service-and-filing.md) for exactly what it may and may not do.
 
-> **Status.** The container works and can be tried, but the **kiosk screen that shows
-> proposals to a child is not built yet**, so nothing reaches a child today. Turning it on
-> now is for trying the service and checking file permissions on your NAS. Nothing is ever
-> moved unless something calls the filing endpoint, and nothing does yet.
-
-**Turn it on.** In `.env`, add `classify` to the profiles (keeping `scan`), then start it:
+**Turn it on.** Two settings in `.env`, because two containers are involved — one starts the
+classifier, the other tells the backend where to find it so the kiosk can show its proposals.
+Keep `scan` in the profiles:
 
 ```bash
 COMPOSE_PROFILES=scan,classify
+DOCUMENTS_PROVIDER_URL=http://classify:8002
 ```
 
 ```bash
@@ -163,10 +161,18 @@ sudo docker compose up -d
 sudo docker compose logs -f classify
 ```
 
-It needs no other configuration: it reads the same folder as the scanner and asks the
-backend for the children's names. It publishes no port.
+It reads the same folder as the scanner and asks the backend for the children's names, so
+nothing else needs configuring. It publishes no port. Within a minute of a scan being saved,
+**"📄 Document à ranger" appears in that child's column on the kiosk**, below the timetable
+and homework. The child taps **Ranger dans …** to file it under the proposed subject, or
+**Ce n'est pas ça** to pick another; the PDF then moves to `<child name>/<subject>/` in the
+scans share. A document with no child's name in it is shown to nobody — see below.
 
-**Look at what it proposes** (run after scanning a document with a child's name on it):
+> **A tap cannot be undone from the kiosk.** Until the Admin screen arrives, a document filed
+> under the wrong subject has to be moved by hand on the share. Nothing a child does can
+> delete a file.
+
+**Look at what it proposes** — useful when a document is not showing up on the kiosk, and the only way to see documents no child was found for. Run it after scanning a document with a child's name on it:
 
 ```bash
 sudo docker exec classify python -c "import urllib.request,json; print(json.dumps(json.load(urllib.request.urlopen('http://localhost:8002/documents?detail=true')), ensure_ascii=False, indent=2))"
@@ -176,7 +182,7 @@ Each document shows the `child_id` it was assigned to (or `null`), the proposed 
 the runners-up, and `reasons` — the words that led there. A document with no child in it
 is left unassigned on purpose; it is never guessed.
 
-**File one, as the kiosk will** (replace the id with one from the output above, and use that
+**File one by hand, as the kiosk does** (replace the id with one from the output above, and use that
 document's `child_id`):
 
 ```bash
@@ -204,6 +210,8 @@ same two settings for the folders it creates.
 | PDFs cannot be renamed or deleted from your PC | They are owned by root — set `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)) |
 | `docker compose ps` shows the scanner `unhealthy` | The module stopped touching `/tmp/scan-heartbeat`; `sudo docker compose logs scan` for the crash, then `sudo docker compose restart scan` |
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
+| A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL=http://classify:8002` is in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `classify` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
+| The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `classify` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs classify` |
 
 ## Turning it off
 

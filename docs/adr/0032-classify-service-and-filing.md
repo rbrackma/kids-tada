@@ -1,7 +1,7 @@
 # ADR-0032: The Classify Service — Proposals Kept, Filing Only on a Child's Accept
 
 **Date:** 2026-09-20
-**Status:** Accepted (service only — the kiosk and Admin screens that use it are not built yet)
+**Status:** Accepted (the service; the kiosk strip that uses it is [ADR-0033](0033-documents-on-the-kiosk.md), the Admin screen is not built yet)
 
 **See also:** [ADR-0031](0031-rule-based-document-classification.md) (the rules engine this
 runs) · [ADR-0030](0030-scan-to-nas-module.md) (what produces the PDFs) ·
@@ -87,10 +87,9 @@ network, can reach it.
 
 **Costs and risks**
 
-- **Nothing shows these proposals to a child yet.** The backend endpoints and the kiosk
-  strip are the next step; until then the container can be exercised only by calling its
-  API directly (the how-to shows how). Unassigned documents likewise wait for the Admin
-  screen and stay where the scanner put them.
+- **Unassigned documents wait for the Admin screen.** A document with no child in it is on
+  no kiosk (see [ADR-0033](0033-documents-on-the-kiosk.md)) and stays where the scanner
+  put it until a parent deals with it.
 - **The kiosk's display name is what it matches on.** If `CHILD_N_NAME` is a first name
   only, a document is matched on that first name — enough to assign it — but a nickname
   or full name needs extra words, which is the Admin tuning still to come.

@@ -147,10 +147,13 @@ const TASKS_POLL_INTERVAL_MS = 60_000
 // task) are logical rejections, not transient — retrying wouldn't help.
 type PostResult<T> = { ok: true; data: T } | { ok: false; status: number | null }
 
-async function postWithRetry<T>(url: string, retries = 1): Promise<PostResult<T>> {
+async function postWithRetry<T>(url: string, retries = 1, body?: unknown): Promise<PostResult<T>> {
+  const init: RequestInit = body === undefined
+    ? { method: 'POST' }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(url, { method: 'POST' })
+      const res = await fetch(url, init)
       if (res.ok) return { ok: true, data: await res.json() }
       if (res.status < 500 || attempt >= retries) return { ok: false, status: res.status }
     } catch {
@@ -498,6 +501,159 @@ function GradesStrip({ grades, onAcknowledge }: {
       </div>
       {grades.items.map(g => (
         <GradeRow key={g.id} item={g} onAcknowledge={onAcknowledge} />
+      ))}
+    </div>
+  )
+}
+
+// ─── Documents to file (ADR-0032) ───────────────────────────────────────────
+//
+// Scanned school documents the system has proposed a subject for. A child taps the
+// proposed subject to file the document there, or picks another if the guess is
+// wrong. Like grades there is no persistent empty state: the strip only mounts while
+// something is waiting, and vanishes once everything is filed. Nothing here earns
+// coins — accepting blindly would otherwise be a way to farm them, with nothing able
+// to check the filing was right.
+
+type DocumentItem = {
+  id: string; scannedAt: string
+  proposalSubject: string | null; alternatives: string[]; docType: string | null
+}
+
+type DocumentsView = {
+  enabled: boolean; available: boolean; subjects: string[]; items: DocumentItem[]
+}
+
+type BackendDocument = {
+  id: string; scanned_at: string; proposal_subject: string | null
+  confidence: number; alternatives: string[]; doc_type: string | null
+}
+
+type BackendDocuments = {
+  enabled: boolean; available: boolean; subjects: string[]; items: BackendDocument[]
+}
+
+const EMPTY_DOCUMENTS: DocumentsView = { enabled: false, available: false, subjects: [], items: [] }
+
+function documentFromBackend(d: BackendDocument): DocumentItem {
+  return {
+    id: d.id, scannedAt: d.scanned_at,
+    proposalSubject: d.proposal_subject, alternatives: d.alternatives, docType: d.doc_type,
+  }
+}
+
+async function fetchDocuments(childId: string): Promise<DocumentsView> {
+  const res = await fetch(`${API}/children/${childId}/documents`)
+  if (!res.ok) throw new Error(`GET documents failed: ${res.status}`)
+  const data: BackendDocuments = await res.json()
+  return {
+    enabled: data.enabled, available: data.available, subjects: data.subjects,
+    items: data.items.map(documentFromBackend),
+  }
+}
+
+// The proposal first, then its runners-up, then everything else — so the most likely
+// correction is one tap away and nothing is ever out of reach. Never a subject the
+// backend did not offer, since filing anywhere else would be refused.
+function subjectChoices(doc: DocumentItem, subjects: string[]): string[] {
+  const offered = new Set(subjects)
+  const ordered = [
+    ...(doc.proposalSubject ? [doc.proposalSubject] : []),
+    ...doc.alternatives.filter(s => offered.has(s)),
+    ...subjects,
+  ]
+  return [...new Set(ordered)]
+}
+
+// "aujourd'hui à 12:09" / "hier à 12:09" / "samedi 20 septembre à 12:09" — a child
+// finds their document by when it was scanned, so the day matters more than the date.
+function formatScanTime(iso: string): string {
+  const scanned = new Date(iso)
+  if (Number.isNaN(scanned.getTime())) return ''
+  const time = scanned.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const daysAgo = Math.round((startOfDay(new Date()) - startOfDay(scanned)) / 86_400_000)
+  if (daysAgo === 0) return `aujourd'hui à ${time}`
+  if (daysAgo === 1) return `hier à ${time}`
+  const day = scanned.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return `${day} à ${time}`
+}
+
+function DocumentCard({ doc, subjects, onFile }: {
+  doc: DocumentItem; subjects: string[]; onFile: (id: string, subject: string) => void
+}) {
+  // With a proposal the child first sees just the one-tap accept; without one there is
+  // nothing to accept, so the choices are shown straight away.
+  const [choosing, setChoosing] = useState(doc.proposalSubject === null)
+  const choices = subjectChoices(doc, subjects)
+
+  return (
+    <div className="rounded-xl bg-white/95 text-gray-900 px-4 py-3 shadow-md flex flex-col gap-2">
+      <div className="flex items-center gap-2 text-xs text-gray-600">
+        <span className="text-lg shrink-0">📄</span>
+        <span className="flex-1 min-w-0 truncate">Scan {formatScanTime(doc.scannedAt)}</span>
+        {doc.docType && (
+          <span className="px-2 py-0.5 rounded-full bg-gray-200 font-semibold shrink-0">
+            {doc.docType}
+          </span>
+        )}
+      </div>
+
+      {doc.proposalSubject && !choosing && (
+        <>
+          <button
+            onClick={() => onFile(doc.id, doc.proposalSubject as string)}
+            className="w-full py-3 rounded-xl bg-green-500 text-white font-bold text-base
+              hover:bg-green-600 active:scale-95 transition-all shadow-sm"
+          >
+            ✅ Ranger dans {doc.proposalSubject}
+          </button>
+          <button
+            onClick={() => setChoosing(true)}
+            className="self-center text-sm text-gray-500 underline py-1"
+          >
+            Ce n'est pas ça
+          </button>
+        </>
+      )}
+
+      {choosing && (
+        <>
+          <div className="text-sm font-semibold text-gray-700">
+            {doc.proposalSubject ? 'Dans quelle matière ?' : "C'est quelle matière ?"}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {choices.map(subject => (
+              <button
+                key={subject}
+                onClick={() => onFile(doc.id, subject)}
+                className={`px-3 py-2 rounded-full text-sm font-semibold active:scale-95 transition-all ${
+                  subject === doc.proposalSubject
+                    ? 'bg-green-500 text-white hover:bg-green-600'
+                    : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                }`}
+              >
+                {subject}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function DocumentsStrip({ documents, onFile }: {
+  documents: DocumentsView; onFile: (id: string, subject: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2 px-2 text-sm font-semibold text-white/80">
+        <span>📄 {documents.items.length > 1 ? 'Documents à ranger' : 'Document à ranger'}</span>
+        {!documents.available && <span className="text-xs opacity-75">⚠️</span>}
+      </div>
+      {documents.items.map(d => (
+        <DocumentCard key={d.id} doc={d} subjects={documents.subjects} onFile={onFile} />
       ))}
     </div>
   )
@@ -1007,6 +1163,7 @@ function TaskSection({ section, nowMinutes, accent, onComplete, registerRef }: {
 type ChildPanelCache = {
   tasks: Task[]; coins: number; coinsToday: number; bonuses: Bonus[]; rewards: Reward[]
   listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView; grades?: GradesView
+  documents?: DocumentsView
 }
 
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
@@ -1025,6 +1182,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     initialCache?.data.timetable ?? EMPTY_TIMETABLE
   )
   const [grades, setGrades] = useState<GradesView>(initialCache?.data.grades ?? EMPTY_GRADES)
+  const [documents, setDocuments] = useState<DocumentsView>(
+    initialCache?.data.documents ?? EMPTY_DOCUMENTS
+  )
   // How many days ahead this child has chosen to reveal. null = "whatever the
   // backend's base horizon is" — the reveal is a per-session choice, not a
   // setting, so tomorrow's homework is what greets them each day.
@@ -1076,17 +1236,25 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       // Same isolation for grades (ADR-0028): a down grades fetch must never
       // take chores, homework or the timetable down with it either.
       fetchGrades(childId).catch(() => EMPTY_GRADES),
+      // And for scanned documents (ADR-0032): the classify module is one more
+      // container that can be down without chores or coins noticing.
+      fetchDocuments(childId).catch(() => EMPTY_DOCUMENTS),
     ])
-      .then(([{ tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework, timetable, grades]) => {
+      .then(([
+        { tasks, coins, coinsToday, listIssues }, bonuses, rewards, homework, timetable, grades,
+        documents,
+      ]) => {
         setTasks(tasks); updateCoins(coins, coinsToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
         setHomework(homework)
         setTimetable(timetable)
         setGrades(grades)
+        setDocuments(documents)
         setStale(false)
         setLastSyncedAt(new Date().toISOString())
         saveCache<ChildPanelCache>(`child_${childId}`, {
           tasks, coins, coinsToday, bonuses, rewards, listIssues, homework, timetable, grades,
+          documents,
         })
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
@@ -1199,6 +1367,21 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       showActionError()
     }
   }, [childId, refresh, updateCoins, showActionError])
+
+  // Filing a document (ADR-0032). Removed from the strip at once, like a grade, and
+  // put back by the re-sync if the backend says it did not stick. A 404/409/410 means
+  // the document is already filed or gone — nothing the child did wrong, so no error
+  // toast, just a quiet re-sync; anything else (a refused subject, the module down) is
+  // shown, since the document is then still waiting to be filed.
+  const handleFileDocument = useCallback(async (docId: string, subject: string) => {
+    setDocuments(prev => ({ ...prev, items: prev.items.filter(i => i.id !== docId) }))
+    const result = await postWithRetry<{ subject: string; accepted_proposal: boolean }>(
+      `${API}/children/${childId}/documents/${docId}/file`, 1, { subject }
+    )
+    if (result.ok) return
+    refresh()
+    if (result.status === null || ![404, 409, 410].includes(result.status)) showActionError()
+  }, [childId, refresh, showActionError])
 
   // Reveal one more day of future homework. The backend clamps to its own max,
   // so this can be optimistic without the screen having to police the policy.
@@ -1328,7 +1511,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
           chore column below takes the full height. A grades-only moment (no
           homework/timetable configured, or both simply empty right now) still
           has to open this area, since grades otherwise have nowhere to render. */}
-      {(timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)) && (
+      {(timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)
+        || (documents.enabled && documents.items.length > 0)) && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
           {/* Grades sit above even the timetable (ADR-0028) — the very top of
               the screen, since a new good grade is a moment worth seeing
@@ -1347,6 +1531,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
               onOpen={() => setHomeworkOpen(true)}
               onComplete={handleCompleteHomework}
             />
+          )}
+          {/* Scanned documents to file (ADR-0032) sit last: unlike the timetable and
+              homework there is no deadline on them, so they never push those down. Like
+              grades, no persistent empty state — it only mounts while one is waiting. */}
+          {documents.enabled && documents.items.length > 0 && (
+            <DocumentsStrip documents={documents} onFile={handleFileDocument} />
           )}
         </div>
       )}
