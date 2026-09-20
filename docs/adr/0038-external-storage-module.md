@@ -55,6 +55,14 @@ what distinguishes the container), with its token in a pinned volume
   an unattended update of a sync client that can delete files is not wanted. Watchtower's list
   is asserted exactly by `backend/tests/unit/test_compose.py` (ADR-0035), so that test is
   updated in the same change, on purpose.
+- **Only one OneDrive folder is synced per child, not the whole OneDrive.** The engine's
+  selective-sync list restricts it to a per-child setting — for this household the school-year
+  folder (`Documents/<child folder>/2026-2027-quatrieme`), whose subfolders are the courses.
+  The sign-in is that of the account that *owns* the folder, done once, and the token stays in
+  the engine's volume; nothing secret goes in `.env`.
+- **A sharing link (`1drv.ms/...`) cannot be used instead of a sign-in.** It lets a person open
+  the folder in a browser, but the same address asked through the API is refused as
+  unauthenticated (tested), and a link gives no way to sync in both directions in any case.
 - Because Compose services are static, adding a child means adding an engine service — unlike
   the `.env`-only "add an extra child" flow. The how-to documents a copy-paste block.
 - `rclone bisync` was considered and not chosen: it is a scheduled job rather than a live
@@ -156,6 +164,15 @@ volumes pinned, `depends_on` and inter-container URLs resolving).
   `CLASSIFY_OUTPUT_UID/GID` and the engine runs as its own UID/GID; if they differ, files
   filed by classify may be unreadable to the engine, or the reverse. The how-to sets the
   engine's UID/GID from the same `SCAN_OUTPUT_UID/GID`.
+- **Course folders and classify's subjects do not match, and must before this ships.** The
+  child's OneDrive has one folder per course, named by the family (`francais`, `hist-geo`,
+  `english`, two separate German folders, `physique-chimie`, `templates`, …), while classify
+  files into its own names (`Français`, `Histoire-Géographie`, `Anglais`, `Allemand`, …;
+  ADR-0031/0034). Left alone, the shared layout would put a second, parallel set of subject
+  folders next to the courses. Worse, OneDrive is case-insensitive and the NAS is not, so a
+  pair like `Maths`/`maths` would collide. The fix is a **per-child subject → folder mapping
+  in classify** (a change to that module, so its own ADR), chosen before the storage module is
+  built. Until then the separate layout (§4) is the safe one to run.
 - **Deleting a filed scan in OneDrive deletes it on the NAS.** Classify treats a document as
   history once it is filed and never looks at it again, so nothing breaks — but the scan is
   gone from the NAS as well.
