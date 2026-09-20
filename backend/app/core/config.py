@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     # whole homework feature, so a household without one sees no change.
     homework_provider_url: str = ""
 
+    # Document classification module (ADR-0032). Base URL of the classify container,
+    # which proposes a subject for each scanned document; the kiosk shows the proposal
+    # to the child, and accepting it files the document. Empty disables the feature
+    # entirely, so a household without a scanner sees no change.
+    documents_provider_url: str = ""
+
     # What homework is on screen, and when (ADR-0023).
     #
     # The floor of the always-visible window: 1 = "everything due up to and

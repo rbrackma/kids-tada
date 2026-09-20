@@ -12,6 +12,7 @@ from app.api.bonuses import router as bonuses_router
 from app.api.coins import router as coins_router
 from app.api.countdowns import router as countdowns_router
 from app.api.debug import router as debug_router
+from app.api.documents import router as documents_router
 from app.api.gifs import router as gifs_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
@@ -114,6 +115,7 @@ app.include_router(bonuses_router)
 app.include_router(coins_router)
 app.include_router(countdowns_router)
 app.include_router(debug_router)
+app.include_router(documents_router)
 app.include_router(gifs_router)
 app.include_router(grades_router)
 app.include_router(homework_router)
