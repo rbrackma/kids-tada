@@ -1,0 +1,124 @@
+"""compose.yml's naming convention (ADR-0035), enforced.
+
+Names in a compose file refer to each other in ways that fail silently: Watchtower simply
+stops updating a container whose name is missing from its list, a hostname that no longer
+exists only shows up as a feature quietly disappearing, and a volume with a different name
+is a brand-new empty one. None of that raises an error, so it is checked here.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+COMPOSE = Path(__file__).resolve().parents[3] / "compose.yml"
+
+
+@pytest.fixture(scope="module")
+def compose() -> dict:
+    return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def services(compose) -> dict:
+    return compose["services"]
+
+
+def app_services(services: dict) -> dict:
+    """The services we build and publish (Watchtower's own image is somebody else's)."""
+    return {k: v for k, v in services.items() if v["image"].startswith("ghcr.io/")}
+
+
+def test_every_container_is_named_kids_tada_something(services):
+    for name, service in services.items():
+        assert service["container_name"].startswith("kids-tada-"), name
+
+
+def test_a_services_name_and_its_container_name_are_the_same_word(services):
+    # So `docker compose logs X` and `docker logs X` never need translating.
+    for name, service in services.items():
+        assert service["container_name"] == name
+
+
+def test_the_container_names_are_the_agreed_ones(services):
+    assert set(services) == {
+        "kids-tada-backend",
+        "kids-tada-kiosk-ui",
+        "kids-tada-admin-ui",
+        "kids-tada-school-pronote",
+        "kids-tada-scanner-scansnap",
+        "kids-tada-classify",
+        "kids-tada-watchtower",
+    }
+
+
+def test_watchtower_watches_exactly_the_app_containers(services):
+    # Watchtower matches by container name. A name missing here means that container is
+    # silently never updated again; an extra one is a typo that watches nothing.
+    command = services["kids-tada-watchtower"]["command"]
+    watched = {arg for arg in command if not arg.startswith("-") and not arg.isdigit()}
+
+    assert watched == {s["container_name"] for s in app_services(services).values()}
+
+
+def test_depends_on_points_at_real_services(services):
+    for name, service in services.items():
+        for dependency in service.get("depends_on", []):
+            assert dependency in services, f"{name} depends on {dependency}"
+
+
+def _listens_on(service: dict, port: int) -> bool:
+    published = [str(p).split(":")[-1] for p in service.get("ports", [])]
+    healthcheck = " ".join(service.get("healthcheck", {}).get("test", []))
+    return str(port) in published or f"localhost:{port}" in healthcheck
+
+
+def test_every_hostname_used_between_containers_exists_and_listens_on_that_port(services):
+    checked = 0
+    for name, service in services.items():
+        for key, value in service.get("environment", {}).items():
+            for host, port in re.findall(r"http://([a-z0-9-]+):(\d+)", str(value)):
+                assert host in services, f"{name}.{key} points at unknown host {host!r}"
+                assert _listens_on(services[host], int(port)), f"{host} does not listen on {port}"
+                checked += 1
+    assert checked >= 3, "expected the backend->pronote, backend->classify, classify->backend links"
+
+
+def test_the_documents_switch_substitutes_the_new_address_whatever_old_value_is_in_env(services):
+    # A .env written before the rename says http://classify:8002; that must keep working.
+    value = services["kids-tada-backend"]["environment"]["DOCUMENTS_PROVIDER_URL"]
+
+    assert value == "${DOCUMENTS_PROVIDER_URL:+http://kids-tada-classify:8002}"
+
+
+def test_volumes_are_pinned_and_named_after_the_container_that_owns_them(compose, services):
+    declared = compose["volumes"]
+    mounted = {}
+    for name, service in services.items():
+        for mount in service.get("volumes", []):
+            source = str(mount).split(":")[0]
+            if not source.startswith((".", "/", "$")):
+                mounted[source] = name
+
+    assert set(mounted) == set(declared), "every declared volume is used, every used one declared"
+    for volume, owner in mounted.items():
+        # `name:` makes the real volume name exactly this, not "<directory>_<this>".
+        assert declared[volume] == {"name": volume}
+        assert volume == f"{owner}-data"
+
+
+def test_the_published_image_names_did_not_change(services):
+    # Renaming a container must not rename a GHCR package: those have their own visibility
+    # settings, and the CI matrix builds them under these names.
+    images = {s["image"].split(":")[0] for s in app_services(services).values()}
+
+    assert images == {f"ghcr.io/rbrackma/kids-tada/{n}" for n in
+                      ("backend", "screen", "admin", "pronote", "scan", "classify")}
+
+
+def test_feature_profiles_kept_their_names_so_an_existing_env_still_works(services):
+    # COMPOSE_PROFILES=scan,classify in a household's .env must not need editing.
+    assert services["kids-tada-scanner-scansnap"]["profiles"] == ["scan"]
+    assert services["kids-tada-classify"]["profiles"] == ["classify"]

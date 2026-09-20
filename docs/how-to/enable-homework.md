@@ -99,13 +99,14 @@ reasoning in [ADR-0023](../adr/0023-homework-on-the-kiosk.md).
 ### On the NAS
 
 ```bash
-sudo docker compose build pronote && sudo docker compose up -d
+sudo docker compose build kids-tada-school-pronote && sudo docker compose up -d
 ```
 
-This brings up the new `pronote` service (port `8001`, volume `pronote-data`) and
-restarts `backend` with the homework settings. `compose.yml` sets
-`HOMEWORK_PROVIDER_URL=http://pronote:8001` for you — inside the compose network the
-module is reachable by service name, not on the host's loopback.
+This brings up the new `kids-tada-school-pronote` service (port `8001`, volume
+`kids-tada-school-pronote-data`) and restarts `kids-tada-backend` with the homework settings.
+`compose.yml` sets `HOMEWORK_PROVIDER_URL=http://kids-tada-school-pronote:8001` for you —
+inside the compose network the module is reachable by its container name, not on the host's
+loopback.
 
 **No database migration is needed** for a first install — the tables are created at
 startup.
@@ -125,8 +126,8 @@ startup.
 > through Python, and take a backup first:
 >
 > ```bash
-> sudo docker cp backend:/app/data/kids-tasks.db ./kids-tasks.db.bak
-> sudo docker exec backend python -c "
+> sudo docker cp kids-tada-backend:/app/data/kids-tasks.db ./kids-tasks.db.bak
+> sudo docker exec kids-tada-backend python -c "
 > import sqlite3
 > con = sqlite3.connect('/app/data/kids-tasks.db')
 > con.execute('ALTER TABLE homework_completions ADD COLUMN undone_at DATETIME')
@@ -186,8 +187,8 @@ It is read-only: nothing to tick, no coins, no panel to open — the point is a 
 to tell which books to pack.
 
 > **Older module images.** The timetable strip needs a module build that advertises
-> `read_timetable` in `GET /provider`'s `capabilities`. Rebuild `pronote`
-> (`sudo docker compose build pronote && sudo docker compose up -d`) if the strip does not
+> `read_timetable` in `GET /provider`'s `capabilities`. Rebuild `kids-tada-school-pronote`
+> (`sudo docker compose build kids-tada-school-pronote && sudo docker compose up -d`) if the strip does not
 > appear even though homework works fine — an older image simply never gained the capability,
 > and the kiosk correctly hides the section rather than erroring.
 
@@ -210,7 +211,7 @@ disappears. There is no "Tout voir" panel and, unlike homework, **no undo** — 
 corrected with Admin's existing manual coin-adjustment tool (**🪙 Ajuster les pièces**).
 
 > **Older module images.** Same story as the timetable: the module needs to advertise
-> `read_grades`. Rebuild `pronote` if the strip never appears even though grades genuinely exist
+> `read_grades`. Rebuild `kids-tada-school-pronote` if the strip never appears even though grades genuinely exist
 > in "Mes notes" and are inside the admin's configured range.
 
 ---
@@ -263,7 +264,7 @@ so the history stays readable, and the reason (`homework_undo` vs
 
 | Symptom | Cause |
 |---|---|
-| Admin says **"Module injoignable"** | The `pronote` container isn't running, or port `8001` isn't reachable. `sudo docker compose ps` / `logs pronote`. |
+| Admin says **"Module injoignable"** | The `kids-tada-school-pronote` container isn't running, or port `8001` isn't reachable. `sudo docker compose ps` / `logs kids-tada-school-pronote`. |
 | Child shows **no homework section at all** | `PRONOTE_CHILD_N_ID` doesn't match their `CHILD_N_ID`, or they have no block. The backend asks the module which children it covers and hides the section for the rest. |
 | Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that `PRONOTE_CHILD_N_TYPE_USER` matches the account type. |
 | Homework appears, ticks **don't stick** | The module is reachable but Pronote isn't. Ticks queue (`pending_sync` in Admin) and retry on the next sync. |
@@ -272,9 +273,9 @@ so the history stays readable, and the reason (`homework_undo` vs
 | **Annuler** fails in Admin | The module is unreachable, so the upstream tick cannot be cleared. Nothing is reversed locally either, deliberately — retry once the container is back. |
 | Re-completing homework awards **no coins** | It has already paid out twice (the undo/redo cap). The tick still registers and still reaches Pronote; it just does not pay a third time. |
 | Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
-| **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → 📚 Module devoirs → Connexion** for a recent successful sync. |
+| **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `kids-tada-school-pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → 📚 Module devoirs → Connexion** for a recent successful sync. |
 | Timetable's **next school day column is empty** | Expected during a long holiday: nothing was found within the synced lookahead window. It resolves itself as soon as new lessons enter that window. |
-| **No grades strip**, even though "Mes notes" clearly has one | Either the module image predates `read_grades` (rebuild `pronote`), or the grade is genuinely outside **Admin → 🌟 Notes (Pronote)**'s configured range — check the sliders before assuming a bug. |
+| **No grades strip**, even though "Mes notes" clearly has one | Either the module image predates `read_grades` (rebuild `kids-tada-school-pronote`), or the grade is genuinely outside **Admin → 🌟 Notes (Pronote)**'s configured range — check the sliders before assuming a bug. |
 | Grade **not numeric** never appears at all | Expected — "Absent", "Dispensé", "Non noté" and similar can't be compared against a threshold, so the sync never stores them (not a bug, and not something Admin can override). |
 | Tapping a grade **awarded no coin** / **got a 409** | It had already been acknowledged (by a double-tap, or a previous session) or had just fallen out of the admin's range — either way it will not appear again; nothing to redo. |
 

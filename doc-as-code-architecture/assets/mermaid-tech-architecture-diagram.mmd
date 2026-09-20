@@ -63,7 +63,7 @@ flowchart TD
   subgraph E["E: Infrastructure & Testing"]
     DOCK[[13. Dockerfiles\nbackend, screen, admin]]
     COMP[[14. compose.yml\nbackend + screen + admin + watchtower]]
-    VOL[(15. kids-data volume\nSQLite persistence)]
+    VOL[(15. kids-tada-backend-data volume\nSQLite persistence)]
     PYTEST[[16. pytest\n53 passed · 21 skipped]]
   end
 
@@ -105,7 +105,7 @@ optional · see Homework Modules}}
   click ADMIN href "#arch-step9" "React admin — real /config, tasks, coins, bonuses, and GIF review (keep/discard pending candidates, re-review/retire already-kept ones); rewards catalog and redemption queue are still hardcoded local state (frontend/apps/admin/src/App.tsx)"
   click TYPES href "#arch-step10" "Shared TypeScript types package (frontend/packages/types)"
   click UI href "#arch-step11" "Shared React components via pnpm workspace (frontend/packages/ui)"
-  click GIFS href "#arch-step12" "data/gifs/{pending,approved}/<child_id>/<giphy_id>.gif — persisted in the kids-data volume, gitignored, never committed. Approved files are served to the kiosk via a StaticFiles mount at /gif-files"
+  click GIFS href "#arch-step12" "data/gifs/{pending,approved}/<child_id>/<giphy_id>.gif — persisted in the kids-tada-backend-data volume, gitignored, never committed. Approved files are served to the kiosk via a StaticFiles mount at /gif-files"
   click DOCK href "#arch-step13" "backend/Dockerfile (single-stage python:3.11-slim); frontend/apps/{screen,admin}/Dockerfile (multi-stage node:20-alpine build -> nginx:1.27-alpine)"
   click COMP href "#arch-step14" "All 3 app services containerised, plus watchtower for auto-updates — see the NAS Deployment diagram"
   click VOL href "#arch-step15" "Named volume ensures SQLite DB and the GIF store both survive container rebuilds — data/gifs/ lives alongside data/kids-tasks.db"

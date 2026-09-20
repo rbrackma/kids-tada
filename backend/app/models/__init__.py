@@ -206,7 +206,7 @@ class ChildSetting(Base):
 
     .env is bind-mounted read-only into the backend container (see compose.yml),
     so nothing at runtime can persist a change back to CHILD_N_GIPHY_KEYWORDS —
-    this table is the alternative: it lives in the same `kids-data` volume as
+    this table is the alternative: it lives in the same `kids-tada-backend-data` volume as
     the rest of the DB, so an override written here survives a restart or
     redeploy. A missing row means "no override — use the .env value" (see
     app/services/child_settings.py).

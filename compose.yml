@@ -1,13 +1,21 @@
+# Naming convention (ADR-0035): every container is `kids-tada-<role>[-<technology>]`, its
+# compose service has exactly the same name, and its data volume is `<container>-data`.
+# On a NAS that shares its Docker host with other projects, bare names like `admin`,
+# `backend` or `scan` collide and say nothing about whose they are.
+#
+# The `image:` names below are deliberately NOT renamed: they are published packages on
+# GHCR (with their own visibility settings), and renaming a container does not change them.
+
 services:
-  backend:
+  kids-tada-backend:
     image: ghcr.io/rbrackma/kids-tada/backend:latest
-    container_name: backend
+    container_name: kids-tada-backend
     build:
       context: ./backend
     ports:
       - "8000:8000"
     volumes:
-      - kids-data:/app/data
+      - kids-tada-backend-data:/app/data
       # Bind-mounted (not just env_file: below) because pydantic-settings only reads
       # the dynamic CHILD_N_* fields from an actual file on disk, not from the process
       # environment alone — see KIDS_TADA_ENV_FILE in backend/Dockerfile.
@@ -21,10 +29,16 @@ services:
     env_file: .env
     environment:
       # Overrides the local-dev value in .env: inside the compose network the
-      # module is reachable by service name, not on the host's loopback.
-      HOMEWORK_PROVIDER_URL: http://pronote:8001
+      # module is reachable by its container name, not on the host's loopback.
+      HOMEWORK_PROVIDER_URL: http://kids-tada-school-pronote:8001
+      # The switch for the documents feature (ADR-0033): set DOCUMENTS_PROVIDER_URL to
+      # ANYTHING in .env and this substitutes the address of the classify container;
+      # leave it empty and the feature stays off. So a value written before the container
+      # was renamed (http://classify:8002) keeps working instead of pointing at a
+      # hostname that no longer exists.
+      DOCUMENTS_PROVIDER_URL: ${DOCUMENTS_PROVIDER_URL:+http://kids-tada-classify:8002}
     depends_on:
-      - pronote
+      - kids-tada-school-pronote
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -37,15 +51,15 @@ services:
   # out of the backend means an ENT outage degrades homework only, never the
   # kiosk's chores and coins. A different country = a sibling container
   # speaking the same provider contract.
-  pronote:
+  kids-tada-school-pronote:
     image: ghcr.io/rbrackma/kids-tada/pronote:latest
-    container_name: pronote
+    container_name: kids-tada-school-pronote
     build:
       context: ./modules/pronote
     ports:
       - "8001:8001"
     volumes:
-      - pronote-data:/app/data
+      - kids-tada-school-pronote-data:/app/data
       # Same reason as the backend: pydantic-settings only reads the dynamic
       # PRONOTE_CHILD_N_* fields from a real file on disk.
       - ./.env:/app/.env:ro
@@ -65,9 +79,9 @@ services:
   # No `env_file:` and no `.env` mount, deliberately: this container needs none of the
   # Google or Pronote secrets in there. The SCAN_* values below are compose interpolation
   # from .env; an unset one arrives empty and the module falls back to its own default.
-  scan:
+  kids-tada-scanner-scansnap:
     image: ghcr.io/rbrackma/kids-tada/scan:latest
-    container_name: scan
+    container_name: kids-tada-scanner-scansnap
     profiles: ["scan"]
     build:
       context: ./modules/scan
@@ -113,21 +127,21 @@ services:
   # and reviews recent scans by calling this container directly from the parent's browser,
   # the same way it calls the homework module on 8001. The kiosk never does — it goes
   # through the backend. Like every other port here it is reachable from the LAN only.
-  classify:
+  kids-tada-classify:
     image: ghcr.io/rbrackma/kids-tada/classify:latest
-    container_name: classify
+    container_name: kids-tada-classify
     profiles: ["classify"]
     build:
       context: ./modules/classify
     ports:
       - "8002:8002"
     volumes:
-      - classify-data:/app/data
+      - kids-tada-classify-data:/app/data
       # Same folder the scan module writes to. Docker on Synology will not create it.
       - ${SCAN_SHARE_PATH:-/volume1/scans}:/scans
     environment:
       TIMEZONE: ${TIMEZONE:-Europe/Paris}
-      CLASSIFY_BACKEND_URL: http://backend:8000
+      CLASSIFY_BACKEND_URL: http://kids-tada-backend:8000
       CLASSIFY_POLL_SECONDS: ${CLASSIFY_POLL_SECONDS:-}
       # Reuses the scan module's setting: one place for "who owns files on the share".
       CLASSIFY_OUTPUT_UID: ${SCAN_OUTPUT_UID:-}
@@ -139,9 +153,9 @@ services:
       timeout: 5s
       retries: 3
 
-  screen:
+  kids-tada-kiosk-ui:
     image: ghcr.io/rbrackma/kids-tada/screen:latest
-    container_name: screen
+    container_name: kids-tada-kiosk-ui
     build:
       context: ./frontend
       dockerfile: apps/screen/Dockerfile
@@ -149,9 +163,9 @@ services:
       - "12345:80"
     restart: unless-stopped
 
-  admin:
+  kids-tada-admin-ui:
     image: ghcr.io/rbrackma/kids-tada/admin:latest
-    container_name: admin
+    container_name: kids-tada-admin-ui
     build:
       context: .
       dockerfile: frontend/apps/admin/Dockerfile
@@ -159,11 +173,14 @@ services:
       - "9999:80"
     restart: unless-stopped
 
-  # Polls GHCR every 5 min and auto-restarts any of the 3 named containers when a newer
-  # image is published — the NAS "updating job". Only watches these 3 by name, not
-  # given free rein over the Docker host. See docs/how-to/deploy-on-synology-nas.md.
-  watchtower:
+  # Polls GHCR every 5 min and auto-restarts any of the named containers when a newer
+  # image is published — the NAS "updating job". Watchtower matches by CONTAINER name, so
+  # the list below must always be exactly the app containers' container_name values (a
+  # test in backend/tests/unit/test_compose.py enforces that). It only watches these by
+  # name, not given free rein over the Docker host. See docs/how-to/deploy-on-synology-nas.md.
+  kids-tada-watchtower:
     image: containrrr/watchtower
+    container_name: kids-tada-watchtower
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       # Watchtower talks to the Docker daemon over the socket above, but has its own
@@ -174,10 +191,24 @@ services:
       # Only needed if the GHCR packages are private (deploy guide step 3, Option B) —
       # remove this line if you make the packages public (Option A) instead.
       - /root/.docker/config.json:/config.json:ro
-    command: ["--interval", "300", "backend", "screen", "admin", "pronote", "scan", "classify"]
+    command:
+      - "--interval"
+      - "300"
+      - kids-tada-backend
+      - kids-tada-kiosk-ui
+      - kids-tada-admin-ui
+      - kids-tada-school-pronote
+      - kids-tada-scanner-scansnap
+      - kids-tada-classify
     restart: unless-stopped
 
+# Named explicitly (`name:`) so each volume's real name is exactly this, whatever
+# directory the stack is run from. Without it Compose prefixes the project name, which
+# comes from the directory — the trap docs/how-to/migrate-nas-deployment.md describes.
 volumes:
-  kids-data:
-  pronote-data:
-  classify-data:
+  kids-tada-backend-data:
+    name: kids-tada-backend-data
+  kids-tada-school-pronote-data:
+    name: kids-tada-school-pronote-data
+  kids-tada-classify-data:
+    name: kids-tada-classify-data

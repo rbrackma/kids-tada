@@ -13,7 +13,7 @@ never re-downloaded for that child).
 
 `data/gifs/` sits next to `data/kids-tasks.db`, resolved relative to the
 process's working directory exactly like `DATABASE_URL` (see
-`app/db/session.py`) — so it lands inside the same `kids-data` volume,
+`app/db/session.py`) — so it lands inside the same `kids-tada-backend-data` volume,
 without any compose.yml changes.
 
 Each child's search keywords default to CHILD_N_GIPHY_KEYWORDS in .env, but a

@@ -90,7 +90,7 @@ itself is running with `--reload`. `--reload` only restarts the process when a *
 source file** changes; it does not know to watch `.env` too. So after editing `.env`
 (adding a `CHILD_N_*` block, changing a prefix, changing `DEFAULT_COIN_VALUE`, etc.)
 you must **fully restart the backend process** — stop `uvicorn` (`Ctrl+C`) and run it
-again, or `podman compose restart backend` / `docker compose restart backend` if you're
+again, or `podman compose restart kids-tada-backend` / `docker compose restart kids-tada-backend` if you're
 running in a container. A plain page refresh in the browser is not enough on its own,
 since it's the backend process — not the frontend — that's holding the stale config.
 
@@ -135,8 +135,8 @@ uvicorn app.main:app --reload --port 8000
 
 ```bash
 # From repo root
-podman compose up --build backend
-# or: docker compose up --build backend
+podman compose up --build kids-tada-backend
+# or: docker compose up --build kids-tada-backend
 ```
 
 Verify it's up:
@@ -194,10 +194,10 @@ Tests that require unimplemented models are marked `skip` — they will appear a
 
 ```bash
 # Tail backend logs
-podman compose logs -f backend
+podman compose logs -f kids-tada-backend
 
 # Open a shell inside the container
-podman compose exec backend bash
+podman compose exec kids-tada-backend bash
 
 # Stop everything
 podman compose down

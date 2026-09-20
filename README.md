@@ -223,7 +223,7 @@ kids-tada/
 │   │   │   ├── api/                     # Provider contract (homework.py, timetable.py, grades.py) + module admin (admin.py)
 │   │   │   └── services/                # pronote_client.py (ENT login), sync.py (reconciliation)
 │   │   ├── tests/
-│   │   ├── Dockerfile                   # python:3.11-slim, own image and pronote-data volume
+│   │   ├── Dockerfile                   # python:3.11-slim, own image and kids-tada-school-pronote-data volume
 │   │   └── pyproject.toml
 │   ├── scan/                            # ScanSnap iX500 button → searchable PDF on the NAS (no link to the kiosk)
 │   │   ├── app/                         # scanner.py (SANE via scanimage), pdf.py (blank skip, img2pdf, OCR), watcher.py (poll loop)
@@ -321,7 +321,7 @@ The links above go live after the first successful workflow run.
 
 `compose.yml` sets both `image:` (pulled from GHCR by default) and `build:` (local
 source, via `docker compose up -d --build`) for each of the three services above, plus
-a `watchtower` service that auto-updates containers when a newer image is published.
+a `kids-tada-watchtower` service that auto-updates containers when a newer image is published. Containers and volumes are named `kids-tada-<role>` ([ADR-0035](docs/adr/0035-container-and-volume-naming.md)).
 
 ```bash
 docker compose pull && docker compose up -d   # pull pre-built images (default)

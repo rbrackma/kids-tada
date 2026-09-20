@@ -149,8 +149,8 @@ The backend reads `.env` at startup only.
 
 **Docker / Podman Compose (production):**
 ```bash
-docker compose restart backend
-# or: podman compose restart backend
+docker compose restart kids-tada-backend
+# or: podman compose restart kids-tada-backend
 ```
 
 **Direct (dev):**

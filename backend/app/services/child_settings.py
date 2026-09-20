@@ -4,7 +4,7 @@
 so CHILD_N_GIPHY_KEYWORDS can never be written back to it at runtime. This
 module lets the Admin app override a child's Giphy keywords instead,
 persisting the override in the `child_settings` table (app/models.py) — which
-lives in the same `kids-data` volume as the rest of the DB, so it survives a
+lives in the same `kids-tada-backend-data` volume as the rest of the DB, so it survives a
 restart or redeploy. A missing row means "no override — use the .env value".
 """
 from sqlalchemy.orm import Session
