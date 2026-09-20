@@ -1,7 +1,7 @@
 # ADR-0038: External Storage Module — a Two-Way OneDrive Sync, Observed Read-Only
 
 **Date:** 2026-09-20
-**Status:** Proposed
+**Status:** Accepted — implemented in `modules/storage`; the spike's results are at the end, with what is still to confirm at first deployment
 
 **See also:** [ADR-0022](0022-pluggable-homework-provider-module.md) (the optional-module
 pattern) · [ADR-0030](0030-scan-to-nas-module.md) (the scanner that writes to the NAS) ·
@@ -57,9 +57,14 @@ what distinguishes the container), with its token in a pinned volume
   updated in the same change, on purpose.
 - **Only one OneDrive folder is synced per child, not the whole OneDrive.** The engine's
   selective-sync list restricts it to a per-child setting — for this household the school-year
-  folder (`Documents/<child folder>/2026-2027-quatrieme`), whose subfolders are the courses.
+  folder (`<child folder>/2026-2027-quatrieme`, from the OneDrive root), whose subfolders are the courses.
   The sign-in is that of the account that *owns* the folder, done once, and the token stays in
-  the engine's volume; nothing secret goes in `.env`.
+  the engine's volume; nothing secret goes in `.env`. The client mirrors the **whole remote
+  path** under its sync directory (`/onedrive/data/<child folder>/<year>/…`), not just
+  the chosen folder, so to get the course folders directly under `<scans>/<child name>` the
+  child's folder is bind-mounted at that path inside the container. That mount is what the
+  spike ([runbook](../spikes/onedrive-sync-spike.md), step 3) has to prove; if it does not work,
+  classify gets a configurable course root instead.
 - **A sharing link (`1drv.ms/...`) cannot be used instead of a sign-in.** It lets a person open
   the folder in a browser, but the same address asked through the API is refused as
   unauthenticated (tested), and a link gives no way to sync in both directions in any case.
@@ -95,8 +100,9 @@ changed. It never writes to the tree, so a bug in it cannot delete a child's hom
   will want to notice.
 - **Removals are recorded and shown**, because two-way sync propagates deletes and that is the
   event a parent most needs to see.
-- Its database follows the additive schema repair of ADR-0025, and like classify it takes no
-  `.env`; it needs only `STORAGE_BACKEND_URL`.
+- Its database is created on start-up. A later release that *adds a column* would need the
+  additive repair of ADR-0025, which is not built here because there is nothing to repair yet.
+  Like classify it takes no `.env`; it needs only `STORAGE_BACKEND_URL`.
 
 ### 3. Admin talks to it directly; the backend is not involved
 
@@ -163,7 +169,15 @@ volumes pinned, `depends_on` and inter-container URLs resolving).
 - **Ownership must line up.** In the default shared layout, classify writes as
   `CLASSIFY_OUTPUT_UID/GID` and the engine runs as its own UID/GID; if they differ, files
   filed by classify may be unreadable to the engine, or the reverse. The how-to sets the
-  engine's UID/GID from the same `SCAN_OUTPUT_UID/GID`.
+  engine's UID/GID from the same `SCAN_OUTPUT_UID/GID`. Narrower than first feared (spike):
+  the scan module sets every PDF to mode 664, so a root-owned scan is still readable and
+  uploadable by the engine; what breaks is a folder classify *creates* — only `Autre`, ADR-0039 —
+  which is `775` root-owned and so not writable by the engine unless `SCAN_OUTPUT_UID/GID` is set.
+- **The engine's default file modes are owner-only, and must be relaxed.** Found in the spike:
+  the client creates folders `700` and files `600`, so any other DSM account, SMB user or
+  non-root container (the observer) cannot read what it syncs. The engine's config sets
+  `sync_dir_permissions = "775"` and `sync_file_permissions = "664"`. They apply only to files
+  and folders created *afterwards*, so they must be in place before the first sync.
 - **Course folders and classify's subjects do not match, and must before this ships.** The
   child's OneDrive has one folder per course, named by the family (`francais`, `hist-geo`,
   `english`, two separate German folders, `physique-chimie`, `templates`, …), while classify
@@ -182,10 +196,36 @@ volumes pinned, `depends_on` and inter-container URLs resolving).
 - **Snapshot cost.** Scans stat every file; fine for homework folders, worth a depth or
   file-count cap if someone points it at a photo library.
 
-**To verify in a spike on the NAS before this is Accepted**
-- Headless first sign-in for a personal account on DSM, and the token surviving a restart.
-- Two engine containers (two children) coexisting on one host.
-- Bind-mounted folders and inotify on Synology volumes (or fall back to interval polling).
-- File ownership across classify, the engine and the account that browses the SMB share.
-- In the shared layout: a scan filed by classify (a rename) is picked up by the engine and
-  reaches OneDrive, and a file deleted in OneDrive does not confuse classify's records.
+## Spike results (2026-09-21)
+
+Run on the household's NAS, with a personal Microsoft account, from the
+[runbook](../spikes/onedrive-sync-spike.md). Nothing in it touched OneDrive until the two-way steps,
+and those only ever created `zz-spike-*` test files.
+
+**Verified**
+
+- **Sign-in works headless over SSH**: the client prints a link, the redirect address is pasted at
+  its prompt (the app is the client's documented default application ID, redirect on Microsoft's own
+  `nativeclient` page). The token survives a re-run without a second sign-in.
+- **The remote path is kept from the OneDrive root** — `<folder>/<year>/…`, with **no** `Documents/`
+  prefix (that word in a OneDrive web address is the library, which *is* the root).
+- **The flat layout works.** Bind-mounting the child's NAS folder at the path the client expects
+  the remote folder gives `<child>/<course>/…` directly, identical to a plain download. No
+  configurable course root is needed in classify.
+- **Default modes are owner-only** (`700` folders, `600` files) and must be relaxed with
+  `sync_dir_permissions = "775"` and `sync_file_permissions = "664"` — set before the first sync.
+- **A two-way dry run plans nothing** after a complete download.
+- **NAS → OneDrive uploads work** for a file the way the scan module writes it (mode `664`, even
+  root-owned). A root-owned `600` file fails with "Failed to upload": an artefact of the test file,
+  not of real scans.
+- The client will **create the single folder online if it cannot find it**, so a mistyped remote
+  folder in two-way mode makes a stray empty folder rather than an error.
+
+**Not verified — to confirm at first deployment** (each is in the how-to's checklist)
+
+- OneDrive → NAS arriving as a file (the log counted the new item; the listing was not seen).
+- A rename on the NAS reaching OneDrive as a *move*, not a delete plus a copy.
+- A deleted file being recoverable from OneDrive's recycle bin — the recovery this ADR relies on.
+- What the client does with a `Maths`/`maths` case collision.
+- Live (monitor) mode: how soon it notices a change, surviving a restart, its idle cost, and two
+  engines side by side.
