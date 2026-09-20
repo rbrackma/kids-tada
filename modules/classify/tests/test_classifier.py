@@ -163,6 +163,40 @@ def test_a_document_naming_both_children_is_ambiguous_not_guessed(rules):
     assert "ambiguous" in " ".join(result.reasons)
 
 
+def test_a_forced_child_wins_even_with_no_name_and_a_rival_named(rules):
+    forced = default_rules(
+        [Child("lina", ("Lina Martin",), forced=True), Child("jade", ("Jade Martin",))]
+    )
+
+    result = classify("Lettre à Jade : bulletin trimestriel, conseil de classe.", forced)
+
+    assert result.child.child_id == "lina"
+    assert result.child_candidates == ()
+    assert "règle" in " ".join(result.reasons)
+
+
+def test_a_forced_child_is_ready_once_a_subject_is_also_found(rules):
+    forced = default_rules([Child("lina", ("Lina Martin",), forced=True)])
+
+    result = classify(MATHS_TEST, forced)
+
+    assert (result.child.child_id, result.subject.name, result.status) == (
+        "lina",
+        "Mathématiques",
+        READY,
+    )
+
+
+def test_a_forced_child_without_a_matched_subject_still_needs_one(rules):
+    forced = default_rules([Child("lina", ("Lina Martin",), forced=True)])
+
+    result = classify("Bonjour, un petit mot sans aucun rapport avec l'école, merci.", forced)
+
+    assert result.child.child_id == "lina"
+    assert result.subject is None
+    assert result.status == NEEDS_SUBJECT
+
+
 def test_a_teachers_mention_of_a_first_name_inside_a_longer_word_is_ignored():
     rules = default_rules([Child("leo", ("Léo Durand",))])
 

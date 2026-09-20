@@ -7,7 +7,9 @@ wrong answers are fixed by editing a word list rather than retraining anything.
 Two independent questions, answered differently:
 
 - **Child** — matched by name. A name on a page is far stronger evidence than any
-  vocabulary, and the household's own names are known exactly.
+  vocabulary, and the household's own names are known exactly. A household can also set
+  a hard rule for one child ("everything goes to Lina"), which skips name-matching
+  entirely and always wins.
 - **Subject** — scored from vocabulary. A word in the first lines counts double (the
   title of a document says what it is), repeated words count with diminishing returns
   (ten "équation" is not ten times the evidence of one), and text mostly in English,
@@ -46,6 +48,7 @@ NAME_FIRST = 2.0  # "Lina", or a nickname
 NAME_LAST = 1.0  # "Martin" — weak, siblings share it
 CHILD_MIN = 2.0
 CHILD_DOMINANCE = 1.5  # the winner must beat the runner-up by this factor
+FORCED_SCORE = 999.0  # a hard rule, not a guess — always wins, never tied
 
 # --- language cues ---------------------------------------------------------------
 # Function words that are common in one language and rare in French. Ambiguous ones
@@ -222,6 +225,10 @@ def _detect_language(norm: str) -> str | None:
 def _match_child(
     norm: str, children: tuple[Child, ...]
 ) -> tuple[ChildMatch | None, tuple[ChildMatch, ...]]:
+    forced = next((child for child in children if child.forced), None)
+    if forced is not None:
+        return ChildMatch(forced.id, FORCED_SCORE, ("règle : toujours assigné à cet enfant",)), ()
+
     matches = [m for m in (_score_child(norm, child) for child in children) if m.score > 0]
     matches.sort(key=lambda m: m.score, reverse=True)
     if not matches:

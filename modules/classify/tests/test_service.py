@@ -120,6 +120,76 @@ def test_a_filed_document_put_back_in_the_folder_is_pending_again(service, setti
     assert d.state == PENDING and d.filed_path is None and d.filed_subject is None
 
 
+# --- a parent's correction -------------------------------------------------------------
+
+
+def test_a_parent_can_assign_an_unassigned_document_to_a_child(service, settings):
+    scan(settings, "letter.pdf", CANTEEN_LETTER)
+    service.scan_once()
+    doc_id = svc.document_id("letter.pdf")
+
+    filed = service.set_child(doc_id, "lina")
+
+    assert (filed.child_id, filed.child_manual, filed.status) == ("lina", True, "ready")
+    assert [d.filename for d in service.pending("lina")] == ["letter.pdf"]
+
+
+def test_a_parent_can_clear_a_wrong_guess(service, settings):
+    scan(settings, "a.pdf", MATHS_FOR_LINA)
+    service.scan_once()
+    doc_id = svc.document_id("a.pdf")
+
+    cleared = service.set_child(doc_id, None)
+
+    assert (cleared.child_id, cleared.child_manual, cleared.status) == (None, True, "needs_child")
+
+
+def test_a_manual_assignment_survives_a_rule_change(service, settings):
+    scan(settings, "letter.pdf", CANTEEN_LETTER)
+    service.scan_once()
+    doc_id = svc.document_id("letter.pdf")
+    service.set_child(doc_id, "jade")
+
+    service.save_overrides({"subjects": {"Chorale": {"strong": ["chorale"]}}})
+
+    assert row(service, "letter.pdf").child_id == "jade"
+
+
+def test_a_document_put_back_in_the_folder_forgets_the_manual_assignment(service, settings):
+    scan(settings, "a.pdf", MATHS_FOR_LINA)
+    service.scan_once()
+    doc_id = svc.document_id("a.pdf")
+    service.set_child(doc_id, "jade")
+    filed = service.file(doc_id, "jade", "Mathématiques")
+    (settings.scan_dir / filed.filed_path).rename(settings.scan_dir / "a.pdf")
+
+    service.scan_once()
+
+    d = row(service, "a.pdf")
+    assert d.child_id == "lina" and d.child_manual is False
+
+
+def test_assigning_an_unknown_child_is_rejected(service, settings):
+    scan(settings, "letter.pdf", CANTEEN_LETTER)
+    service.scan_once()
+
+    with pytest.raises(svc.UnknownChild):
+        service.set_child(svc.document_id("letter.pdf"), "nobody")
+
+
+def test_a_filed_document_cannot_be_reassigned(service, settings):
+    doc_id = _pending_maths(service, settings)
+    service.file(doc_id, "lina", "Mathématiques")
+
+    with pytest.raises(svc.NotPending):
+        service.set_child(doc_id, "jade")
+
+
+def test_reassigning_an_unknown_document_is_not_found(service):
+    with pytest.raises(svc.DocumentNotFound):
+        service.set_child("0123456789abcdef", "lina")
+
+
 def test_pending_can_be_narrowed_to_one_child_newest_first(service, settings):
     scan(settings, "old.pdf", MATHS_FOR_LINA, age_seconds=3600)
     scan(settings, "new.pdf", MATHS_FOR_LINA, age_seconds=60)

@@ -15,7 +15,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .children import ChildrenSource
-from .classifier import Classification, classify
+from .classifier import (
+    NEEDS_CHILD,
+    NEEDS_REVIEW,
+    NEEDS_SUBJECT,
+    NO_TEXT,
+    READY,
+    Classification,
+    classify,
+)
 from .db import FILED, GONE, PENDING, Document, RuleOverrides, Store
 from .extract import extract_text
 from .rules import RulesError, RuleSet, default_rules, rules_from_data
@@ -45,6 +53,10 @@ class UnknownSubject(ServiceError):
     pass
 
 
+class UnknownChild(ServiceError):
+    pass
+
+
 class NotPending(ServiceError):
     pass
 
@@ -69,6 +81,16 @@ class ScanReport:
 
 def document_id(filename: str) -> str:
     return hashlib.sha1(filename.encode("utf-8")).hexdigest()[:16]
+
+
+def _status_for(child_id: str | None, subject: str | None) -> str:
+    if child_id and subject:
+        return READY
+    if child_id:
+        return NEEDS_SUBJECT
+    if subject:
+        return NEEDS_CHILD
+    return NEEDS_REVIEW
 
 
 def filing_subjects(rules: RuleSet) -> list[str]:
@@ -250,13 +272,21 @@ class DocumentService:
             db.add(row)
         row.state = PENDING
         row.filed_subject = row.filed_path = row.filed_at = None
+        row.child_manual = False  # a document put back in the folder is decided afresh
         self._apply(row, result, now)
 
     @staticmethod
     def _apply(row: Document, result: Classification, now: datetime) -> None:
-        row.status = result.status
-        row.child_id = result.child.child_id if result.child else None
-        row.subject = result.subject.name if result.subject else None
+        # A child a parent set by hand from Admin is not the guess's to overwrite — it
+        # stays until the document leaves the folder and comes back (see `_upsert`).
+        if row.child_manual:
+            child_id = row.child_id
+        else:
+            child_id = result.child.child_id if result.child else None
+        subject = result.subject.name if result.subject else None
+        row.status = NO_TEXT if result.status == NO_TEXT else _status_for(child_id, subject)
+        row.child_id = child_id
+        row.subject = subject
         row.confidence = result.confidence
         row.doc_type = result.doc_type.name if result.doc_type else None
         row.alternatives = [a.name for a in result.alternatives]
@@ -272,6 +302,34 @@ class DocumentService:
             if child_id is not None:
                 query = query.filter(Document.child_id == child_id)
             return query.order_by(Document.scanned_at.desc()).all()
+
+    # -- a parent's correction ------------------------------------------------------
+
+    def set_child(self, doc_id: str, child_id: str | None) -> Document:
+        """Assign (or clear) a pending document's child by hand, overriding the guess.
+
+        For when the classifier picked the wrong child, or none at all, and the kiosk
+        gives nobody a way to fix that: only the child a document is assigned to ever
+        sees it there. The assignment sticks — a later rule change or reclassify leaves
+        it alone (see `_apply`) — until the document leaves the scans folder and comes
+        back, which starts it over as if newly scanned.
+        """
+        if child_id is not None and child_id not in {c.id for c in self._children.get()}:
+            raise UnknownChild(child_id)
+
+        with self._lock, self._store.session() as db:
+            row = db.get(Document, doc_id)
+            if row is None:
+                raise DocumentNotFound(doc_id)
+            if row.state != PENDING:
+                raise NotPending(doc_id)
+
+            row.child_id = child_id
+            row.child_manual = True
+            if row.status != NO_TEXT:
+                row.status = _status_for(child_id, row.subject)
+            db.commit()
+            return row
 
     # -- filing -------------------------------------------------------------------
 
