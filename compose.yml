@@ -100,6 +100,39 @@ services:
       timeout: 5s
       retries: 3
 
+  # Document classification (ADR-0031/0032): reads the PDFs the scan module leaves in the
+  # scans folder, proposes which child and subject each belongs to, and — only when a
+  # child accepts on the kiosk — moves one into <child>/<subject>/. Behind a profile for
+  # the same reason as `scan`: a household with no scanner has no scans to sort.
+  # Enable with COMPOSE_PROFILES=scan,classify in .env (docs/how-to/enable-scanning.md).
+  #
+  # No `env_file:`, no `.env` mount, no published port: this container can write to the
+  # scans folder, so it holds none of the household's secrets, and only the backend
+  # (over the compose network) talks to it. The children's names come from the backend.
+  classify:
+    image: ghcr.io/rbrackma/kids-tada/classify:latest
+    container_name: classify
+    profiles: ["classify"]
+    build:
+      context: ./modules/classify
+    volumes:
+      - classify-data:/app/data
+      # Same folder the scan module writes to. Docker on Synology will not create it.
+      - ${SCAN_SHARE_PATH:-/volume1/scans}:/scans
+    environment:
+      TIMEZONE: ${TIMEZONE:-Europe/Paris}
+      CLASSIFY_BACKEND_URL: http://backend:8000
+      CLASSIFY_POLL_SECONDS: ${CLASSIFY_POLL_SECONDS:-}
+      # Reuses the scan module's setting: one place for "who owns files on the share".
+      CLASSIFY_OUTPUT_UID: ${SCAN_OUTPUT_UID:-}
+      CLASSIFY_OUTPUT_GID: ${SCAN_OUTPUT_GID:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   screen:
     image: ghcr.io/rbrackma/kids-tada/screen:latest
     container_name: screen
@@ -135,9 +168,10 @@ services:
       # Only needed if the GHCR packages are private (deploy guide step 3, Option B) —
       # remove this line if you make the packages public (Option A) instead.
       - /root/.docker/config.json:/config.json:ro
-    command: ["--interval", "300", "backend", "screen", "admin", "pronote", "scan"]
+    command: ["--interval", "300", "backend", "screen", "admin", "pronote", "scan", "classify"]
     restart: unless-stopped
 
 volumes:
   kids-data:
   pronote-data:
+  classify-data:

@@ -1,7 +1,7 @@
 # ADR-0031: Classifying Scanned Documents — Keyword Rules First, Proposals Not Moves
 
 **Date:** 2026-09-20
-**Status:** Accepted (engine only — see [What is built](#what-is-built-and-what-is-not))
+**Status:** Accepted (the engine; the service that runs it is [ADR-0032](0032-classify-service-and-filing.md) — see [What is built](#what-is-built-and-what-is-not))
 
 **See also:** [ADR-0030](0030-scan-to-nas-module.md) (what produces the PDFs) ·
 [Classify scans](../how-to/classify-scans.md) (running and tuning it) ·
@@ -76,15 +76,19 @@ A new `modules/classify` package whose core is a pure function from text to a
 
 ## What is built, and what is not
 
-**Built here:** the engine and a command-line tool (`python -m app <folder>`) that runs it
+**Built in this ADR:** the engine and a command-line tool (`python -m app <folder>`) that runs it
 over real PDFs and prints each proposal with its reasons, so the word lists can be tuned
-against the household's actual documents before any interface exists. It is not part of
-`compose.yml` and publishes no image.
+against the household's actual documents before any interface exists. On its own the engine
+is a library and a CLI, not a service.
+
+**Built afterwards, in [ADR-0032](0032-classify-service-and-filing.md):** the container
+that watches the scans folder, keeps proposals in its own database, exposes them over HTTP,
+takes the children from the backend rather than a file, and files a document on a child's
+accept.
 
 **Not built — the agreed direction, in this order:**
 
-1. A container that watches the scans folder, keeps proposals in its own database, and
-   exposes them over HTTP, taking the children from the backend rather than a file.
+1. ~~The container~~ (done, see above).
 2. The backend and kiosk: a "documents to file" strip showing the proposed subject; a tap
    accepts it and moves the PDF to `<child>/<subject>/`; the child can pick another
    subject from a fixed list to correct it. Subjects come from what Pronote already

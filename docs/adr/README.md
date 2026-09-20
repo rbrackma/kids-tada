@@ -30,6 +30,7 @@
 | [0029](0029-github-release-per-version.md) | A GitHub Release per version — changelog and images on one page | Accepted | 2026-09-15 |
 | [0030](0030-scan-to-nas-module.md) | Scan to the NAS — a button-driven scanner module | Accepted | 2026-09-20 |
 | [0031](0031-rule-based-document-classification.md) | Classifying scanned documents — keyword rules first, proposals not moves | Accepted | 2026-09-20 |
+| [0032](0032-classify-service-and-filing.md) | The classify service — proposals kept, filing only on a child's accept | Accepted | 2026-09-20 |
 
 ## Format
 
