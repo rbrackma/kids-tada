@@ -37,6 +37,7 @@
 | [0036](0036-configurable-reward-unit-icon.md) | Configurable reward-unit icon (coin / star / heart) | Accepted | 2026-09-20 |
 | [0037](0037-manual-child-assignment-and-forced-rule.md) | Assigning a document to a child by hand, and a forced-child rule | Accepted | 2026-09-20 |
 | [0038](0038-external-storage-module.md) | External storage module — a two-way OneDrive sync, observed read-only | Proposed | 2026-09-20 |
+| [0039](0039-classify-files-into-course-folders.md) | Classify files into the child's own course folders | Proposed | 2026-09-20 |
 
 ## Format
 

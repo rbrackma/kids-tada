@@ -170,9 +170,10 @@ volumes pinned, `depends_on` and inter-container URLs resolving).
   files into its own names (`Français`, `Histoire-Géographie`, `Anglais`, `Allemand`, …;
   ADR-0031/0034). Left alone, the shared layout would put a second, parallel set of subject
   folders next to the courses. Worse, OneDrive is case-insensitive and the NAS is not, so a
-  pair like `Maths`/`maths` would collide. The fix is a **per-child subject → folder mapping
-  in classify** (a change to that module, so its own ADR), chosen before the storage module is
-  built. Until then the separate layout (§4) is the safe one to run.
+  pair like `Maths`/`maths` would collide. The decided fix is that
+  **classify adopts the child's own course folders** as its filing targets, through a per-child
+  subject → folder mapping ([ADR-0039](0039-classify-files-into-course-folders.md)), built
+  before the storage module. Until that ships, the separate layout (§4) is the safe one to run.
 - **Deleting a filed scan in OneDrive deletes it on the NAS.** Classify treats a document as
   history once it is filed and never looks at it again, so nothing breaks — but the scan is
   gone from the NAS as well.
