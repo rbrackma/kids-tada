@@ -122,6 +122,73 @@ async function assignChild(docId: string, childId: string | null): Promise<{ ok:
   }
 }
 
+// ─── course folders (ADR-0039) ──────────────────────────────────────────────────────
+
+type CourseSubject = { name: string; suggested: string[]; override: string[] | null; effective: string[] }
+type CourseChild = { id: string; name: string; folders: string[]; subjects: CourseSubject[] }
+type Courses = { enabled: boolean; ignore: string[]; children: CourseChild[] }
+type CourseEdits = Record<string, Record<string, string[]>>
+type CourseSave = { ok: true; courses: Courses; reclassified: Reclassified } | { ok: false; error: string }
+
+async function fetchCourses(): Promise<Courses> {
+  const res = await fetch(`${CLASSIFY_API}/admin/courses`)
+  if (!res.ok) throw new Error(`courses ${res.status}`)
+  return res.json()
+}
+
+async function sendCourses(method: 'PUT' | 'DELETE', children?: CourseEdits): Promise<CourseSave> {
+  try {
+    const res = await fetch(`${CLASSIFY_API}/admin/courses`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: children ? JSON.stringify({ children }) : undefined,
+    })
+    if (!res.ok) {
+      let detail = `Erreur ${res.status}`
+      try {
+        const data = await res.json()
+        if (typeof data.detail === 'string') detail = data.detail
+      } catch { /* keep the status text */ }
+      return { ok: false, error: detail }
+    }
+    const data = await res.json()
+    return { ok: true, courses: data.courses, reclassified: data.reclassified }
+  } catch {
+    return { ok: false, error: "Le module de classement est injoignable." }
+  }
+}
+
+// Only the choices that differ from the suggestion are stored, so a new school year's
+// folders are suggested afresh instead of being pinned to last year's names.
+function courseEdits(courses: Courses): CourseEdits {
+  const out: CourseEdits = {}
+  for (const child of courses.children) {
+    const own: Record<string, string[]> = {}
+    for (const s of child.subjects) if (s.override) own[s.name] = s.override
+    if (Object.keys(own).length) out[child.id] = own
+  }
+  return out
+}
+
+function toggleFolder(courses: Courses, childId: string, subject: string, folder: string): CourseEdits {
+  const edits = courseEdits(courses)
+  const child = courses.children.find(c => c.id === childId)
+  const current = child?.subjects.find(s => s.name === subject)
+  if (!child || !current) return edits
+  const next = current.effective.includes(folder)
+    ? current.effective.filter(f => f !== folder)
+    : [...current.effective, folder]
+  const sameAsSuggestion =
+    next.length === current.suggested.length && next.every(f => current.suggested.includes(f))
+  const own = { ...(edits[childId] ?? {}) }
+  if (sameAsSuggestion) delete own[subject]
+  else own[subject] = next
+  const out = { ...edits }
+  if (Object.keys(own).length) out[childId] = own
+  else delete out[childId]
+  return out
+}
+
 type SchemaStatus = {
   upToDate: boolean
   pending: { table: string; column: string; definition: string }[]
@@ -590,6 +657,97 @@ function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh, o
 
 // ─── database schema (ADR-0025) — this module's own SQLite database ────────────────
 
+function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
+  courses: Courses
+  colors: Record<string, string>
+  busy: boolean
+  onToggle: (childId: string, subject: string, folder: string) => void
+  onReset: () => void
+}) {
+  const edited = courses.children.some(c => c.subjects.some(s => s.override))
+  return (
+    <div className="bg-white rounded-2xl px-4 py-4 shadow mb-4 flex flex-col gap-3">
+      <h3 className="text-sm font-semibold text-gray-700">📁 Dossiers par matière</h3>
+      <p className="text-xs text-gray-500">
+        Le module classe chaque scan dans un dossier existant de l'enfant, jamais dans un dossier
+        qu'il inventerait. Ici tu vois quelle matière va dans quel dossier (déduit des noms) et tu
+        peux corriger. Deux dossiers pour une même matière : rien n'est proposé, l'enfant choisit.
+      </p>
+      {courses.children.map(child => {
+        const unmatched = child.subjects.filter(s => s.effective.length === 0).length
+        return (
+          <details key={child.id} className="border border-gray-100 rounded-xl">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-gray-700 flex items-center gap-2">
+              <span
+                className="inline-block w-2.5 h-2.5 rounded-full"
+                style={{ background: colors[child.id] ?? '#9ca3af' }}
+              />
+              {child.name}
+              <span className="text-xs text-gray-400 font-normal">
+                {child.folders.length === 0
+                  ? 'aucun dossier pour le moment'
+                  : `${child.folders.length} dossier${child.folders.length > 1 ? 's' : ''}`}
+              </span>
+            </summary>
+            {child.folders.length === 0 ? (
+              <p className="px-3 pb-3 text-xs text-gray-500">
+                Aucun sous-dossier n'existe encore pour cet enfant : il ne pourra ranger que dans
+                « Autre ». Crée les dossiers (sur le PC ou le NAS) ou attends la synchronisation.
+              </p>
+            ) : (
+              <div className="px-3 pb-3 flex flex-col gap-2">
+                {child.subjects.map(s => (
+                  <div key={s.name} className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-gray-600 w-40 shrink-0">
+                      {s.name}
+                      {s.override && <span className="ml-1 text-blue-500" title="Modifié à la main">✎</span>}
+                    </span>
+                    {child.folders.map(folder => {
+                      const on = s.effective.includes(folder)
+                      return (
+                        <button
+                          key={folder}
+                          disabled={busy}
+                          onClick={() => onToggle(child.id, s.name, folder)}
+                          className={`text-xs px-2 py-1 rounded-full border ${
+                            on
+                              ? 'bg-blue-500 border-blue-500 text-white'
+                              : 'bg-white border-gray-200 text-gray-500 hover:border-blue-300'
+                          }`}
+                        >
+                          {folder}
+                        </button>
+                      )
+                    })}
+                    {s.effective.length === 0 && (
+                      <span className="text-xs text-gray-400 italic">aucun dossier</span>
+                    )}
+                  </div>
+                ))}
+                {unmatched > 0 && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    {unmatched} matière{unmatched > 1 ? 's' : ''} sans dossier : l'enfant choisira
+                    lui-même pour ces documents.
+                  </p>
+                )}
+              </div>
+            )}
+          </details>
+        )
+      })}
+      {edited && (
+        <button
+          disabled={busy}
+          onClick={onReset}
+          className="text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold self-start"
+        >
+          ↺ Revenir aux suggestions
+        </button>
+      )}
+    </div>
+  )
+}
+
 function ClassifySchemaSection() {
   const [status, setStatus] = useState<SchemaStatus | null>(null)
   const [applying, setApplying] = useState(false)
@@ -664,6 +822,7 @@ function ClassifySchemaSection() {
 
 export default function ClassifyManager({ children }: { children: ChildColor[] }) {
   const [rules, setRules] = useState<Rules | null>(null)
+  const [courses, setCourses] = useState<Courses | null>(null)
   const [docs, setDocs] = useState<ScanDoc[]>([])
   const [reachable, setReachable] = useState<'checking' | 'ok' | 'down'>('checking')
   const [busy, setBusy] = useState(false)
@@ -672,8 +831,9 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
   const colors = Object.fromEntries(children.map(c => [c.id, c.color]))
 
   const reload = useCallback(() => {
-    Promise.all([fetchRules(), fetchDocuments()])
-      .then(([r, d]) => { setRules(r); setDocs(d); setReachable('ok') })
+    // Courses is optional: an older module without the endpoint just hides the card.
+    Promise.all([fetchRules(), fetchDocuments(), fetchCourses().catch(() => null)])
+      .then(([r, d, c]) => { setRules(r); setDocs(d); setCourses(c); setReachable('ok') })
       .catch(() => setReachable('down'))
   }, [])
 
@@ -700,6 +860,27 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
   }
 
   const save = (next: Rules) => apply(() => sendRules('PUT', toOverrides(next)))
+
+  const applyCourses = async (send: () => Promise<CourseSave>) => {
+    setBusy(true)
+    setMessage(null)
+    const result = await send()
+    if (result.ok) {
+      setCourses(result.courses)
+      const r = result.reclassified
+      setMessage({
+        kind: 'ok',
+        text: r.checked === 0
+          ? 'Dossiers enregistrés.'
+          : `Dossiers enregistrés — ${r.checked} document(s) en attente revu(s), ${r.changed} modifié(s).`,
+      })
+      fetchDocuments().then(setDocs).catch(() => undefined)
+    } else {
+      setMessage({ kind: 'error', text: result.error })
+      reload()
+    }
+    setBusy(false)
+  }
 
   const assign = async (docId: string, childId: string | null) => {
     setBusy(true)
@@ -780,6 +961,19 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
         onCreate={(name, word) => save(addSubject(rules, name, word))}
         onReset={subject => save(resetSubject(rules, subject))}
       />
+
+      {courses?.enabled && (
+        <CourseFolders
+          courses={courses} colors={colors} busy={busy}
+          onToggle={(childId, subject, folder) =>
+            applyCourses(() => sendCourses('PUT', toggleFolder(courses, childId, subject, folder)))}
+          onReset={() => {
+            if (window.confirm('Revenir aux dossiers suggérés pour toutes les matières ?')) {
+              applyCourses(() => sendCourses('DELETE'))
+            }
+          }}
+        />
+      )}
 
       <RecentDocuments
         docs={docs} rules={rules} colors={colors} busy={busy}
