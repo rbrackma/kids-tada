@@ -600,13 +600,16 @@ function formatScanTime(iso: string): string {
   return `${day} à ${time}`
 }
 
-function DocumentCard({ doc, subjects, onFile }: {
+function DocumentCard({ doc, subjects, onFile, onTrash }: {
   doc: DocumentItem; subjects: string[]; onFile: (id: string, subject: string) => void
+  onTrash: (id: string) => void
 }) {
   // With a proposal the child first sees just the one-tap accept; without one there is
   // nothing to accept, so the choices are shown straight away.
   const [choosing, setChoosing] = useState(doc.proposalSubject === null)
   const choices = subjectChoices(doc, subjects)
+  // Deleting asks twice: a wall screen is tapped by mistake, and by a sibling.
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
     <div className="rounded-xl bg-white/95 text-gray-900 px-4 py-3 shadow-md flex flex-col gap-2">
@@ -660,12 +663,40 @@ function DocumentCard({ doc, subjects, onFile }: {
           </div>
         </>
       )}
+
+      {confirmingDelete ? (
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-gray-200">
+          <span className="text-sm font-semibold text-gray-700">Supprimer ce scan ?</span>
+          <button
+            onClick={() => onTrash(doc.id)}
+            className="px-4 py-2 rounded-full bg-red-500 text-white text-sm font-bold
+              hover:bg-red-600 active:scale-95 transition-all"
+          >
+            Oui, supprimer
+          </button>
+          <button
+            onClick={() => setConfirmingDelete(false)}
+            className="px-4 py-2 rounded-full bg-gray-100 text-gray-800 text-sm font-semibold
+              hover:bg-gray-200 active:scale-95 transition-all"
+          >
+            Non
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setConfirmingDelete(true)}
+          className="self-end text-sm text-gray-500 hover:text-red-600 py-2 px-2"
+        >
+          🗑️ Supprimer ce scan
+        </button>
+      )}
     </div>
   )
 }
 
-function DocumentsStrip({ documents, onFile }: {
+function DocumentsStrip({ documents, onFile, onTrash }: {
   documents: DocumentsView; onFile: (id: string, subject: string) => void
+  onTrash: (id: string) => void
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -674,7 +705,9 @@ function DocumentsStrip({ documents, onFile }: {
         {!documents.available && <span className="text-xs opacity-75">⚠️</span>}
       </div>
       {documents.items.map(d => (
-        <DocumentCard key={d.id} doc={d} subjects={documents.subjects} onFile={onFile} />
+        <DocumentCard
+          key={d.id} doc={d} subjects={documents.subjects} onFile={onFile} onTrash={onTrash}
+        />
       ))}
     </div>
   )
@@ -1423,6 +1456,20 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     if (result.status === null || ![404, 409, 410].includes(result.status)) showActionError()
   }, [childId, refresh, showActionError])
 
+  // Deleting a waiting scan (ADR-0040). Removed from the strip at once, like filing. It is
+  // not erased: it goes to a trash and a parent can restore it from Admin. A 404/409/410
+  // means it is already gone or filed — nothing the child did wrong, so a quiet re-sync;
+  // anything else is shown, since the document is then still there.
+  const handleTrashDocument = useCallback(async (docId: string) => {
+    setDocuments(prev => ({ ...prev, items: prev.items.filter(i => i.id !== docId) }))
+    const result = await postWithRetry<{ id: string }>(
+      `${API}/children/${childId}/documents/${docId}/trash`, 1, {}
+    )
+    if (result.ok) return
+    refresh()
+    if (result.status === null || ![404, 409, 410].includes(result.status)) showActionError()
+  }, [childId, refresh, showActionError])
+
   // Reveal one more day of future homework. The backend clamps to its own max,
   // so this can be optimistic without the screen having to police the policy.
   const handleRevealMore = useCallback(async () => {
@@ -1578,7 +1625,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
               homework there is no deadline on them, so they never push those down. Like
               grades, no persistent empty state — it only mounts while one is waiting. */}
           {documents.enabled && documents.items.length > 0 && (
-            <DocumentsStrip documents={documents} onFile={handleFileDocument} />
+            <DocumentsStrip documents={documents} onFile={handleFileDocument} onTrash={handleTrashDocument} />
           )}
         </div>
       )}
