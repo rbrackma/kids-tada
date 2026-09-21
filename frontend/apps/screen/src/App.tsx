@@ -2106,8 +2106,8 @@ export default function App() {
 
       {/* Deployment info — confirms which image/version Watchtower actually deployed */}
       <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 py-1.5 text-xs bg-black/60">
-        <DeploymentBadge label="Backend" info={backendVersion} />
-        <DeploymentBadge label="Screen" info={screenVersion} />
+        <DeploymentBadge label="kids-tada-backend" info={backendVersion} />
+        <DeploymentBadge label="kids-tada-kiosk-ui" info={screenVersion} />
       </div>
     </div>
     </RewardUnitContext.Provider>
