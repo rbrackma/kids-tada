@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from . import service as svc
-from .db import Document
+from .db import TRASHED, Document
 from .rules import RulesError, describe_subjects
 from .schema import apply_schema, inspect_schema
 from .taxonomy import DETECTABLE_LANGUAGES
@@ -161,6 +161,10 @@ class AdminDocumentOut(BaseModel):
     filed_subject: str | None
     filed_path: str | None
     filed_at: datetime | None
+    # Only for a document in the trash: when it went in, and when it will be erased for good
+    # (None if the trash is kept forever). See ADR-0040.
+    trashed_at: datetime | None = None
+    purge_at: datetime | None = None
 
 
 def _service(request: Request) -> svc.DocumentService:
@@ -314,10 +318,14 @@ def reset_courses(request: Request) -> SavedCoursesOut:
     )
 
 
-def _document_out(row: Document, zone: ZoneInfo) -> AdminDocumentOut:
+def _document_out(
+    row: Document, zone: ZoneInfo, service: svc.DocumentService | None = None
+) -> AdminDocumentOut:
     def local(value: datetime | None) -> datetime | None:
         return None if value is None else value.replace(tzinfo=UTC).astimezone(zone)
 
+    trashed = service.trashed_at(row.id) if service and row.state == TRASHED else None
+    purge = service.purge_at(trashed) if service and trashed else None
     return AdminDocumentOut(
         id=row.id,
         filename=row.filename,
@@ -333,6 +341,8 @@ def _document_out(row: Document, zone: ZoneInfo) -> AdminDocumentOut:
         filed_subject=row.filed_subject,
         filed_path=row.filed_path,
         filed_at=local(row.filed_at),
+        trashed_at=local(trashed),
+        purge_at=local(purge),
     )
 
 
@@ -342,7 +352,8 @@ def recent_documents(
 ) -> list[AdminDocumentOut]:
     """Recent scans of any state, each with the words behind what was decided."""
     zone = ZoneInfo(request.app.state.settings.timezone)
-    return [_document_out(row, zone) for row in _service(request).recent(limit)]
+    service = _service(request)
+    return [_document_out(row, zone, service) for row in service.recent(limit)]
 
 
 @router.post("/documents/reclassify", response_model=ReclassifyOut)
@@ -369,6 +380,40 @@ def assign_child(doc_id: str, body: ChildAssignIn, request: Request) -> AdminDoc
     except svc.NotPending:
         raise HTTPException(409, "Only a pending document can be reassigned") from None
     return _document_out(row, ZoneInfo(request.app.state.settings.timezone))
+
+
+@router.post("/documents/{doc_id}/trash", response_model=AdminDocumentOut)
+def trash_document(doc_id: str, request: Request) -> AdminDocumentOut:
+    """Delete a scan — waiting or already filed — into the trash (ADR-0040).
+
+    A filed one leaves the child's folder, so the sync engine removes it from their OneDrive
+    too (into OneDrive's recycle bin). Nothing is erased: restore brings it back.
+    """
+    service = _service(request)
+    try:
+        row = service.trash_any(doc_id)
+    except svc.DocumentNotFound:
+        raise HTTPException(404, "Document not found") from None
+    except svc.NotPending:
+        raise HTTPException(409, "Only a waiting or a filed document can be deleted") from None
+    except svc.FileMissing:
+        raise HTTPException(410, "The file is no longer where it should be") from None
+    return _document_out(row, ZoneInfo(request.app.state.settings.timezone), service)
+
+
+@router.post("/documents/{doc_id}/restore", response_model=AdminDocumentOut)
+def restore_document(doc_id: str, request: Request) -> AdminDocumentOut:
+    """Put a document from the trash back where it was."""
+    service = _service(request)
+    try:
+        row = service.restore(doc_id)
+    except svc.DocumentNotFound:
+        raise HTTPException(404, "Document not found") from None
+    except svc.NotTrashed:
+        raise HTTPException(409, "That document is not in the trash") from None
+    except svc.FileMissing:
+        raise HTTPException(410, "Nothing left in the trash for that document") from None
+    return _document_out(row, ZoneInfo(request.app.state.settings.timezone), service)
 
 
 # --- database schema (ADR-0025) --------------------------------------------------------

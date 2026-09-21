@@ -2,16 +2,21 @@
 
 Nothing here decides *for* the household: a scan is only ever moved on an explicit
 accept, and only into `<scans>/<child>/<subject>/`.
+
+A delete is never a delete: the file moves to a hidden `.trash` folder and stays there,
+restorable, until it is old enough to be erased (ADR-0040). Erasing an aged-out trash
+entry is the only place in this module a file is destroyed.
 """
 
 import hashlib
 import logging
 import os
 import re
+import shutil
 import threading
 import time
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import courses
@@ -25,7 +30,7 @@ from .classifier import (
     Classification,
     classify,
 )
-from .db import FILED, GONE, PENDING, CourseOverrides, Document, RuleOverrides, Store
+from .db import FILED, GONE, PENDING, TRASHED, CourseOverrides, Document, RuleOverrides, Store
 from .extract import extract_text
 from .rules import RulesError, RuleSet, default_rules, rules_from_data
 from .settings import Settings
@@ -35,6 +40,14 @@ log = logging.getLogger(__name__)
 
 # Something a child can always pick, so a document that fits no subject is never stuck.
 OTHER = "Autre"
+
+# Deleted scans wait here, at the top of the scans share: outside every child's folder, so the
+# sync engine never uploads it and the storage observer never lists it (both look only inside a
+# child's folder), and hidden, so this module's own scan pass and a person browsing the share
+# leave it alone. Each one gets a folder `<UTC time>_<document id>/` holding the file.
+TRASH_DIR = ".trash"
+_TRASH_STAMP = "%Y%m%dT%H%M%SZ"
+_TRASH_ENTRY = re.compile(r"^(\d{8}T\d{6}Z)_([0-9a-f]{16})$")
 
 _UNSAFE_IN_FOLDER_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
@@ -67,6 +80,10 @@ class FileMissing(ServiceError):
     pass
 
 
+class NotTrashed(ServiceError):
+    """Asked to restore something that is not in the trash."""
+
+
 class InvalidCourseMap(ServiceError):
     """A mapping edit that names something that does not exist or cannot be a folder."""
 
@@ -94,6 +111,11 @@ class ScanReport:
     new: int = 0
     reclassified: int = 0
     gone: int = 0
+
+
+def _parse_trash_stamp(text: str) -> datetime:
+    """A trash folder's timestamp as a naive UTC time, like every other time stored here."""
+    return datetime.strptime(text, _TRASH_STAMP).replace(tzinfo=UTC).replace(tzinfo=None)
 
 
 def document_id(filename: str) -> str:
@@ -330,6 +352,7 @@ class DocumentService:
                 if row.state == PENDING and name not in on_disk:
                     row.state = GONE
                     report.gone += 1
+            self._purge_locked(db, wall)
             db.commit()
 
         self._classified_with = signature
@@ -508,6 +531,164 @@ class DocumentService:
             db.commit()
             log.info("Filed %s under %s (proposed: %s)", row.filename, row.filed_path, row.subject)
             return row
+
+    # -- the trash (ADR-0040) -----------------------------------------------------------
+
+    def trash(self, doc_id: str, child_id: str) -> Document:
+        """A child deletes one of their own *waiting* scans: it moves to the trash.
+
+        The same guards as filing, and no more: the document must be the asking child's and
+        must still be waiting. A filed document is in a folder that is synced to OneDrive, so
+        taking it out is a parent's decision, not something to leave a tap away from a child.
+        """
+        with self._lock, self._store.session() as db:
+            row = db.get(Document, doc_id)
+            if row is None:
+                raise DocumentNotFound(doc_id)
+            if row.child_id != child_id:
+                raise NotThisChildsDocument(doc_id)
+            if row.state != PENDING:
+                raise NotPending(doc_id)
+            source = self._settings.scan_dir / row.filename
+            if not source.is_file():
+                raise FileMissing(row.filename)
+            self._move_to_trash(row, source)
+            db.commit()
+            return row
+
+    def trash_any(self, doc_id: str) -> Document:
+        """A parent deletes a scan that is waiting *or already filed*: it moves to the trash.
+
+        A filed one is taken out of the child's folder, so the sync engine removes it from
+        their OneDrive as well — into OneDrive's own recycle bin, while this trash keeps the
+        original. Restoring puts it back, and the sync uploads it again.
+        """
+        with self._lock, self._store.session() as db:
+            row = db.get(Document, doc_id)
+            if row is None:
+                raise DocumentNotFound(doc_id)
+            if row.state == PENDING:
+                source = self._settings.scan_dir / row.filename
+            elif row.state == FILED and row.filed_path:
+                source = self._inside_scan_dir(row.filed_path)
+            else:
+                raise NotPending(doc_id)
+            if not source.is_file():
+                raise FileMissing(row.filename)
+            self._move_to_trash(row, source)
+            db.commit()
+            return row
+
+    def restore(self, doc_id: str) -> Document:
+        """Put a trashed scan back exactly where it came from (a parent's action).
+
+        A waiting one returns to the top of the share and is waiting again; a filed one returns
+        to the folder it was filed into — re-created if it has gone — and is filed again.
+        """
+        with self._lock, self._store.session() as db:
+            row = db.get(Document, doc_id)
+            if row is None:
+                raise DocumentNotFound(doc_id)
+            if row.state != TRASHED:
+                raise NotTrashed(doc_id)
+            entry = self._trash_entry(doc_id)
+            files = [p for p in entry.iterdir() if p.is_file()] if entry else []
+            if not files:
+                raise FileMissing(row.filename)
+            trashed = files[0]
+            if row.filed_path:
+                folder = self._inside_scan_dir(row.filed_path).parent
+                new_state = FILED
+            else:
+                folder = self._settings.scan_dir
+                new_state = PENDING
+            self._make_folders(folder)
+            target = self._unused(folder / trashed.name)
+            os.replace(trashed, target)
+            entry.rmdir()
+            if new_state == FILED:
+                row.filed_path = target.relative_to(self._settings.scan_dir).as_posix()
+            row.state = new_state
+            db.commit()
+            log.info("Restored %s from the trash to %s", row.filename, target)
+            return row
+
+    def trashed_at(self, doc_id: str) -> datetime | None:
+        """When a document went into the trash (UTC, naive), read from its trash folder's name."""
+        entry = self._trash_entry(doc_id)
+        if entry is None:
+            return None
+        return _parse_trash_stamp(_TRASH_ENTRY.match(entry.name).group(1))
+
+    def purge_at(self, trashed_at: datetime) -> datetime | None:
+        """When a trashed document will be erased for good, or None if the trash is kept forever."""
+        days = self._settings.trash_days
+        return trashed_at + timedelta(days=days) if days > 0 else None
+
+    def _trash_root(self) -> Path:
+        return self._settings.scan_dir / TRASH_DIR
+
+    def _trash_entries(self) -> list[tuple[Path, datetime, str]]:
+        """Every well-formed trash folder as (path, when trashed, document id).
+
+        Only names of exactly the form `<UTC time>_<16 hex digits>` that are real folders count:
+        anything else in there — a stray file, a link, a hand-made folder — is left alone, and is
+        never something this module will erase.
+        """
+        found = []
+        try:
+            entries = list(self._trash_root().iterdir())
+        except OSError:
+            return found
+        for entry in entries:
+            match = _TRASH_ENTRY.match(entry.name)
+            if not match or entry.is_symlink() or not entry.is_dir():
+                continue
+            try:
+                stamp = _parse_trash_stamp(match.group(1))
+            except ValueError:
+                continue
+            found.append((entry, stamp, match.group(2)))
+        return found
+
+    def _trash_entry(self, doc_id: str) -> Path | None:
+        return next((path for path, _, found in self._trash_entries() if found == doc_id), None)
+
+    def _inside_scan_dir(self, relative: str) -> Path:
+        """A path stored in the database, checked to be inside the scans share before it is used."""
+        base = self._settings.scan_dir.resolve()
+        path = (self._settings.scan_dir / relative).resolve()
+        if path == base or not path.is_relative_to(base):
+            raise FileMissing(relative)
+        return path
+
+    def _move_to_trash(self, row: Document, source: Path) -> None:
+        stamp = datetime.now(UTC).strftime(_TRASH_STAMP)
+        folder = self._trash_root() / f"{stamp}_{row.id}"
+        self._make_folders(folder)
+        # One rename on one volume, like filing: the file is never in two places.
+        os.replace(source, self._unused(folder / source.name))
+        row.state = TRASHED
+        log.info("Trashed %s (was %s)", row.filename, row.filed_path or "waiting")
+
+    def _purge_locked(self, db, now: datetime) -> None:
+        """Erase what has been in the trash longer than `trash_days` — the only erasing there is."""
+        days = self._settings.trash_days
+        if days <= 0:
+            return
+        cutoff = now - timedelta(days=days)
+        for entry, stamp, doc_id in self._trash_entries():
+            if stamp > cutoff:
+                continue
+            try:
+                shutil.rmtree(entry)
+            except OSError as exc:
+                log.warning("Could not erase %s from the trash: %s", entry.name, exc)
+                continue
+            row = db.get(Document, doc_id)
+            if row is not None and row.state == TRASHED:
+                row.state = GONE
+            log.info("Erased %s from the trash (older than %d days)", entry.name, days)
 
     def _course_target(self, child_id: str, subject: str) -> Path:
         """The folder to file into, with course folders on — or `UnknownSubject`.

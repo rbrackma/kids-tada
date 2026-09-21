@@ -12,10 +12,12 @@ from pathlib import Path
 from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
-# A document is waiting for a decision, has been filed, or has left the folder on its own.
+# A document is waiting for a decision, has been filed, has left the folder on its own, or has
+# been put in the trash (ADR-0040) — where it stays, restorable, until it ages out.
 PENDING = "pending"
 FILED = "filed"
 GONE = "gone"
+TRASHED = "trashed"
 
 
 class Base(DeclarativeBase):

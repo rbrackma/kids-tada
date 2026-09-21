@@ -39,6 +39,9 @@ class Settings:
     course_folders: bool = False
     # Folders that are never offered as a place to file (compared ignoring case and accents).
     course_ignore: tuple[str, ...] = ("templates",)
+    # How many days a deleted scan stays in the trash before it is erased for good (ADR-0040).
+    # 0 keeps it forever: nothing is ever erased.
+    trash_days: int = 30
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -96,4 +99,5 @@ class Settings:
             output_gid=owner("CLASSIFY_OUTPUT_GID"),
             course_folders=flag("CLASSIFY_COURSE_FOLDERS"),
             course_ignore=course_ignore,
+            trash_days=int(number("CLASSIFY_TRASH_DAYS", "30", 0)),
         )

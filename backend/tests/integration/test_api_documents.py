@@ -66,7 +66,9 @@ class TestListing:
     def test_the_childs_documents_are_returned(self, client, enabled, monkeypatch):
         monkeypatch.setattr(
             "app.api.documents.list_documents",
-            lambda child_id: DocumentsView(subjects=["Mathématiques", "SVT", "Autre"], items=[item()]),
+            lambda child_id: DocumentsView(
+                subjects=["Mathématiques", "SVT", "Autre"], items=[item()]
+            ),
         )
 
         body = client.get("/children/child1/documents").json()
@@ -113,8 +115,10 @@ class TestFiling:
         seen = []
         monkeypatch.setattr(
             "app.api.documents.file_document",
-            lambda child_id, doc_id, subject: seen.append((child_id, doc_id, subject))
-            or FiledDocument(subject=subject, accepted_proposal=True),
+            lambda child_id, doc_id, subject: (
+                seen.append((child_id, doc_id, subject))
+                or FiledDocument(subject=subject, accepted_proposal=True)
+            ),
         )
 
         response = self.post(client)
@@ -126,7 +130,9 @@ class TestFiling:
     def test_a_correction_reports_it_was_not_the_proposal(self, client, enabled, monkeypatch):
         monkeypatch.setattr(
             "app.api.documents.file_document",
-            lambda child_id, doc_id, subject: FiledDocument(subject=subject, accepted_proposal=False),
+            lambda child_id, doc_id, subject: FiledDocument(
+                subject=subject, accepted_proposal=False
+            ),
         )
 
         assert self.post(client, subject="SVT").json() == {
@@ -184,3 +190,70 @@ class TestFiling:
 
     def test_a_request_without_a_subject_is_rejected(self, client, enabled):
         assert client.post("/children/child1/documents/abc123/file", json={}).status_code == 422
+
+
+class TestTrashing:
+    def post(self, client, doc_id="abc123", child="child1"):
+        return client.post(f"/children/{child}/documents/{doc_id}/trash")
+
+    def test_a_childs_delete_is_passed_to_the_module_with_their_own_id(
+        self, client, enabled, monkeypatch
+    ):
+        seen = []
+        monkeypatch.setattr(
+            "app.api.documents.trash_document",
+            lambda child_id, doc_id: seen.append((child_id, doc_id)),
+        )
+
+        response = self.post(client)
+
+        assert response.status_code == 200
+        assert response.json() == {"id": "abc123"}
+        assert seen == [("child1", "abc123")]
+
+    def test_an_unknown_child_is_a_404_and_the_module_is_never_called(
+        self, client, enabled, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "app.api.documents.trash_document",
+            lambda *args: pytest.fail("the module must not be called for an unknown child"),
+        )
+
+        assert self.post(client, child="nobody").status_code == 404
+
+    def test_disabled_documents_cannot_be_deleted(self, client, monkeypatch):
+        monkeypatch.setattr(settings, "documents_provider_url", "")
+
+        assert self.post(client).status_code == 404
+
+    @pytest.mark.parametrize(
+        "status,detail",
+        [
+            (403, "This document belongs to someone else"),
+            (404, "No such document"),
+            (409, "Already filed or deleted"),
+            (410, "The file is no longer in the folder"),
+        ],
+    )
+    def test_the_modules_refusals_reach_the_kiosk_with_their_own_status(
+        self, client, enabled, monkeypatch, status, detail
+    ):
+        def refuse(*args):
+            raise DocumentRefusedError(status, detail)
+
+        monkeypatch.setattr("app.api.documents.trash_document", refuse)
+
+        response = self.post(client)
+
+        assert response.status_code == status
+        assert response.json()["detail"] == detail
+
+    def test_an_unreachable_module_is_a_503_so_the_kiosk_keeps_the_document(
+        self, client, enabled, monkeypatch
+    ):
+        def down(*args):
+            raise ProviderUnavailableError("refused")
+
+        monkeypatch.setattr("app.api.documents.trash_document", down)
+
+        assert self.post(client).status_code == 503
