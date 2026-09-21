@@ -101,7 +101,11 @@ The list keeps working (matched every day) either way — this is a nudge, not a
 
 ### Sync Approach
 
-Server polls configured Google accounts every 5 minutes using the Google Tasks API. Parents' changes appear within 5 minutes.
+There is no polling and no local cache: every `GET /children/{id}/tasks` and every completion/undo reads
+Google Tasks live, for that one request. A parent's change in Google Tasks is visible on the next request —
+in practice the next time the kiosk or Admin polls the backend. (A periodic sync job was planned early on;
+it was never built, and the settings and dead code that implied otherwise were removed — see
+[ADR-0044](../adr/0044-task-provider-seam.md).)
 
 ### State Separation (ADR-0003)
 

@@ -1,4 +1,8 @@
-"""Polls Google Tasks lists and maps them to children by configured title prefix."""
+"""Polls Google Tasks lists and maps them to children by configured title prefix.
+
+The Google-specific machinery behind `GoogleTasksProvider` (`task_provider.py`, ADR-0044) —
+nothing above that class talks to this module directly any more.
+"""
 import logging
 from collections import defaultdict
 from datetime import date, datetime
@@ -146,9 +150,18 @@ def build_service_for_token(token_file: str):
     return _build_service(token_file)
 
 
-def fetch_tasks_for_token(token_file: str, children: list[ChildConfig]) -> dict[str, list[dict]]:
+def fetch_tasks_for_token(
+    token_file: str, children: list[ChildConfig], today: date | None = None
+) -> dict[str, list[dict]]:
+    """`today`, when given, is forwarded to `fetch_tasks_for_children` as-is — this is how
+    `TaskProvider.list_tasks` (task_provider.py, ADR-0044) hands down the core's own idea of
+    the date instead of leaving it to be recomputed here. Omitted (the default), this behaves
+    exactly as before: `fetch_tasks_for_children` computes "now" itself.
+    """
     service = _build_service(token_file)
-    return fetch_tasks_for_children(service, children)
+    if today is None:
+        return fetch_tasks_for_children(service, children)
+    return fetch_tasks_for_children(service, children, today)
 
 
 def fetch_task_lists_for_token(
@@ -179,11 +192,3 @@ def uncomplete_google_task(service, task_list_id: str, task_id: str) -> dict:
     return service.tasks().patch(
         tasklist=task_list_id, task=task_id, body={"status": "needsAction"}
     ).execute()
-
-
-def sync_all() -> None:
-    """Fetch matching Google Tasks lists once per OAuth account."""
-    from app.core.config import settings
-
-    for token_file, children in group_children_by_token(settings.children).items():
-        fetch_tasks_for_token(token_file, children)

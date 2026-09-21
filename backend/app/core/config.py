@@ -34,8 +34,6 @@ class Settings(BaseSettings):
         env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow"
     )
 
-    gtasks_sync_interval_seconds: int = 300
-
     database_url: str = "sqlite:///./kids-tasks.db"
     timezone: str = "Europe/Paris"
 
