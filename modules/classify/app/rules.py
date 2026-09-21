@@ -191,7 +191,7 @@ def _merge_categories(
             by_name[key] = Category(name, keywords, strong, language)
             order.append(key)
         elif entry.get("replace", False):
-            by_name[key] = Category(existing.name, keywords, strong, language)
+            by_name[key] = replace(existing, keywords=keywords, strong=strong, language=language)
         else:
             by_name[key] = replace(
                 existing,

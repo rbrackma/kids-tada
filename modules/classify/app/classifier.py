@@ -33,6 +33,10 @@ NO_TEXT = "no_text"  # nothing readable: not OCR'd, or OCR failed
 
 MIN_TEXT_CHARS = 20
 
+# How many topic words go with a proposal. A hint, not a summary: enough for a child to
+# recognise the sheet, few enough to fit on a card.
+TOPIC_HINTS = 3
+
 # --- subject scoring -------------------------------------------------------------
 HEADER_CHARS = 400  # "the first lines"
 HEADER_MULTIPLIER = 2.0
@@ -80,6 +84,10 @@ class Scored:
     name: str
     score: float
     evidence: tuple[str, ...] = ()
+    # The category's own vocabulary that was found, best first — the plain words, without the
+    # counts and marks `evidence` adds for a parent reading the reasons. A category's name-like
+    # `strong` words are left out: "mathématiques" says nothing a subject does not already.
+    topics: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,6 +110,10 @@ class Classification:
     child_candidates: tuple[ChildMatch, ...] = ()
     text_chars: int = 0
     notes: tuple[str, ...] = field(default=())
+    # Up to TOPIC_HINTS words a child can read to tell what the document is about. Only ever
+    # words from a *course's* own vocabulary, never a line of the page, and none at all for
+    # paperwork (a bulletin, a medical certificate): this ends up on a wall screen.
+    topics: tuple[str, ...] = ()
 
     @property
     def reasons(self) -> list[str]:
@@ -154,7 +166,18 @@ def classify(text: str, rules: RuleSet) -> Classification:
         doc_type=doc_type,
         child_candidates=candidates if child is None else (),
         text_chars=len(text.strip()),
+        topics=_topics_for(top, rules),
     )
+
+
+def _topics_for(top: Scored | None, rules: RuleSet) -> tuple[str, ...]:
+    """The words worth showing for the winning subject — none unless it is a course."""
+    if top is None:
+        return ()
+    category = next((c for c in rules.subjects if c.name == top.name), None)
+    if category is None or not category.course:
+        return ()
+    return top.topics[:TOPIC_HINTS]
 
 
 def _pick_doc_type(scored: list[Scored], rules: RuleSet) -> Scored | None:
@@ -173,6 +196,7 @@ def _score(norm: str, categories: tuple[Category, ...], language: str | None) ->
     for category in categories:
         score = 0.0
         evidence: list[str] = []
+        found: list[tuple[float, str]] = []  # (points, word) for the plain vocabulary
         seen: set[str] = set()
 
         for words, weight in (
@@ -196,13 +220,17 @@ def _score(norm: str, categories: tuple[Category, ...], language: str | None) ->
                     label += " (en-tête)"
                 score += points
                 evidence.append(label)
+                if weight == KEYWORD_WEIGHT:
+                    found.append((points, word))
 
         if language and category.language == language:
             score += LANGUAGE_BOOST
             evidence.append(f"text mostly in {language}")
 
         if score > 0:
-            scored.append(Scored(category.name, score, tuple(evidence)))
+            # `sorted` is stable, so words worth the same keep the order the rules list them in.
+            topics = tuple(word for _, word in sorted(found, key=lambda pair: -pair[0]))
+            scored.append(Scored(category.name, score, tuple(evidence), topics))
     return sorted(scored, key=lambda s: s.score, reverse=True)
 
 

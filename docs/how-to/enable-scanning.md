@@ -3,7 +3,7 @@
 Scanning is **optional** and off by default. Switching it on runs one extra container that
 watches a ScanSnap iX500 plugged into the NAS: **press the scanner's button, and a
 searchable PDF appears in a NAS folder.** Nothing in the kiosk or Admin changes — this
-module has nothing to do with chores, coins or homework.
+module has nothing to do with chores or homework.
 
 Related reading:
 
@@ -234,6 +234,35 @@ A typical session: a scan of a soup recipe is filed as Mathématiques because it
 Open it under *Derniers documents* to see that "volume" is what triggered it, remove that word
 from Mathématiques, and watch it become *Matière inconnue* — and disappear from the child's
 kiosk, since it has nothing to propose.
+
+## What the kiosk shows: hints, colours, and a coin
+
+Three things make a waiting scan easier to recognise and worth doing
+([ADR-0041](../adr/0041-scan-hints-course-colours-and-filing-coins.md)). None needs any setting,
+except turning the coin off.
+
+- **A hint of what it is about.** Under the scan's date the card says *Ça parle de équation ·
+  triangle · aire*: up to three words from the subject's own vocabulary that were found in the text.
+  They are **only words from the classifier's word lists — never a line of the page** — and there are
+  **none for paperwork** (`Bulletins`, `Administratif`), so nothing private can reach the wall screen.
+  A scan that was already waiting when you upgraded has no hint until it is classified again.
+- **The school's colours.** A folder wears the colour its subject has in the school's system — the same
+  one as in homework, the timetable and grades — as a dot on the button and a stripe down the card.
+  The colour comes from the homework, lessons and grades the kiosk is showing **right now**, so a
+  subject with none of those today stays grey. With the homework module off, every folder is grey; that
+  is normal. To make sure a folder counts as the subject you mean, map it under **Dossiers par matière**
+  in Admin.
+- **A coin for filing.** A child earns **one coin** for each scan they file into a **school course**.
+  There is **no coin** for `Autre`, `Administratif`, `Bulletins` or a folder no subject maps to; **none
+  for deleting** a scan; and **none for anything done in Admin**. It is paid once per document.
+
+  ```ini
+  # .env — optional. Default 1; 0 stops paying for scans.
+  DOCUMENT_FILING_COINS=1
+  ```
+
+  Nothing checks that the folder was the *right* one, so a wrong filing still pays. Do not rely on this to
+  reward careful filing; a parent can take a coin back with the manual adjustment in Admin.
 
 ## Deleting a scan
 

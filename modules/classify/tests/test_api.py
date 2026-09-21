@@ -78,6 +78,7 @@ def test_accepting_files_the_document_and_reports_it_matched_the_proposal(client
         "filed_subject": "Mathématiques",
         "filed_path": "Lina Martin/Mathématiques/a.pdf",
         "accepted_proposal": True,
+        "course": True,
     }
     assert (settings.scan_dir / "Lina Martin" / "Mathématiques" / "a.pdf").is_file()
     assert client.get("/documents", params={"child_id": "lina"}).json() == []

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Celebration from './Celebration'
+import { colourForSubject, type SubjectColour } from './documentColours'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
@@ -532,34 +533,46 @@ function GradesStrip({ grades, onAcknowledge }: {
 // Scanned school documents the system has proposed a subject for. A child taps the
 // proposed subject to file the document there, or picks another if the guess is
 // wrong. Like grades there is no persistent empty state: the strip only mounts while
-// something is waiting, and vanishes once everything is filed. Nothing here earns
-// coins — accepting blindly would otherwise be a way to farm them, with nothing able
-// to check the filing was right.
+// something is waiting, and vanishes once everything is filed. Filing under a school
+// course earns a coin (ADR-0041) — decided by the backend, which says how many; nothing
+// is earned for another folder, and none for deleting a scan.
 
 type DocumentItem = {
   id: string; scannedAt: string
   proposalSubject: string | null; alternatives: string[]; docType: string | null
+  // A few words of what the sheet is about, e.g. ["équation", "triangle"]. Often empty.
+  hints: string[]
 }
 
+// What each folder holds, so a folder can wear its subject's colour. `subject` is the
+// scanning module's neutral name for it ("Allemand" for `deutsch-plank`), never a colour.
+type DocumentFolder = { name: string; subject: string | null }
+
 type DocumentsView = {
-  enabled: boolean; available: boolean; subjects: string[]; items: DocumentItem[]
+  enabled: boolean; available: boolean; subjects: string[]
+  folders: DocumentFolder[]; items: DocumentItem[]
 }
 
 type BackendDocument = {
   id: string; scanned_at: string; proposal_subject: string | null
   confidence: number; alternatives: string[]; doc_type: string | null
+  hints?: string[]
 }
 
 type BackendDocuments = {
-  enabled: boolean; available: boolean; subjects: string[]; items: BackendDocument[]
+  enabled: boolean; available: boolean; subjects: string[]
+  folders?: DocumentFolder[]; items: BackendDocument[]
 }
 
-const EMPTY_DOCUMENTS: DocumentsView = { enabled: false, available: false, subjects: [], items: [] }
+const EMPTY_DOCUMENTS: DocumentsView = {
+  enabled: false, available: false, subjects: [], folders: [], items: [],
+}
 
 function documentFromBackend(d: BackendDocument): DocumentItem {
   return {
     id: d.id, scannedAt: d.scanned_at,
     proposalSubject: d.proposal_subject, alternatives: d.alternatives, docType: d.doc_type,
+    hints: d.hints ?? [],
   }
 }
 
@@ -569,7 +582,7 @@ async function fetchDocuments(childId: string): Promise<DocumentsView> {
   const data: BackendDocuments = await res.json()
   return {
     enabled: data.enabled, available: data.available, subjects: data.subjects,
-    items: data.items.map(documentFromBackend),
+    folders: data.folders ?? [], items: data.items.map(documentFromBackend),
   }
 }
 
@@ -600,8 +613,20 @@ function formatScanTime(iso: string): string {
   return `${day} à ${time}`
 }
 
-function DocumentCard({ doc, subjects, onFile, onTrash }: {
-  doc: DocumentItem; subjects: string[]; onFile: (id: string, subject: string) => void
+// A folder's own colour as a small dot, or nothing when it has none.
+function ColourDot({ colour, ring }: { colour: string | null; ring?: boolean }) {
+  if (!colour) return null
+  return (
+    <span
+      className="inline-block w-2.5 h-2.5 rounded-full mr-1.5 align-middle"
+      style={{ background: colour, boxShadow: ring ? '0 0 0 2px #fff' : '0 0 0 1px rgba(0,0,0,0.15)' }}
+    />
+  )
+}
+
+function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
+  doc: DocumentItem; subjects: string[]; colourOf: (folder: string) => string | null
+  onFile: (id: string, subject: string) => void
   onTrash: (id: string) => void
 }) {
   // With a proposal the child first sees just the one-tap accept; without one there is
@@ -610,9 +635,14 @@ function DocumentCard({ doc, subjects, onFile, onTrash }: {
   const choices = subjectChoices(doc, subjects)
   // Deleting asks twice: a wall screen is tapped by mistake, and by a sibling.
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  // The card wears the proposed subject's colour down its edge, like a homework row does.
+  const proposedColour = doc.proposalSubject ? colourOf(doc.proposalSubject) : null
 
   return (
-    <div className="rounded-xl bg-white/95 text-gray-900 px-4 py-3 shadow-md flex flex-col gap-2">
+    <div
+      className="rounded-xl bg-white/95 text-gray-900 px-4 py-3 shadow-md flex flex-col gap-2"
+      style={proposedColour ? { borderLeft: `6px solid ${proposedColour}` } : undefined}
+    >
       <div className="flex items-center gap-2 text-xs text-gray-600">
         <span className="text-lg shrink-0">📄</span>
         <span className="flex-1 min-w-0 truncate">Scan {formatScanTime(doc.scannedAt)}</span>
@@ -623,6 +653,15 @@ function DocumentCard({ doc, subjects, onFile, onTrash }: {
         )}
       </div>
 
+      {/* What the sheet is about, from the words the classifier recognised — never a line of
+          the page itself, since this is a wall screen. */}
+      {doc.hints.length > 0 && (
+        <div className="text-sm text-gray-700">
+          <span className="text-gray-500">Ça parle de </span>
+          <span className="font-semibold">{doc.hints.join(' · ')}</span>
+        </div>
+      )}
+
       {doc.proposalSubject && !choosing && (
         <>
           <button
@@ -630,6 +669,7 @@ function DocumentCard({ doc, subjects, onFile, onTrash }: {
             className="w-full py-3 rounded-xl bg-green-500 text-white font-bold text-base
               hover:bg-green-600 active:scale-95 transition-all shadow-sm"
           >
+            <ColourDot colour={proposedColour} ring />
             ✅ Ranger dans {doc.proposalSubject}
           </button>
           <button
@@ -657,6 +697,7 @@ function DocumentCard({ doc, subjects, onFile, onTrash }: {
                     : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
                 }`}
               >
+                <ColourDot colour={colourOf(subject)} />
                 {subject}
               </button>
             ))}
@@ -694,8 +735,9 @@ function DocumentCard({ doc, subjects, onFile, onTrash }: {
   )
 }
 
-function DocumentsStrip({ documents, onFile, onTrash }: {
-  documents: DocumentsView; onFile: (id: string, subject: string) => void
+function DocumentsStrip({ documents, colourOf, onFile, onTrash }: {
+  documents: DocumentsView; colourOf: (folder: string) => string | null
+  onFile: (id: string, subject: string) => void
   onTrash: (id: string) => void
 }) {
   return (
@@ -706,7 +748,8 @@ function DocumentsStrip({ documents, onFile, onTrash }: {
       </div>
       {documents.items.map(d => (
         <DocumentCard
-          key={d.id} doc={d} subjects={documents.subjects} onFile={onFile} onTrash={onTrash}
+          key={d.id} doc={d} subjects={documents.subjects} colourOf={colourOf}
+          onFile={onFile} onTrash={onTrash}
         />
       ))}
     </div>
@@ -1441,20 +1484,41 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     }
   }, [childId, refresh, updateCoins, showActionError])
 
+  // The school's colours, as the homework, timetable and grades already on screen carry
+  // them. A folder wears its subject's colour when one of those has it, and stays neutral
+  // when none does — including when there is no homework module at all (ADR-0041).
+  const subjectPalette = useMemo<SubjectColour[]>(
+    () => [...homework.items, ...timetable.today, ...timetable.nextSchoolDay, ...grades.items]
+      .map(i => ({ subject: i.subject, color: i.color })),
+    [homework.items, timetable.today, timetable.nextSchoolDay, grades.items],
+  )
+  const colourOfFolder = useCallback((folder: string): string | null => {
+    const subject = documents.folders.find(f => f.name === folder)?.subject ?? null
+    return colourForSubject(subject, subjectPalette)
+  }, [documents.folders, subjectPalette])
+
   // Filing a document (ADR-0032). Removed from the strip at once, like a grade, and
   // put back by the re-sync if the backend says it did not stick. A 404/409/410 means
   // the document is already filed or gone — nothing the child did wrong, so no error
   // toast, just a quiet re-sync; anything else (a refused subject, the module down) is
   // shown, since the document is then still waiting to be filed.
+  //
+  // Filing under a school course earns a coin (ADR-0041): the answer carries the balance
+  // either way, and only an actual coin earns the celebration.
   const handleFileDocument = useCallback(async (docId: string, subject: string) => {
     setDocuments(prev => ({ ...prev, items: prev.items.filter(i => i.id !== docId) }))
-    const result = await postWithRetry<{ subject: string; accepted_proposal: boolean }>(
-      `${API}/children/${childId}/documents/${docId}/file`, 1, { subject }
-    )
-    if (result.ok) return
+    const result = await postWithRetry<{
+      coins_awarded: number; balance: number; coins_gained_today: number; coins_lost_today: number
+    }>(`${API}/children/${childId}/documents/${docId}/file`, 1, { subject })
+    if (result.ok) {
+      const { coins_awarded, balance, coins_gained_today, coins_lost_today } = result.data
+      if (typeof balance === 'number') updateCoins(balance, coins_gained_today, coins_lost_today)
+      if (coins_awarded > 0) setCelebrating(true)
+      return
+    }
     refresh()
     if (result.status === null || ![404, 409, 410].includes(result.status)) showActionError()
-  }, [childId, refresh, showActionError])
+  }, [childId, refresh, updateCoins, showActionError])
 
   // Deleting a waiting scan (ADR-0040). Removed from the strip at once, like filing. It is
   // not erased: it goes to a trash and a parent can restore it from Admin. A 404/409/410
@@ -1625,7 +1689,10 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
               homework there is no deadline on them, so they never push those down. Like
               grades, no persistent empty state — it only mounts while one is waiting. */}
           {documents.enabled && documents.items.length > 0 && (
-            <DocumentsStrip documents={documents} onFile={handleFileDocument} onTrash={handleTrashDocument} />
+            <DocumentsStrip
+              documents={documents} colourOf={colourOfFolder}
+              onFile={handleFileDocument} onTrash={handleTrashDocument}
+            />
           )}
         </div>
       )}
