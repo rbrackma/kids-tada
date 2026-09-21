@@ -1,7 +1,8 @@
 # How-To: Set Up CI on GitHub
 
 How [`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
-builds the `backend`, `screen` and `admin` images and publishes them to GitHub Container
+builds the seven images (one per container, each named exactly like its container —
+[ADR-0042](../adr/0042-image-names-follow-container-names.md)) and publishes them to GitHub Container
 Registry (GHCR), and the one-time repository configuration it needs to actually work.
 
 This is a **private** repository. GHCR packages inherit a repo's visibility by default,
@@ -11,19 +12,26 @@ them until a package's visibility is deliberately changed (see [Package visibili
 
 ## What the workflow does
 
-- **Triggers:** every push to `main` that touches `backend/**`, `frontend/**`,
+- **Triggers:** every push to `main` that touches `backend/**`, `modules/**`, `frontend/**`,
   `doc-as-code-architecture/**`, `doc-as-code-specifications/**`, `docs/**`, `compose.yml`, or the workflow file
   itself — plus a manual `workflow_dispatch` (Actions tab → the workflow → **Run workflow**
   button, or `gh workflow run build-and-publish.yml`).
-- **Builds three images** (a matrix job, one per service), `linux/amd64` only:
+- **Builds seven images** (a matrix job, one per container), `linux/amd64` only. The image is named
+  exactly like the container that runs it:
 
-  | Service | Build context | Dockerfile |
+  | Image = container | Build context | Dockerfile |
   |---|---|---|
-  | `backend` | `./backend` | `backend/Dockerfile` |
-  | `screen` | `./frontend` | `frontend/apps/screen/Dockerfile` |
-  | `admin` | `.` (repo root — also bundles `doc-as-code-architecture/`, `doc-as-code-specifications/`, `docs/`) | `frontend/apps/admin/Dockerfile` |
+  | `kids-tada-backend` | `./backend` | `backend/Dockerfile` |
+  | `kids-tada-kiosk-ui` | `./frontend` | `frontend/apps/screen/Dockerfile` |
+  | `kids-tada-admin-ui` | `.` (repo root — also bundles `doc-as-code-architecture/`, `doc-as-code-specifications/`, `docs/`) | `frontend/apps/admin/Dockerfile` |
+  | `kids-tada-school-pronote` | `./modules/pronote` | `modules/pronote/Dockerfile` |
+  | `kids-tada-scanner-scansnap` | `./modules/scan` | `modules/scan/Dockerfile` |
+  | `kids-tada-scanner-classifier` | `./modules/classify` | `modules/classify/Dockerfile` |
+  | `kids-tada-storage` | `./modules/storage` | `modules/storage/Dockerfile` |
 
-- **Pushes each to** `ghcr.io/rbrackma/kids-tada/<service>`, tagged three
+  `containrrr/watchtower` and `driveone/onedrive` are third-party images and are not built here.
+
+- **Pushes each to** `ghcr.io/rbrackma/kids-tada/<container name>`, tagged three
   ways: `:latest`, `:<full commit SHA>` (what [manual rollback](deploy-on-synology-nas.md#8-manual-update-or-rollback)
   in the NAS guide pulls by name), and `:<version>` (e.g. `:1.2.0` — see
   [Versioning](#versioning) below).
@@ -96,10 +104,9 @@ from this repo). Decide per package:
 
 To change it, **after the first push has actually created the package** (an unpublished
 package has no settings page yet): open the package from this repo's **Packages**
-sidebar (or `https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2F<service>`,
-one per service — this link 404s until the first push completes) → **Package settings**
-→ **Change visibility** → **Public**. Repeat for `backend`, `screen`, `admin`,
-`pronote` and `scan` separately; visibility is per-package, not repo-wide.
+sidebar (or `https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2F<container name>`,
+one per container — this link 404s until the first push completes) → **Package settings**
+→ **Change visibility** → **Public**. Repeat for each of the seven images separately; visibility is per-package, not repo-wide.
 
 ## Downloading the images
 
@@ -108,21 +115,23 @@ image locally, or deploying somewhere other than the NAS guide's `docker compose
 Requires `docker login ghcr.io` first unless the package has been made public (see
 [Package visibility](#3-package-visibility-public-vs-private) above).
 
-| Image | Latest | A specific version | Package page |
+| Image (= container) | Latest | A specific version | Package page |
 |---|---|---|---|
-| `backend` | `docker pull ghcr.io/rbrackma/kids-tada/backend:latest` | `docker pull ghcr.io/rbrackma/kids-tada/backend:1.0.0` | [Packages → backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend) |
-| `screen` | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` | `docker pull ghcr.io/rbrackma/kids-tada/screen:1.0.0` | [Packages → screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) |
-| `admin` | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` | `docker pull ghcr.io/rbrackma/kids-tada/admin:1.0.0` | [Packages → admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) |
-| `pronote` | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` | `docker pull ghcr.io/rbrackma/kids-tada/pronote:1.0.0` | [Packages → pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) |
-| `scan` | `docker pull ghcr.io/rbrackma/kids-tada/scan:latest` | `docker pull ghcr.io/rbrackma/kids-tada/scan:1.0.0` | [Packages → scan](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscan) |
+| `kids-tada-backend` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:1.0.0` | [Packages → kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) |
+| `kids-tada-kiosk-ui` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:1.0.0` | [Packages → kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) |
+| `kids-tada-admin-ui` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:1.0.0` | [Packages → kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) |
+| `kids-tada-school-pronote` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:1.0.0` | [Packages → kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) |
+| `kids-tada-scanner-scansnap` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:1.0.0` | [Packages → kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) |
+| `kids-tada-scanner-classifier` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:1.0.0` | [Packages → kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) |
+| `kids-tada-storage` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:1.0.0` | [Packages → kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) |
 
 Package page links (and the `:1.0.0` pulls above, which name the very first version)
 only resolve once the workflow has actually run at least once — see
 [Verifying a run](#verifying-a-run) below. To see every version that's ever been
 published for one image, open its package page and check the **Versions** tab, or:
 ```bash
-gh api /orgs/rbrackma/packages/container/kids-tada%2Fbackend/versions 2>/dev/null \
-  || gh api /users/rbrackma/packages/container/kids-tada%2Fbackend/versions
+gh api /orgs/rbrackma/packages/container/kids-tada%2Fkids-tada-backend/versions 2>/dev/null \
+  || gh api /users/rbrackma/packages/container/kids-tada%2Fkids-tada-backend/versions
 ```
 (personal account vs. org account use different API paths — try both, as above).
 
@@ -133,7 +142,9 @@ for that version's tag — one page with both the changelog and where to actuall
 images, rather than the two living in unrelated places. Its body has two parts:
 
 - **Container images** — a table of `docker pull` commands and package-page links, one
-  row per service, all pointing at this exact version.
+  row per image (named like its container, with what it is needed for), all pointing at this exact
+  version. The list is checked against the build matrix, `compose.yml` and the Dockerfiles by
+  `backend/tests/unit/test_release_images.py`, so an image cannot be built but left out of a release.
 - **What changed** — GitHub's own auto-generated notes (`gh release create --generate-notes`):
   every PR merged since the previous release, grouped and linked, plus a full-diff link.
   Since every trigger of this workflow bumps the version (see below), this is effectively
@@ -179,7 +190,7 @@ git describe --tags --abbrev=0   # latest version tag reachable from the current
 gh run list --workflow=build-and-publish.yml
 gh run watch          # follow the most recent run live
 ```
-Or the **Actions** tab in the GitHub UI. A green run means all three images were pushed;
+Or the **Actions** tab in the GitHub UI. A green run means all seven images were pushed;
 click into it to see per-service build logs if one failed.
 
 ## Where this feeds into deployment

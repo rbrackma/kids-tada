@@ -55,7 +55,7 @@ def create_app(settings: Settings | None = None, children: ChildrenSource | None
             poller.cancel()
         store.dispose()
 
-    app = FastAPI(title="kids-tada-classify", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="kids-tada-scanner-classifier", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.documents = documents
     app.state.children = children

@@ -306,7 +306,7 @@ kids-tada/
 │       └── functional-spec.md           # Static spec — living version is doc-as-code-specifications/
 ├── .github/
 │   └── workflows/
-│       └── build-and-publish.yml        # Builds backend/screen/admin, pushes to ghcr.io on push to main
+│       └── build-and-publish.yml        # Builds all seven images, pushes to ghcr.io and cuts a release on push to main
 ├── compose.yml                          # backend + pronote + screen + admin + watchtower — pulls from GHCR by default, --build for local source
 ├── .dockerignore                        # Repo-root build context (used by the admin service)
 ├── .env.example                         # All config vars documented inline
@@ -350,18 +350,20 @@ setup (Actions permissions, workflow permissions, package visibility) and the fu
 download table are documented in
 [docs/how-to/setup-ci-on-github.md](docs/how-to/setup-ci-on-github.md).
 
-| Image | Registry | Pull latest |
+| Image (= container) | Registry | Pull latest |
 |---|---|---|
-| `backend` | [ghcr.io/rbrackma/kids-tada/backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend) | `docker pull ghcr.io/rbrackma/kids-tada/backend:latest` |
-| `screen` | [ghcr.io/rbrackma/kids-tada/screen](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen) | `docker pull ghcr.io/rbrackma/kids-tada/screen:latest` |
-| `admin` | [ghcr.io/rbrackma/kids-tada/admin](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) | `docker pull ghcr.io/rbrackma/kids-tada/admin:latest` |
-| `pronote` | [ghcr.io/rbrackma/kids-tada/pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fpronote) | `docker pull ghcr.io/rbrackma/kids-tada/pronote:latest` — optional, see [Modules](#modules) |
-| `scan` | [ghcr.io/rbrackma/kids-tada/scan](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscan) | `docker pull ghcr.io/rbrackma/kids-tada/scan:latest` — optional, see [Modules](#modules) |
-| `classify` | [ghcr.io/rbrackma/kids-tada/classify](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fclassify) | `docker pull ghcr.io/rbrackma/kids-tada/classify:latest` — optional, see [Modules](#modules) |
+| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
+| `kids-tada-kiosk-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` |
+| `kids-tada-admin-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` |
+| `kids-tada-school-pronote` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` — optional, see [Modules](#modules) |
+| `kids-tada-scanner-scansnap` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` — optional, see [Modules](#modules) |
+| `kids-tada-scanner-classifier` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` — optional, see [Modules](#modules) |
+| `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
 
-(`compose.yml`'s other service, `kids-tada-watchtower`, is a third-party image pulled from
-Docker Hub, not something this repo builds or publishes. The image names above are not the
-container names — see [ADR-0035](docs/adr/0035-container-and-volume-naming.md).) This repo is
+(`compose.yml`'s other service, `kids-tada-watchtower`, and the per-child OneDrive sync engine are
+third-party images, not something this repo builds or publishes. Every image above is named exactly
+like the container that runs it — see [ADR-0042](docs/adr/0042-image-names-follow-container-names.md).
+Each release lists all of them.) This repo is
 **private**, so these packages default to private too — see the how-to above for making
 them public, which is what lets the NAS `docker compose pull` without a `docker login`.
 The links above go live after the first successful workflow run.
@@ -371,19 +373,19 @@ The links above go live after the first successful workflow run.
 What each container needs to download and to run, measured on the author's Synology DS925+
 (4 GB of RAM, no GPU) on 2026-09-20 with images built from `main`. All figures are in MiB.
 
-| Container | Image | Needed when | Download | RAM idle | RAM peak so far |
-|---|---|---|---:|---:|---:|
-| `kids-tada-backend` | `backend` | Always | 92 | 77 | 89 |
-| `kids-tada-kiosk-ui` | `screen` | Always | 19 | 10 | 11 |
-| `kids-tada-admin-ui` | `admin` | Always | 20 | 10 | 10 |
-| `kids-tada-watchtower` | `containrrr/watchtower` | Always (automatic updates) | 5 | 11 | 17 |
-| `kids-tada-school-pronote` | `pronote` | Homework, timetable and grades | 70 | 73 | 94 |
-| `kids-tada-scanner-scansnap` | `scan` | Scanning | 185 | 37 | 43 \* |
-| `kids-tada-classify` | `classify` | Sorting scans | 67 | 91 | 109 |
-| `kids-tada-storage` | `storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 59 | 69 |
-| `kids-tada-storage-onedrive-<id>` — **one per child** | `driveone/onedrive` (pinned by digest) | OneDrive sync | 39 | *not measured* | *not measured* |
-| **Everything except the sync engine** (its RAM is not measured yet) | | | **525** | **368** | **443** |
-| **Without the optional modules** (first four rows) | | | **136** | **108** | **127** |
+| Container = image | Needed when | Download | RAM idle | RAM peak so far |
+|---|---|---:|---:|---:|
+| `kids-tada-backend` | Always | 92 | 77 | 89 |
+| `kids-tada-kiosk-ui` | Always | 19 | 10 | 11 |
+| `kids-tada-admin-ui` | Always | 20 | 10 | 10 |
+| `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | 5 | 11 | 17 |
+| `kids-tada-school-pronote` | Homework, timetable and grades | 70 | 73 | 94 |
+| `kids-tada-scanner-scansnap` | Scanning | 185 | 37 | 43 \* |
+| `kids-tada-scanner-classifier` | Sorting scans | 67 | 91 | 109 |
+| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 59 | 69 |
+| `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | 39 | *not measured* | *not measured* |
+| **Everything except the sync engine** (its RAM is not measured yet) |  | **525** | **368** | **443** |
+| **Without the optional modules** (first four rows) |  | **136** | **108** | **127** |
 
 The two OneDrive rows were measured a day later (2026-09-21), on the same NAS. `kids-tada-storage`
 is a small read-only Python service (like `classify` without its OCR and PDF libraries). The sync
@@ -436,7 +438,7 @@ done
 
 ```bash
 # Download: compressed size of the two OneDrive images, about what a first pull transfers (MiB)
-for img in ghcr.io/rbrackma/kids-tada/storage:latest "$(sudo docker images -q driveone/onedrive | head -1)"; do
+for img in ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest "$(sudo docker images -q driveone/onedrive | head -1)"; do
   printf '%-50s ' "$img"; sudo docker save "$img" | gzip | wc -c | awk '{printf "%.0f MiB\n", $1/1048576}'
 done
 ```

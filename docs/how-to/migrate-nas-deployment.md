@@ -3,6 +3,68 @@
 How to move an existing running deployment to a new directory and/or a new Docker
 Compose project name (e.g. after renaming the project) **without losing data**.
 
+## Upgrading to the renamed images and classifier (ADR-0042)
+
+[ADR-0042](../adr/0042-image-names-follow-container-names.md) renamed **every image** on GHCR to the name of its container
+(`…/kids-tada/backend` → `…/kids-tada/kids-tada-backend`, `screen` → `kids-tada-kiosk-ui`, and so on for all
+seven) and renamed the classifier container to **`kids-tada-scanner-classifier`**, together with its data
+volume. **Do this once, in this order** — the order matters more than usual:
+
+**0. Wait for CI.** The new images do not exist on GHCR until the workflow has run once on `main`. Open the
+repository's **Actions** tab and wait for the *Build and publish images* run to finish green, and for the new
+release to appear on the **Releases** page (its table lists all seven images by their new names). Pulling
+before then fails with `manifest unknown`.
+
+**1. Get the new `compose.yml` and script, and look before you leap.**
+```bash
+git pull
+sudo ./scripts/migrate-container-names.sh --dry-run
+```
+It works from *any* earlier state: still on the very old names, or already on the ADR-0035 ones. For the
+classifier it looks for `kids-tada-classify-data` first and the older `classify-data` second, and where both
+exist it copies the **newer** one — the older is only the rollback copy the first migration left behind.
+
+**2. Run it.** It asks before stopping anything, and only stops the *old classifier* on this upgrade — the
+backend and the others keep running until step 3.
+```bash
+sudo ./scripts/migrate-container-names.sh
+```
+
+**3. Recreate everything on the new images.** Every container's image name changed, so Compose recreates
+them all (a restart each); `--remove-orphans` clears anything left from the old names.
+```bash
+sudo docker compose pull && sudo docker compose up -d --remove-orphans
+```
+If `pull` says `unauthorized`, the new packages start **private** even if you made the old ones public —
+`sudo docker login ghcr.io` again, or make them public as described in the
+[CI how-to](setup-ci-on-github.md#3-package-visibility-public-vs-private).
+
+**4. Check that it really moved.**
+```bash
+sudo docker ps --format '{{.Names}}\t{{.Image}}'      # every image is ...kids-tada/<the same name as the container>
+sudo docker compose logs kids-tada-watchtower | tail    # it lists the kids-tada-* containers, with kids-tada-scanner-classifier
+curl http://localhost:8002/subjects                     # the classifier answers (only if you run it)
+```
+Then open the kiosk and Admin: **Classement des scans** should still show your rules, folder mapping and the
+scans you had. A scan filed in the last minutes before the upgrade is still filed.
+
+> **Why step 3 cannot be skipped.** Watchtower keeps updating a container from the image it was *created*
+> from. A container still running `…/kids-tada/backend:latest` is tracking a name that is no longer
+> published: it looks healthy and never updates again. Only `up -d` puts it on the new name.
+
+**5. Only when everything works**, remove what is left behind. None of it is needed and none of it is
+deleted for you:
+```bash
+sudo docker volume rm kids-tada-classify-data      # and classify-data / <project>_classify-data, if they exist
+```
+and, on GitHub, the **old packages** — `backend`, `screen`, `admin`, `pronote`, `scan`, `classify`, `storage`
+under this repository's **Packages** — which still hold your old images and are now stale. Deleting a package
+is irreversible; keep them for a few days if you might need to roll back, since old release versions still
+point at them.
+
+**If something is wrong**, the old classifier volume is untouched and the old packages still exist:
+`git checkout <previous commit> -- compose.yml`, `sudo docker compose up -d`, and you are back on the old names.
+
 ## Upgrading from the old container names
 
 Since [ADR-0035](../adr/0035-container-and-volume-naming.md) every container, compose service
@@ -18,12 +80,11 @@ orphan your coins, tasks and history in the old volume.
 | `admin` | `kids-tada-admin-ui` | | |
 | `pronote` | `kids-tada-school-pronote` | `pronote-data` | `kids-tada-school-pronote-data` |
 | `scan` | `kids-tada-scanner-scansnap` | | |
-| `classify` | `kids-tada-classify` | `classify-data` | `kids-tada-classify-data` |
+| `classify` | `kids-tada-scanner-classifier` *(was `kids-tada-classify` for a while — see below)* | `classify-data` | `kids-tada-scanner-classifier-data` |
 | `kids-tada-watchtower-1` | `kids-tada-watchtower` | | |
 
-**Not renamed:** the container *images* on GHCR (`…/kids-tada/backend`, `/screen`, `/admin`, …
-— those are published packages with their own visibility settings), the feature profiles
-(`COMPOSE_PROFILES=scan,classify` still means what it did), and every port.
+**Not renamed:** the feature profiles (`COMPOSE_PROFILES=scan,classify` still means what it did), and
+every port. The container *images* on GHCR **were** renamed later, to match — see the next section.
 
 On the NAS, in the deployment directory (SSH as in
 [step 0 of the deploy how-to](deploy-on-synology-nas.md#0-ssh-account-and-docker-access-once-before-step-1)):

@@ -1019,7 +1019,7 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
         <h2 className="text-lg font-semibold text-white mb-3">🗂️ Classement des scans</h2>
         <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500">
           Module injoignable sur <code className="font-mono">{CLASSIFY_API}</code>. C'est normal s'il
-          n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">kids-tada-classify</code>
+          n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">kids-tada-scanner-classifier</code>
           {' '}(<code className="font-mono">COMPOSE_PROFILES=scan,classify</code>).
         </div>
       </section>

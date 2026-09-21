@@ -1,4 +1,4 @@
-"""scripts/migrate-container-names.sh (ADR-0035), run for real against a fake `docker`.
+"""scripts/migrate-container-names.sh (ADR-0035, ADR-0042), run for real against a fake `docker`.
 
 The script moves a household's database between Docker volumes, so it is tested by
 behaviour, not by reading it: a stand-in `docker` keeps each volume as a directory, and the
@@ -69,11 +69,14 @@ OLD = {
     "kids-tada_pronote-data": {"pronote.db": b"pronote-rows"},
     "kids-tada_classify-data": {"classify.db": b"classify-rows"},
 }
-OLD_CONTAINERS = ["backend", "screen", "admin", "pronote", "scan", "classify", "kids-tada-watchtower-1"]
+OLD_CONTAINERS = [
+    "backend", "screen", "admin", "pronote", "scan", "classify", "kids-tada-classify",
+    "kids-tada-watchtower-1",
+]
 NEW = {
     "kids-data": "kids-tada-backend-data",
     "pronote-data": "kids-tada-school-pronote-data",
-    "classify-data": "kids-tada-classify-data",
+    "classify-data": "kids-tada-scanner-classifier-data",
 }
 
 
@@ -171,7 +174,7 @@ def test_the_data_is_copied_verified_and_the_originals_are_left_untouched(nas):
     assert result.returncode == 0, result.stdout + result.stderr
     assert nas.tree("kids-tada-backend-data") == nas.tree("kids-tada_kids-data") == OLD["kids-tada_kids-data"]
     assert nas.tree("kids-tada-school-pronote-data") == OLD["kids-tada_pronote-data"]
-    assert nas.tree("kids-tada-classify-data") == OLD["kids-tada_classify-data"]
+    assert nas.tree("kids-tada-scanner-classifier-data") == OLD["kids-tada_classify-data"]
     assert set(OLD) <= nas.volumes(), "an old volume must never be deleted by the script"
     assert nas.tree("kids-tada_kids-data") == OLD["kids-tada_kids-data"], "and never modified"
     assert "verified: identical" in result.stdout
@@ -232,9 +235,77 @@ def test_a_feature_that_was_never_used_is_skipped_not_an_error(nas):
     result = nas.run("--yes")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "kids-tada-classify-data" not in nas.volumes()
+    assert "kids-tada-scanner-classifier-data" not in nas.volumes()
     assert "never used" in result.stdout
     assert nas.tree("kids-tada-backend-data") == OLD["kids-tada_kids-data"]
+
+
+class TestClassifierRename:
+    """The classifier moved twice: `classify-data`, then `kids-tada-classify-data` (ADR-0035),
+    then `kids-tada-scanner-classifier-data` (ADR-0042). A household can be at either."""
+
+    NEW_VOLUME = "kids-tada-scanner-classifier-data"
+
+    def test_a_household_already_on_the_adr_0035_names_moves_only_the_classifier(self, tmp_path):
+        host = Nas(tmp_path / "docker")
+        host.add_volume("kids-tada-backend-data", {"kids-tasks.db": b"LIVE coins"})
+        host.add_volume("kids-tada-school-pronote-data", {"pronote.db": b"LIVE pronote"})
+        host.add_volume("kids-tada-classify-data", {"classify.db": b"LIVE rules and hints"})
+        host.add_containers(["kids-tada-backend", "kids-tada-classify"])
+
+        result = host.run("--yes")
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert host.tree(self.NEW_VOLUME) == {"classify.db": b"LIVE rules and hints"}
+        assert host.tree("kids-tada-classify-data") == {"classify.db": b"LIVE rules and hints"}, "the original stays"
+        assert host.tree("kids-tada-backend-data") == {"kids-tasks.db": b"LIVE coins"}, "nothing else is touched"
+        assert host.containers() == {"kids-tada-backend"}, "only the old classifier is stopped; the backend keeps running"
+
+    def test_the_newer_volume_wins_over_the_rollback_copy_the_first_migration_left(self, tmp_path):
+        """Both exist: the old one is stale by weeks. Copying it would silently roll back the
+        household's rules, folder mapping and every scan's state."""
+        host = Nas(tmp_path / "docker")
+        host.add_volume("kids-tada_classify-data", {"classify.db": b"STALE, from before the first migration"})
+        host.add_volume("kids-tada-classify-data", {"classify.db": b"LIVE, weeks newer"})
+
+        result = host.run("--yes")
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert host.tree(self.NEW_VOLUME) == {"classify.db": b"LIVE, weeks newer"}
+        assert "just filled from a newer volume" in result.stdout
+
+    def test_a_household_still_on_the_very_old_names_goes_straight_to_the_new_one(self, tmp_path):
+        host = Nas(tmp_path / "docker")
+        host.add_volume("kids-tada_classify-data", {"classify.db": b"only copy"})
+
+        result = host.run("--yes")
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert host.tree(self.NEW_VOLUME) == {"classify.db": b"only copy"}
+        assert "kids-tada-classify-data" not in host.volumes(), "the intermediate name is never created"
+
+    def test_running_it_again_after_the_classifier_has_new_data_never_rolls_it_back(self, tmp_path):
+        host = Nas(tmp_path / "docker")
+        host.add_volume("kids-tada-classify-data", {"classify.db": b"before"})
+        host.run("--yes")
+        (host.volume(self.NEW_VOLUME) / "classify.db").write_bytes(b"AFTER, written by the renamed container")
+
+        again = host.run("--yes")
+
+        assert again.returncode == 0, again.stdout + again.stderr
+        assert (host.volume(self.NEW_VOLUME) / "classify.db").read_bytes() == b"AFTER, written by the renamed container"
+
+    def test_the_old_classifier_container_is_stopped_before_its_volume_is_copied(self, tmp_path):
+        host = Nas(tmp_path / "docker")
+        host.add_volume("kids-tada-classify-data", {"classify.db": b"x"})
+        host.add_containers(["kids-tada-classify"])
+
+        host.run("--yes")
+
+        calls = (host.root / "calls.log").read_text().splitlines()
+        stop = next(i for i, c in enumerate(calls) if c.startswith("stop ") and c.endswith("kids-tada-classify"))
+        copy = next(i for i, c in enumerate(calls) if "cp -a" in c)
+        assert stop < copy
 
 
 def test_an_ambiguous_old_volume_stops_everything_rather_than_guessing(nas):

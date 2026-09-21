@@ -78,7 +78,7 @@ what distinguishes the container), with its token in a pinned volume
 
 ### 2. The observer — `modules/storage`, read-only
 
-A new container **`kids-tada-storage`** (image `ghcr.io/rbrackma/kids-tada/storage`, own SQLite
+A new container **`kids-tada-storage`** (image `ghcr.io/rbrackma/kids-tada/kids-tada-storage` since ADR-0042, own SQLite
 volume `kids-tada-storage-data`) that mounts the storage root **read-only** and reports what
 changed. It never writes to the tree, so a bug in it cannot delete a child's homework.
 
