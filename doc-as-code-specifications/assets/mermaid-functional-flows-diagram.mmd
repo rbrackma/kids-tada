@@ -179,12 +179,13 @@ flowchart TD
     CLASSIFY_PROP{{47. Classify proposes\nchild + folder from the OCR text}}
     DOC_STRIP([48. Kiosk strip Documents a ranger\nthe child's own documents only])
     DOC_FILE{{49. POST .../documents/id/file\nchild accepts or picks another}}
-    DOC_FILED[(50. Filed into child / course\none rename, never a delete)]
+    DOC_FILED[(50. Filed into child / course\none rename)]
     ONEDRIVE_SYNC{{51. OneDrive sync engine\ntwo-way, one container per child}}
     CHILD_PC([52. Child's OneDrive and computer\nfiles saved there come down the same way])
     OBSERVER{{53. Storage observer\nnew / updated / removed, read-only}}
     ADMIN_FILES([54. Admin — Fichiers recents])
     ADMIN_SORT([55. Admin — Classement des scans\nassign a child, tune rules, map folders])
+    SCAN_TRASH[(56. Trash, .trash\ndeleted scans wait here, restorable, erased after 30 days)]
     SCAN_BTN -->|I.1 press| SCAN_PDF
     SCAN_PDF -->|I.2 atomic write| SCAN_INBOX
     SCAN_INBOX -->|I.3 polled every 30 s| CLASSIFY_PROP
@@ -196,6 +197,8 @@ flowchart TD
     DOC_FILED -.->|I.9 watched read-only| OBSERVER
     OBSERVER -->|I.10 recent changes| ADMIN_FILES
     ADMIN_SORT -.->|I.11 assign a child by hand when the guess is wrong or missing| CLASSIFY_PROP
+    DOC_STRIP -.->|I.12 a child deletes a waiting scan: two taps| SCAN_TRASH
+    ADMIN_SORT -.->|I.13 a parent deletes, filed or waiting, or restores| SCAN_TRASH
   end
 
   GTASKS_T -->|lists and tasks, live read| SYNC
@@ -256,12 +259,13 @@ flowchart TD
   click CLASSIFY_PROP href "#flow-step47" "Keyword rules, no language model; the proposal is kept, not recomputed (ADR-0031, ADR-0032)"
   click DOC_STRIP href "#flow-step48" "Exists only while something is waiting; no coins, so it cannot be farmed by blind-tapping (ADR-0033)"
   click DOC_FILE href "#flow-step49" "The only action that moves a document — checked against a fresh listing of the child's folders (ADR-0032, ADR-0039)"
-  click DOC_FILED href "#flow-step50" "os.replace on one volume; a folder that vanished or became a link is refused, not recreated; there is no delete anywhere"
+  click DOC_FILED href "#flow-step50" "os.replace on one volume; a folder that vanished or became a link is refused, not recreated; filing never erases anything"
   click ONEDRIVE_SYNC href "#flow-step51" "Off-the-shelf driveone/onedrive, pinned, one per child, syncing one OneDrive folder (ADR-0038)"
   click CHILD_PC href "#flow-step52" "A delete on the PC reaches the NAS too — recovery is OneDrive's recycle bin, the NAS is not a backup"
   click OBSERVER href "#flow-step53" "Read-only mount; reports a file only once it has held still for two scans (ADR-0038)"
   click ADMIN_FILES href "#flow-step54" "Hidden when the storage container is not running"
   click ADMIN_SORT href "#flow-step55" "A document with no child is on no kiosk until a parent assigns one (ADR-0037); the Dossiers par matiere card appears when course folders are on (ADR-0039)"
+  click SCAN_TRASH href "#flow-step56" "Hidden .trash at the top of the share, outside every child folder so never synced; a scan is erased only after CLASSIFY_TRASH_DAYS (ADR-0040)"
 
   style A fill:#e8f4ea,stroke:#2a7d46
   style B fill:#f3e8fc,stroke:#7b2a8f

@@ -280,7 +280,8 @@
       thing: a folder on the NAS. <strong>Scan</strong> turns a press of the ScanSnap's
       button into a searchable PDF (<a href="../docs/adr/0030-scan-to-nas-module.md">ADR-0030</a>);
       <strong>Classify</strong> proposes which child and which folder it belongs to, and files
-      it — one rename, never a delete — when the child accepts on the kiosk
+      it — one rename — when the child accepts on the kiosk, and lets a bad scan be
+      deleted into a restorable trash (<a href="../docs/adr/0040-deleting-scans-a-trash.md">ADR-0040</a>)
       (<a href="../docs/adr/0032-classify-service-and-filing.md">ADR-0032</a>,
       <a href="../docs/adr/0039-classify-files-into-course-folders.md">ADR-0039</a>);
       <strong>OneDrive sync</strong> keeps that same folder in step, in both directions, with
@@ -316,7 +317,7 @@
           <code>.env</code>.</li>
         <li><strong>Classify</strong> — the only other container that writes into the share;
           moves a file only on a child's accept, checks the destination against a fresh
-          folder listing, and has no delete.</li>
+          folder listing, and never erases on the spot: a delete goes to a trash.</li>
         <li><strong>OneDrive sync engine</strong> — somebody else's image, pinned by digest,
           never auto-updated; every setting is required so it cannot start without a folder
           and sync a whole account.</li>

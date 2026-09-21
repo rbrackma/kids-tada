@@ -235,6 +235,37 @@ Open it under *Derniers documents* to see that "volume" is what triggered it, re
 from Mathématiques, and watch it become *Matière inconnue* — and disappear from the child's
 kiosk, since it has nothing to propose.
 
+## Deleting a scan
+
+A bad scan — a blank page, the wrong paper, the same sheet twice — can be **deleted**, instead of
+being filed somewhere just to make it go away. **Deleting never erases on the spot.** The PDF moves
+to a hidden `.trash` folder at the top of the scans share and stays there for **30 days**, and a
+parent can put it back ([ADR-0040](../adr/0040-deleting-scans-a-trash.md)).
+
+- **On the kiosk**, under a waiting document, a small **🗑️ Supprimer ce scan** link. It asks
+  *"Supprimer ce scan ?"* with **Oui, supprimer** / **Non**, so a stray tap does nothing. A child can
+  only delete **their own, still-waiting** scans; a scan that is already filed cannot be deleted from
+  the kiosk.
+- **In Admin → 🗂️ Classement des scans → Derniers documents**, a **🗑️ Supprimer** button sits on every
+  *waiting* row. Open a *filed* row for **Supprimer ce document rangé**. A deleted one shows
+  **Corbeille**, the day it will be erased for good, and **↩ Restaurer**, which puts it back exactly
+  where it came from (a waiting scan to the top of the share, a filed one to its folder). A name that
+  is already taken gets `-2`; nothing is overwritten.
+- **Deleting a *filed* scan reaches OneDrive** if you have set up the
+  [OneDrive sync](enable-storage.md): the file leaves the child's folder, so the sync removes it from
+  their OneDrive too — into OneDrive's own recycle bin — while the original waits in this trash. Admin
+  says so before you confirm. Restoring puts it back and the sync uploads it again.
+- **The trash is never synced or listed.** It sits at the top of the share, outside every child's
+  folder.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `CLASSIFY_TRASH_DAYS` | `30` | Days a deleted scan stays restorable before it is erased for good. `0` keeps it forever. |
+
+To recover something by hand, look in `<scans>/.trash/<date>_<id>/` — the PDF is inside. To free the
+space sooner, lower `CLASSIFY_TRASH_DAYS` (the trash is only ever erased by age) or delete a folder in
+`.trash` yourself.
+
 ## Filing into your own course folders (optional)
 
 By default a document is filed under the classifier's subject names (`Mathématiques`,
