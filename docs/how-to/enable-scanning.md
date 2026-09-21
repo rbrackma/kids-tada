@@ -267,6 +267,52 @@ then `docker compose up -d` again. What changes:
 The folder must exist before a child can file into it: create it (on the PC or the NAS) and it is
 offered at the next look, within seconds.
 
+## Sending the filed scans to the child's OneDrive (optional)
+
+Once scans are being sorted, the same folders can be **kept in step with each child's OneDrive, in
+both directions** ([ADR-0038](../adr/0038-external-storage-module.md)). This is the whole route a
+paper takes:
+
+```
+button  →  PDF at the top of the share  →  classify proposes  →  the child accepts on the kiosk
+        →  filed into <child>/<course>/  →  the sync engine  →  the child's OneDrive
+```
+
+and what the child saves on their computer travels back down through the same folder. The kiosk
+shows nothing extra; parents see what changed in **Admin → ☁️ Fichiers récents**.
+
+**What it takes, in this order.** The full walk-through, with every command and what to expect, is
+[Enable OneDrive sync](enable-storage.md); in short:
+
+1. **Scanning and sorting already work** (everything above).
+2. **The child's school-year folder exists in their OneDrive**, on a *personal* Microsoft account,
+   with a sub-folder per course.
+3. **Add to `.env`**: `COMPOSE_FILE=compose.yml:compose.storage.yml`, `storage` in
+   `COMPOSE_PROFILES`, your DSM ids as `STORAGE_UID/GID` **and the same ids as `SCAN_OUTPUT_UID/GID`**,
+   `STORAGE_ENGINE_DIR`, and `STORAGE_CHILD1_REMOTE` (the OneDrive folder). The child's NAS folder is
+   read from `CHILD_1_NAME`; you do not repeat it.
+4. **Sign in and take a first copy** (download only), **preview** the two-way sync, then start it.
+5. **Only then turn on `CLASSIFY_COURSE_FOLDERS=true`** ([above](#filing-into-your-own-course-folders-optional)).
+   The course folders must exist before classify can file into them, and they arrive with the first copy.
+
+**Before you switch it on:**
+
+- **Use one account for everything.** `SCAN_OUTPUT_UID/GID` (the scanner and classify) and
+  `STORAGE_UID/GID` (the sync engine) should be the same ids, so a file any of them writes can be read
+  and replaced by the others. If `SCAN_OUTPUT_UID/GID` were unset, classify would create folders as
+  root that the sync engine cannot write into.
+- **Only a child's own folder is synced.** A PDF still waiting at the *top* of the share never
+  reaches OneDrive; it does once the child accepts it and it is filed. That includes **everything
+  classify files for that child, administrative papers included**. To keep scans and OneDrive apart,
+  set `STORAGE_SHARE_PATH` to a folder of its own.
+- **Folders classify made earlier come along.** Documents filed *before* you turned course folders on
+  sit in folders with classify's own names (`Autre`, `Administratif`, `Mathématiques`, …). The first
+  two-way sync uploads them as **new folders in the child's OneDrive**. The preview lists them
+  (for example *New directories to create: 2* and *New items to upload: 3 — 5 MB*), so you can move
+  them somewhere else first if you would rather they did not go up.
+- **A delete on one side is a delete on the other.** The NAS folder is not a backup; recovery is
+  OneDrive's own recycle bin ([Recovering a file](enable-storage.md#recovering-a-file)).
+
 ## Troubleshooting
 
 | Symptom | Fix |
