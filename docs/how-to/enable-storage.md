@@ -98,11 +98,16 @@ other DSM account and the watcher. Two settings fix it, but they only apply to f
 
 ```bash
 sudo docker compose create kids-tada-storage-onedrive-child1
-sudo docker run --rm -v kids-tada-storage-onedrive-child1-data:/conf alpine sh -c 'printf "\nsync_dir_permissions = \"775\"\nsync_file_permissions = \"664\"\n" >> /conf/config && tail -5 /conf/config'
+sudo docker run --rm -v kids-tada-storage-onedrive-child1-data:/conf alpine sh -c 'printf "\nsync_dir_permissions = \"775\"\nsync_file_permissions = \"664\"\n" >> /conf/config && chown 1029:100 /conf/config && tail -5 /conf/config'
 ```
 
 You should see the two lines printed back. (Run it once: a second run just adds them twice, which is
 harmless.)
+
+**Use your own ids in the `chown`** (`STORAGE_UID:STORAGE_GID`). It is not optional: this helper runs
+as root, so on a fresh volume it *creates* the config file owned by root, and the sync client — which
+runs as your ids — must be able to rewrite it. Without it the first run stops with
+`Cannot open file /onedrive/conf/config in mode 'w' (Permission denied)`.
 
 ## 5. Sign in, and take a first copy — download only
 
@@ -203,6 +208,7 @@ review the folder matching in Admin once, in September.
 | Symptom | Fix |
 |---|---|
 | `docker compose` stops with `set STORAGE_… in .env` | A required value is missing: it is refusing to start rather than sync too much. Add it |
+| `Cannot open file /onedrive/conf/config in mode 'w' (Permission denied)` | The config file is owned by root (step 4 without the `chown`). Fix: `sudo docker run --rm -v kids-tada-storage-onedrive-child1-data:/conf alpine sh -c 'chown -R 1029:100 /conf'` with your ids, then run the sign-in again |
 | `ROOT level privileges prohibited` | The ids are `0`, or a folder is owned by root. Use your DSM ids and `chown` the folders (step 3) |
 | Asked to sign in again after a restart | The sign-in volume was lost or renamed. Repeat step 5 |
 | `Failed to upload` for one file | Check it is readable: `ls -ln` — a file only its owner can read (`600`, other owner) cannot be uploaded. Scans are `664` and fine |
