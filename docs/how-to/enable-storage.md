@@ -35,7 +35,7 @@ browser, but a program is refused. You sign in once as the child instead (step 5
 | Name | Example | What it is |
 |---|---|---|
 | **Child id** | `child1` | The id in `.env`; only used to name the container |
-| **NAS folder** | `First Last` | The child's folder under the share — their **display name on the kiosk**, exactly as classify names it |
+| **NAS folder** | `First Last` | The child's folder under the share — their `CHILD_1_NAME` in `.env`, the name shown on the kiosk. **You do not set it again**: compose reads it from there. (A name containing `/ \ : * ? " < > |` would differ, because classify strips those characters from the folder name; unusual, but rename the child if it applies) |
 | **OneDrive folder** | `school-folder/2026-2027-quatrieme` | From the **root of the OneDrive**, no leading `/`, and **no `Documents/`** (in a OneDrive web address that word is the library, which *is* the root) |
 | **Your DSM ids** | `1029` and `100` | The user and group the synced files will belong to. **Not `0`** |
 
@@ -56,8 +56,7 @@ SCAN_OUTPUT_GID=100
 # A folder on the NAS that holds an empty skeleton of the OneDrive path, one folder per child.
 STORAGE_ENGINE_DIR=/volume1/onedrive-engine
 
-# The child: NAS folder and OneDrive folder.
-STORAGE_CHILD1_FOLDER=First Last
+# The child's OneDrive folder. Their NAS folder is their CHILD_1_NAME, read from `.env` directly.
 STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme
 ```
 
@@ -66,8 +65,8 @@ By default the watcher and the sync both use the **scans share** (`SCAN_SHARE_PA
 set `STORAGE_SHARE_PATH` to a folder of its own.
 
 `compose.storage.yml` has one block, for `child1`. **For another child**, copy the service and its
-volume, and rename `child1` (in the service name, container name and volume) and the
-`STORAGE_CHILD1_*` variables. Every value there is *required*: with any of them missing, `docker
+volume, rename `child1` (in the service name, container name and volume), read `CHILD_2_NAME`
+instead of `CHILD_1_NAME`, and rename `STORAGE_CHILD1_REMOTE`. Every value there is *required*: with any of them missing, `docker
 compose` stops with a message instead of starting an engine that might sync too much.
 
 ## 3. Create the folders
