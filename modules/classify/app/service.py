@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import courses
 from .children import ChildrenSource
 from .classifier import (
     NEEDS_CHILD,
@@ -24,10 +25,11 @@ from .classifier import (
     Classification,
     classify,
 )
-from .db import FILED, GONE, PENDING, Document, RuleOverrides, Store
+from .db import FILED, GONE, PENDING, CourseOverrides, Document, RuleOverrides, Store
 from .extract import extract_text
 from .rules import RulesError, RuleSet, default_rules, rules_from_data
 from .settings import Settings
+from .textnorm import normalize
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +65,21 @@ class NotPending(ServiceError):
 
 class FileMissing(ServiceError):
     pass
+
+
+class InvalidCourseMap(ServiceError):
+    """A mapping edit that names something that does not exist or cannot be a folder."""
+
+
+@dataclass
+class CourseView:
+    """What Admin needs to show and edit one child's subject → folder mapping."""
+
+    folders: list[str]
+    suggested: dict[str, list[str]]
+    # The parent's stored choice per subject; absent means "use the suggestion".
+    overrides: dict[str, list[str]]
+    effective: dict[str, list[str]]
 
 
 @dataclass
@@ -167,6 +184,93 @@ class DocumentService:
                 db.commit()
         return self.reclassify_pending()
 
+    # -- the child's course folders (ADR-0039) ---------------------------------------
+
+    def _child_dir(self, child_id: str) -> Path:
+        name = safe_folder_name(self._children.name_of(child_id), child_id)
+        return self._settings.scan_dir / name
+
+    def _course_folders(self, child_id: str) -> list[str]:
+        return courses.list_folders(self._child_dir(child_id), self._settings.course_ignore)
+
+    def course_overrides(self) -> dict:
+        """The parent's stored mapping edits, `{child_id: {subject: [folder, ...]}}`."""
+        with self._store.session() as db:
+            row = db.get(CourseOverrides, 1)
+            return dict(row.data) if row else {}
+
+    def course_view(self, child_id: str, rules: RuleSet | None = None) -> CourseView:
+        """One child's folders on disk, the suggested mapping, the edits, and what is in force."""
+        rules = self.rules() if rules is None else rules
+        subjects = [c.name for c in rules.subjects]
+        folders = self._course_folders(child_id)
+        overrides = self.course_overrides().get(child_id, {})
+        return CourseView(
+            folders=folders,
+            suggested=courses.suggest(subjects, folders),
+            overrides={k: list(v) for k, v in overrides.items()},
+            effective=courses.effective_map(subjects, folders, overrides),
+        )
+
+    def filing_targets(self, child_id: str | None) -> list[str]:
+        """What a child may file a document under.
+
+        The built-in subjects (ADR-0032) — or, with course folders on, the folders that
+        really exist for this child plus `Autre`. It is read from disk on every call, so
+        what is offered is what is there now; and it is the *only* list a filing is checked
+        against, which is what keeps a subject from ever being used as a path fragment.
+        """
+        if not self._settings.course_folders or child_id is None:
+            return filing_subjects(self.rules())
+        if child_id not in {c.id for c in self._children.get()}:
+            return [OTHER]
+        folders = self._course_folders(child_id)
+        if all(normalize(f) != normalize(OTHER) for f in folders):
+            folders.append(OTHER)
+        return folders
+
+    def save_course_overrides(self, data: dict) -> ReclassifyReport:
+        """Store the parent's mapping edits after checking them, and apply them at once."""
+        self._check_course_overrides(data)
+        with self._store.session() as db:
+            row = db.get(CourseOverrides, 1)
+            if row is None:
+                row = CourseOverrides(id=1)
+                db.add(row)
+            row.data = data
+            row.updated_at = datetime.now(UTC).replace(tzinfo=None)
+            db.commit()
+        return self.reclassify_pending()
+
+    def clear_course_overrides(self) -> ReclassifyReport:
+        with self._store.session() as db:
+            row = db.get(CourseOverrides, 1)
+            if row is not None:
+                db.delete(row)
+                db.commit()
+        return self.reclassify_pending()
+
+    def _check_course_overrides(self, data: dict) -> None:
+        children = {c.id for c in self._children.get()}
+        subjects = {c.name for c in self.rules().subjects}
+        for child_id, mapping in data.items():
+            if child_id not in children:
+                raise InvalidCourseMap(f"{child_id!r} is not a known child")
+            for subject, folders in mapping.items():
+                if subject not in subjects:
+                    raise InvalidCourseMap(f"{subject!r} is not a subject")
+                for folder in folders:
+                    # Only ever compared against a listing, but a name that could not be a
+                    # single folder is refused here so a bad edit says so rather than idling.
+                    if (
+                        not folder
+                        or folder != folder.strip()
+                        or folder.startswith(".")
+                        or len(folder) > 100
+                        or _UNSAFE_IN_FOLDER_NAME.search(folder)
+                    ):
+                        raise InvalidCourseMap(f"{folder!r} cannot be a folder name")
+
     def reclassify_pending(self) -> ReclassifyReport:
         with self._lock:
             rules = self.rules()
@@ -178,14 +282,14 @@ class DocumentService:
                     if not path.is_file():
                         continue  # the next scan pass marks it gone
                     before = (row.child_id, row.subject)
-                    self._apply(row, self._classify(path, rules), wall)
+                    self._apply(row, self._classify(path, rules), wall, rules)
                     report.checked += 1
                     if (row.child_id, row.subject) != before:
                         report.changed += 1
                 db.commit()
             # What the children look like has not changed, but the rules have: remember that
             # these documents are current so the next scan pass does not redo the work.
-            self._classified_with = tuple((c.id, c.names) for c in rules.children)
+            self._classified_with = self._signature(rules)
             return report
 
     # -- the parent's view ----------------------------------------------------------
@@ -203,7 +307,7 @@ class DocumentService:
 
     def _scan_locked(self, now: datetime | None) -> ScanReport:
         rules = self.rules()
-        signature = tuple((c.id, c.names) for c in rules.children)
+        signature = self._signature(rules)
         children_changed = signature != self._classified_with
         report = ScanReport()
         wall = now or datetime.now(UTC).replace(tzinfo=None)
@@ -219,7 +323,7 @@ class DocumentService:
                     self._upsert(db, name, path, rules, wall)
                     report.new += 1
                 elif children_changed:
-                    self._apply(row, self._classify(path, rules), wall)
+                    self._apply(row, self._classify(path, rules), wall, rules)
                     report.reclassified += 1
 
             for name, row in known.items():
@@ -273,10 +377,22 @@ class DocumentService:
         row.state = PENDING
         row.filed_subject = row.filed_path = row.filed_at = None
         row.child_manual = False  # a document put back in the folder is decided afresh
-        self._apply(row, result, now)
+        self._apply(row, result, now, rules)
 
-    @staticmethod
-    def _apply(row: Document, result: Classification, now: datetime) -> None:
+    def _signature(self, rules: RuleSet) -> tuple:
+        """Everything a stored proposal depends on besides the document's own text.
+
+        When it changes, the documents still waiting are re-classified: a new child name, or
+        (with course folders) a folder that appeared, was renamed or was removed, or a
+        mapping edit — a stored proposal must never name a folder that is not there.
+        """
+        children = tuple((c.id, c.names) for c in rules.children)
+        if not self._settings.course_folders:
+            return (children,)
+        folders = tuple((c.id, tuple(self._course_folders(c.id))) for c in rules.children)
+        return (children, folders, repr(sorted(self.course_overrides().items())))
+
+    def _apply(self, row: Document, result: Classification, now: datetime, rules: RuleSet) -> None:
         # A child a parent set by hand from Admin is not the guess's to overwrite — it
         # stays until the document leaves the folder and comes back (see `_upsert`).
         if row.child_manual:
@@ -284,12 +400,19 @@ class DocumentService:
         else:
             child_id = result.child.child_id if result.child else None
         subject = result.subject.name if result.subject else None
+        alternatives = [a.name for a in result.alternatives]
+        if self._settings.course_folders and child_id:
+            # The classifier said what the document is about; the child's own folders say
+            # where that goes (ADR-0039). Without a child there are no folders to name yet.
+            subject, alternatives = courses.to_folders(
+                subject, alternatives, self.course_view(child_id, rules).effective
+            )
         row.status = NO_TEXT if result.status == NO_TEXT else _status_for(child_id, subject)
         row.child_id = child_id
         row.subject = subject
         row.confidence = result.confidence
         row.doc_type = result.doc_type.name if result.doc_type else None
-        row.alternatives = [a.name for a in result.alternatives]
+        row.alternatives = alternatives
         row.reasons = result.reasons
         row.text_chars = result.text_chars
         row.classified_at = now
@@ -326,7 +449,14 @@ class DocumentService:
 
             row.child_id = child_id
             row.child_manual = True
-            if row.status != NO_TEXT:
+            path = self._settings.scan_dir / row.filename
+            if self._settings.course_folders and path.is_file():
+                # The proposal is now a folder of *this* child's, which the classifier's
+                # subject alone cannot give: classify the text again with the child in place.
+                rules = self.rules()
+                wall = datetime.now(UTC).replace(tzinfo=None)
+                self._apply(row, self._classify(path, rules), wall, rules)
+            elif row.status != NO_TEXT:
                 row.status = _status_for(child_id, row.subject)
             db.commit()
             return row
@@ -340,7 +470,8 @@ class DocumentService:
         as path fragments: the subject must be one of the fixed list, and the child must
         be the one the document was assigned to.
         """
-        if subject not in filing_subjects(self.rules()):
+        course_mode = self._settings.course_folders
+        if not course_mode and subject not in filing_subjects(self.rules()):
             raise UnknownSubject(subject)
 
         with self._lock, self._store.session() as db:
@@ -356,12 +487,15 @@ class DocumentService:
             if not source.is_file():
                 raise FileMissing(row.filename)
 
-            folder = (
-                self._settings.scan_dir
-                / safe_folder_name(self._children.name_of(child_id), child_id)
-                / safe_folder_name(subject, OTHER)
-            )
-            self._make_folders(folder)
+            if course_mode:
+                folder = self._course_target(child_id, subject)
+            else:
+                folder = (
+                    self._settings.scan_dir
+                    / safe_folder_name(self._children.name_of(child_id), child_id)
+                    / safe_folder_name(subject, OTHER)
+                )
+                self._make_folders(folder)
             target = self._unused(folder / row.filename)
             # Same volume, so this is a rename, not a copy: the file is never in two places
             # and never half-written at the destination.
@@ -374,6 +508,29 @@ class DocumentService:
             db.commit()
             log.info("Filed %s under %s (proposed: %s)", row.filename, row.filed_path, row.subject)
             return row
+
+    def _course_target(self, child_id: str, subject: str) -> Path:
+        """The folder to file into, with course folders on — or `UnknownSubject`.
+
+        `subject` must be exactly a name from a fresh listing of this child's folders (or
+        `Autre`), so it can only ever be one real folder's name, never a path. The folder is
+        then checked once more as it is used: one that was renamed, removed or swapped for a
+        link since it was offered is refused, not recreated. `Autre` is the only folder this
+        ever creates.
+        """
+        if subject not in self.filing_targets(child_id):
+            raise UnknownSubject(subject)
+        folder = self._child_dir(child_id) / subject
+        if folder.is_symlink():
+            raise UnknownSubject(subject)
+        if folder.exists():
+            if not folder.is_dir():
+                raise UnknownSubject(subject)
+        elif normalize(subject) == normalize(OTHER):
+            self._make_folders(folder)
+        else:
+            raise UnknownSubject(subject)
+        return folder
 
     def _make_folders(self, folder: Path) -> None:
         """Create `folder` and any missing parents below the scans folder, shareable.

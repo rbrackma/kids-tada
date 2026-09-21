@@ -84,8 +84,11 @@ child are the filing targets, and a per-child mapping connects the two.**
   so the suggestion is recomputed and reviewed then.
 - **`Autre` is the one folder classify can add to a child's OneDrive.** Acceptable, and named
   so a parent can spot it; a household that does not want it can map it away.
-- **More moving parts in Admin**: a per-child mapping table beside the word lists, and the
-  same additive schema repair (ADR-0025) for the new stored data.
+- **More moving parts in Admin**: a per-child mapping card beside the word lists. The stored
+  edits live in a new table (`course_overrides`), which `create_all` adds on start-up, so no
+  column repair (ADR-0025) is needed for it.
+- **`Autre` versus an existing `autre` folder.** If the child already has a folder that reads as
+  `Autre` (ignoring case), that folder is offered under its own spelling instead of a second one.
 - **Ambiguous subjects cost a tap.** Two German folders never get auto-filed. That is the
   intended trade: a wrongly filed document is worse than a tap.
 
