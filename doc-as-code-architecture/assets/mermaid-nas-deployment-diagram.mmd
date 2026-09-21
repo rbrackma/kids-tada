@@ -80,7 +80,7 @@ flowchart TD
   subgraph G["G: Optional module containers — profiles scan, classify, storage"]
     USBSCAN([18. ScanSnap iX500\nUSB port of the NAS])
     SCANNER[[19. kids-tada-scanner-scansnap\nprofile scan · privileged]]
-    CLASSIFY[[20. kids-tada-classify · :8002\nprofile classify]]
+    CLASSIFY[[20. kids-tada-scanner-classifier · :8002\nprofile classify]]
     STORAGEOBS[[21. kids-tada-storage · :8003\nprofile storage · share read-only]]
     ENGINE[[22. kids-tada-storage-onedrive-child\ncompose.storage.yml · pinned image]]
     SHARE[(23. Scans share on the NAS\nSCAN_SHARE_PATH · one folder per child)]
@@ -137,10 +137,10 @@ flowchart TD
   click GTASKS href "#deploy-step14" "Read-only source of task lists and tasks (ADR-0012)"
   click GAUTH href "#deploy-step15" "OAuth 2.0 — server-only, never client-side (ADR-0002)"
   click GHACTIONS href "#deploy-step16" "Matrix job builds backend/screen/admin, linux/amd64 only — see .github/workflows/build-and-publish.yml"
-  click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/{backend,screen,admin} — private by default (inherited from the private repo), so the NAS needs a one-time sudo docker login ghcr.io before docker compose pull works"
+  click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/<container name>, one image per container (ADR-0042) — private by default (inherited from the private repo), so the NAS needs a one-time sudo docker login ghcr.io before docker compose pull works"
   click USBSCAN href "#deploy-step18" "Plugged into the NAS, powers off when its cover closes — see docs/how-to/enable-scanning.md"
   click SCANNER href "#deploy-step19" "privileged: true and /dev/bus/usb mounted; no .env, no secrets; heartbeat healthcheck"
-  click CLASSIFY href "#deploy-step20" "Reads and files inside the scans share; children come from the backend; own kids-tada-classify-data volume"
+  click CLASSIFY href "#deploy-step20" "Reads and files inside the scans share; children come from the backend; own kids-tada-scanner-classifier-data volume"
   click STORAGEOBS href "#deploy-step21" "The share is mounted :ro; own kids-tada-storage-data volume; no secrets"
   click ENGINE href "#deploy-step22" "driveone/onedrive pinned by digest, one per child, NOT in Watchtower; sign-in token in its own volume"
   click SHARE href "#deploy-step23" "The one folder the modules meet in: unfiled scans at the top, child / course folders below"

@@ -2,10 +2,11 @@
 
 Synology's **Container Manager** is Docker-compatible. All commands use standard Docker/Compose syntax over SSH.
 
-Four images (`backend`, `screen`, `admin` — the docs pages are folded into `admin`, not
-a separate image — plus the optional `pronote` homework module, see
-[Enable homework](enable-homework.md), and the optional `scan` module, see
-[Enable scanning](enable-scanning.md)) are built and published to GitHub Container
+Seven images — `kids-tada-backend`, `kids-tada-kiosk-ui` and `kids-tada-admin-ui` (the docs pages are folded
+into the admin one, not a separate image), plus the optional `kids-tada-school-pronote` homework module (see
+[Enable homework](enable-homework.md)), `kids-tada-scanner-scansnap` and `kids-tada-scanner-classifier`
+(see [Enable scanning](enable-scanning.md)) and `kids-tada-storage` (see [Enable storage](enable-storage.md)) —
+each named exactly like the container that runs it ([ADR-0042](../adr/0042-image-names-follow-container-names.md)), are built and published to GitHub Container
 Registry (GHCR) by
 [`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
 on every push to `main`. Once that's run at least once, the NAS just pulls these
@@ -349,10 +350,11 @@ curl http://localhost:8000/health   # from within the NAS
 > fails with `unauthorized` until you pick one of these:
 >
 > **Option A — make the packages public (recommended for Watchtower):** open each
-> package's GitHub Settings page — [`backend`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fbackend),
-> [`screen`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fscreen),
-> [`admin`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fadmin) —
-> → **Package settings** → **Change visibility** → **Public**, for all three. No
+> package's GitHub Settings page — [`kids-tada-backend`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend),
+> [`kids-tada-kiosk-ui`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui),
+> [`kids-tada-admin-ui`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui),
+> and the optional modules you run —
+> → **Package settings** → **Change visibility** → **Public**, for each. No
 > secrets are ever baked into an image, so this is safe, and it avoids a login token
 > on the NAS that could later expire and silently stop Watchtower's auto-updates.
 >
@@ -477,7 +479,7 @@ sudo docker compose up -d
 To roll back to a specific previous build, every image is also tagged with the git
 commit SHA that built it — pull that tag instead of `:latest`:
 ```bash
-sudo docker pull ghcr.io/rbrackma/kids-tada/backend:<commit-sha>
+sudo docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:<commit-sha>
 ```
 then point that service's `image:` line in `compose.yml` at the same tag and run
 `sudo docker compose up -d`.

@@ -38,7 +38,7 @@ flowchart TD
 %%   modules/scan/, modules/classify/, modules/storage/, compose.yml,
 %%   compose.storage.yml, backend/app/services/documents.py,
 %%   frontend/apps/admin/src/ClassifyManager.tsx, StorageManager.tsx,
-%%   docs/adr/0030 - 0041, docs/how-to/enable-scanning.md, enable-storage.md
+%%   docs/adr/0030 - 0042, docs/how-to/enable-scanning.md, enable-storage.md
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#doc-stepN)
 %%   and rows in mermaid-documents-modules-table.md must match 1:1.
@@ -59,7 +59,7 @@ flowchart TD
   end
 
   subgraph C["C: Classify — own container :8002"]
-    CLS{{7. kids-tada-classify\nprofile classify · own database}}
+    CLS{{7. kids-tada-scanner-classifier\nprofile classify · own database}}
     RULES[[8. Rule classifier\nkeywords · names · forced child]]
     COURSES[[9. courses.py\nsubject to the child's real folders]]
     FILEIT[[10. Filing\none rename · exact-name check · never erases]]

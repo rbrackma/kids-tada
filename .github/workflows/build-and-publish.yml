@@ -62,36 +62,36 @@ jobs:
     strategy:
       matrix:
         include:
-          - service: backend
+          - service: kids-tada-backend
             context: ./backend
             dockerfile: ./backend/Dockerfile
           # Optional homework provider module (ADR-0022). Built and published like
           # any other service: compose.yml pulls it from GHCR by default and
           # Watchtower watches it by name, so an image that is never published
           # would fail both — even for households that leave homework switched off.
-          - service: pronote
+          - service: kids-tada-school-pronote
             context: ./modules/pronote
             dockerfile: ./modules/pronote/Dockerfile
           # Optional scanner module (ADR-0030). Same reasoning as pronote above: compose.yml
           # names this image and Watchtower watches it, so it has to exist on GHCR even
           # for households that never switch the `scan` profile on.
-          - service: scan
+          - service: kids-tada-scanner-scansnap
             context: ./modules/scan
             dockerfile: ./modules/scan/Dockerfile
           # Optional document classifier (ADR-0032). Same reasoning as pronote and scan
           # above: compose.yml names this image and Watchtower watches it.
-          - service: classify
+          - service: kids-tada-scanner-classifier
             context: ./modules/classify
             dockerfile: ./modules/classify/Dockerfile
           # Optional storage observer (ADR-0038). Same reasoning as the modules above: compose.yml
           # names this image and Watchtower watches it.
-          - service: storage
+          - service: kids-tada-storage
             context: ./modules/storage
             dockerfile: ./modules/storage/Dockerfile
-          - service: screen
+          - service: kids-tada-kiosk-ui
             context: ./frontend
             dockerfile: ./frontend/apps/screen/Dockerfile
-          - service: admin
+          - service: kids-tada-admin-ui
             context: .
             dockerfile: ./frontend/apps/admin/Dockerfile
     steps:
@@ -153,11 +153,22 @@ jobs:
           {
             echo "## Container images"
             echo
-            echo "| Service | This version | Package page |"
-            echo "|---|---|---|"
-            for service in backend pronote scan classify storage screen admin; do
-              echo "| \`$service\` | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"
+            echo "Every image is named exactly like the container that runs it ([ADR-0042](docs/adr/0042-image-names-follow-container-names.md))."
+            echo
+            echo "| Image (= container) | Needed when | This version | Package page |"
+            echo "|---|---|---|---|"
+            for service in kids-tada-backend kids-tada-school-pronote kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-kiosk-ui kids-tada-admin-ui; do
+              case "$service" in
+                kids-tada-school-pronote) needed="Homework, timetable and grades" ;;
+                kids-tada-scanner-scansnap) needed="Scanning" ;;
+                kids-tada-scanner-classifier) needed="Sorting scans" ;;
+                kids-tada-storage) needed="OneDrive sync (Admin's Fichiers récents)" ;;
+                *) needed="Always" ;;
+              esac
+              echo "| \`$service\` | $needed | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"
             done
+            echo
+            echo "Not built here: \`kids-tada-watchtower\` (\`containrrr/watchtower\`) and the per-child OneDrive sync engine (\`driveone/onedrive\`, pinned by digest) are third-party images."
             echo
             echo "See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) for pulling a private package, and [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) for using a version like this one in \`compose.yml\`."
           } > release-notes.md

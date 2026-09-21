@@ -3,6 +3,8 @@
 **Date:** 2026-09-20
 **Status:** Accepted
 
+**Amended 2026-09-21 by [ADR-0042](0042-image-names-follow-container-names.md):** the images on GHCR are now named like their containers (struck through below), and the classifier's container, volume and image are `kids-tada-scanner-classifier`, not `kids-tada-classify`.
+
 **See also:** [Upgrading from the old container names](../how-to/migrate-nas-deployment.md#upgrading-from-the-old-container-names) ·
 [ADR-0022](0022-pluggable-homework-provider-module.md), [ADR-0030](0030-scan-to-nas-module.md),
 [ADR-0032](0032-classify-service-and-filing.md) (the modules whose containers are renamed)
@@ -48,9 +50,10 @@ container that mounts it.
 
 **What is deliberately *not* renamed:**
 
-- **The images on GHCR** (`ghcr.io/rbrackma/kids-tada/backend`, `/screen`, `/admin`, …). They are
+- ~~**The images on GHCR** (`ghcr.io/rbrackma/kids-tada/backend`, `/screen`, `/admin`, …). They are
   published packages with their own visibility settings, and CI builds them under those names;
-  renaming a container changes none of that.
+  renaming a container changes none of that.~~ *Amended (ADR-0042): they are renamed too, so an image
+  and its container share one name.*
 - **The feature profiles** (`scan`, `classify`). They name a *feature*, and
   `COMPOSE_PROFILES=scan,classify` already sits in households' `.env` files.
 - **Ports** and the internal `provider` value of the homework API.

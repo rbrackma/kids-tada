@@ -40,6 +40,7 @@
 | [0039](0039-classify-files-into-course-folders.md) | Classify files into the child's own course folders | Proposed | 2026-09-20 |
 | [0040](0040-deleting-scans-a-trash.md) | Deleting a scan — a trash with a retention, not a delete | Accepted | 2026-09-21 |
 | [0041](0041-scan-hints-course-colours-and-filing-coins.md) | Scans on the kiosk — hints, course colours, and a coin for filing | Accepted | 2026-09-21 |
+| [0042](0042-image-names-follow-container-names.md) | Image names follow container names; the classifier is `kids-tada-scanner-classifier`; every image is released | Accepted | 2026-09-21 |
 
 ## Format
 

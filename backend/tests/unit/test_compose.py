@@ -1,4 +1,4 @@
-"""compose.yml's naming convention (ADR-0035), enforced.
+"""compose.yml's naming convention (ADR-0035, ADR-0042), enforced.
 
 Names in a compose file refer to each other in ways that fail silently: Watchtower simply
 stops updating a container whose name is missing from its list, a hostname that no longer
@@ -49,7 +49,7 @@ def test_the_container_names_are_the_agreed_ones(services):
         "kids-tada-admin-ui",
         "kids-tada-school-pronote",
         "kids-tada-scanner-scansnap",
-        "kids-tada-classify",
+        "kids-tada-scanner-classifier",
         "kids-tada-storage",
         "kids-tada-watchtower",
     }
@@ -91,7 +91,7 @@ def test_the_documents_switch_substitutes_the_new_address_whatever_old_value_is_
     # A .env written before the rename says http://classify:8002; that must keep working.
     value = services["kids-tada-backend"]["environment"]["DOCUMENTS_PROVIDER_URL"]
 
-    assert value == "${DOCUMENTS_PROVIDER_URL:+http://kids-tada-classify:8002}"
+    assert value == "${DOCUMENTS_PROVIDER_URL:+http://kids-tada-scanner-classifier:8002}"
 
 
 def test_volumes_are_pinned_and_named_after_the_container_that_owns_them(compose, services):
@@ -110,17 +110,16 @@ def test_volumes_are_pinned_and_named_after_the_container_that_owns_them(compose
         assert volume == f"{owner}-data"
 
 
-def test_the_published_image_names_did_not_change(services):
-    # Renaming a container must not rename a GHCR package: those have their own visibility
-    # settings, and the CI matrix builds them under these names.
-    images = {s["image"].split(":")[0] for s in app_services(services).values()}
-
-    assert images == {f"ghcr.io/rbrackma/kids-tada/{n}" for n in
-                      ("backend", "screen", "admin", "pronote", "scan", "classify", "storage")}
+def test_every_image_is_named_exactly_like_the_container_that_runs_it(services):
+    # ADR-0042: the GHCR package, the container, Watchtower's list and the release notes all
+    # show one word. An image under a different name is a package nobody would recognise.
+    for name, service in app_services(services).items():
+        assert service["image"] == f"ghcr.io/rbrackma/kids-tada/{name}:latest"
+        assert service["container_name"] == name
 
 
 def test_feature_profiles_kept_their_names_so_an_existing_env_still_works(services):
     # COMPOSE_PROFILES=scan,classify in a household's .env must not need editing.
     assert services["kids-tada-scanner-scansnap"]["profiles"] == ["scan"]
-    assert services["kids-tada-classify"]["profiles"] == ["classify"]
+    assert services["kids-tada-scanner-classifier"]["profiles"] == ["classify"]
     assert services["kids-tada-storage"]["profiles"] == ["storage"]

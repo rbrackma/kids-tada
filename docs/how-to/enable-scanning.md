@@ -142,7 +142,7 @@ name the code in `SCAN_OCR_LANGUAGES` (e.g. `ita+eng`).
 
 ## Sorting the scans (optional)
 
-A second container, `kids-tada-classify`, can look at each new PDF and propose **which child and which
+A second container, `kids-tada-scanner-classifier`, can look at each new PDF and propose **which child and which
 subject** it belongs to; when a child accepts on the kiosk, the PDF is moved to
 `<child>/<subject>/` inside the same folder. See
 [ADR-0032](../adr/0032-classify-service-and-filing.md) for exactly what it may and may not do.
@@ -153,7 +153,7 @@ Keep `scan` in the profiles:
 
 ```bash
 COMPOSE_PROFILES=scan,classify
-DOCUMENTS_PROVIDER_URL=http://kids-tada-classify:8002
+DOCUMENTS_PROVIDER_URL=http://kids-tada-scanner-classifier:8002
 ```
 
 (Compose replaces that URL with the classifier's real in-network address, so what matters is
@@ -162,7 +162,7 @@ that it is **non-empty** — a value written before the containers were renamed,
 
 ```bash
 sudo docker compose up -d
-sudo docker compose logs -f kids-tada-classify
+sudo docker compose logs -f kids-tada-scanner-classifier
 ```
 
 It reads the same folder as the scanner and asks the backend for the children's names, so
@@ -179,7 +179,7 @@ scans share. A document with no child's name in it is shown to nobody — see be
 **Look at what it proposes** — useful when a document is not showing up on the kiosk, and the only way to see documents no child was found for. Run it after scanning a document with a child's name on it:
 
 ```bash
-sudo docker exec kids-tada-classify python -c "import urllib.request,json; print(json.dumps(json.load(urllib.request.urlopen('http://localhost:8002/documents?detail=true')), ensure_ascii=False, indent=2))"
+sudo docker exec kids-tada-scanner-classifier python -c "import urllib.request,json; print(json.dumps(json.load(urllib.request.urlopen('http://localhost:8002/documents?detail=true')), ensure_ascii=False, indent=2))"
 ```
 
 Each document shows the `child_id` it was assigned to (or `null`), the proposed subject,
@@ -190,7 +190,7 @@ is left unassigned on purpose; it is never guessed.
 document's `child_id`):
 
 ```bash
-sudo docker exec kids-tada-classify python -c "import urllib.request,json; r=urllib.request.Request('http://localhost:8002/documents/DOCUMENT_ID/file', data=json.dumps({'child_id':'child1','subject':'Mathématiques'}).encode(), headers={'content-type':'application/json'}); print(urllib.request.urlopen(r).read().decode())"
+sudo docker exec kids-tada-scanner-classifier python -c "import urllib.request,json; r=urllib.request.Request('http://localhost:8002/documents/DOCUMENT_ID/file', data=json.dumps({'child_id':'child1','subject':'Mathématiques'}).encode(), headers={'content-type':'application/json'}); print(urllib.request.urlopen(r).read().decode())"
 ```
 
 The PDF moves to `<child name>/<subject>/` in the scans share. **Check in Windows** that you
@@ -202,7 +202,7 @@ same two settings for the folders it creates.
 
 The classifier's built-in word lists are a starting point and will be wrong for some of your
 documents. **Admin → 🗂️ Classement des scans** is where you correct that, and see the result.
-It needs the `kids-tada-classify` container running (see above); Admin talks to it directly on port 8002,
+It needs the `kids-tada-scanner-classifier` container running (see above); Admin talks to it directly on port 8002,
 so that port must be reachable from the browser you use for Admin.
 
 **Prénoms et surnoms.** A document goes to a child when their name is on it. The name shown on
@@ -389,9 +389,9 @@ shows nothing extra; parents see what changed in **Admin → ☁️ Fichiers ré
 | PDFs cannot be renamed or deleted from your PC | They are owned by root — set `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)) |
 | `docker compose ps` shows the scanner `unhealthy` | The module stopped touching `/tmp/scan-heartbeat`; `sudo docker compose logs kids-tada-scanner-scansnap` for the crash, then `sudo docker compose restart kids-tada-scanner-scansnap` |
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
-| A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL` is set (non-empty) in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `kids-tada-classify` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
-| The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `kids-tada-classify` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs kids-tada-classify` |
-| Admin says « Module injoignable » under Classement des scans | The `kids-tada-classify` container is not running, or port 8002 is not reachable from your browser. `sudo docker compose ps` should list `kids-tada-classify`; the section works only while it is up. (Children's kiosks are unaffected — they reach it through the backend.) |
+| A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL` is set (non-empty) in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `kids-tada-scanner-classifier` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
+| The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `kids-tada-scanner-classifier` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs kids-tada-scanner-classifier` |
+| Admin says « Module injoignable » under Classement des scans | The `kids-tada-scanner-classifier` container is not running, or port 8002 is not reachable from your browser. `sudo docker compose ps` should list `kids-tada-scanner-classifier`; the section works only while it is up. (Children's kiosks are unaffected — they reach it through the backend.) |
 
 ## Turning it off
 

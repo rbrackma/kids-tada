@@ -3,12 +3,14 @@
 # On a NAS that shares its Docker host with other projects, bare names like `admin`,
 # `backend` or `scan` collide and say nothing about whose they are.
 #
-# The `image:` names below are deliberately NOT renamed: they are published packages on
-# GHCR (with their own visibility settings), and renaming a container does not change them.
+# Each image is named exactly like the container that runs it (ADR-0042):
+# `ghcr.io/rbrackma/kids-tada/<container>`. Watchtower, `docker ps`, the GHCR package
+# list and the release notes therefore all show the same word. The one thing that keeps a
+# name short is that the profiles (`scan`, `classify`, `storage`) name a feature, not a container.
 
 services:
   kids-tada-backend:
-    image: ghcr.io/rbrackma/kids-tada/backend:latest
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest
     container_name: kids-tada-backend
     build:
       context: ./backend
@@ -36,7 +38,7 @@ services:
       # leave it empty and the feature stays off. So a value written before the container
       # was renamed (http://classify:8002) keeps working instead of pointing at a
       # hostname that no longer exists.
-      DOCUMENTS_PROVIDER_URL: ${DOCUMENTS_PROVIDER_URL:+http://kids-tada-classify:8002}
+      DOCUMENTS_PROVIDER_URL: ${DOCUMENTS_PROVIDER_URL:+http://kids-tada-scanner-classifier:8002}
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped
@@ -52,7 +54,7 @@ services:
   # kiosk's chores and coins. A different country = a sibling container
   # speaking the same provider contract.
   kids-tada-school-pronote:
-    image: ghcr.io/rbrackma/kids-tada/pronote:latest
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest
     container_name: kids-tada-school-pronote
     build:
       context: ./modules/pronote
@@ -80,7 +82,7 @@ services:
   # Google or Pronote secrets in there. The SCAN_* values below are compose interpolation
   # from .env; an unset one arrives empty and the module falls back to its own default.
   kids-tada-scanner-scansnap:
-    image: ghcr.io/rbrackma/kids-tada/scan:latest
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest
     container_name: kids-tada-scanner-scansnap
     profiles: ["scan"]
     build:
@@ -127,16 +129,16 @@ services:
   # and reviews recent scans by calling this container directly from the parent's browser,
   # the same way it calls the homework module on 8001. The kiosk never does — it goes
   # through the backend. Like every other port here it is reachable from the LAN only.
-  kids-tada-classify:
-    image: ghcr.io/rbrackma/kids-tada/classify:latest
-    container_name: kids-tada-classify
+  kids-tada-scanner-classifier:
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest
+    container_name: kids-tada-scanner-classifier
     profiles: ["classify"]
     build:
       context: ./modules/classify
     ports:
       - "8002:8002"
     volumes:
-      - kids-tada-classify-data:/app/data
+      - kids-tada-scanner-classifier-data:/app/data
       # Same folder the scan module writes to. Docker on Synology will not create it.
       - ${SCAN_SHARE_PATH:-/volume1/scans}:/scans
     environment:
@@ -161,7 +163,7 @@ services:
   # changed or removed. It only READS: the share is mounted read-only and it holds no secrets.
   # The sync engines themselves are in compose.storage.yml (one per child, needs a sign-in).
   kids-tada-storage:
-    image: ghcr.io/rbrackma/kids-tada/storage:latest
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest
     container_name: kids-tada-storage
     profiles: ["storage"]
     build:
@@ -188,7 +190,7 @@ services:
       retries: 3
 
   kids-tada-kiosk-ui:
-    image: ghcr.io/rbrackma/kids-tada/screen:latest
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest
     container_name: kids-tada-kiosk-ui
     build:
       context: ./frontend
@@ -198,7 +200,7 @@ services:
     restart: unless-stopped
 
   kids-tada-admin-ui:
-    image: ghcr.io/rbrackma/kids-tada/admin:latest
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest
     container_name: kids-tada-admin-ui
     build:
       context: .
@@ -233,7 +235,7 @@ services:
       - kids-tada-admin-ui
       - kids-tada-school-pronote
       - kids-tada-scanner-scansnap
-      - kids-tada-classify
+      - kids-tada-scanner-classifier
       - kids-tada-storage
     restart: unless-stopped
 
@@ -245,7 +247,7 @@ volumes:
     name: kids-tada-backend-data
   kids-tada-school-pronote-data:
     name: kids-tada-school-pronote-data
-  kids-tada-classify-data:
-    name: kids-tada-classify-data
+  kids-tada-scanner-classifier-data:
+    name: kids-tada-scanner-classifier-data
   kids-tada-storage-data:
     name: kids-tada-storage-data

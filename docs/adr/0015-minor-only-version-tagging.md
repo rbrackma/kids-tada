@@ -35,7 +35,7 @@ incrementing counter that happens to look like a version number, giving every de
 short, ordered, human-referenceable name.
 
 The computed version becomes a **third** Docker tag alongside the existing two (e.g.
-`ghcr.io/rbrackma/kids-tada/backend:1.1.0`, no `v` prefix — Docker tags
+`ghcr.io/rbrackma/kids-tada/backend:1.1.0` (since [ADR-0042](0042-image-names-follow-container-names.md): `…/kids-tada-backend:1.1.0`), no `v` prefix — Docker tags
 conventionally drop it even though the git tag keeps it) — see
 [setup-ci-on-github.md](../how-to/setup-ci-on-github.md) for the full tag reference.
 

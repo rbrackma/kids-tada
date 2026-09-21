@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time migration for the container and volume rename (ADR-0035).
+# One-time migration for the container and volume renames (ADR-0035, and ADR-0042 for the
+# classifier). Safe to run more than once, and on a deployment at ANY of the older names.
 #
 # Docker cannot rename a volume, and Compose treats a differently-named volume as a NEW,
 # EMPTY one — so starting the renamed stack without this would leave the backend on a
@@ -31,15 +32,23 @@ DOCKER="${DOCKER:-docker}"
 DRY_RUN=0
 ASSUME_YES=0
 
-# Containers as they were named before the rename. The Watchtower one had no explicit
-# name, so Compose generated it from the project and service.
-OLD_CONTAINERS=(backend screen admin pronote scan classify kids-tada-watchtower-1)
+# Containers as they were named before the renames. The Watchtower one had no explicit
+# name, so Compose generated it from the project and service. `kids-tada-classify` is the
+# classifier's name between ADR-0035 and ADR-0042 (now kids-tada-scanner-classifier).
+OLD_CONTAINERS=(backend screen admin pronote scan classify kids-tada-classify kids-tada-watchtower-1)
 
 # old volume name (without Compose's project prefix) : new volume name
+#
+# ORDER MATTERS where two old names feed one new volume: the NEWEST name comes first. A
+# deployment that already migrated once has both, and the newer one holds the live data;
+# the older one is only the rollback copy the first migration left behind, and must never be
+# what gets copied. (A volume that already has data is never overwritten, so whichever pair
+# runs first wins.)
 VOLUMES=(
   "kids-data:kids-tada-backend-data"
   "pronote-data:kids-tada-school-pronote-data"
-  "classify-data:kids-tada-classify-data"
+  "kids-tada-classify-data:kids-tada-scanner-classifier-data"
+  "classify-data:kids-tada-scanner-classifier-data"
 )
 
 usage() {
@@ -144,7 +153,10 @@ for pair in "${VOLUMES[@]}"; do
   say "   old volume: $old"
 
   if volume_exists "$new" && ! volume_is_empty "$new"; then
-    say "   $new already has data — leaving it exactly as it is (not overwriting)"
+    case " ${migrated[*]:-} " in
+      *" $new "*) say "   $new was just filled from a newer volume — this older one is not used" ;;
+      *) say "   $new already has data — leaving it exactly as it is (not overwriting)" ;;
+    esac
     continue
   fi
 

@@ -41,7 +41,7 @@ gh release create "v${VERSION}" --verify-tag --title "v${VERSION}" \
   release, grouped and linked, plus a full-diff link — no custom scripting, no commit-message
   convention to maintain.
 - **`--notes`** *prepends* a hand-built "Container images" table — one row per service, a
-  `docker pull ghcr.io/.../<service>:<version>` command and a link to that package's page —
+  `docker pull ghcr.io/.../<container name>:<version>` command (images carry their container's name since [ADR-0042](0042-image-names-follow-container-names.md)) and a link to that package's page —
   ahead of the generated changelog. This is the piece `--generate-notes` alone could never
   produce, since GHCR packages and GitHub Releases are unrelated features with no automatic
   cross-linking.
