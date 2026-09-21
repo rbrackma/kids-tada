@@ -155,6 +155,37 @@ services:
       timeout: 5s
       retries: 3
 
+  # Storage observer (ADR-0038). Watches each child's folder on the NAS — the one a OneDrive
+  # sync engine keeps in step with their OneDrive — and tells Admin which files were added,
+  # changed or removed. It only READS: the share is mounted read-only and it holds no secrets.
+  # The sync engines themselves are in compose.storage.yml (one per child, needs a sign-in).
+  kids-tada-storage:
+    image: ghcr.io/rbrackma/kids-tada/storage:latest
+    container_name: kids-tada-storage
+    profiles: ["storage"]
+    build:
+      context: ./modules/storage
+    ports:
+      - "8003:8003"
+    volumes:
+      - kids-tada-storage-data:/app/data
+      # Defaults to the scans share, so a scan a child files lands in the folder that is synced
+      # (ADR-0038). Set STORAGE_SHARE_PATH to keep OneDrive and scans apart.
+      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}:/storage:ro
+    environment:
+      TIMEZONE: ${TIMEZONE:-Europe/Paris}
+      STORAGE_BACKEND_URL: http://kids-tada-backend:8000
+      STORAGE_SCAN_SECONDS: ${STORAGE_SCAN_SECONDS:-}
+      STORAGE_IGNORE: ${STORAGE_IGNORE:-}
+      STORAGE_MAX_FILES: ${STORAGE_MAX_FILES:-}
+      STORAGE_KEEP_DAYS: ${STORAGE_KEEP_DAYS:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   kids-tada-kiosk-ui:
     image: ghcr.io/rbrackma/kids-tada/screen:latest
     container_name: kids-tada-kiosk-ui
@@ -202,6 +233,7 @@ services:
       - kids-tada-school-pronote
       - kids-tada-scanner-scansnap
       - kids-tada-classify
+      - kids-tada-storage
     restart: unless-stopped
 
 # Named explicitly (`name:`) so each volume's real name is exactly this, whatever
@@ -214,3 +246,5 @@ volumes:
     name: kids-tada-school-pronote-data
   kids-tada-classify-data:
     name: kids-tada-classify-data
+  kids-tada-storage-data:
+    name: kids-tada-storage-data

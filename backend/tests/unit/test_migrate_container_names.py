@@ -290,7 +290,10 @@ def test_the_script_and_the_compose_file_agree_on_the_new_volume_names():
     compose = yaml.safe_load((SCRIPT.parents[1] / "compose.yml").read_text(encoding="utf-8"))
     declared = {v["name"] for v in compose["volumes"].values()}
 
-    assert set(NEW.values()) == declared, "a volume the script fills must be one compose uses"
+    # Every volume the script fills must be one compose uses. The reverse is deliberately not
+    # required: a volume added *after* the rename (storage, ADR-0038) never had an old name, so
+    # there is nothing to migrate into it.
+    assert set(NEW.values()) <= declared, "a volume the script fills must be one compose uses"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="exec bit is not meaningful on Windows")

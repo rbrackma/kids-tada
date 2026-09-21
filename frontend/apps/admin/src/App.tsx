@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import ClassifyManager from './ClassifyManager'
+import StorageManager from './StorageManager'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
@@ -2660,6 +2661,9 @@ export default function App() {
 
       {/* Scanned-document classification — its own container and admin surface (ADR-0034) */}
       <ClassifyManager children={childrenWithCoins} />
+
+      {/* Recently changed files in each child's synced folder — optional, hidden when its container is off (ADR-0038) */}
+      <StorageManager children={childrenWithCoins} />
 
       {/* Settings */}
       <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
