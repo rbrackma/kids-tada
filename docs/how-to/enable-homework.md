@@ -169,8 +169,12 @@ see the child with their class, an `OK` badge and a homework count. That first s
 seeds the subject colours from Pronote's own palette, so the kiosk is colour-coded
 without you configuring anything.
 
-The kiosk shows homework as a tickable strip above the chores, with a **Tout voir** panel
-behind it.
+The kiosk shows homework as a strip above the chores, with a **Tout voir** panel behind it.
+
+**A tap on a homework row does not tick it.** It opens that item large, with its full text, and two
+buttons: **✕ Fermer** (goes back, ticks nothing) and **✅ Terminé** (ticks it in Pronote and pays the
+coin). This is so a child reads what they are ticking, and a stray tap on the wall screen costs nothing
+([ADR-0023](../adr/0023-homework-on-the-kiosk.md#amendment-2026-09-21-a-tap-opens-the-homework-it-does-not-tick-it)).
 
 ---
 

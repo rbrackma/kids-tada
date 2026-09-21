@@ -32,7 +32,8 @@ screen would be empty precisely when Monday's work is what the evening is for.
 
 ### Two surfaces, one source
 
-A compact, tickable **strip sits inline in the child's timeline**, above the
+A compact **strip sits inline in the child's timeline** (a tap opens an item; it is ticked from there —
+see the amendment at the end), above the
 chore sections, showing **every** outstanding item that is actually due — overdue,
 today, and the next day that has homework. It is deliberately not truncated: homework
 a child cannot see is homework they will not do, and a "+ 2 autres…" line reads as
@@ -106,3 +107,27 @@ chores and coins are untouched.
 - The base-window rule means a long holiday makes the next due day visible
   early. That is the correct reading of "the next day with homework", but it
   is worth watching in practice.
+
+## Amendment (2026-09-21): a tap opens the homework, it does not tick it
+
+**Before:** a tap on a homework row — in the strip or in the *Mes devoirs* panel — ticked it at
+once, and paid the coin.
+
+**Now:** a tap **opens that item large** (subject, due date and the **whole** description, in a size a
+child can read; long notes scroll), with two buttons:
+
+- **✕ Fermer** — goes back to wherever the child was (the strip, or the panel), and ticks nothing.
+  Tapping outside the card, or Escape, does the same.
+- **✅ Terminé  +N 🪙** — the only way to tick it. It ticks the item, pays the coin, plays the
+  celebration, and returns to where the child was.
+
+**Why.** The rows show the description on **one truncated line**, so a child could tick a piece of work
+without ever having read what it was — and on a wall screen, a stray tap or a sibling's finger paid a
+coin. Reading first and ticking on purpose costs one extra tap, which is the point.
+
+**What did not change.** The tick itself: the same endpoint, the same coin, the same undo and the same
+re-award cap ([ADR-0024](0024-homework-undo.md)). A done item is still not tappable. The detail is looked
+up in the live list by id, so it closes by itself if that item is ticked elsewhere or drops out.
+It is screen-only; no backend or module change.
+
+**Cost.** Ticking a whole evening's homework is now two taps per item instead of one.
