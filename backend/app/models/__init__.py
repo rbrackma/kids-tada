@@ -294,6 +294,31 @@ class GradeAcknowledgement(Base):
     )
 
 
+class DocumentFilingAward(Base):
+    """One scanned document a child has been paid a coin for filing (ADR-0041).
+
+    The document itself lives in the classify module, never here — this is only the record
+    that its coin was paid, which is what keeps it from being paid twice: the same
+    PK-collision idempotency as `GradeAcknowledgement`. A scan put back in the folder under
+    the same name is the same document id, so it cannot be turned into a second coin either.
+
+    Written only when a coin was actually paid. A delete, a non-course folder and anything
+    done in Admin leave no row here — and no coin.
+    """
+
+    __tablename__ = "document_filing_awards"
+
+    # The classify module's own document id (a hash of the file name).
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    # The folder it was filed under, copied so the coin history stays readable.
+    folder: Mapped[str] = mapped_column(String, nullable=False, default="")
+    coins_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    awarded_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+
+
 class RewardUnitSettings(Base):
     """The one household-wide choice of reward-unit icon shown throughout the
     kiosk and Admin — coin, star, or heart. Purely cosmetic: the underlying

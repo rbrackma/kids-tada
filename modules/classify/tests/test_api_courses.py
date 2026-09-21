@@ -30,16 +30,15 @@ def subject(view: dict, child: str, name: str) -> dict:
 class TestSubjects:
     def test_a_childs_subjects_are_their_folders_then_autre(self, client, lina_dir):
         body = client.get("/subjects", params={"child_id": "lina"}).json()
-        assert body == {"subjects": ["francais", "hist-geo", "maths", "Autre"]}
+        assert body["subjects"] == ["francais", "hist-geo", "maths", "Autre"]
 
     def test_without_a_child_it_is_the_fixed_list(self, client, lina_dir):
         subjects = client.get("/subjects").json()["subjects"]
         assert "Mathématiques" in subjects and "maths" not in subjects
 
     def test_a_child_with_no_folder_only_gets_autre(self, client, lina_dir):
-        assert client.get("/subjects", params={"child_id": "jade"}).json() == {
-            "subjects": ["Autre"]
-        }
+        body = client.get("/subjects", params={"child_id": "jade"}).json()
+        assert body["subjects"] == ["Autre"]
 
 
 class TestFilingOverHttp:

@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # to the child, and accepting it files the document. Empty disables the feature
     # entirely, so a household without a scanner sees no change.
     documents_provider_url: str = ""
+    # Coins a child earns for filing a scanned document under a school course (ADR-0041),
+    # once per document. Nothing for other folders, for deleting, or for anything a parent
+    # does in Admin. 0 turns it off.
+    document_filing_coins: int = 1
 
     # What homework is on screen, and when (ADR-0023).
     #

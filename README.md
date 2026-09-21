@@ -61,7 +61,9 @@ turns a ScanSnap button press into a searchable PDF on the NAS. **Classify** pro
 child and which folder it belongs to and files it when a child accepts on the kiosk. **OneDrive
 sync** keeps each child's school folder in step with their OneDrive, in both directions, and
 **Storage** shows parents what changed. The last three meet in one NAS folder — `<child>/<course>/`
-— rather than calling each other, and none of them touches chores or coins. A delete on the
+— rather than calling each other, and none of them touches chores or homework. (The kiosk's backend
+pays a coin when a child files a scan under a school course; the modules themselves know nothing about
+coins or colours.) A delete on the
 child's computer reaches the NAS too, so that folder is **not a backup**: recovery is OneDrive's
 own recycle bin. See the [Scanning, Sorting & OneDrive Sync](#interactive-documentation-pages)
 diagram for how a document travels from the button to the child's OneDrive.

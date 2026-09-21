@@ -33,13 +33,27 @@ class DocumentOut(BaseModel):
     status: str
     proposal: Proposal
     doc_type: str | None
+    # A few words of the subject's own vocabulary found in the text ("fractions",
+    # "équation"), to tell a child what the sheet is about. Empty for paperwork.
+    hints: list[str] = []
     # The words behind the proposal. Only sent when asked for: it is for parents tuning
     # the rules, not for a child's screen.
     reasons: list[str] | None = None
 
 
+class FolderOut(BaseModel):
+    name: str
+    # The built-in subject the folder holds ("Allemand" for `deutsch-plank`), or None.
+    subject: str | None
+    # A school course rather than paperwork or "other". A fact about the folder: what it
+    # is worth, if anything, is the caller's business.
+    course: bool
+
+
 class SubjectsOut(BaseModel):
     subjects: list[str]
+    # The same names, with what each one is. Same order.
+    folders: list[FolderOut]
 
 
 class FileIn(BaseModel):
@@ -53,6 +67,8 @@ class FiledOut(BaseModel):
     filed_subject: str
     filed_path: str
     accepted_proposal: bool
+    # Whether the folder it went into is a school course.
+    course: bool
 
 
 class TrashIn(BaseModel):
@@ -74,7 +90,9 @@ def _service(request: Request) -> svc.DocumentService:
     return request.app.state.documents
 
 
-def _to_out(request: Request, row: Document, detail: bool) -> DocumentOut:
+def _to_out(
+    request: Request, row: Document, detail: bool, hints: dict[str, list[str]] | None = None
+) -> DocumentOut:
     zone = ZoneInfo(request.app.state.settings.timezone)
     return DocumentOut(
         id=row.id,
@@ -86,8 +104,13 @@ def _to_out(request: Request, row: Document, detail: bool) -> DocumentOut:
             subject=row.subject, confidence=round(row.confidence, 2), alternatives=row.alternatives
         ),
         doc_type=row.doc_type,
+        hints=(hints or {}).get(row.id, []),
         reasons=row.reasons if detail else None,
     )
+
+
+def _is_course(service: svc.DocumentService, child_id: str, folder: str) -> bool:
+    return any(f.course for f in service.filing_folders(child_id) if f.name == folder)
 
 
 @router.get("/subjects", response_model=SubjectsOut)
@@ -98,7 +121,11 @@ def subjects(
     ),
 ) -> SubjectsOut:
     """What a document can be filed under: the fixed list, or (course folders) a child's folders."""
-    return SubjectsOut(subjects=_service(request).filing_targets(child_id))
+    folders = _service(request).filing_folders(child_id)
+    return SubjectsOut(
+        subjects=[f.name for f in folders],
+        folders=[FolderOut(name=f.name, subject=f.subject, course=f.course) for f in folders],
+    )
 
 
 @router.get("/documents", response_model=list[DocumentOut])
@@ -108,13 +135,17 @@ def documents(
     detail: bool = Query(False, description="Include the words behind each proposal"),
 ) -> list[DocumentOut]:
     """Documents still waiting to be filed, newest first."""
-    return [_to_out(request, row, detail) for row in _service(request).pending(child_id)]
+    service = _service(request)
+    rows = service.pending(child_id)
+    hints = service.hints([row.id for row in rows])
+    return [_to_out(request, row, detail, hints) for row in rows]
 
 
 @router.post("/documents/{doc_id}/file", response_model=FiledOut)
 def file_document(doc_id: str, body: FileIn, request: Request) -> FiledOut:
+    service = _service(request)
     try:
-        row = _service(request).file(doc_id, body.child_id, body.subject)
+        row = service.file(doc_id, body.child_id, body.subject)
     except svc.DocumentNotFound:
         raise HTTPException(404, "No such document") from None
     except svc.NotThisChildsDocument:
@@ -131,6 +162,7 @@ def file_document(doc_id: str, body: FileIn, request: Request) -> FiledOut:
         filed_subject=row.filed_subject,
         filed_path=row.filed_path,
         accepted_proposal=row.filed_subject == row.subject,
+        course=_is_course(service, body.child_id, row.filed_subject),
     )
 
 

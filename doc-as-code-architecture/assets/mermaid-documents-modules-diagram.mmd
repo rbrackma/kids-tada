@@ -19,8 +19,10 @@ flowchart TD
 %%   in both directions, with the child's OneDrive; a read-only observer tells
 %%   Admin which files were added, changed or removed.
 %%
-%%   None of the three is required and none has a link to the chores and coins:
-%%   the kiosk backend only proxies the documents strip (group D), and everything
+%%   None of the three is required and none has a link to the chores or homework:
+%%   the kiosk backend proxies the documents strip (group D) and, when a child files
+%%   a scan under a school course, pays the coin (ADR-0041) — the modules themselves
+%%   only say what a folder is and never mention a coin or a colour. Everything
 %%   else is a container on the NAS. Each has its own failure domain, and the
 %%   scanner and the sync engine hold no household secrets.
 %%
@@ -36,7 +38,7 @@ flowchart TD
 %%   modules/scan/, modules/classify/, modules/storage/, compose.yml,
 %%   compose.storage.yml, backend/app/services/documents.py,
 %%   frontend/apps/admin/src/ClassifyManager.tsx, StorageManager.tsx,
-%%   docs/adr/0030 - 0039, docs/how-to/enable-scanning.md, enable-storage.md
+%%   docs/adr/0030 - 0041, docs/how-to/enable-scanning.md, enable-storage.md
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#doc-stepN)
 %%   and rows in mermaid-documents-modules-table.md must match 1:1.
@@ -127,7 +129,7 @@ flowchart TD
   click CDB href "#doc-step11" "Only the household's edits are stored, never the built-in words; new tables are created at start-up"
   click CADM href "#doc-step12" "Called by Admin straight from the browser, like the homework module — not through the backend (ADR-0034)"
   click BAPI href "#doc-step13" "Off unless DOCUMENTS_PROVIDER_URL is set; an unreachable module is HTTP 200 available:false, never an error a child sees (ADR-0033)"
-  click STRIP href "#doc-step14" "No empty state and no coins — accepting would otherwise be a way to earn by blind-tapping (ADR-0033)"
+  click STRIP href "#doc-step14" "No empty state. Shows a few topic words and the school's colour per folder; a coin for filing under a course, none for a delete (ADR-0041)"
   click ADMC href "#doc-step15" "The card Dossiers par matiere only appears when course folders are on (ADR-0039)"
   click ADMF href "#doc-step16" "Hidden when the storage container is not running (ADR-0038)"
   click ENG href "#doc-step17" "One container per child because the client is single-account; syncs ONE OneDrive folder, never the whole account"

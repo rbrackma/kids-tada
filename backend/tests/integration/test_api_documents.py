@@ -2,20 +2,50 @@
 
 Mirrors the timetable's degrading policy (ADR-0026): no module configured, or one that
 is unreachable, must never surface as an error to the kiosk while it is only *reading*.
+Filing a document into a school course pays a coin (ADR-0041) — see TestFilingCoins.
 """
 
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app import models  # noqa: F401 — register models on Base before create_all
 from app.core.config import ChildConfig, settings
+from app.db.session import Base, get_db
+from app.main import app
+from app.models import CoinTransaction, DocumentFilingAward
 from app.services.documents import (
     DocumentItem,
     DocumentRefusedError,
     DocumentsView,
     FiledDocument,
+    FolderInfo,
     ProviderUnavailableError,
 )
+
+
+@pytest.fixture(autouse=True)
+def ledger():
+    """A private in-memory database, so filing (which can pay a coin) never touches a real one."""
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+
+    def override_get_db():
+        session = session_factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    yield session_factory
+    app.dependency_overrides.pop(get_db, None)
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +79,7 @@ def item(id_="abc123", subject="Mathématiques"):
         confidence=0.75,
         alternatives=["Physique-Chimie"],
         doc_type="Contrôle",
+        hints=["équation", "triangle"],
     )
 
 
@@ -58,7 +89,9 @@ class TestListing:
 
         body = client.get("/children/child1/documents").json()
 
-        assert body == {"enabled": False, "available": False, "subjects": [], "items": []}
+        assert body == {
+            "enabled": False, "available": False, "subjects": [], "folders": [], "items": [],
+        }
 
     def test_an_unknown_child_is_a_404(self, client, enabled):
         assert client.get("/children/nobody/documents").status_code == 404
@@ -67,7 +100,13 @@ class TestListing:
         monkeypatch.setattr(
             "app.api.documents.list_documents",
             lambda child_id: DocumentsView(
-                subjects=["Mathématiques", "SVT", "Autre"], items=[item()]
+                subjects=["Mathématiques", "SVT", "Autre"],
+                folders=[
+                    FolderInfo("Mathématiques", "Mathématiques"),
+                    FolderInfo("SVT", "SVT"),
+                    FolderInfo("Autre", None),
+                ],
+                items=[item()],
             ),
         )
 
@@ -80,13 +119,19 @@ class TestListing:
         assert doc["proposal_subject"] == "Mathématiques"
         assert doc["alternatives"] == ["Physique-Chimie"]
         assert doc["doc_type"] == "Contrôle"
+        assert doc["hints"] == ["équation", "triangle"]
         assert doc["scanned_at"].startswith("2026-09-20T12:09:11")
+        assert body["folders"] == [
+            {"name": "Mathématiques", "subject": "Mathématiques"},
+            {"name": "SVT", "subject": "SVT"},
+            {"name": "Autre", "subject": None},
+        ]
 
     def test_the_request_is_scoped_to_the_childs_own_id(self, client, enabled, monkeypatch):
         seen = []
         monkeypatch.setattr(
             "app.api.documents.list_documents",
-            lambda child_id: seen.append(child_id) or DocumentsView(subjects=[], items=[]),
+            lambda child_id: seen.append(child_id) or DocumentsView(subjects=[], folders=[], items=[]),
         )
 
         client.get("/children/child1/documents")
@@ -104,7 +149,9 @@ class TestListing:
         response = client.get("/children/child1/documents")
 
         assert response.status_code == 200
-        assert response.json() == {"enabled": True, "available": False, "subjects": [], "items": []}
+        assert response.json() == {
+            "enabled": True, "available": False, "subjects": [], "folders": [], "items": [],
+        }
 
 
 class TestFiling:
@@ -117,28 +164,28 @@ class TestFiling:
             "app.api.documents.file_document",
             lambda child_id, doc_id, subject: (
                 seen.append((child_id, doc_id, subject))
-                or FiledDocument(subject=subject, accepted_proposal=True)
+                or FiledDocument(subject=subject, accepted_proposal=True, course=False)
             ),
         )
 
         response = self.post(client)
 
         assert response.status_code == 200
-        assert response.json() == {"subject": "Mathématiques", "accepted_proposal": True}
+        body = response.json()
+        assert (body["subject"], body["accepted_proposal"]) == ("Mathématiques", True)
         assert seen == [("child1", "abc123", "Mathématiques")]
 
     def test_a_correction_reports_it_was_not_the_proposal(self, client, enabled, monkeypatch):
         monkeypatch.setattr(
             "app.api.documents.file_document",
             lambda child_id, doc_id, subject: FiledDocument(
-                subject=subject, accepted_proposal=False
+                subject=subject, accepted_proposal=False, course=False
             ),
         )
 
-        assert self.post(client, subject="SVT").json() == {
-            "subject": "SVT",
-            "accepted_proposal": False,
-        }
+        body = self.post(client, subject="SVT").json()
+
+        assert (body["subject"], body["accepted_proposal"]) == ("SVT", False)
 
     def test_an_unknown_child_is_a_404_and_the_module_is_never_called(
         self, client, enabled, monkeypatch
@@ -257,3 +304,159 @@ class TestTrashing:
         monkeypatch.setattr("app.api.documents.trash_document", down)
 
         assert self.post(client).status_code == 503
+
+
+class TestFilingCoins:
+    """A child is paid for filing a scan under a school course, and for nothing else (ADR-0041)."""
+
+    def file(self, client, monkeypatch, *, course, doc_id="abc123", child="child1", subject="maths"):
+        monkeypatch.setattr(
+            "app.api.documents.file_document",
+            lambda child_id, doc, folder: FiledDocument(
+                subject=folder, accepted_proposal=True, course=course
+            ),
+        )
+        return client.post(f"/children/{child}/documents/{doc_id}/file", json={"subject": subject})
+
+    def ledger_rows(self, ledger):
+        with ledger() as db:
+            return [(r.child_id, r.amount, r.reason) for r in db.query(CoinTransaction).all()]
+
+    def test_a_course_folder_pays_one_coin(self, client, enabled, monkeypatch, ledger):
+        response = self.file(client, monkeypatch, course=True)
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "subject": "maths", "accepted_proposal": True,
+            "coins_awarded": 1, "balance": 1, "coins_gained_today": 1, "coins_lost_today": 0,
+        }
+        assert self.ledger_rows(ledger) == [("child1", 1, "document_filing")]
+
+    def test_a_folder_that_is_not_a_course_pays_nothing(self, client, enabled, monkeypatch, ledger):
+        response = self.file(client, monkeypatch, course=False, subject="Autre")
+
+        assert response.status_code == 200
+        assert response.json()["coins_awarded"] == 0
+        assert response.json()["balance"] == 0
+        assert self.ledger_rows(ledger) == []
+
+    def test_the_same_document_never_pays_twice(self, client, enabled, monkeypatch, ledger):
+        first = self.file(client, monkeypatch, course=True)
+        again = self.file(client, monkeypatch, course=True)  # e.g. put back in the folder, same name
+
+        assert first.json()["coins_awarded"] == 1
+        assert again.json()["coins_awarded"] == 0
+        assert again.json()["balance"] == 1
+        assert self.ledger_rows(ledger) == [("child1", 1, "document_filing")]
+
+    def test_two_different_documents_pay_one_coin_each(self, client, enabled, monkeypatch, ledger):
+        self.file(client, monkeypatch, course=True, doc_id="one")
+        second = self.file(client, monkeypatch, course=True, doc_id="two")
+
+        assert second.json()["balance"] == 2
+        assert len(self.ledger_rows(ledger)) == 2
+
+    def test_the_amount_is_configurable_and_zero_turns_it_off(
+        self, client, enabled, monkeypatch, ledger
+    ):
+        monkeypatch.setattr(settings, "document_filing_coins", 3)
+        assert self.file(client, monkeypatch, course=True, doc_id="one").json()["coins_awarded"] == 3
+
+        monkeypatch.setattr(settings, "document_filing_coins", 0)
+        off = self.file(client, monkeypatch, course=True, doc_id="two")
+
+        assert off.status_code == 200
+        assert off.json()["coins_awarded"] == 0
+        assert self.ledger_rows(ledger) == [("child1", 3, "document_filing")]
+
+    def test_a_module_that_does_not_say_whether_it_is_a_course_pays_nothing(
+        self, client, enabled, monkeypatch, ledger
+    ):
+        """An older classify container answers without `course`: unknown must never mean paid."""
+        monkeypatch.setattr(
+            "app.services.documents._post",
+            lambda path, payload: {
+                "id": "abc123", "state": "filed", "filed_subject": "maths",
+                "filed_path": "x/maths/a.pdf", "accepted_proposal": True,
+            },
+        )
+
+        response = client.post("/children/child1/documents/abc123/file", json={"subject": "maths"})
+
+        assert response.status_code == 200
+        assert response.json()["coins_awarded"] == 0
+        assert self.ledger_rows(ledger) == []
+
+    def test_a_refused_filing_pays_nothing(self, client, enabled, monkeypatch, ledger):
+        def refuse(*args):
+            raise DocumentRefusedError(409, "Already filed")
+
+        monkeypatch.setattr("app.api.documents.file_document", refuse)
+
+        response = client.post("/children/child1/documents/abc123/file", json={"subject": "maths"})
+
+        assert response.status_code == 409
+        assert self.ledger_rows(ledger) == []
+
+    def test_a_ledger_failure_costs_the_coin_not_the_filing(
+        self, client, enabled, monkeypatch, ledger
+    ):
+        """The document has already moved: the child must not be shown an error for it."""
+        from sqlalchemy.exc import OperationalError
+        from sqlalchemy.orm import Session
+
+        def fail(self):
+            raise OperationalError("commit", {}, Exception("database is locked"))
+
+        monkeypatch.setattr(Session, "commit", fail)
+
+        response = self.file(client, monkeypatch, course=True)
+
+        assert response.status_code == 200
+        assert response.json()["coins_awarded"] == 0
+
+    def test_one_childs_coin_is_only_theirs(self, client, enabled, monkeypatch, ledger):
+        self.file(client, monkeypatch, course=True)
+
+        with ledger() as db:
+            assert [r.child_id for r in db.query(DocumentFilingAward).all()] == ["child1"]
+
+    def test_deleting_a_scan_pays_nothing_and_leaves_no_trace_in_the_ledger(
+        self, client, enabled, monkeypatch, ledger
+    ):
+        monkeypatch.setattr("app.api.documents.trash_document", lambda child_id, doc_id: None)
+
+        response = client.post("/children/child1/documents/abc123/trash")
+
+        assert response.status_code == 200
+        assert response.json() == {"id": "abc123"}  # not even a balance field to suggest one
+        assert self.ledger_rows(ledger) == []
+        with ledger() as db:
+            assert db.query(DocumentFilingAward).count() == 0
+
+    def test_a_document_deleted_then_restored_can_still_be_filed_for_its_coin_once(
+        self, client, enabled, monkeypatch, ledger
+    ):
+        monkeypatch.setattr("app.api.documents.trash_document", lambda child_id, doc_id: None)
+        client.post("/children/child1/documents/abc123/trash")
+
+        assert self.file(client, monkeypatch, course=True).json()["coins_awarded"] == 1
+
+    def test_the_backend_has_no_way_for_admin_to_file_a_document(self):
+        """Admin talks to the module directly; nothing here can pay for a filing done there.
+
+        The only backend route that files is the kiosk's per-child one, and the only code that
+        awards for it is `award_filing_coin`, which is called from that route alone.
+        """
+        routes = {
+            (method.upper(), path)
+            for path, operations in app.openapi()["paths"].items()
+            if "document" in path
+            for method in operations
+        }
+
+        assert routes == {
+            ("GET", "/children/{child_id}/documents"),
+            ("POST", "/children/{child_id}/documents/{doc_id}/file"),
+            ("POST", "/children/{child_id}/documents/{doc_id}/trash"),
+        }

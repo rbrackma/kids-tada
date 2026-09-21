@@ -30,7 +30,17 @@ from .classifier import (
     Classification,
     classify,
 )
-from .db import FILED, GONE, PENDING, TRASHED, CourseOverrides, Document, RuleOverrides, Store
+from .db import (
+    FILED,
+    GONE,
+    PENDING,
+    TRASHED,
+    CourseOverrides,
+    Document,
+    DocumentHint,
+    RuleOverrides,
+    Store,
+)
 from .extract import extract_text
 from .rules import RulesError, RuleSet, default_rules, rules_from_data
 from .settings import Settings
@@ -97,6 +107,18 @@ class CourseView:
     # The parent's stored choice per subject; absent means "use the suggestion".
     overrides: dict[str, list[str]]
     effective: dict[str, list[str]]
+
+
+@dataclass
+class FolderInfo:
+    """One place a document can be filed, and what it is."""
+
+    name: str
+    # The built-in subject the folder holds ("Allemand" for `deutsch-plank`); None when it
+    # holds none, as with `Autre` or a folder no subject maps to.
+    subject: str | None
+    # A school course, rather than paperwork or "other".
+    course: bool
 
 
 @dataclass
@@ -304,7 +326,7 @@ class DocumentService:
                     if not path.is_file():
                         continue  # the next scan pass marks it gone
                     before = (row.child_id, row.subject)
-                    self._apply(row, self._classify(path, rules), wall, rules)
+                    self._apply(db, row, self._classify(path, rules), wall, rules)
                     report.checked += 1
                     if (row.child_id, row.subject) != before:
                         report.changed += 1
@@ -345,7 +367,7 @@ class DocumentService:
                     self._upsert(db, name, path, rules, wall)
                     report.new += 1
                 elif children_changed:
-                    self._apply(row, self._classify(path, rules), wall, rules)
+                    self._apply(db, row, self._classify(path, rules), wall, rules)
                     report.reclassified += 1
 
             for name, row in known.items():
@@ -400,7 +422,7 @@ class DocumentService:
         row.state = PENDING
         row.filed_subject = row.filed_path = row.filed_at = None
         row.child_manual = False  # a document put back in the folder is decided afresh
-        self._apply(row, result, now, rules)
+        self._apply(db, row, result, now, rules)
 
     def _signature(self, rules: RuleSet) -> tuple:
         """Everything a stored proposal depends on besides the document's own text.
@@ -415,7 +437,9 @@ class DocumentService:
         folders = tuple((c.id, tuple(self._course_folders(c.id))) for c in rules.children)
         return (children, folders, repr(sorted(self.course_overrides().items())))
 
-    def _apply(self, row: Document, result: Classification, now: datetime, rules: RuleSet) -> None:
+    def _apply(
+        self, db, row: Document, result: Classification, now: datetime, rules: RuleSet
+    ) -> None:
         # A child a parent set by hand from Admin is not the guess's to overwrite — it
         # stays until the document leaves the folder and comes back (see `_upsert`).
         if row.child_manual:
@@ -439,6 +463,8 @@ class DocumentService:
         row.reasons = result.reasons
         row.text_chars = result.text_chars
         row.classified_at = now
+        # Merged, not added: a re-classification replaces what the last one found.
+        db.merge(DocumentHint(id=row.id, topics=list(result.topics)))
 
     # -- reading ------------------------------------------------------------------
 
@@ -448,6 +474,40 @@ class DocumentService:
             if child_id is not None:
                 query = query.filter(Document.child_id == child_id)
             return query.order_by(Document.scanned_at.desc()).all()
+
+    def hints(self, doc_ids: list[str]) -> dict[str, list[str]]:
+        """The topic words stored for these documents; a document with none is simply absent."""
+        if not doc_ids:
+            return {}
+        with self._store.session() as db:
+            rows = db.query(DocumentHint).filter(DocumentHint.id.in_(doc_ids)).all()
+            return {row.id: list(row.topics) for row in rows if row.topics}
+
+    def filing_folders(self, child_id: str | None) -> list[FolderInfo]:
+        """What a child may file under (`filing_targets`), with what each one *is*.
+
+        For every target: the built-in subject it holds, if any, and whether that is a school
+        course. This is a fact about the folder; what it is worth is not this module's to say
+        (a kiosk may pay a coin for a course and nothing for the rest, ADR-0041). `Autre`, a
+        folder no subject maps to, and paperwork such as `Administratif` are not courses.
+        """
+        rules = self.rules()
+        by_name = {c.name: c for c in rules.subjects}
+        targets = self.filing_targets(child_id)
+        if self._settings.course_folders and child_id in {c.id for c in self._children.get()}:
+            held: dict[str, list[str]] = {}
+            for subject, folders in self.course_view(child_id, rules).effective.items():
+                for folder in folders:
+                    held.setdefault(folder, []).append(subject)
+        else:
+            held = {target: [target] for target in targets if target in by_name}
+        infos = []
+        for name in targets:
+            subjects = held.get(name, [])
+            courses_held = [s for s in subjects if by_name[s].course]
+            first = (courses_held or subjects or [None])[0]
+            infos.append(FolderInfo(name=name, subject=first, course=bool(courses_held)))
+        return infos
 
     # -- a parent's correction ------------------------------------------------------
 
@@ -478,7 +538,7 @@ class DocumentService:
                 # subject alone cannot give: classify the text again with the child in place.
                 rules = self.rules()
                 wall = datetime.now(UTC).replace(tzinfo=None)
-                self._apply(row, self._classify(path, rules), wall, rules)
+                self._apply(db, row, self._classify(path, rules), wall, rules)
             elif row.status != NO_TEXT:
                 row.status = _status_for(child_id, row.subject)
             db.commit()

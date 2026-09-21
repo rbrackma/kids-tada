@@ -3,6 +3,10 @@
 **Date:** 2026-09-20
 **Status:** Accepted
 
+**Amended 2026-09-21 by [ADR-0041](0041-scan-hints-course-colours-and-filing-coins.md):** filing under a
+school course now **earns a coin**, and the kiosk is now sent a few topic words per document. Both are
+struck through below.
+
 **See also:** [ADR-0032](0032-classify-service-and-filing.md) (the service this shows) ·
 [ADR-0031](0031-rule-based-document-classification.md) (how a proposal is decided) ·
 [ADR-0028](0028-grades-on-the-kiosk.md) (the "strip that only exists while there is
@@ -41,9 +45,11 @@ the kiosk never needs to know the module's address:
   `../subjects` stays one path segment instead of addressing another endpoint.
 - **The kiosk is told what it needs and no more.** It gets the proposal, its runners-up,
   the fixed subject list and the document type. The words behind a proposal are for a parent
-  tuning the rules and are never sent.
-- **No coins.** Accepting would otherwise be a way to earn by blind-tapping, with nothing able
-  to check the filing was right.
+  tuning the rules and ~~are never sent~~ — *amended: a few of a **course's** own vocabulary
+  words are sent as hints, never text from the page (ADR-0041)*.
+- ~~**No coins.** Accepting would otherwise be a way to earn by blind-tapping, with nothing able
+  to check the filing was right.~~ *Amended (ADR-0041): filing under a school course earns a coin,
+  once per document, decided by the backend. The concern stands and is recorded there.*
 
 **Kiosk: a "Documents à ranger" strip.**
 

@@ -33,6 +33,10 @@ class Category:
     # ISO code of the language a document for this category is written in (en, es, de).
     # Lets a page of English be recognised as English class without any keyword in it.
     language: str | None = None
+    # A school course, as opposed to paperwork about school. Decides two things elsewhere: a
+    # document filed under a course is worth a coin to a kiosk that pays for it, and only a
+    # course's vocabulary is ever shown on a screen as a hint about what a document is about.
+    course: bool = True
 
 
 DEFAULT_SUBJECTS: tuple[Category, ...] = (
@@ -236,6 +240,7 @@ DEFAULT_SUBJECTS: tuple[Category, ...] = (
     ),
     Category(
         "Bulletins",
+        course=False,
         strong=("bulletin", "bulletin trimestriel", "bulletin scolaire", "livret scolaire"),
         keywords=(
             "conseil de classe",
@@ -250,6 +255,7 @@ DEFAULT_SUBJECTS: tuple[Category, ...] = (
     ),
     Category(
         "Administratif",
+        course=False,
         strong=("cantine", "restauration scolaire", "inscription", "réinscription", "facture"),
         keywords=(
             "assurance scolaire",

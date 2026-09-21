@@ -57,6 +57,20 @@ class Document(Base):
     filed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class DocumentHint(Base):
+    """What a child can be told about a waiting document, beyond its subject.
+
+    A table of its own so `documents` does not change: a new column would leave a running
+    deployment failing until a schema upgrade is run (ADR-0025), a new table is created at
+    start-up. Only ever holds words from a course's vocabulary — see `Classification.topics`.
+    """
+
+    __tablename__ = "document_hints"
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)  # the document's id
+    topics: Mapped[list] = mapped_column(JSON, default=list)
+
+
 class RuleOverrides(Base):
     """The household's edits to the built-in rules, as one JSON document.
 
