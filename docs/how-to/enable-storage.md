@@ -64,6 +64,29 @@ By default the watcher and the sync both use the **scans share** (`SCAN_SHARE_PA
 `/volume1/scans`), so that a scan a child files reaches OneDrive. To keep scans and OneDrive apart
 set `STORAGE_SHARE_PATH` to a folder of its own.
 
+Edit `.env` however you like. To append the lines from a terminal, **use this single command rather
+than a multi-line here-document**: a pasted `<<EOF … EOF` sometimes loses its closing line in a
+terminal, and then nothing at all is written. Adjust the ids and the OneDrive folder first, and make
+sure `storage` is in `COMPOSE_PROFILES`:
+
+```bash
+cp .env .env.bak-before-storage
+printf '%s\n' '' '# --- OneDrive sync (ADR-0038) ---' 'COMPOSE_FILE=compose.yml:compose.storage.yml' 'STORAGE_UID=1029' 'STORAGE_GID=100' 'SCAN_OUTPUT_UID=1029' 'SCAN_OUTPUT_GID=100' 'STORAGE_ENGINE_DIR=/volume1/onedrive-engine' 'STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme' >> .env
+sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=scan,classify,storage/' .env
+```
+
+Then check that Compose really sees the engine. **This is the check that catches a missing
+`COMPOSE_FILE`:**
+
+```bash
+sudo docker compose config --services | grep -i storage
+```
+
+You should see **both** `kids-tada-storage` and `kids-tada-storage-onedrive-child1`. If only the first
+appears, `COMPOSE_FILE` is not in effect (the line is missing from `.env`, or its two file names are
+not separated by a single colon), and every later command will say `no such service`. A message like
+`set STORAGE_… in .env` instead means the file *is* being read and that value is missing.
+
 `compose.storage.yml` has one block, for `child1`. **For another child**, copy the service and its
 volume, rename `child1` (in the service name, container name and volume), read `CHILD_2_NAME`
 instead of `CHILD_1_NAME`, and rename `STORAGE_CHILD1_REMOTE`. Every value there is *required*: with any of them missing, `docker
@@ -148,13 +171,33 @@ The folders should be owned by your ids and show `drwxrwxr-x`.
 sudo docker compose run --rm -e ONEDRIVE_SYNC_ONCE=1 -e ONEDRIVE_DRYRUN=1 -e ONEDRIVE_VERBOSE=1 kids-tada-storage-onedrive-child1
 ```
 
-This only reports what it *would* do. Read it:
+This only reports what it *would* do. **Read it, because it is the last chance to stop:**
 
 - **Every file "has not changed", and no uploading or deleting: perfect.**
-- If the child's NAS folder already held files OneDrive does not (scans filed earlier, say), they
-  are listed as uploads. That is expected — they will appear in OneDrive. Make sure that is what you
-  want before going on.
+- If the child's NAS folder already held files OneDrive does not (scans classify filed earlier,
+  say), they are listed as uploads. That is expected — they will appear in OneDrive. Make sure that is
+  what you want before going on.
 - **Anything about *deleting* that you do not understand: stop and ask** before step 7.
+
+**The wording is alarming, and it is only the plan.** The preview prints the same sentences a real
+run does — *creating remote directory*, *Successfully created the remote directory*, *Uploading new
+file … done* — but it performs none of it. A real example (folder names changed):
+
+```
+New directories to create on Microsoft OneDrive: 2
+…/2026-2027-quatrieme/Autre         … Successfully created the remote directory
+…/2026-2027-quatrieme/Administratif … Successfully created the remote directory
+New items to upload to Microsoft OneDrive: 3
+Total New Data to Upload:        5 MB
+Uploading new file: …/Autre/2026-09-20_12-09-11.pdf ... done
+Uploading new file: …/Autre/2026-09-20_19-45-03.pdf ... done
+Uploading new file: …/Administratif/2026-09-20_19-53-31.pdf ... done
+```
+
+The lines *New directories to create* and *New items to upload* are the summary to read. To be sure
+nothing was actually done, look at the child's OneDrive in a browser: the new folders must **not** be
+there yet, and the count in *Adding N OneDrive items … from the OneDrive 'root' Folder* at the end of
+the output is the same as before the preview.
 
 ## 7. Start it
 
@@ -177,8 +220,11 @@ changes or disappears is listed within about a minute, once it has stopped chang
 
 Tested on a real NAS with a personal account (see the ADR's spike results): the sign-in over SSH and
 its persistence, the folder layout, the permissions, the dry run, and uploading a file from the NAS.
+The first real deployment then confirmed, with real files, that the course folders land **directly**
+in the child's folder, owned by your ids and `775`, and that the preview plans additions only.
 **Not yet confirmed on real data** — each takes a minute with a throwaway file named `zz-test.txt`
-in one course folder, and **only that file**:
+in one course folder, and **only that file**. (Test files left over from an earlier trial are ideal
+for the delete check: nothing depends on them.)
 
 | Check | How | You should see |
 |---|---|---|
@@ -208,6 +254,9 @@ review the folder matching in Admin once, in September.
 | Symptom | Fix |
 |---|---|
 | `docker compose` stops with `set STORAGE_… in .env` | A required value is missing: it is refusing to start rather than sync too much. Add it |
+| `no such service: kids-tada-storage-onedrive-child1` | `COMPOSE_FILE` is not in effect. Add `COMPOSE_FILE=compose.yml:compose.storage.yml` to `.env` and re-run the check in step 2 |
+| `WARN volume "kids-tada-…-data" already exists but was not created by Docker Compose` | A notice, not an error. The volume was created earlier (by the migration script or a helper command) and Compose reuses it as it is |
+| The preview says *Successfully created the remote directory* or *Uploading … done* | It is the **plan**: the preview does none of it. See step 6 for how to be sure |
 | `Cannot open file /onedrive/conf/config in mode 'w' (Permission denied)` | The config file is owned by root (step 4 without the `chown`). Fix: `sudo docker run --rm -v kids-tada-storage-onedrive-child1-data:/conf alpine sh -c 'chown -R 1029:100 /conf'` with your ids, then run the sign-in again |
 | `ROOT level privileges prohibited` | The ids are `0`, or a folder is owned by root. Use your DSM ids and `chown` the folders (step 3) |
 | Asked to sign in again after a restart | The sign-in volume was lost or renamed. Repeat step 5 |
