@@ -392,7 +392,11 @@
     theme: 'default',
     securityLevel: 'loose',
     themeVariables: { fontSize: '14px' },
-    flowchart: { curve: 'basis', useMaxWidth: true }
+    flowchart: { curve: 'basis', useMaxWidth: true },
+    // The flows are independent subgraphs chained top to bottom by invisible links (see the
+    // LAYOUT note in the .mmd). SIMPLE placement keeps them on one vertical axis; the default
+    // straightens the connecting edges and drifts them into a diagonal staircase.
+    elk: { nodePlacementStrategy: 'SIMPLE' }
   };
   try {
     const elkLayouts = (await import('https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.2/dist/mermaid-layout-elk.esm.min.mjs')).default;
