@@ -3,7 +3,7 @@
 Google Tasks is the source of task titles and ownership (ADR-0012).
 Completion *state* — what counts as done today, coin awards, undo — lives
 entirely in our own DB (ADR-0003) and is never read back from Google. As of
-ADR-0017 this module also best-effort *mirrors* that local state onto the
+ADR-0018 this module also best-effort *mirrors* that local state onto the
 underlying Google Task (complete on completion, needsAction on undo) so a
 parent's own Google Tasks view matches what the kiosk shows — one-way only;
 a Google Tasks write failure never blocks the local completion/undo.
@@ -75,7 +75,7 @@ def _all_google_tasks(child: ChildConfig) -> list[dict]:
     Google's own `status` is deliberately never used to decide what's shown or
     completable: our local `task_occurrences` rows (scoped by date) are the
     sole authority for "is this done today" (ADR-0003), exactly as before
-    ADR-0017's write-back. Fetching (and displaying/re-completing) every task
+    ADR-0018's write-back. Fetching (and displaying/re-completing) every task
     regardless of its current Google-side status is what keeps both the kiosk
     and the parent's Admin app showing the full task list — including one
     Google still shows `completed` from an earlier day it hasn't reset — since
@@ -266,7 +266,7 @@ def _revive_undone(db: Session, child_id: str, task_occurrence_id: str) -> None:
 
 def _mirror_to_google(child: ChildConfig, task: dict, patch_fn) -> None:
     """Best-effort write-back of local completion state onto the underlying
-    Google Task (ADR-0017) — never raises, never blocks the caller.
+    Google Task (ADR-0018) — never raises, never blocks the caller.
     """
     try:
         service = build_service_for_token(child.token_file)
@@ -319,7 +319,7 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
 
 
 def _mirror_undo_to_google(occurrence: TaskOccurrence) -> None:
-    """Best-effort: un-complete the same Google Task (ADR-0017). Needs a live
+    """Best-effort: un-complete the same Google Task (ADR-0018). Needs a live
     lookup to recover the task's `_list_id` (not persisted locally). If the
     task can no longer be found (deleted list, etc.) this is skipped quietly —
     the local undo above has already succeeded regardless.
