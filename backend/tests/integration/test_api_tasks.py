@@ -315,3 +315,109 @@ class TestListCompliance:
 
         assert response.status_code == 200
         assert response.json()["list_issues"] == []
+
+
+class TestCompleteAgainAfterAnUndo:
+    """A parent undoes a mistaken tick; the child then really does the task and ticks again.
+
+    That second tick must earn the coin again and stay done. It used to answer 409 (the coin
+    row from the first tick still held the unique key), so the kiosk showed the celebration
+    with no coin, and a refresh later the task reverted to not-done — which let the child
+    tap it again, for nothing, indefinitely.
+    """
+
+    def occurrence(self):
+        return f"evt_a_{TODAY}"
+
+    def tick(self, client):
+        return client.post(f"/children/child1/tasks/{self.occurrence()}/complete")
+
+    def undo(self, client):
+        return client.post(f"/children/child1/tasks/{self.occurrence()}/uncomplete")
+
+    def test_the_second_tick_earns_the_coin_again(self, client, mocked_children):
+        assert self.tick(client).status_code == 200
+        assert self.undo(client).status_code == 200
+
+        again = self.tick(client)
+
+        assert again.status_code == 200
+        assert again.json() == {
+            "coins_awarded": 1,
+            "balance": 1,  # earned, reversed, earned again
+            "coins_gained_today": 2,
+            "coins_lost_today": 1,
+        }
+
+    def test_the_task_stays_done_after_the_second_tick(self, client, mocked_children):
+        self.tick(client)
+        self.undo(client)
+        self.tick(client)
+
+        tasks = client.get("/children/child1/tasks").json()["tasks"]
+        task = next(t for t in tasks if t["id"] == self.occurrence())
+
+        assert task["completed"] is True
+        assert task["completed_at"] is not None
+
+    def test_a_third_tap_is_still_a_duplicate(self, client, mocked_children):
+        self.tick(client)
+        self.undo(client)
+        self.tick(client)
+
+        assert self.tick(client).status_code == 409
+
+    def test_it_can_be_undone_and_redone_again_and_again(self, client, mocked_children):
+        self.tick(client)
+        for _ in range(3):
+            assert self.undo(client).status_code == 200
+            assert self.tick(client).status_code == 200
+
+        tasks = client.get("/children/child1/tasks").json()["tasks"]
+        assert next(t for t in tasks if t["id"] == self.occurrence())["completed"] is True
+        # one last undo shows what is left: nothing, so it was paid once per tick and
+        # reversed once per undo, never stacked up
+        assert self.undo(client).json()["balance"] == 0
+
+    def test_the_second_undo_takes_back_the_second_coin_not_the_first(self, client, mocked_children):
+        self.tick(client)
+        self.undo(client)
+        self.tick(client)
+
+        second_undo = self.undo(client)
+
+        assert second_undo.status_code == 200
+        assert second_undo.json()["balance"] == 0
+
+    def test_the_google_task_is_completed_again_too(self, client, mocked_children):
+        self.tick(client)
+        self.undo(client)
+        mocked_children.service.tasks.return_value.patch.reset_mock()
+
+        self.tick(client)
+
+        mocked_children.service.tasks.return_value.patch.assert_called_once_with(
+            tasklist="list1", task="evt_a", body={"status": "completed"}
+        )
+
+    def test_two_taps_at_once_after_an_undo_still_pay_only_one_coin(self, client, mocked_children):
+        """The unique key remains the gate: a double tap right after an undo is one coin, not two."""
+        self.tick(client)
+        self.undo(client)
+
+        first = self.tick(client)
+        second = self.tick(client)
+
+        assert (first.status_code, second.status_code) == (200, 409)
+        # had both been paid, undoing one would still leave a coin behind
+        assert self.undo(client).json()["balance"] == 0
+
+    def test_only_the_owner_can_redo_it(self, client, mocked_children):
+        self.tick(client)
+        self.undo(client)
+
+        wrong = client.post(f"/children/child2/tasks/{self.occurrence()}/complete")
+
+        assert wrong.status_code == 403
+        # the refusal changed nothing: the owner can still redo it, once, for one coin
+        assert self.tick(client).json()["balance"] == 1

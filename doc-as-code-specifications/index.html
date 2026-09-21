@@ -342,14 +342,12 @@
       negative row in the coin ledger.
     </p>
     <p>
-      <strong>Known limitation, accepted as a trade-off:</strong> because coin
-      idempotency relies on a real SQLite
-      <code>UNIQUE(child_id, task_occurrence_id)</code> constraint (ADR-0005), the
-      same occurrence can't be re-completed for a fresh coin the same day after an
-      undo — the task does become tappable again, but a second attempt silently
-      fails with a <code>409</code>, just like any other double-tap. A coin bonus
-      (Flow 6) is the workaround if a parent wants to reward a genuine second
-      attempt the same day.
+      <strong>Ticking again after an undo</strong> earns a fresh coin (ADR-0014,
+      amended). The same occurrence is revived and the earlier coin is detached from
+      it, which frees the <code>UNIQUE(child_id, task_occurrence_id)</code> key
+      (ADR-0005) without loosening it; the ledger still reads +1, −1, +1. Two taps
+      right after an undo pay once — only one of them wins the update that revives
+      the row — and a plain double tap still gets the <code>409</code>.
     </p>
 
     <h3>Flow 6 — Coin bonus: fully implemented</h3>
