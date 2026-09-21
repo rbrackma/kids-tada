@@ -31,6 +31,12 @@ flowchart TD
 %%   0039), and a OneDrive sync engine keeps that folder in step with the
 %%   child's OneDrive while a read-only observer tells parents what changed
 %%   (ADR-0038). It touches neither chores nor coins.
+%%   LAYOUT: the flows are independent of each other, and the ELK layout packs unconnected
+%%   subgraphs side by side (about 4,700 px wide, in reverse order). The invisible links
+%%   (~~~) at the end of the body chain the last node of each flow to the first node of the
+%%   next, so they stack top to bottom, A to I. They draw nothing and mean nothing. Never put a
+%%   %% comment inside the body: the page treats every %% line as header and would cut off
+%%   everything above it.
 %%
 %% Subgraphs:
 %%   A: Flow 1 — Parent Setup via Google Tasks
@@ -193,6 +199,13 @@ flowchart TD
   end
 
   GTASKS_T -->|lists and tasks, live read| SYNC
+  SYNC ~~~ KIOSK
+  MERGE ~~~ TAP
+  CELEB ~~~ ADMIN
+  REWARDS_BIS ~~~ PARENT_ADMIN
+  REVOKE_BONUS ~~~ SCHED
+  GIFCELEB ~~~ PARENT_PRONOTE
+  ADMIN_HW ~~~ SCAN_BTN
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
   click GTASKS_T href "#flow-step2" "Child 1 lists must begin with CHILD_1_TASK_LIST_PREFIX — the only child configured in this repo's .env"
