@@ -969,15 +969,18 @@ function dueLabel(dueDate: string): string {
   return new Date(`${dueDate}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
 
-function HomeworkRow({ item, compact, onComplete }: {
-  item: HomeworkItem; compact: boolean; onComplete: (id: string) => void
+// Tapping a row does NOT tick it: it opens the item large enough to read properly (see
+// HomeworkDetail), and the tick is a deliberate second step there. A wall screen is tapped by
+// mistake, by siblings, and by children who have not read what they are ticking.
+function HomeworkRow({ item, compact, onSelect }: {
+  item: HomeworkItem; compact: boolean; onSelect: (id: string) => void
 }) {
   const icon = useRewardUnitIcon()
   const late = !item.done && daysUntil(item.dueDate) < 0
   return (
     <button
       disabled={item.done}
-      onClick={() => !item.done && onComplete(item.id)}
+      onClick={() => !item.done && onSelect(item.id)}
       className={`w-full text-left rounded-xl bg-white/95 text-gray-900 transition-all
         ${compact ? 'px-3 py-2' : 'px-4 py-3'}
         ${item.done ? 'opacity-50 cursor-default' : 'hover:bg-white active:scale-95 cursor-pointer shadow-md'}
@@ -1010,8 +1013,8 @@ function HomeworkRow({ item, compact, onComplete }: {
 }
 
 // The inline strip: enough to act on without opening anything, plus the way in.
-function HomeworkStrip({ homework, onOpen, onComplete }: {
-  homework: HomeworkView; onOpen: () => void; onComplete: (id: string) => void
+function HomeworkStrip({ homework, onOpen, onSelect }: {
+  homework: HomeworkView; onOpen: () => void; onSelect: (id: string) => void
 }) {
   // Everything actually due — overdue, today, and the next day that has
   // homework — is listed in full. This is the work that has to happen tonight,
@@ -1039,7 +1042,7 @@ function HomeworkStrip({ homework, onOpen, onComplete }: {
       </button>
 
       {dueNow.map(i => (
-        <HomeworkRow key={i.id} item={i} compact onComplete={onComplete} />
+        <HomeworkRow key={i.id} item={i} compact onSelect={onSelect} />
       ))}
 
       {dueNow.length === 0 && homework.available && (
@@ -1057,9 +1060,9 @@ function HomeworkStrip({ homework, onOpen, onComplete }: {
   )
 }
 
-function HomeworkPanel({ homework, busy, onClose, onComplete, onRevealMore }: {
+function HomeworkPanel({ homework, busy, onClose, onSelect, onRevealMore }: {
   homework: HomeworkView; busy: boolean; onClose: () => void
-  onComplete: (id: string) => void; onRevealMore: () => void
+  onSelect: (id: string) => void; onRevealMore: () => void
 }) {
   const icon = useRewardUnitIcon()
   // Group by due date so the panel reads as "what's due when", which is how a
@@ -1098,7 +1101,7 @@ function HomeworkPanel({ homework, busy, onClose, onComplete, onRevealMore }: {
               Pour {dueLabel(group.dueDate)}
             </div>
             {group.items.map(i => (
-              <HomeworkRow key={i.id} item={i} compact={false} onComplete={onComplete} />
+              <HomeworkRow key={i.id} item={i} compact={false} onSelect={onSelect} />
             ))}
           </div>
         ))}
@@ -1125,6 +1128,74 @@ function HomeworkPanel({ homework, busy, onClose, onComplete, onRevealMore }: {
             )}
           </button>
         )}
+      </div>
+    </div>
+  )
+}
+
+// One homework item, large. Reached by tapping a row in the strip or in the panel; closing it
+// goes back to wherever the child was, and only "Terminé" ticks the item and earns its coin.
+function HomeworkDetail({ item, onClose, onDone }: {
+  item: HomeworkItem; onClose: () => void; onDone: (id: string) => void
+}) {
+  const icon = useRewardUnitIcon()
+  const late = daysUntil(item.dueDate) < 0
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    // Tapping outside the card closes it, which is always safe: nothing is ticked.
+    <div
+      role="dialog" aria-modal="true" aria-label={`Devoir de ${item.subject}`}
+      className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl max-h-full flex flex-col gap-4 rounded-2xl bg-white text-gray-900 p-5 shadow-2xl"
+        style={{ borderLeft: `10px solid ${item.color}` }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-2xl font-extrabold break-words">{item.subject}</div>
+            <div className={`text-sm font-semibold ${late ? 'text-red-600' : 'text-gray-500'}`}>
+              {late ? 'En retard' : `Pour ${dueLabel(item.dueDate)}`}
+            </div>
+          </div>
+          {item.ahead && (
+            <span className="shrink-0 px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+              ⭐ En avance
+            </span>
+          )}
+        </div>
+
+        {/* The whole point of this view: the text at a size a child can actually read, and the
+            full text — the rows truncate it to one line. Long notes scroll. */}
+        <div className="flex-1 min-h-0 overflow-y-auto text-xl leading-relaxed whitespace-pre-wrap break-words">
+          {item.description || 'Pas de détail pour ce devoir.'}
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-4 rounded-xl bg-gray-100 text-gray-800 text-lg font-bold
+              hover:bg-gray-200 active:scale-95 transition-all"
+          >
+            ✕ Fermer
+          </button>
+          <button
+            onClick={() => onDone(item.id)}
+            className="flex-[2] px-4 py-4 rounded-xl bg-green-500 text-white text-lg font-extrabold
+              hover:bg-green-600 active:scale-95 transition-all shadow-md"
+          >
+            ✅ Terminé
+            {item.coinValue > 0 && <span className="ml-2 font-bold">+{item.coinValue} {icon}</span>}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -1320,6 +1391,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   // setting, so tomorrow's homework is what greets them each day.
   const [extraDays, setExtraDays] = useState<number | null>(null)
   const [homeworkOpen, setHomeworkOpen] = useState(false)
+  // The homework item shown large (HomeworkDetail). By id, looked up in the live list, so it
+  // closes by itself if that item is ticked elsewhere or drops out of the list.
+  const [detailId, setDetailId] = useState<string | null>(null)
   const [revealing, setRevealing] = useState(false)
   const [coins, setCoins] = useState(initialCache?.data.coins ?? 0)
   const [coinsGainedToday, setCoinsGainedToday] = useState(initialCache?.data.coinsGainedToday ?? 0)
@@ -1462,6 +1536,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       showActionError()
     }
   }, [childId, refresh, updateCoins, showActionError])
+
+  const detailItem = detailId ? homework.items.find(i => i.id === detailId && !i.done) : undefined
+  useEffect(() => {
+    if (detailId && !detailItem) setDetailId(null)
+  }, [detailId, detailItem])
 
   const handleCompleteHomework = useCallback(async (homeworkId: string) => {
     setHomework(prev => ({
@@ -1698,7 +1777,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
             <HomeworkStrip
               homework={homework}
               onOpen={() => setHomeworkOpen(true)}
-              onComplete={handleCompleteHomework}
+              onSelect={setDetailId}
             />
           )}
           {/* Scanned documents to file (ADR-0032) sit last: unlike the timetable and
@@ -1789,8 +1868,16 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
           homework={homework}
           busy={revealing}
           onClose={() => setHomeworkOpen(false)}
-          onComplete={handleCompleteHomework}
+          onSelect={setDetailId}
           onRevealMore={handleRevealMore}
+        />
+      )}
+
+      {detailItem && (
+        <HomeworkDetail
+          item={detailItem}
+          onClose={() => setDetailId(null)}
+          onDone={id => { setDetailId(null); handleCompleteHomework(id) }}
         />
       )}
 
