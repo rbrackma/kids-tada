@@ -378,12 +378,18 @@ What each container needs to download and to run, measured on the author's Synol
 | `kids-tada-school-pronote` | `pronote` | Homework, timetable and grades | 70 | 73 | 94 |
 | `kids-tada-scanner-scansnap` | `scan` | Scanning | 185 | 37 | 43 \* |
 | `kids-tada-classify` | `classify` | Sorting scans | 67 | 91 | 109 |
-| **Everything** | | | **459** | **309** | **374** |
+| `kids-tada-storage` | `storage` | OneDrive sync (Admin's *Fichiers récents*) | *not measured* | *not measured* | *not measured* |
+| `kids-tada-storage-onedrive-<id>` — **one per child** | `driveone/onedrive` (pinned by digest) | OneDrive sync | *not measured* | *not measured* | *not measured* |
+| **Everything measured so far** (the two OneDrive rows are not in it) | | | **459** | **309** | **374** |
 | **Without the optional modules** (first four rows) | | | **136** | **108** | **127** |
 
-The `kids-tada-storage` container (a small read-only Python service, like `classify` without its
-OCR and PDF libraries) and the per-child `driveone/onedrive` sync engines were added after these
-figures were taken and are **not yet measured**.
+The two OneDrive rows were added after these figures were taken and **have not been measured yet**,
+so the totals leave them out. `kids-tada-storage` is a small read-only Python service (like
+`classify` without its OCR and PDF libraries); the sync engine is a third-party image and there is
+one per child, so its cost is multiplied by the number of children. See
+[Measuring your own NAS](#measuring-your-own-nas) to get real numbers — **measure the engine once
+it has finished its first sync and been idle for a while**, because a sync in progress uses far
+more memory than a resting one.
 
 \* **Not a real peak for the scanner.** It was read before any document had been scanned, so it
 does not include OCR (Ghostscript and Tesseract), which is when this container uses the most
@@ -405,6 +411,40 @@ How these were measured, so you can compare against your own machine:
   here; it has not been measured.
 
 The whole stack sits at roughly a third of a GB of RAM, which matters on a small NAS.
+
+#### Measuring your own NAS
+
+Run these over SSH (each needs `sudo` on stock DSM). Send the output along with the NAS model and
+its RAM if you want the table above updated.
+
+```bash
+# RAM idle: one snapshot for every kids-tada container that is running
+sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}' $(sudo docker ps --filter name=kids-tada -q)
+```
+
+```bash
+# RAM peak so far (cgroup high-water mark, includes file cache), in MiB
+for c in $(sudo docker ps --filter name=kids-tada --format '{{.Names}}'); do
+  id=$(sudo docker inspect -f '{{.Id}}' "$c")
+  f=$(ls /sys/fs/cgroup/memory/docker/$id/memory.max_usage_in_bytes /sys/fs/cgroup/system.slice/docker-$id.scope/memory.peak 2>/dev/null | head -1)
+  printf '%-45s peak MiB: %s\n' "$c" "$([ -n "$f" ] && sudo awk '{printf "%.0f", $1/1048576}' "$f" || echo n/a)"
+done
+```
+
+```bash
+# Download: compressed size of the two OneDrive images, about what a first pull transfers (MiB)
+for img in ghcr.io/rbrackma/kids-tada/storage:latest "$(sudo docker images -q driveone/onedrive | head -1)"; do
+  printf '%-50s ' "$img"; sudo docker save "$img" | gzip | wc -c | awk '{printf "%.0f MiB\n", $1/1048576}'
+done
+```
+
+```bash
+# Disk the images occupy once unpacked, and the volumes' share of it
+sudo docker system df
+```
+
+`n/a` in the peak means this NAS keeps its cgroup files somewhere else; the `docker stats` figure
+is still valid.
 
 ### Running It
 
