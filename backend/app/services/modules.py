@@ -1,0 +1,258 @@
+"""Which of the containers are running and answering, for the Admin app (ADR-0043).
+
+The Admin shows one card per container. The browser cannot ask Docker anything, but this
+container can *ask each of the others* over the Docker network, and that is all this does: it
+sends a `GET` and reads the answer. It never starts, stops or changes a container — that would
+need the Docker socket, which is a decision of its own (see the ADR).
+
+What can be known depends on the container:
+
+- The backend answers for itself.
+- The two web UIs serve a `version.json`, which is both proof they are up and their version.
+- The homework, classifier and storage modules answer `/health`.
+- The scanner, Watchtower and the OneDrive sync engines have **no network interface** (the
+  scanner by design, ADR-0030), so nothing can be asked of them. They are reported as
+  `unknown` with the reason, never as `up`: a green light that cannot be checked is worse
+  than a grey one.
+
+Whether an optional module is *switched on* comes from `COMPOSE_PROFILES`, which the
+household's `.env` sets and compose passes into this container. A module that is switched off
+is `off`, not `down`; one that is switched on and silent is `down`. Without that variable
+(local development) an unreachable optional module is `off`, because nothing says otherwise.
+"""
+
+import logging
+import os
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+import httpx
+
+from app.core.config import settings
+from app.core.version import GIT_SHA, STARTED_AT, VERSION
+
+logger = logging.getLogger("uvicorn.error")
+
+# Long enough for a busy container, short enough that one dead module does not make the
+# Admin page wait. The probes run in parallel, so the slowest one bounds the whole answer.
+_TIMEOUT_SECONDS = 2.0
+
+UP = "up"  # switched on and answering
+DOWN = "down"  # switched on and not answering
+OFF = "off"  # not switched on (an optional module the household does not use)
+UNKNOWN = "unknown"  # nothing can be asked of it over the network
+
+
+def _profiles() -> set[str] | None:
+    """The compose profiles the household switched on, or None when this is not known."""
+    raw = os.environ.get("COMPOSE_PROFILES")
+    if raw is None:
+        return None
+    return {p.strip() for p in raw.split(",") if p.strip()}
+
+
+def _profile_on(profile: str) -> Callable[[], bool | None]:
+    def enabled() -> bool | None:
+        profiles = _profiles()
+        return None if profiles is None else profile in profiles
+
+    return enabled
+
+
+@dataclass(frozen=True)
+class ModuleSpec:
+    container: str
+    title: str
+    description: str
+    optional: bool
+    # Compose profile that starts it (`COMPOSE_PROFILES=...`), for the "how to switch it on" hint.
+    profile: str | None
+    # True / False when the configuration says, None when it is not known from in here.
+    enabled: Callable[[], bool | None]
+    # URL to GET, or None when the container has no network interface to ask.
+    probe: str | None
+    # Why nothing can be asked, shown in place of a status.
+    unverifiable: str = ""
+    docs: str | None = None
+    # Version fields come from this JSON key set when the probe returns them (`version.json`).
+    reports_version: bool = False
+
+
+# One entry per container in the README's cost table. `test_modules.py` checks this list against
+# compose.yml, so a container added there cannot be left out of the Admin's status panel.
+REGISTRY: tuple[ModuleSpec, ...] = (
+    ModuleSpec(
+        container="kids-tada-backend",
+        title="Module principal",
+        description="Tâches, pièces, récompenses, GIFs — le cœur, jamais optionnel",
+        optional=False, profile=None, enabled=lambda: True, probe=None,
+    ),
+    ModuleSpec(
+        container="kids-tada-kiosk-ui",
+        title="Écran kiosque",
+        description="L'écran mural que voient les enfants",
+        optional=False, profile=None, enabled=lambda: True,
+        probe="http://kids-tada-kiosk-ui/version.json", reports_version=True,
+    ),
+    ModuleSpec(
+        container="kids-tada-admin-ui",
+        title="Administration",
+        description="Cette interface",
+        optional=False, profile=None, enabled=lambda: True,
+        probe="http://kids-tada-admin-ui/version.json", reports_version=True,
+    ),
+    ModuleSpec(
+        container="kids-tada-watchtower",
+        title="Mises à jour automatiques",
+        description="Met les conteneurs à jour dès qu'une nouvelle version est publiée",
+        optional=False, profile=None, enabled=lambda: True, probe=None,
+        unverifiable="Pas d'interface réseau : son état se voit avec « docker ps ».",
+        docs="docs/how-to/deploy-on-synology-nas.md",
+    ),
+    ModuleSpec(
+        container="kids-tada-school-pronote",
+        title="Devoirs (Pronote)",
+        description="Devoirs, emploi du temps et notes de l'école",
+        optional=True, profile=None,
+        enabled=lambda: bool(settings.homework_provider_url),
+        probe="http://kids-tada-school-pronote:8001/health",
+        docs="docs/how-to/enable-homework.md",
+    ),
+    ModuleSpec(
+        container="kids-tada-scanner-scansnap",
+        title="Scanner",
+        description="Un appui sur le bouton du ScanSnap = un PDF dans le dossier partagé",
+        optional=True, profile="scan", enabled=_profile_on("scan"), probe=None,
+        unverifiable="Pas d'interface réseau, volontairement : son état se voit avec « docker ps » (healthy).",
+        docs="docs/how-to/enable-scanning.md",
+    ),
+    ModuleSpec(
+        container="kids-tada-scanner-classifier",
+        title="Classement des scans",
+        description="Propose l'enfant et la matière de chaque scan",
+        optional=True, profile="classify", enabled=_profile_on("classify"),
+        probe="http://kids-tada-scanner-classifier:8002/health",
+        docs="docs/how-to/enable-scanning.md#sorting-the-scans-optional",
+    ),
+    ModuleSpec(
+        container="kids-tada-storage",
+        title="Stockage (observateur)",
+        description="Montre les fichiers récemment changés dans le dossier de chaque enfant",
+        optional=True, profile="storage", enabled=_profile_on("storage"),
+        probe="http://kids-tada-storage:8003/health",
+        docs="docs/how-to/enable-storage.md",
+    ),
+    ModuleSpec(
+        container="kids-tada-storage-onedrive-<id>",
+        title="Synchronisation OneDrive",
+        description="Un moteur par enfant : garde son dossier en phase avec son OneDrive",
+        optional=True, profile="storage", enabled=_profile_on("storage"), probe=None,
+        unverifiable="Image tierce sans interface réseau : voir « docker ps » et « docker logs ».",
+        docs="docs/how-to/enable-storage.md",
+    ),
+)
+
+
+@dataclass
+class Probe:
+    ok: bool
+    payload: dict = field(default_factory=dict)
+    error: str = ""
+
+
+def _get(url: str) -> Probe:
+    try:
+        response = httpx.get(url, timeout=_TIMEOUT_SECONDS)
+        response.raise_for_status()
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        return Probe(ok=True, payload=payload if isinstance(payload, dict) else {})
+    except httpx.HTTPError as exc:
+        return Probe(ok=False, error=type(exc).__name__)
+
+
+@dataclass
+class ModuleStatus:
+    container: str
+    title: str
+    description: str
+    optional: bool
+    profile: str | None
+    state: str
+    detail: str = ""
+    warning: str = ""
+    docs: str | None = None
+    version: str | None = None
+    git_sha: str | None = None
+    started_at: str | None = None
+
+
+def _warning(spec: ModuleSpec, payload: dict) -> str:
+    """Something that is running but not doing its job — the failures a green light would hide."""
+    if spec.container == "kids-tada-scanner-classifier":
+        if not settings.documents_provider_url:
+            return (
+                "Le conteneur tourne, mais la bande « Documents à ranger » est désactivée : "
+                "DOCUMENTS_PROVIDER_URL est vide dans .env."
+            )
+        if payload.get("scan_dir_exists") is False:
+            return "Le dossier des scans est introuvable depuis ce conteneur."
+    if spec.container == "kids-tada-storage" and payload.get("root_exists") is False:
+        return "Le dossier synchronisé est introuvable depuis ce conteneur."
+    return ""
+
+
+def _status(spec: ModuleSpec, probe: Probe | None) -> ModuleStatus:
+    status = ModuleStatus(
+        container=spec.container, title=spec.title, description=spec.description,
+        optional=spec.optional, profile=spec.profile, state=UNKNOWN, docs=spec.docs,
+    )
+    enabled = spec.enabled()
+
+    if spec.container == "kids-tada-backend":
+        status.state = UP
+        status.version, status.git_sha, status.started_at = VERSION, GIT_SHA, STARTED_AT
+        return status
+
+    if enabled is False:
+        status.state = OFF
+        status.detail = "Non activé."
+        return status
+
+    if spec.probe is None:
+        status.detail = spec.unverifiable
+        return status
+
+    if probe is None:  # cannot happen for a spec with a probe; stay honest if it ever does
+        return status
+    if probe.ok:
+        status.state = UP
+        if spec.reports_version:
+            status.version = probe.payload.get("version")
+            status.git_sha = probe.payload.get("git_sha")
+            status.started_at = probe.payload.get("started_at")
+        status.warning = _warning(spec, probe.payload)
+    elif enabled:
+        status.state = DOWN
+        status.detail = f"Activé mais ne répond pas ({probe.error})."
+    else:
+        # Not known to be switched on (no COMPOSE_PROFILES here), and not answering.
+        status.state = OFF
+        status.detail = "Ne répond pas : non activé, ou arrêté."
+    return status
+
+
+def module_statuses() -> list[ModuleStatus]:
+    """One status per container, probing the reachable ones in parallel."""
+    urls = {
+        spec.container: spec.probe
+        for spec in REGISTRY
+        if spec.probe and spec.enabled() is not False
+    }
+    with ThreadPoolExecutor(max_workers=max(len(urls), 1)) as pool:
+        futures = {name: pool.submit(_get, url) for name, url in urls.items()}
+        probes = {name: future.result() for name, future in futures.items()}
+    return [_status(spec, probes.get(spec.container)) for spec in REGISTRY]

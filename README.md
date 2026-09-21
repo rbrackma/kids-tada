@@ -68,6 +68,12 @@ child's computer reaches the NAS too, so that folder is **not a backup**: recove
 own recycle bin. See the [Scanning, Sorting & OneDrive Sync](#interactive-documentation-pages)
 diagram for how a document travels from the button to the child's OneDrive.
 
+**Seeing what is running.** The top of the Admin app shows one card per container above — running,
+not answering, switched off, or "cannot be checked" (the scanner, Watchtower and the sync engines have no
+network interface) — with the commands to stop or start each. Below it, one tab per module:
+**Principal** (the main module: coins, incentives, GIFs, tasks, system), **Devoirs**, **Scans** and
+**Stockage**. See [ADR-0043](docs/adr/0043-admin-modules-panel-and-tabs.md).
+
 ## Modules
 
 Most of kids-tada is one backend plus two frontends. Some capabilities instead run as a
