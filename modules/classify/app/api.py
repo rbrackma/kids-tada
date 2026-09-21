@@ -55,6 +55,15 @@ class FiledOut(BaseModel):
     accepted_proposal: bool
 
 
+class TrashIn(BaseModel):
+    child_id: str
+
+
+class TrashedOut(BaseModel):
+    id: str
+    state: str
+
+
 class ScanOut(BaseModel):
     new: int
     reclassified: int
@@ -123,6 +132,25 @@ def file_document(doc_id: str, body: FileIn, request: Request) -> FiledOut:
         filed_path=row.filed_path,
         accepted_proposal=row.filed_subject == row.subject,
     )
+
+
+@router.post("/documents/{doc_id}/trash", response_model=TrashedOut)
+def trash_document(doc_id: str, body: TrashIn, request: Request) -> TrashedOut:
+    """A child deletes one of their own waiting documents: it goes to the trash (ADR-0040).
+
+    Not a delete: it can be restored from Admin until it ages out of the trash.
+    """
+    try:
+        row = _service(request).trash(doc_id, body.child_id)
+    except svc.DocumentNotFound:
+        raise HTTPException(404, "No such document") from None
+    except svc.NotThisChildsDocument:
+        raise HTTPException(403, "This document belongs to someone else") from None
+    except svc.NotPending:
+        raise HTTPException(409, "Already filed or deleted") from None
+    except svc.FileMissing:
+        raise HTTPException(410, "The file is no longer in the folder") from None
+    return TrashedOut(id=row.id, state=row.state)
 
 
 @router.post("/documents/rescan", response_model=ScanOut)

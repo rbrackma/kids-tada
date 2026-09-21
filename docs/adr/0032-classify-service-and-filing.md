@@ -56,7 +56,9 @@ half-written at the destination. A name already taken at the destination gets a 
 suffix instead of overwriting. Folder names come from the child's display name with path
 characters stripped, and every level created is group-writable and, if configured, handed to
 the household's account (the same `SCAN_OUTPUT_UID/GID` the scanner uses). There is **no
-delete** anywhere in the API.
+delete** anywhere in the API. *(Amended by [ADR-0040](0040-deleting-scans-a-trash.md): a scan can
+now be deleted into a restorable trash, and only ages out of it after 30 days. Filing itself still
+never erases anything.)*
 
 **A scan pass and a filing never overlap.** They share one lock. Without it, a pass that
 listed the folder just before a file was moved could resurrect it as a phantom pending

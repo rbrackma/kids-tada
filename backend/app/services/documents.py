@@ -125,6 +125,15 @@ def list_documents(child_id: str) -> DocumentsView:
         raise ProviderUnavailableError(f"unexpected answer: {exc}") from exc
 
 
+def trash_document(child_id: str, doc_id: str) -> None:
+    """Delete one of the child's own waiting documents: the module moves it to its trash.
+
+    Quoted like filing, for the same reason. The module refuses a document that is not this
+    child's or is no longer waiting, and those refusals are passed on (ADR-0040).
+    """
+    _post(f"/documents/{quote(doc_id, safe='')}/trash", {"child_id": child_id})
+
+
 def file_document(child_id: str, doc_id: str, subject: str) -> FiledDocument:
     """File one of the child's documents under `subject`.
 

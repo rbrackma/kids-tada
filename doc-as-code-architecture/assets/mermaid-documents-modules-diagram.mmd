@@ -14,7 +14,7 @@ flowchart TD
 %%   Scanning (ADR-0030): press the ScanSnap iX500's button and a searchable PDF
 %%   appears in the scans share. Classify (ADR-0031/0032/0033/0034/0037/0039)
 %%   proposes which child and which folder it belongs to; the child accepts or
-%%   corrects on the kiosk, and the file is moved (a rename, never a delete) into
+%%   corrects on the kiosk, and the file is moved (one rename) into
 %%   <child>/<course>/. OneDrive sync (ADR-0038) keeps that same folder in step,
 %%   in both directions, with the child's OneDrive; a read-only observer tells
 %%   Admin which files were added, changed or removed.
@@ -53,13 +53,14 @@ flowchart TD
   subgraph B["B: NAS share — the scans folder"]
     INBOX[(5. Top of the share\nunfiled scans · mode 664)]
     TREE[(6. child / course folders\nfiled documents + synced files)]
+    TRASH[(25. .trash at the top of the share\ndeleted scans wait here · never synced)]
   end
 
   subgraph C["C: Classify — own container :8002"]
     CLS{{7. kids-tada-classify\nprofile classify · own database}}
     RULES[[8. Rule classifier\nkeywords · names · forced child]]
     COURSES[[9. courses.py\nsubject to the child's real folders]]
-    FILEIT[[10. Filing\none rename · exact-name check · no delete]]
+    FILEIT[[10. Filing\none rename · exact-name check · never erases]]
     CDB[(11. classify.db\ndocuments · rules · course edits)]
     CADM{{12. /admin endpoints\nrules · recent scans · course mapping}}
   end
@@ -100,6 +101,9 @@ flowchart TD
   ADMC -.->|"direct, :8002"| CADM
   CLS -->|"child accepts"| FILEIT
   FILEIT -->|"os.replace into child / course"| TREE
+  CLS -->|"a delete moves here · a restore moves back"| TRASH
+  STRIP -.->|"delete a waiting scan: two taps"| BAPI
+  ADMC -.->|"delete or restore, direct"| CADM
   TREE <-->|"two-way sync"| ENG
   ECFG -->|"configures"| ENG
   TOK -->|"sign-in, once"| ENG
@@ -133,6 +137,7 @@ flowchart TD
   click PC href "#doc-step21" "Where the child works; the sync engine is what brings it to the NAS"
   click OBS href "#doc-step22" "The only non-GET route is POST /admin/scan; it cannot write to the folder it watches (ADR-0038)"
   click WALK href "#doc-step23" "A file is reported only once it has held still for two scans; a folder that suddenly looks empty is held for three"
+  click TRASH href "#doc-step25" "A delete is a move to <scans>/.trash/<time>_<id>/, erased only after CLASSIFY_TRASH_DAYS (default 30); outside every child folder so never synced or observed (ADR-0040)"
   click ODB href "#doc-step24" "Its own database; nothing in it is needed to recover anything — OneDrive and the folder are the truth"
 
   style A fill:#e8f0fc,stroke:#2a5f8f

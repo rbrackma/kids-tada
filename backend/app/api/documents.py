@@ -18,6 +18,7 @@ from app.services.documents import (
     file_document,
     list_documents,
     provider_enabled,
+    trash_document,
 )
 
 router = APIRouter(tags=["documents"])
@@ -47,6 +48,10 @@ class DocumentsOut(BaseModel):
 
 class FileDocumentIn(BaseModel):
     subject: str
+
+
+class TrashDocumentOut(BaseModel):
+    id: str
 
 
 class FileDocumentOut(BaseModel):
@@ -102,3 +107,27 @@ def file_child_document(child_id: str, doc_id: str, body: FileDocumentIn) -> Fil
         raise HTTPException(status_code=503, detail="Documents module unavailable") from exc
 
     return FileDocumentOut(subject=filed.subject, accepted_proposal=filed.accepted_proposal)
+
+
+@router.post("/children/{child_id}/documents/{doc_id}/trash", response_model=TrashDocumentOut)
+def trash_child_document(child_id: str, doc_id: str) -> TrashDocumentOut:
+    """A child deletes one of their own waiting documents (ADR-0040).
+
+    It goes to the module's trash and a parent can restore it from Admin; nothing is erased
+    here. Only a *waiting* document can be deleted from the kiosk.
+    """
+    if _unknown_child(child_id):
+        raise HTTPException(status_code=404, detail="Unknown child")
+    if not provider_enabled():
+        raise HTTPException(status_code=404, detail="Documents are not enabled")
+
+    try:
+        trash_document(child_id, doc_id)
+    except DocumentRefusedError as exc:
+        # 403 someone else's · 404 no such document · 409 already filed or deleted · 410 the
+        # file has gone — passed on as the module said, like filing.
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except ProviderUnavailableError as exc:
+        raise HTTPException(status_code=503, detail="Documents module unavailable") from exc
+
+    return TrashDocumentOut(id=doc_id)

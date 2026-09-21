@@ -145,6 +145,7 @@ services:
       CLASSIFY_POLL_SECONDS: ${CLASSIFY_POLL_SECONDS:-}
       CLASSIFY_COURSE_FOLDERS: ${CLASSIFY_COURSE_FOLDERS:-}
       CLASSIFY_COURSE_IGNORE: ${CLASSIFY_COURSE_IGNORE:-}
+      CLASSIFY_TRASH_DAYS: ${CLASSIFY_TRASH_DAYS:-}
       # Reuses the scan module's setting: one place for "who owns files on the share".
       CLASSIFY_OUTPUT_UID: ${SCAN_OUTPUT_UID:-}
       CLASSIFY_OUTPUT_GID: ${SCAN_OUTPUT_GID:-}

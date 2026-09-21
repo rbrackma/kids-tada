@@ -17,6 +17,7 @@ from app.services.documents import (
     file_document,
     list_documents,
     provider_enabled,
+    trash_document,
 )
 
 PARIS = timezone(timedelta(hours=2))
@@ -145,10 +146,14 @@ class TestFiling:
         filed = file_document("child1", "abc123", "SVT")
 
         assert (filed.subject, filed.accepted_proposal) == ("SVT", False)
-        assert ("POST", "http://classify:8002/documents/abc123/file", {
-            "child_id": "child1",
-            "subject": "SVT",
-        }) in module.calls
+        assert (
+            "POST",
+            "http://classify:8002/documents/abc123/file",
+            {
+                "child_id": "child1",
+                "subject": "SVT",
+            },
+        ) in module.calls
 
     def test_the_document_id_cannot_climb_out_of_its_path_segment(self, module):
         file_document("child1", "../subjects", "SVT")
@@ -166,9 +171,7 @@ class TestFiling:
             (422, "Not a subject a document can be filed under"),
         ],
     )
-    def test_the_modules_refusals_are_passed_on_with_their_own_status(
-        self, module, status, detail
-    ):
+    def test_the_modules_refusals_are_passed_on_with_their_own_status(self, module, status, detail):
         module.post_response = response(status, {"detail": detail}, "POST")
 
         with pytest.raises(DocumentRefusedError) as raised:
@@ -202,3 +205,54 @@ def test_the_module_url_may_have_a_trailing_slash(monkeypatch):
     monkeypatch.setattr(settings, "documents_provider_url", "http://classify:8002/")
 
     assert documents_service._url("/subjects") == "http://classify:8002/subjects"
+
+
+class TestTrashing:
+    def test_the_childs_id_is_sent_to_the_modules_trash_endpoint(self, module):
+        module.post_response = response(200, {"id": "abc123", "state": "trashed"}, "POST")
+
+        trash_document("child1", "abc123")
+
+        assert (
+            "POST",
+            "http://classify:8002/documents/abc123/trash",
+            {"child_id": "child1"},
+        ) in module.calls
+
+    def test_the_document_id_cannot_climb_out_of_its_path_segment(self, module):
+        trash_document("child1", "../subjects")
+
+        ((_, url, _),) = [c for c in module.calls if c[0] == "POST"]
+        assert url == "http://classify:8002/documents/..%2Fsubjects/trash"
+
+    @pytest.mark.parametrize(
+        "status,detail",
+        [
+            (403, "This document belongs to someone else"),
+            (404, "No such document"),
+            (409, "Already filed or deleted"),
+            (410, "The file is no longer in the folder"),
+        ],
+    )
+    def test_the_modules_refusals_are_passed_on_with_their_own_status(self, module, status, detail):
+        module.post_response = response(status, {"detail": detail}, "POST")
+
+        with pytest.raises(DocumentRefusedError) as raised:
+            trash_document("child1", "abc123")
+
+        assert raised.value.status_code == status and raised.value.detail == detail
+
+    def test_a_server_error_is_unavailable_not_a_refusal(self, module):
+        module.post_response = response(500, {"detail": "boom"}, "POST")
+
+        with pytest.raises(ProviderUnavailableError):
+            trash_document("child1", "abc123")
+
+    def test_an_unreachable_module_is_unavailable(self, monkeypatch):
+        def down(*args, **kwargs):
+            raise httpx.ConnectError("refused")
+
+        monkeypatch.setattr(httpx, "post", down)
+
+        with pytest.raises(ProviderUnavailableError):
+            trash_document("child1", "abc123")

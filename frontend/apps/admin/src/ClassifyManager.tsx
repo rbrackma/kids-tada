@@ -36,6 +36,7 @@ type ScanDoc = {
   childId: string | null; subject: string | null; confidence: number; alternatives: string[]
   docType: string | null; reasons: string[]
   filedSubject: string | null; filedPath: string | null
+  trashedAt: string | null; purgeAt: string | null
 }
 
 type ChildColor = { id: string; color: string }
@@ -79,6 +80,7 @@ async function fetchDocuments(): Promise<ScanDoc[]> {
     status: d['status'], childId: d['child_id'], subject: d['subject'],
     confidence: d['confidence'], alternatives: d['alternatives'], docType: d['doc_type'],
     reasons: d['reasons'], filedSubject: d['filed_subject'], filedPath: d['filed_path'],
+    trashedAt: d['trashed_at'], purgeAt: d['purge_at'],
   }))
 }
 
@@ -116,6 +118,30 @@ async function assignChild(docId: string, childId: string | null): Promise<{ ok:
       body: JSON.stringify({ child_id: childId }),
     })
     if (!res.ok) return { ok: false, error: `Erreur ${res.status}` }
+    return { ok: true }
+  } catch {
+    return { ok: false, error: "Le module de classement est injoignable." }
+  }
+}
+
+// ─── deleting scans (ADR-0040) ──────────────────────────────────────────────────────
+
+type DocumentActionResult = { ok: true } | { ok: false; error: string }
+
+// Delete goes to a trash and restore takes it back: nothing here erases a file.
+async function postDocumentAction(
+  docId: string, action: 'trash' | 'restore'
+): Promise<DocumentActionResult> {
+  try {
+    const res = await fetch(`${CLASSIFY_API}/admin/documents/${docId}/${action}`, { method: 'POST' })
+    if (!res.ok) {
+      let detail = `Erreur ${res.status}`
+      try {
+        const data = await res.json()
+        if (typeof data.detail === 'string') detail = data.detail
+      } catch { /* keep the status text */ }
+      return { ok: false, error: detail }
+    }
     return { ok: true }
   } catch {
     return { ok: false, error: "Le module de classement est injoignable." }
@@ -314,7 +340,9 @@ const STATUS_LABEL: Record<string, { text: string; className: string }> = {
   no_text: { text: 'Aucun texte lu', className: 'bg-gray-100 text-gray-600' },
 }
 
-const STATE_LABEL: Record<string, string> = { pending: 'En attente', filed: 'Rangé', gone: 'Disparu' }
+const STATE_LABEL: Record<string, string> = {
+  pending: 'En attente', filed: 'Rangé', gone: 'Disparu', trashed: 'Corbeille',
+}
 
 function AddInput({ placeholder, buttonLabel, onAdd, disabled }: {
   placeholder: string; buttonLabel: string; disabled: boolean; onAdd: (value: string) => void
@@ -563,10 +591,13 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
   )
 }
 
-function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh, onAssign }: {
+function RecentDocuments({
+  docs, rules, colors, busy, onReclassify, onRefresh, onAssign, onTrash, onRestore,
+}: {
   docs: ScanDoc[]; rules: Rules; colors: Record<string, string>; busy: boolean
   onReclassify: () => void; onRefresh: () => void
   onAssign: (docId: string, childId: string | null) => void
+  onTrash: (docId: string) => void; onRestore: (docId: string) => void
 }) {
   const nameOf = (id: string | null) => rules.children.find(c => c.id === id)?.name ?? id
   const pending = docs.filter(d => d.state === 'pending').length
@@ -596,7 +627,8 @@ function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh, o
       </div>
       <p className="text-xs text-gray-500 mb-3">
         Ce que le classement a décidé pour chaque scan, et pourquoi. Enregistrer une règle reclasse
-        déjà les documents en attente ; les documents rangés ne sont jamais touchés.
+        déjà les documents en attente ; les documents rangés ne sont jamais touchés. Un scan
+        supprimé va à la corbeille : il peut être restauré ici jusqu'à son effacement définitif.
       </p>
       {docs.length === 0 && (
         <p className="text-xs text-gray-400">Aucun scan pour l'instant.</p>
@@ -617,6 +649,35 @@ function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh, o
                 {d.subject && <span className="text-xs text-gray-400">{Math.round(d.confidence * 100)} %</span>}
                 {d.docType && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{d.docType}</span>}
                 <span className="ml-auto text-xs text-gray-400">{STATE_LABEL[d.state] ?? d.state}</span>
+                {d.state === 'pending' && (
+                  <button
+                    disabled={busy}
+                    onClick={e => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      if (window.confirm('Supprimer ce scan ? Il va à la corbeille : tu pourras le restaurer.')) {
+                        onTrash(d.id)
+                      }
+                    }}
+                    title="Supprimer (va à la corbeille)"
+                    className="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-40"
+                  >
+                    🗑️ Supprimer
+                  </button>
+                )}
+                {d.state === 'trashed' && (
+                  <button
+                    disabled={busy}
+                    onClick={e => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      onRestore(d.id)
+                    }}
+                    className="text-xs px-2 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40"
+                  >
+                    ↩ Restaurer
+                  </button>
+                )}
               </summary>
               <div className="mt-2 ml-1 pl-3 border-l-2 border-gray-200 text-xs text-gray-600 flex flex-col gap-1">
                 <div className="font-mono text-gray-400">{d.filename}</div>
@@ -630,6 +691,33 @@ function RecentDocuments({ docs, rules, colors, busy, onReclassify, onRefresh, o
                 {d.reasons.length === 0 && <div className="text-gray-400">Aucun mot reconnu.</div>}
                 {d.reasons.map(reason => <div key={reason}>• {reason}</div>)}
                 {d.alternatives.length > 0 && <div>Aussi envisagé : {d.alternatives.join(', ')}</div>}
+                {d.state === 'filed' && (
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(
+                          'Supprimer ce document rangé ? Il quitte le dossier de l\'enfant, donc aussi son OneDrive '
+                          + '(dans la corbeille OneDrive). Une copie reste dans la corbeille ici : tu pourras le restaurer.'
+                        )) onTrash(d.id)
+                      }}
+                      className="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-40"
+                    >
+                      🗑️ Supprimer ce document rangé
+                    </button>
+                    <span className="text-gray-400">Il sera aussi retiré du OneDrive de l'enfant.</span>
+                  </div>
+                )}
+                {d.state === 'trashed' && (
+                  <div>
+                    Supprimé {d.trashedAt ? formatWhen(d.trashedAt) : ''}
+                    {' — '}
+                    {d.purgeAt
+                      ? <>effacé définitivement le {formatWhen(d.purgeAt)}</>
+                      : 'conservé dans la corbeille sans limite'}
+                    {d.filedPath && <div className="font-mono text-gray-400">Retournera dans : {d.filedPath}</div>}
+                  </div>
+                )}
                 {d.state === 'pending' && (
                   <div className="flex items-center gap-2 mt-1">
                     <span>Assigner à :</span>
@@ -894,6 +982,22 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
     setBusy(false)
   }
 
+  const documentAction = async (docId: string, action: 'trash' | 'restore') => {
+    setBusy(true)
+    setMessage(null)
+    const result = await postDocumentAction(docId, action)
+    if (result.ok) {
+      setMessage({
+        kind: 'ok',
+        text: action === 'trash' ? 'Scan supprimé : il est dans la corbeille.' : 'Scan restauré.',
+      })
+      setDocs(await fetchDocuments())
+    } else {
+      setMessage({ kind: 'error', text: result.error })
+    }
+    setBusy(false)
+  }
+
   const reclassify = async () => {
     setBusy(true)
     setMessage(null)
@@ -978,6 +1082,7 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
       <RecentDocuments
         docs={docs} rules={rules} colors={colors} busy={busy}
         onReclassify={reclassify} onRefresh={reload} onAssign={assign}
+        onTrash={id => documentAction(id, 'trash')} onRestore={id => documentAction(id, 'restore')}
       />
 
       <ClassifySchemaSection />
