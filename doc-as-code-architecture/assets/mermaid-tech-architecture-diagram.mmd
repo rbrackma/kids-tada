@@ -17,6 +17,12 @@ flowchart TD
 %%   APScheduler cron in the backend and held on persistent disk pending a
 %%   parent's keep/discard review from Admin, not a one-time script plus a
 %%   git-committed asset.
+%%   Group F also lists the three optional document modules, each its own
+%%   container and off by default: Scan (ScanSnap button to PDF, ADR-0030),
+%%   Classify (proposes a child and a folder, files on accept, ADR-0031 to 0039)
+%%   and OneDrive sync + storage observer (ADR-0038). They meet in one NAS
+%%   folder and never touch chores or coins — see the Scanning, Sorting &
+%%   OneDrive Sync diagram.
 %%
 %% Subgraphs:
 %%   A: External Systems  — Google Tasks API and OAuth 2.0 tokens
@@ -24,6 +30,7 @@ flowchart TD
 %%   C: Data Layer        — SQLite (4 tables), GIF Store, no migration tool wired up
 %%   D: Frontend          — Screen kiosk (real data), Admin panel (mostly real, GIF review real)
 %%   E: Infrastructure    — Dockerfiles (all 3 app services), compose.yml, pytest suite
+%%   F: Modules           — optional containers: homework, scan, classify, storage
 %%
 %% Source:
 %%   backend/pyproject.toml, backend/app/main.py, backend/app/models/,
@@ -70,6 +77,12 @@ flowchart TD
   subgraph F["F: Modules — optional, own containers"]
     HWMOD{{18. Homework provider module
 optional · see Homework Modules}}
+    SCANMOD{{19. Scan module
+optional · profile scan · see Scanning Modules}}
+    CLSMOD{{20. Classify module
+optional · profile classify}}
+    STOMOD{{21. Storage observer + OneDrive sync engines
+optional · profile storage}}
   end
 
   GTASKS -->|live task-list and task read| SYNC
@@ -80,6 +93,11 @@ optional · see Homework Modules}}
   API -->|invokes on every request| SYNC
   API -->|completion log + coin ledger| DB
   API -.->|"provider contract, only if configured"| HWMOD
+  API -.->|"documents contract, only if configured"| CLSMOD
+  SCANMOD -.->|"PDFs into the scans share"| CLSMOD
+  CLSMOD -.->|"filed into child folders"| STOMOD
+  ADMIN -.->|"direct: rules, recent scans, recent files"| CLSMOD
+  ADMIN -.->|"direct: recent files"| STOMOD
   API -->|candidate rows + approved files| GIFS
   GIFSCHED -->|downloads new candidates, dedup by giphy_id| GIFS
   MIGRATE -.->|schema created via create_all\nat FastAPI startup instead| DB
@@ -111,6 +129,9 @@ optional · see Homework Modules}}
   click VOL href "#arch-step15" "Named volume ensures SQLite DB and the GIF store both survive container rebuilds — data/gifs/ lives alongside data/kids-tasks.db"
   click PYTEST href "#arch-step16" "53 passed, 21 skipped (rewards/children-list endpoints not built yet); doctests in app/utils.py and app/services/gifs.py"
   click HWMOD href "#arch-step18" "Optional homework provider module in its own container — the backend speaks a country-agnostic contract and never learns what a school system is (ADR-0022)"
+  click SCANMOD href "#arch-step19" "Optional container: SANE drives the ScanSnap iX500 over USB, one button press becomes a searchable PDF in the scans share (ADR-0030)"
+  click CLSMOD href "#arch-step20" "Optional container: proposes which child and which folder a scan belongs to, files it on a child's accept — one rename, never a delete (ADR-0031 to 0039)"
+  click STOMOD href "#arch-step21" "Optional: a read-only observer lists what changed in each child's folder, beside one off-the-shelf OneDrive sync engine per child (ADR-0038)"
   click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once GIPHY_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f

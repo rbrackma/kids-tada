@@ -11,8 +11,12 @@
 # one stops `docker compose` with a message instead of starting something too big.
 #
 # One block per child. To add a child, copy the service and its volume, rename `child1` in the
-# service name, container name and volume (use the child's id from .env), and add matching
-# STORAGE_<CHILD>_FOLDER / STORAGE_<CHILD>_REMOTE variables.
+# service name, container name and volume (use the child's id from .env), read CHILD_2_NAME
+# instead of CHILD_1_NAME, and add a matching STORAGE_<CHILD>_REMOTE variable.
+#
+# The child's folder on the NAS is their name from `.env` (CHILD_1_NAME, the name the kiosk and
+# classify use), read here directly rather than repeated in a setting of its own: a second copy
+# would be one more thing to forget when a child is renamed.
 #
 # This is somebody else's image, pinned by digest and deliberately NOT in Watchtower's list: an
 # unattended update of a sync client that can delete files is not wanted. Update it by hand,
@@ -32,7 +36,7 @@ services:
       - ${STORAGE_ENGINE_DIR:?set STORAGE_ENGINE_DIR in .env}/child1:/onedrive/data
       # ...and the child's real folder is mounted at the place the remote folder goes, so the
       # course folders end up directly inside <share>/<child folder>/ (verified in the spike).
-      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${STORAGE_CHILD1_FOLDER:?set STORAGE_CHILD1_FOLDER in .env}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
+      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${CHILD_1_NAME:?set CHILD_1_NAME in .env}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
     environment:
       # Must not be root: the client refuses to run on a folder owned by root.
       ONEDRIVE_UID: ${STORAGE_UID:?set STORAGE_UID in .env (your DSM user id, not 0)}

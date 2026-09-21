@@ -6,8 +6,9 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 
 ```mermaid
 flowchart TD
-    subgraph cloud["☁️ Google Cloud"]
+    subgraph cloud["☁️ Cloud"]
         gtasks["Google Tasks<br/>lists, prefix-mapped per child"]
+        onedrive["OneDrive<br/>each child's personal account"]
     end
 
     subgraph server["🖥️ FastAPI backend · :8000"]
@@ -21,9 +22,28 @@ flowchart TD
         admin["📱 Admin<br/>home network, no auth"]
     end
 
+    subgraph modules["🧩 Optional modules — each its own container, off by default"]
+        pronote["Pronote · :8001<br/>homework, timetable, grades"]
+        scan["Scan<br/>ScanSnap button to searchable PDF"]
+        classify["Classify · :8002<br/>proposes child + folder,<br/>files on a child's accept"]
+        engine["OneDrive sync<br/>one engine per child"]
+        storage["Storage · :8003<br/>what changed in a folder,<br/>read-only"]
+    end
+
+    nas[("🗄️ NAS scans share<br/>one folder per child,<br/>a sub-folder per course")]
+
     gtasks <-->|"live read + write<br/>on every request"| api
     screen -->|"poll every 60s<br/>+ tap to complete"| api
     admin -->|"poll every 60s<br/>+ manage bonuses/undo"| api
+    api -.->|"provider contract"| pronote
+    api -.->|"documents strip"| classify
+    admin -.->|"direct"| classify
+    admin -.->|"direct"| storage
+    scan -->|"PDFs"| nas
+    classify -->|"files on accept"| nas
+    nas <-->|"two-way sync"| engine
+    engine <-->|"OAuth"| onedrive
+    storage -.->|"reads, read-only"| nas
 ```
 
 No background sync job for tasks — every request to the backend reads Google Tasks live
@@ -34,6 +54,17 @@ later override set from the Admin app itself, see ADR-0017) — a parent
 reviews each new GIF (keep/discard) from the Admin app before it's ever shown on the kiosk.
 See [Technical Architecture](#interactive-documentation-pages) below for the full,
 clickable breakdown of every component.
+
+The **optional modules** (see [Modules](#modules)) each run in their own container and are off
+by default. **Pronote** feeds school homework, timetable and grades to the kiosk. **Scan**
+turns a ScanSnap button press into a searchable PDF on the NAS. **Classify** proposes which
+child and which folder it belongs to and files it when a child accepts on the kiosk. **OneDrive
+sync** keeps each child's school folder in step with their OneDrive, in both directions, and
+**Storage** shows parents what changed. The last three meet in one NAS folder — `<child>/<course>/`
+— rather than calling each other, and none of them touches chores or coins. A delete on the
+child's computer reaches the NAS too, so that folder is **not a backup**: recovery is OneDrive's
+own recycle bin. See the [Scanning, Sorting & OneDrive Sync](#interactive-documentation-pages)
+diagram for how a document travels from the button to the child's OneDrive.
 
 ## Modules
 
@@ -71,7 +102,7 @@ and the kiosk looks exactly as it did before.
 
 | Doc | What it covers |
 |---|---|
-| [Architecture decisions](docs/adr/README.md) | All 28 ADRs — the *why* behind every non-obvious design choice |
+| [Architecture decisions](docs/adr/README.md) | All 39 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
@@ -187,10 +218,11 @@ Then open in a browser:
 
 | Page | URL | What it shows |
 |------|-----|---------------|
-| **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests |
+| **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests, and the optional modules |
 | **Homework, Timetable & Grades Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework + timetable + grades module contract and its Pronote implementation — see [Modules](#modules) |
-| **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today |
-| **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 6 user flows + race conditions + strict mode detail |
+| **Scanning, Sorting & OneDrive Sync Modules** | <http://localhost:9998/doc-as-code-architecture/#documents-modules> | How a scan travels from the ScanSnap's button to the child's OneDrive: the scan, classify and storage modules, the sync engine, and the NAS folder they meet in — see [Modules](#modules) |
+| **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today, including the scanner, classify, storage and OneDrive sync containers |
+| **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 9 flows (tasks through to scan-and-sync) + race conditions + strict mode detail |
 
 Click any node in a diagram to jump to its description in the table below the diagram.  
 To change a diagram, edit the `.mmd` file in the corresponding `assets/` folder — never the HTML shell.
@@ -206,9 +238,11 @@ kids-tada/
 │       ├── mermaid-tech-architecture-table.md
 │       ├── mermaid-homework-modules-diagram.mmd
 │       ├── mermaid-homework-modules-table.md
+│       ├── mermaid-documents-modules-diagram.mmd
+│       ├── mermaid-documents-modules-table.md
 │       ├── mermaid-nas-deployment-diagram.mmd
 │       └── mermaid-nas-deployment-table.md
-├── doc-as-code-specifications/                        # Interactive functional spec (6 flows, race conditions)
+├── doc-as-code-specifications/                        # Interactive functional spec (9 flows, race conditions)
 │   ├── index.html
 │   └── assets/
 │       ├── mermaid-functional-flows-diagram.mmd
@@ -234,10 +268,16 @@ kids-tada/
 │   │   ├── tests/
 │   │   ├── Dockerfile                   # debian:12-slim + sane-utils + ocrmypdf, own image
 │   │   └── pyproject.toml
-│   └── classify/                        # Which child, which subject: keyword rules over the scans' OCR text, proposals kept, filed on a child's accept
+│   ├── classify/                        # Which child, which subject: keyword rules over the scans' OCR text, proposals kept, filed on a child's accept
 │       ├── app/                         # classifier.py, rules.py, taxonomy.py (the rules); service.py, api.py, main.py (the container); cli.py (tuning)
 │       ├── tests/
 │       └── pyproject.toml
+│   └── storage/                         # Read-only observer of each child's synced folder: what was added, changed or removed (feeds Admin's Fichiers récents)
+│       ├── app/                         # walker.py (read a tree without touching it), service.py (settle, baseline, removals), api.py, main.py
+│       ├── tests/
+│       └── pyproject.toml
+├── compose.yml                          # The always-on stack, plus the optional modules behind compose profiles
+├── compose.storage.yml                  # One OneDrive sync engine per child (pinned image) — loaded only via COMPOSE_FILE
 ├── frontend/
 │   ├── apps/
 │   │   ├── screen/                      # Child kiosk UI — localhost:12345
