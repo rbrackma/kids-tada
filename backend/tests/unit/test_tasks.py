@@ -160,3 +160,62 @@ class TestUndoTask:
 
         with pytest.raises(TaskNotFoundError):
             undo_task(db, "child1", "does-not-exist")
+
+
+class TestReviveUndone:
+    """Completing again after a parent's undo (ADR-0014).
+
+    The HTTP-level behaviour is in tests/integration/test_api_tasks.py. These pin what a
+    sequential request cannot reach: the gate that stops two taps arriving right after an
+    undo from both being paid, and what is left in the history afterwards.
+    """
+
+    OCCURRENCE = "evt_a_2026-09-06"
+
+    def _seed_undone(self, db):
+        from app.services.tasks import undo_task
+        from tests.unit.test_tasks import TestUndoTask
+
+        TestUndoTask._seed_completed_occurrence(db, "child1", self.OCCURRENCE, "evt_a", amount=1)
+        undo_task(db, "child1", self.OCCURRENCE)
+
+    def _pay_the_second_tap(self, db):
+        from app.models import CoinTransaction
+        from app.services.tasks import _revive_undone
+
+        _revive_undone(db, "child1", self.OCCURRENCE)
+        db.add(CoinTransaction(
+            child_id="child1", task_occurrence_id=self.OCCURRENCE, amount=1, reason="task_completion",
+        ))
+        db.commit()
+
+    def test_the_loser_of_a_double_tap_is_refused_and_leaves_the_winners_coin_alone(self, db):
+        from app.models import CoinTransaction
+        from app.services.tasks import AlreadyCompletedError, _revive_undone
+
+        self._seed_undone(db)
+        self._pay_the_second_tap(db)  # the first of the two taps
+
+        with pytest.raises(AlreadyCompletedError):
+            _revive_undone(db, "child1", self.OCCURRENCE)  # the second, working from the same starting point
+
+        attached = db.query(CoinTransaction).filter_by(task_occurrence_id=self.OCCURRENCE).all()
+        assert [row.amount for row in attached] == [1]  # the winner's coin is still the one attached
+
+    def test_history_keeps_the_first_coin_the_reversal_and_the_second_coin(self, db):
+        from app.models import CoinTransaction
+
+        self._seed_undone(db)
+        self._pay_the_second_tap(db)
+
+        amounts = [row.amount for row in db.query(CoinTransaction).order_by(CoinTransaction.id)]
+        assert amounts == [1, -1, 1]
+
+    def test_only_the_new_coin_stays_attached_to_the_occurrence(self, db):
+        from app.models import CoinTransaction
+
+        self._seed_undone(db)
+        self._pay_the_second_tap(db)
+
+        attached = db.query(CoinTransaction).filter_by(task_occurrence_id=self.OCCURRENCE).all()
+        assert [row.amount for row in attached] == [1]

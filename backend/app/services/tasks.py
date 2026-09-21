@@ -206,14 +206,18 @@ def complete_task(
     if matching_task is None:
         raise TaskNotFoundError(task_occurrence_id)
 
-    db.add(TaskOccurrence(
-        id=task_occurrence_id,
-        child_id=child_id,
-        google_task_id=matching_task["id"],
-        occurrence_date=today,
-        title=matching_task["title"],
-        completed_at=datetime.now(UTC),
-    ))
+    previous = db.get(TaskOccurrence, task_occurrence_id)
+    if previous is not None and previous.child_id == child_id and previous.undone_at is not None:
+        _revive_undone(db, child_id, task_occurrence_id)
+    else:
+        db.add(TaskOccurrence(
+            id=task_occurrence_id,
+            child_id=child_id,
+            google_task_id=matching_task["id"],
+            occurrence_date=today,
+            title=matching_task["title"],
+            completed_at=datetime.now(UTC),
+        ))
     db.add(CoinTransaction(
         child_id=child_id, task_occurrence_id=task_occurrence_id, amount=coin_value, reason="task_completion",
     ))
@@ -226,6 +230,38 @@ def complete_task(
     _mirror_to_google(child, matching_task, complete_google_task)
 
     return coin_value, get_balance(db, child_id), *get_todays_earned(db, child_id)
+
+
+def _revive_undone(db: Session, child_id: str, task_occurrence_id: str) -> None:
+    """Prepare, inside the caller's transaction, to complete an occurrence a parent undid.
+
+    The occurrence row survives an undo (ADR-0014), and so does the coin row from the
+    first tick, which still holds the unique (child, occurrence) key. So a second tick
+    has to (a) turn the row back into a completed one and (b) release the key by
+    detaching the one award attached to it (the unique key allows only one). It keeps its amount, reason and date, and the
+    reversal that cancelled it is untouched, so the history still reads +1, -1, +1.
+
+    The `undone_at IS NOT NULL` filter is the concurrency gate, as in homework's
+    reversal: of two taps landing right after an undo only one UPDATE matches a row, the
+    other raises AlreadyCompletedError. Without it the second tap would detach the
+    *first tap's* new award and pay twice.
+    """
+    revived = (
+        db.query(TaskOccurrence)
+        .filter(TaskOccurrence.id == task_occurrence_id, TaskOccurrence.undone_at.is_not(None))
+        .update({"undone_at": None, "completed_at": datetime.now(UTC)}, synchronize_session=False)
+    )
+    if not revived:
+        db.rollback()
+        raise AlreadyCompletedError(task_occurrence_id)
+    (
+        db.query(CoinTransaction)
+        .filter(
+            CoinTransaction.child_id == child_id,
+            CoinTransaction.task_occurrence_id == task_occurrence_id,
+        )
+        .update({"task_occurrence_id": None}, synchronize_session=False)
+    )
 
 
 def _mirror_to_google(child: ChildConfig, task: dict, patch_fn) -> None:
@@ -247,12 +283,8 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
 
     The row is never deleted (ADR-0014, same pattern as CoinBonus.revoked_at) —
     only `undone_at` is set, so history stays intact and get_todays_tasks() shows
-    the task as pending again.
-
-    Known limitation: because award_coin() idempotency is a real DB unique
-    constraint on (child_id, task_occurrence_id), the same occurrence can't be
-    completed for a fresh coin again the same day — see ADR-0014. Use a coin
-    bonus instead if a genuine same-day redo should be rewarded.
+    the task as pending again. Completing it again earns a fresh coin — see
+    _revive_undone().
     """
     occurrence = db.query(TaskOccurrence).filter(TaskOccurrence.id == task_occurrence_id).first()
     if occurrence is None:
