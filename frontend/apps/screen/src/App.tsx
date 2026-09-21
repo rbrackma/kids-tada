@@ -568,6 +568,22 @@ const EMPTY_DOCUMENTS: DocumentsView = {
   enabled: false, available: false, subjects: [], folders: [], items: [],
 }
 
+// The cached copy on a kiosk was written by whatever version was running at the last poll,
+// and is read back *before* any fresh data arrives. A field added since (`folders`, `hints`)
+// is therefore missing from it, and reading it would crash the whole screen on the first
+// render — a black kiosk that never gets as far as fetching anything new. So a cached view
+// is filled in before it is used, and every new field of a cached shape belongs here.
+function documentsFromCache(cached: Partial<DocumentsView> | undefined): DocumentsView {
+  if (!cached) return EMPTY_DOCUMENTS
+  return {
+    enabled: cached.enabled ?? false,
+    available: cached.available ?? false,
+    subjects: cached.subjects ?? [],
+    folders: cached.folders ?? [],
+    items: (cached.items ?? []).map(item => ({ ...item, hints: item.hints ?? [] })),
+  }
+}
+
 function documentFromBackend(d: BackendDocument): DocumentItem {
   return {
     id: d.id, scannedAt: d.scanned_at,
@@ -1297,7 +1313,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   )
   const [grades, setGrades] = useState<GradesView>(initialCache?.data.grades ?? EMPTY_GRADES)
   const [documents, setDocuments] = useState<DocumentsView>(
-    initialCache?.data.documents ?? EMPTY_DOCUMENTS
+    () => documentsFromCache(initialCache?.data.documents)
   )
   // How many days ahead this child has chosen to reveal. null = "whatever the
   // backend's base horizon is" — the reveal is a per-session choice, not a
