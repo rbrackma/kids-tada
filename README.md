@@ -378,15 +378,16 @@ What each container needs to download and to run, measured on the author's Synol
 | `kids-tada-school-pronote` | `pronote` | Homework, timetable and grades | 70 | 73 | 94 |
 | `kids-tada-scanner-scansnap` | `scan` | Scanning | 185 | 37 | 43 \* |
 | `kids-tada-classify` | `classify` | Sorting scans | 67 | 91 | 109 |
-| `kids-tada-storage` | `storage` | OneDrive sync (Admin's *Fichiers récents*) | *not measured* | *not measured* | *not measured* |
-| `kids-tada-storage-onedrive-<id>` — **one per child** | `driveone/onedrive` (pinned by digest) | OneDrive sync | *not measured* | *not measured* | *not measured* |
-| **Everything measured so far** (the two OneDrive rows are not in it) | | | **459** | **309** | **374** |
+| `kids-tada-storage` | `storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 59 | 69 |
+| `kids-tada-storage-onedrive-<id>` — **one per child** | `driveone/onedrive` (pinned by digest) | OneDrive sync | 39 | *not measured* | *not measured* |
+| **Everything except the sync engine** (its RAM is not measured yet) | | | **525** | **368** | **443** |
 | **Without the optional modules** (first four rows) | | | **136** | **108** | **127** |
 
-The two OneDrive rows were added after these figures were taken and **have not been measured yet**,
-so the totals leave them out. `kids-tada-storage` is a small read-only Python service (like
-`classify` without its OCR and PDF libraries); the sync engine is a third-party image and there is
-one per child, so its cost is multiplied by the number of children. See
+The two OneDrive rows were measured a day later (2026-09-21), on the same NAS. `kids-tada-storage`
+is a small read-only Python service (like `classify` without its OCR and PDF libraries). The sync
+engine is a third-party image and there is **one per child**, so its cost is multiplied by the number
+of children; its download is measured, but its **RAM is not yet** — a first reading was taken while it
+was still settling, so it is left out rather than guessed. See
 [Measuring your own NAS](#measuring-your-own-nas) to get real numbers — **measure the engine once
 it has finished its first sync and been idle for a while**, because a sync in progress uses far
 more memory than a resting one.
