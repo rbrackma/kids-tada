@@ -1,0 +1,143 @@
+flowchart TD
+%% ============================================================
+%% Diagram : Scanning, Sorting & OneDrive Sync Modules
+%% Page    : doc-as-code-architecture/index.html  (#documents-modules)
+%% Rendered : http://localhost:9998/doc-as-code-architecture/#documents-modules
+%% Table   : mermaid-documents-modules-table.md
+%% ============================================================
+%%
+%% What this diagram shows:
+%%   How a paper document travels through kids-tada, and how a child's school
+%%   folder is kept in step with their OneDrive, as three optional modules that
+%%   share one thing: a folder on the NAS.
+%%
+%%   Scanning (ADR-0030): press the ScanSnap iX500's button and a searchable PDF
+%%   appears in the scans share. Classify (ADR-0031/0032/0033/0034/0037/0039)
+%%   proposes which child and which folder it belongs to; the child accepts or
+%%   corrects on the kiosk, and the file is moved (a rename, never a delete) into
+%%   <child>/<course>/. OneDrive sync (ADR-0038) keeps that same folder in step,
+%%   in both directions, with the child's OneDrive; a read-only observer tells
+%%   Admin which files were added, changed or removed.
+%%
+%%   None of the three is required and none has a link to the chores and coins:
+%%   the kiosk backend only proxies the documents strip (group D), and everything
+%%   else is a container on the NAS. Each has its own failure domain, and the
+%%   scanner and the sync engine hold no household secrets.
+%%
+%% Subgraphs:
+%%   A: Scanner        — the iX500 on the NAS's USB port, and the module that drives it
+%%   B: NAS share      — the one folder all three modules meet in
+%%   C: Classify       — proposals kept, filing only on a child's accept
+%%   D: Kiosk & Admin  — where a child and a parent actually see it
+%%   E: OneDrive sync  — one off-the-shelf sync engine per child
+%%   F: Storage observer — read-only, reports what changed
+%%
+%% Source:
+%%   modules/scan/, modules/classify/, modules/storage/, compose.yml,
+%%   compose.storage.yml, backend/app/services/documents.py,
+%%   frontend/apps/admin/src/ClassifyManager.tsx, StorageManager.tsx,
+%%   docs/adr/0030 - 0039, docs/how-to/enable-scanning.md, enable-storage.md
+%%
+%% ⚠ Keep in sync: node numbers, click anchors (#doc-stepN)
+%%   and rows in mermaid-documents-modules-table.md must match 1:1.
+%%   Update all files in the same commit when nodes change.
+%% ============================================================
+
+  subgraph A["A: Scanner — hardware and module"]
+    BTN([1. ScanSnap iX500\nUSB on the NAS · one button])
+    SCANC{{2. kids-tada-scanner-scansnap\nprofile scan · privileged · no .env}}
+    WATCH[[3. watcher.py + scanner.py\npolls the button · scanimage]]
+    PDFB[[4. pdf.py\nJPEG to PDF · blank backs dropped · OCR]]
+  end
+
+  subgraph B["B: NAS share — the scans folder"]
+    INBOX[(5. Top of the share\nunfiled scans · mode 664)]
+    TREE[(6. child / course folders\nfiled documents + synced files)]
+  end
+
+  subgraph C["C: Classify — own container :8002"]
+    CLS{{7. kids-tada-classify\nprofile classify · own database}}
+    RULES[[8. Rule classifier\nkeywords · names · forced child]]
+    COURSES[[9. courses.py\nsubject to the child's real folders]]
+    FILEIT[[10. Filing\none rename · exact-name check · no delete]]
+    CDB[(11. classify.db\ndocuments · rules · course edits)]
+    CADM{{12. /admin endpoints\nrules · recent scans · course mapping}}
+  end
+
+  subgraph D["D: Kiosk backend and frontends"]
+    BAPI{{13. backend /children/id/documents\nproxy · DOCUMENTS_PROVIDER_URL}}
+    STRIP([14. Kiosk strip Documents a ranger\naccept or correct])
+    ADMC([15. Admin Classement des scans\nrules · assign a child · Dossiers par matiere])
+    ADMF([16. Admin Fichiers recents\nread-only list])
+  end
+
+  subgraph E["E: OneDrive sync — one engine per child"]
+    ENG{{17. kids-tada-storage-onedrive-child\ndriveone/onedrive · pinned · never auto-updated}}
+    ECFG[[18. compose.storage.yml\nrequired values · nested mount · 775 / 664]]
+    TOK[(19. Sign-in volume\ntoken + client database)]
+    OD([20. The child's OneDrive\npersonal Microsoft account])
+    PC([21. The child's computer\nOneDrive app])
+  end
+
+  subgraph F["F: Storage observer — read-only"]
+    OBS{{22. kids-tada-storage :8003\nprofile storage · share mounted read-only}}
+    WALK[[23. walker.py + service.py\nsettle · baseline · removals]]
+    ODB[(24. storage.db\nsnapshot · events · baselines)]
+  end
+
+  BTN -->|"press"| WATCH
+  SCANC -.->|"runs"| WATCH
+  WATCH -->|"scanimage pages"| PDFB
+  PDFB -->|"dot-name then rename · chmod 664"| INBOX
+  INBOX -->|"polled every 30 s"| CLS
+  CLS -->|"runs"| RULES
+  RULES -->|"proposal kept, not recomputed"| CDB
+  RULES -->|"a subject"| COURSES
+  COURSES -->|"lists the child's real folders"| TREE
+  CADM --> CDB
+  BAPI -->|"documents · file"| CLS
+  STRIP -->|"poll + accept"| BAPI
+  ADMC -.->|"direct, :8002"| CADM
+  CLS -->|"child accepts"| FILEIT
+  FILEIT -->|"os.replace into child / course"| TREE
+  TREE <-->|"two-way sync"| ENG
+  ECFG -->|"configures"| ENG
+  TOK -->|"sign-in, once"| ENG
+  ENG <-->|"OAuth, Microsoft"| OD
+  OD <-->|"OneDrive app"| PC
+  TREE -.->|"read-only"| OBS
+  OBS --> WALK
+  WALK --> ODB
+  ADMF -.->|"direct, :8003"| OBS
+
+  click BTN href "#doc-step1" "Powers off when the cover closes and reappears on the USB bus when opened — so no scanner is the normal resting state"
+  click SCANC href "#doc-step2" "privileged: true so a re-created /dev/bus/usb node is always visible; takes no .env and mounts no secrets (ADR-0030)"
+  click WATCH href "#doc-step3" "Button read every 0.5 s while the scanner is present, re-enumeration every 2 s while absent; a failed read is 'unavailable', never 'not pressed'"
+  click PDFB href "#doc-step4" "Built under a dot-name and renamed into place so nothing ever sees a half-written file; OCR is best-effort and never costs the document"
+  click INBOX href "#doc-step5" "Only classify looks here — neither the sync engine nor the observer reads the top of the share"
+  click TREE href "#doc-step6" "The one place all three modules meet: classify files into it, the engine syncs it, the observer watches it"
+  click CLS href "#doc-step7" "Its own image, database and port; children come from the backend's GET /config so ids can never drift from the kiosk's (ADR-0032)"
+  click RULES href "#doc-step8" "Keyword rule-set, no language model; a proposal is kept so it does not shift under a child's finger (ADR-0031)"
+  click COURSES href "#doc-step9" "Opt-in (CLASSIFY_COURSE_FOLDERS): the classifier says what a document is about, the child's own folders say where it goes (ADR-0039)"
+  click FILEIT href "#doc-step10" "The only place a document moves: exact-name check against a fresh folder listing, refused if the folder vanished or became a link"
+  click CDB href "#doc-step11" "Only the household's edits are stored, never the built-in words; new tables are created at start-up"
+  click CADM href "#doc-step12" "Called by Admin straight from the browser, like the homework module — not through the backend (ADR-0034)"
+  click BAPI href "#doc-step13" "Off unless DOCUMENTS_PROVIDER_URL is set; an unreachable module is HTTP 200 available:false, never an error a child sees (ADR-0033)"
+  click STRIP href "#doc-step14" "No empty state and no coins — accepting would otherwise be a way to earn by blind-tapping (ADR-0033)"
+  click ADMC href "#doc-step15" "The card Dossiers par matiere only appears when course folders are on (ADR-0039)"
+  click ADMF href "#doc-step16" "Hidden when the storage container is not running (ADR-0038)"
+  click ENG href "#doc-step17" "One container per child because the client is single-account; syncs ONE OneDrive folder, never the whole account"
+  click ECFG href "#doc-step18" "A separate file, loaded via COMPOSE_FILE, so a household not using it is untouched; every value is required so it cannot start too big"
+  click TOK href "#doc-step19" "Losing it means signing in again; done once, headless, by pasting the redirect address at the client's prompt"
+  click OD href "#doc-step20" "Personal accounts only; a delete here or on the PC reaches the NAS, so recovery is OneDrive's own recycle bin"
+  click PC href "#doc-step21" "Where the child works; the sync engine is what brings it to the NAS"
+  click OBS href "#doc-step22" "The only non-GET route is POST /admin/scan; it cannot write to the folder it watches (ADR-0038)"
+  click WALK href "#doc-step23" "A file is reported only once it has held still for two scans; a folder that suddenly looks empty is held for three"
+  click ODB href "#doc-step24" "Its own database; nothing in it is needed to recover anything — OneDrive and the folder are the truth"
+
+  style A fill:#e8f0fc,stroke:#2a5f8f
+  style B fill:#fdf6e3,stroke:#c08a13
+  style C fill:#f3e8fc,stroke:#7b2a8f
+  style D fill:#fce8e8,stroke:#8f2a2a
+  style E fill:#e0f7f4,stroke:#0f766e
+  style F fill:#e8f4ea,stroke:#2a7d46

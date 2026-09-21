@@ -17,6 +17,11 @@ flowchart TD
 %%   `docker compose up -d` once, for all four containers together (including
 %%   Watchtower itself), before any of this becomes automatic. Every docker/
 %%   compose command needs `sudo` on stock DSM (no separate docker group).
+%%   Beside them run the optional module containers (group G), each off by
+%%   default behind a compose profile: the scanner (a USB ScanSnap), classify,
+%%   the storage observer, and one OneDrive sync engine per child. They meet in
+%%   one NAS folder. The sync engine is somebody else's pinned image and is NOT
+%%   in Watchtower's list; the others are, by container name.
 %%
 %% Subgraphs:
 %%   A: NAS Host              — Synology DSM 7.2+, Container Manager, SSH
@@ -25,6 +30,7 @@ flowchart TD
 %%   D: LAN Access            — kiosk tablet, parent browser, optional reverse proxy
 %%   E: External Cloud        — Google Tasks API and OAuth 2.0
 %%   F: CI & Registry         — GitHub Actions build, GitHub Container Registry
+%%   G: Optional modules      — scanner, classify, storage observer, OneDrive sync engines
 %%
 %% Source:
 %%   compose.yml, backend/Dockerfile, frontend/apps/screen/Dockerfile,
@@ -71,6 +77,16 @@ flowchart TD
     GHCR[(17. GitHub Container Registry\nghcr.io)]
   end
 
+  subgraph G["G: Optional module containers — profiles scan, classify, storage"]
+    USBSCAN([18. ScanSnap iX500\nUSB port of the NAS])
+    SCANNER[[19. kids-tada-scanner-scansnap\nprofile scan · privileged]]
+    CLASSIFY[[20. kids-tada-classify · :8002\nprofile classify]]
+    STORAGEOBS[[21. kids-tada-storage · :8003\nprofile storage · share read-only]]
+    ENGINE[[22. kids-tada-storage-onedrive-child\ncompose.storage.yml · pinned image]]
+    SHARE[(23. Scans share on the NAS\nSCAN_SHARE_PATH · one folder per child)]
+    MSOD([24. Microsoft OneDrive\nthe child's personal account])
+  end
+
   DSM -->|hosts, Container Manager engine| DOCKERFILE
   SSHACC -->|sudo docker compose up -d, once, all 4 containers| COMPOSE
   DOCKERFILE -->|built on every push to main| GHACTIONS
@@ -91,6 +107,19 @@ flowchart TD
   SCREEN -->|REST :8000, CORS-restricted| COMPOSE
   ADMIN -->|REST :8000| COMPOSE
   PROXY -.->|optional friendly hostname| ADMIN
+  USBSCAN -->|USB| SCANNER
+  SCANNER -->|writes PDFs| SHARE
+  CLASSIFY -->|reads scans, files by rename| SHARE
+  STORAGEOBS -.->|reads, mounted read-only| SHARE
+  ENGINE <-->|two-way sync| SHARE
+  ENGINE <-->|OAuth token in its own volume| MSOD
+  COMPOSE -.->|documents proxy| CLASSIFY
+  CLASSIFY -.->|children from GET /config| COMPOSE
+  STORAGEOBS -.->|children from GET /config| COMPOSE
+  ADMIN -.->|direct, :8002 and :8003| CLASSIFY
+  ADMIN -.->|direct| STORAGEOBS
+  GHCR -.->|scan, classify, storage images| SCANNER
+  WATCHTOWER -.->|restarts scan, classify, storage — never the sync engine| CLASSIFY
 
   click DSM href "#deploy-step1" "Synology DSM 7.2+ with Container Manager (Docker-compatible) installed from Package Center"
   click SSHACC href "#deploy-step2" "Human-driven, one-time bootstrap: sudo docker compose up -d creates and starts all 4 containers. Account needs DSM's administrators group for shell access; sudo needed for every docker command (no separate docker group on stock DSM)"
@@ -109,6 +138,13 @@ flowchart TD
   click GAUTH href "#deploy-step15" "OAuth 2.0 — server-only, never client-side (ADR-0002)"
   click GHACTIONS href "#deploy-step16" "Matrix job builds backend/screen/admin, linux/amd64 only — see .github/workflows/build-and-publish.yml"
   click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/{backend,screen,admin} — private by default (inherited from the private repo), so the NAS needs a one-time sudo docker login ghcr.io before docker compose pull works"
+  click USBSCAN href "#deploy-step18" "Plugged into the NAS, powers off when its cover closes — see docs/how-to/enable-scanning.md"
+  click SCANNER href "#deploy-step19" "privileged: true and /dev/bus/usb mounted; no .env, no secrets; heartbeat healthcheck"
+  click CLASSIFY href "#deploy-step20" "Reads and files inside the scans share; children come from the backend; own kids-tada-classify-data volume"
+  click STORAGEOBS href "#deploy-step21" "The share is mounted :ro; own kids-tada-storage-data volume; no secrets"
+  click ENGINE href "#deploy-step22" "driveone/onedrive pinned by digest, one per child, NOT in Watchtower; sign-in token in its own volume"
+  click SHARE href "#deploy-step23" "The one folder the modules meet in: unfiled scans at the top, child / course folders below"
+  click MSOD href "#deploy-step24" "Personal account only; a delete syncs to the NAS, so recovery is OneDrive's recycle bin"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46
@@ -116,3 +152,4 @@ flowchart TD
   style D fill:#f3e8fc,stroke:#7b2a8f
   style E fill:#fce8e8,stroke:#8f2a2a
   style F fill:#fff4d6,stroke:#b8860b
+  style G fill:#eef2ff,stroke:#4f46e5

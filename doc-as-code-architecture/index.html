@@ -143,6 +143,8 @@
   &nbsp;·&nbsp;
   <a href="#homework-modules">Homework Modules</a>
   &nbsp;·&nbsp;
+  <a href="#documents-modules">Scanning, Sorting &amp; OneDrive Sync</a>
+  &nbsp;·&nbsp;
   <a href="#nas-deployment">NAS Deployment</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/rbrackma/kids-tada" target="_blank">GitHub</a>
@@ -155,7 +157,8 @@
     <p class="section-intro">
       Overview of the system's technical building blocks: from Google Tasks
       down to the SQLite database, through the FastAPI backend and the two
-      React frontends. Click a node in the diagram to see its details in the
+      React frontends, plus the optional modules that run beside them
+      (nodes 18-21). Click a node in the diagram to see its details in the
       table below.
     </p>
 
@@ -270,6 +273,68 @@
     </div>
   </section>
 
+  <section id="documents-modules" style="margin-top:3rem">
+    <h2>Scanning, Sorting &amp; OneDrive Sync Modules</h2>
+    <p class="section-intro">
+      Three optional modules, each its own container and off by default, that share one
+      thing: a folder on the NAS. <strong>Scan</strong> turns a press of the ScanSnap's
+      button into a searchable PDF (<a href="../docs/adr/0030-scan-to-nas-module.md">ADR-0030</a>);
+      <strong>Classify</strong> proposes which child and which folder it belongs to, and files
+      it — one rename, never a delete — when the child accepts on the kiosk
+      (<a href="../docs/adr/0032-classify-service-and-filing.md">ADR-0032</a>,
+      <a href="../docs/adr/0039-classify-files-into-course-folders.md">ADR-0039</a>);
+      <strong>OneDrive sync</strong> keeps that same folder in step, in both directions, with
+      the child's OneDrive, while a read-only <strong>observer</strong> tells parents what was
+      added, changed or removed
+      (<a href="../docs/adr/0038-external-storage-module.md">ADR-0038</a>). None of them
+      touches chores or coins, and the sync engine and the scanner hold no household
+      secrets. Click a node in the diagram to see its details in the table below.
+    </p>
+
+    <h3>Module diagram</h3>
+    <div id="doc-diagram-container" class="diagram-container">
+      <div class="mermaid" id="doc-diagram">Loading diagram…</div>
+    </div>
+
+    <h3>Node reference</h3>
+    <div id="doc-table" class="detail-table"><p style="padding:1rem;color:#888">Loading table…</p></div>
+
+    <div class="prose">
+      <h3>Why the NAS folder is the seam, not an API</h3>
+      <p>
+        The three modules do not call each other. Scan writes a PDF, classify reads and moves
+        it, the sync engine mirrors the folder, the observer reads it. That keeps every
+        failure domain separate — a scanner that is unplugged, a sign-in that has lapsed or a
+        classifier that is down each stops only its own step — and it means the
+        <strong>same folder</strong> can be filled by a scan, by a child's computer through
+        OneDrive, or by hand over SMB, with nothing to change.
+      </p>
+
+      <h3>What each piece is allowed to do</h3>
+      <ul>
+        <li><strong>Scanner</strong> — privileged, so it can see the USB device; takes no
+          <code>.env</code>.</li>
+        <li><strong>Classify</strong> — the only other container that writes into the share;
+          moves a file only on a child's accept, checks the destination against a fresh
+          folder listing, and has no delete.</li>
+        <li><strong>OneDrive sync engine</strong> — somebody else's image, pinned by digest,
+          never auto-updated; every setting is required so it cannot start without a folder
+          and sync a whole account.</li>
+        <li><strong>Storage observer</strong> — mounts the share read-only and has no route
+          that writes.</li>
+      </ul>
+
+      <h3>What to know before relying on it</h3>
+      <p>
+        Two-way sync means <strong>a delete on the child's computer deletes the file on the
+        NAS</strong>. The folder is not a backup; recovery is OneDrive's own recycle bin. See
+        <a href="../docs/how-to/enable-scanning.md">Enable scanning</a> and
+        <a href="../docs/how-to/enable-storage.md">Enable OneDrive sync</a>, whose checklist says
+        exactly what has been verified on a real NAS and what to check yourself.
+      </p>
+    </div>
+  </section>
+
   <section id="nas-deployment" style="margin-top:3rem">
     <h2>NAS Deployment</h2>
     <p class="section-intro">
@@ -277,8 +342,10 @@
       Container Manager. All three app services (backend, Screen, Admin) are
       containerized, published to GitHub Container Registry by CI, and
       auto-updated by Watchtower — the docs pages are served by the Admin
-      container itself, not a separate service. Click a node in the diagram
-      to see its details in the table below.
+      container itself, not a separate service. The optional module
+      containers — scanner, classifier, storage observer and one OneDrive sync engine
+      per child — sit beside them and meet in one NAS folder (nodes 18-24). Click a
+      node in the diagram to see its details in the table below.
     </p>
 
     <h3>Deployment diagram</h3>
@@ -329,6 +396,7 @@
 <footer>
   Generated from <a href="../doc-as-code-architecture/assets/mermaid-tech-architecture-diagram.mmd">mermaid-tech-architecture-diagram.mmd</a>
   , <a href="../doc-as-code-architecture/assets/mermaid-homework-modules-diagram.mmd">mermaid-homework-modules-diagram.mmd</a>
+  , <a href="../doc-as-code-architecture/assets/mermaid-documents-modules-diagram.mmd">mermaid-documents-modules-diagram.mmd</a>
   and <a href="../doc-as-code-architecture/assets/mermaid-nas-deployment-diagram.mmd">mermaid-nas-deployment-diagram.mmd</a>
   — edit the <code>.mmd</code> files, never this HTML file.
 </footer>
@@ -408,6 +476,8 @@
   initTable('./assets/mermaid-tech-architecture-table.md', 'arch-table', 'arch');
   initDiagram('./assets/mermaid-homework-modules-diagram.mmd', 'mod-diagram');
   initTable('./assets/mermaid-homework-modules-table.md', 'mod-table', 'mod');
+  initDiagram('./assets/mermaid-documents-modules-diagram.mmd', 'doc-diagram');
+  initTable('./assets/mermaid-documents-modules-table.md', 'doc-table', 'doc');
   initDiagram('./assets/mermaid-nas-deployment-diagram.mmd', 'deploy-diagram');
   initTable('./assets/mermaid-nas-deployment-table.md', 'deploy-table', 'deploy');
 </script>
