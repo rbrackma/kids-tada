@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.core.config import ChildConfig, settings
 from app.models import GifCandidate
 from app.services.child_settings import effective_giphy_keywords
+from app.utils import split_evenly
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -78,25 +79,6 @@ def pending_path(child_id: str, giphy_id: str) -> Path:
 
 def approved_path(child_id: str, giphy_id: str) -> Path:
     return GIF_APPROVED_ROOT / child_id / f"{giphy_id}.gif"
-
-
-def _split_quota(total: int, n: int) -> list[int]:
-    """Split `total` as evenly as possible across `n` children.
-
-    Equal split via `divmod`; any remainder goes to the first children in
-    config order rather than being dropped.
-
-    >>> _split_quota(90, 2)
-    [45, 45]
-    >>> _split_quota(90, 4)
-    [23, 23, 22, 22]
-    >>> _split_quota(5, 0)
-    []
-    """
-    if n <= 0:
-        return []
-    base, remainder = divmod(total, n)
-    return [base + 1 if i < remainder else base for i in range(n)]
 
 
 def search_giphy(api_key: str, term: str, offset: int = 0, limit: int = SEARCH_LIMIT) -> list[dict]:
@@ -190,7 +172,7 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
         )
         return {}
 
-    quotas = _split_quota(settings.giphy_max_downloads_a_day, len(children))
+    quotas = split_evenly(settings.giphy_max_downloads_a_day, len(children))
     results = {}
     for child, quota in zip(children, quotas, strict=True):
         results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)

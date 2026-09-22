@@ -1,0 +1,337 @@
+<!doctype html>
+<!--
+  Kids Tada — offline kiosk (ADR-0045).
+
+  A single, self-contained page: every task for the exported window and a batch of
+  celebration GIFs are embedded below as JSON, and everything from here on runs with
+  no server, no network call and no build step — open this file in any browser,
+  anywhere, and it works. Ticking a task writes to *this page's own* localStorage;
+  nothing here ever talks back to the household's NAS. See docs/adr/0045 for why.
+
+  This file is a template: the backend fills in #kids-tada-offline-data before
+  handing it out (backend/app/services/offline_export.py). Opened as-is, with no
+  data injected, it just shows the "nothing planned" empty state — safe to preview.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Kids Tada — hors ligne</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0b1220; color: #f3f4f6;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  body { display: flex; flex-direction: column; min-height: 100%; }
+
+  header.app {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px; background: rgba(0,0,0,0.35); flex-wrap: wrap;
+  }
+  header.app h1 { font-size: 18px; margin: 0; font-weight: 800; }
+  header.app .window { font-size: 12px; color: rgba(255,255,255,0.65); }
+
+  main { flex: 1; display: flex; flex-wrap: wrap; gap: 14px; padding: 14px; align-items: flex-start; }
+
+  .column {
+    flex: 1 1 320px; min-width: 280px; max-width: 520px;
+    border-radius: 20px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .column .head {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0,0,0,0.3); border-radius: 16px; padding: 10px 14px; margin-bottom: 12px;
+  }
+  .column .head h2 { margin: 0; font-size: 22px; font-weight: 800; }
+  .column .head .coins { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .column .today { font-size: 12px; color: rgba(255,255,255,0.75); margin: 0 2px 10px; text-transform: capitalize; }
+
+  .section-label {
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    color: rgba(255,255,255,0.7); margin: 14px 2px 6px;
+  }
+  .section-label:first-of-type { margin-top: 0; }
+
+  button.task {
+    display: block; width: 100%; text-align: left; border: none; border-radius: 16px;
+    padding: 12px 14px; margin-bottom: 8px; background: rgba(255,255,255,0.95); color: #111827;
+    font: inherit; font-size: 15px; cursor: pointer; transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  button.task:active { transform: scale(0.97); }
+  button.task[disabled] {
+    cursor: default; opacity: 0.55; text-decoration: line-through;
+  }
+  button.task .row { display: flex; align-items: center; gap: 8px; }
+  button.task .mark { font-size: 18px; flex-shrink: 0; }
+  button.task .title { flex: 1; }
+  button.task .time { font-size: 13px; font-weight: 800; color: #c2410c; flex-shrink: 0; }
+
+  .empty {
+    background: rgba(255,255,255,0.08); border-radius: 16px; padding: 18px; font-size: 14px;
+    line-height: 1.5; color: rgba(255,255,255,0.85);
+  }
+
+  .reconcile {
+    margin: 0 auto 14px; max-width: 900px; padding: 0 16px 4px; font-size: 12px;
+    line-height: 1.6; color: rgba(255,255,255,0.6); text-align: center;
+  }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column;
+    align-items: center; justify-content: center; background: rgba(0,0,0,0.72);
+  }
+  .overlay.visible { display: flex; }
+  .overlay .bounce { font-size: 48px; margin-bottom: 12px; animation: bounce 0.6s infinite alternate; }
+  .overlay img { max-height: 260px; max-width: 85vw; border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+  .overlay .star { font-size: 72px; }
+  .overlay p { margin: 14px 0 0; font-weight: 800; font-size: 22px; text-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+  .overlay .hint { font-size: 13px; font-weight: 400; color: rgba(255,255,255,0.6); margin-top: 4px; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <h1>🏠 Kids Tada — hors ligne</h1>
+  <span class="window" id="window-label"></span>
+</header>
+
+<p class="reconcile" id="reconcile-note"></p>
+
+<main id="columns"></main>
+
+<div class="overlay" id="overlay">
+  <div class="bounce">🎉</div>
+  <img id="overlay-gif" alt="" hidden>
+  <div class="star" id="overlay-star" hidden>⭐️</div>
+  <p>Bravo !<span class="hint" id="overlay-total"></span></p>
+</div>
+
+<!--
+  The whole export, and nothing else: no external resource is ever requested from this
+  page. The backend replaces the object below wholesale (a single string.replace on this
+  exact marker comment) — see build_offline_export() in offline_export.py.
+-->
+<script type="application/json" id="kids-tada-offline-data">
+/*__KIDS_TADA_OFFLINE_DATA__*/
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  var UNIT_ICONS = { coin: "🪙", star: "⭐", heart: "❤️" };
+  var STORAGE_PREFIX = "kids-tada-offline:";
+
+  function readData() {
+    var raw = document.getElementById("kids-tada-offline-data").textContent.trim();
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.children)) return parsed;
+    } catch (e) { /* falls through to the empty default below — an unfilled template */ }
+    return { generated_at: null, window: null, coin_value: 1, reward_unit: "coin", children: [] };
+  }
+
+  function todayKey() {
+    var d = new Date();
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + mm + "-" + dd;
+  }
+
+  function formatFrenchDate(isoDate) {
+    var d = new Date(isoDate + "T00:00:00");
+    if (isNaN(d.getTime())) return isoDate;
+    return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  }
+
+  // Every completed task id for one child on one day, straight from localStorage — the
+  // only state this page ever keeps, and the only thing a reload has to rebuild from.
+  function doneKey(childId, dateKey) { return STORAGE_PREFIX + childId + ":" + dateKey; }
+
+  function loadDone(childId, dateKey) {
+    try {
+      var raw = localStorage.getItem(doneKey(childId, dateKey));
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+
+  function markDone(childId, dateKey, taskId) {
+    var done = loadDone(childId, dateKey);
+    done[taskId] = new Date().toISOString();
+    try { localStorage.setItem(doneKey(childId, dateKey), JSON.stringify(done)); } catch (e) { /* quota/private mode — the tap still shows as done for this session */ }
+  }
+
+  // Total coins this child has earned across every day of the export so far — derived
+  // fresh from localStorage every time, rather than kept as a separate running counter,
+  // so it can never drift from what was actually ticked.
+  function totalCoins(childId, coinValue) {
+    var total = 0;
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (key && key.indexOf(STORAGE_PREFIX + childId + ":") === 0) {
+        try {
+          var done = JSON.parse(localStorage.getItem(key));
+          total += Object.keys(done).length * coinValue;
+        } catch (e) { /* a corrupted entry just doesn't count — never throws */ }
+      }
+    }
+    return total;
+  }
+
+  function groupBySection(tasks) {
+    var order = [];
+    var bySection = {};
+    tasks.forEach(function (t) {
+      var key = t.section_id || ("label:" + (t.section_label || ""));
+      if (!bySection[key]) { bySection[key] = { label: t.section_label || "", tasks: [] }; order.push(key); }
+      bySection[key].tasks.push(t);
+    });
+    order.forEach(function (key) {
+      bySection[key].tasks.sort(function (a, b) {
+        var am = a.start_time || "99:99", bm = b.start_time || "99:99";
+        if (am !== bm) return am < bm ? -1 : 1;
+        return a.title.localeCompare(b.title);
+      });
+    });
+    return order.map(function (key) { return bySection[key]; });
+  }
+
+  function showCelebration(gifs, total, icon) {
+    var overlay = document.getElementById("overlay");
+    var img = document.getElementById("overlay-gif");
+    var star = document.getElementById("overlay-star");
+    var totalLabel = document.getElementById("overlay-total");
+    var pick = gifs && gifs.length ? gifs[Math.floor(Math.random() * gifs.length)] : null;
+    if (pick) { img.src = pick; img.hidden = false; star.hidden = true; }
+    else { img.hidden = true; star.hidden = false; }
+    totalLabel.textContent = " " + icon + " " + total + " au total";
+    overlay.classList.add("visible");
+    var hide = function () { overlay.classList.remove("visible"); overlay.removeEventListener("click", hide); };
+    overlay.addEventListener("click", hide);
+    setTimeout(hide, 3000);
+  }
+
+  function renderColumn(child, data, todayIso) {
+    var column = document.createElement("div");
+    column.className = "column";
+    column.style.background = "linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), " + child.color;
+
+    var icon = UNIT_ICONS[data.reward_unit] || UNIT_ICONS.coin;
+    var head = document.createElement("div");
+    head.className = "head";
+    var total = totalCoins(child.id, data.coin_value);
+    head.innerHTML =
+      '<h2></h2><div class="coins"></div>';
+    head.querySelector("h2").textContent = child.name;
+    head.querySelector(".coins").textContent = icon + " " + total;
+    column.appendChild(head);
+
+    var todayLabel = document.createElement("p");
+    todayLabel.className = "today";
+    todayLabel.textContent = formatFrenchDate(todayIso);
+    column.appendChild(todayLabel);
+
+    var tasksToday = child.tasks_by_date[todayIso];
+    if (!tasksToday) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = data.window
+        ? "Rien de prévu aujourd'hui — les vacances hors ligne vont du "
+          + formatFrenchDate(data.window.start) + " au " + formatFrenchDate(data.window.end) + "."
+        : "Rien de prévu pour l'instant.";
+      column.appendChild(empty);
+      return column;
+    }
+
+    if (tasksToday.length === 0) {
+      var doneAll = document.createElement("div");
+      doneAll.className = "empty";
+      doneAll.textContent = "Rien de prévu pour " + child.name + " aujourd'hui. 🎉";
+      column.appendChild(doneAll);
+      return column;
+    }
+
+    var done = loadDone(child.id, todayIso);
+    groupBySection(tasksToday).forEach(function (section) {
+      if (section.label) {
+        var label = document.createElement("div");
+        label.className = "section-label";
+        label.textContent = section.label;
+        column.appendChild(label);
+      }
+      section.tasks.forEach(function (task) {
+        var isDone = !!done[task.id];
+        var btn = document.createElement("button");
+        btn.className = "task";
+        btn.type = "button";
+        if (isDone) btn.disabled = true;
+        var row = document.createElement("div");
+        row.className = "row";
+        var mark = document.createElement("span");
+        mark.className = "mark";
+        mark.textContent = isDone ? "✅" : "⬜";
+        var title = document.createElement("span");
+        title.className = "title";
+        title.textContent = task.title;
+        row.appendChild(mark);
+        row.appendChild(title);
+        if (task.start_time) {
+          var time = document.createElement("span");
+          time.className = "time";
+          time.textContent = task.start_time;
+          row.appendChild(time);
+        }
+        btn.appendChild(row);
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          btn.disabled = true;
+          mark.textContent = "✅";
+          markDone(child.id, todayIso, task.id);
+          var newTotal = totalCoins(child.id, data.coin_value);
+          head.querySelector(".coins").textContent = icon + " " + newTotal;
+          showCelebration(child.gifs, newTotal, icon);
+        });
+        column.appendChild(btn);
+      });
+    });
+
+    return column;
+  }
+
+  function render() {
+    var data = readData();
+    var todayIso = todayKey();
+
+    var windowLabel = document.getElementById("window-label");
+    windowLabel.textContent = data.window
+      ? "du " + data.window.start + " au " + data.window.end
+      : "";
+
+    var note = document.getElementById("reconcile-note");
+    note.textContent = "Cette page fonctionne seule, sans connexion. De retour à la maison, "
+      + "indique le total de pièces de chaque enfant à un parent pour qu'il l'ajoute dans "
+      + "Admin → Pièces → Ajustement.";
+
+    var columns = document.getElementById("columns");
+    columns.innerHTML = "";
+    if (data.children.length === 0) {
+      var placeholder = document.createElement("div");
+      placeholder.className = "empty";
+      placeholder.style.margin = "0 auto";
+      placeholder.textContent = "Ce fichier est un modèle vide — génère un export depuis Admin pour le remplir.";
+      columns.appendChild(placeholder);
+      return;
+    }
+    data.children.forEach(function (child) {
+      columns.appendChild(renderColumn(child, data, todayIso));
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

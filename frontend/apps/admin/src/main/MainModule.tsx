@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { ChildCard, CoinAdjustmentManager, POOL_TARGET, RewardUnitManager, TodaySummary } from './coins'
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
 import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
+import OfflineExportSection from './offline_export'
 import { DebugSection, SchemaSection, SettingsSection } from './system'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, useRewardUnitIcon } from '../shared'
@@ -380,6 +381,9 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
         <>
           {/* Settings */}
           <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+
+          {/* Offline kiosk export (ADR-0045) — a holiday-without-internet package */}
+          <OfflineExportSection />
 
           {/* Database schema — renders only when the DB is behind the code */}
           <SchemaSection />

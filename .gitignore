@@ -13,6 +13,10 @@ build/
 # a container reboot instead (backend/data/gifs/, see app/services/gifs.py)
 backend/data/gifs/
 
+# Generated offline-kiosk zips (ADR-0045) — a household's task titles and celebration
+# GIFs, never committed; survives a container reboot via the same data volume.
+backend/data/exports/
+
 google-api-credentials.json
 google-api-credentials-*.json
 google-api-token.json

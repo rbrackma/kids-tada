@@ -4,8 +4,8 @@ Unit tests for the daily GIF download service (app/services/gifs.py).
 Giphy is fully mocked — no real network calls. GIF_PENDING_ROOT/GIF_APPROVED_ROOT
 are monkeypatched to a tmp_path so nothing touches backend/data/gifs/.
 
-`_split_quota` itself is covered by its own doctest (pytest --doctest-modules),
-same convention as app/utils.py — no separate test class for it here.
+`split_evenly` (app/utils.py) is covered by its own doctest (pytest --doctest-modules)
+— no separate test class for it here.
 
 To run just this file:
     pytest tests/unit/test_gifs.py -v
