@@ -24,10 +24,14 @@ In Admin → **Principal → Système** → **🌴 Pack hors ligne**:
 
 1. **Combien de jours ?** — how many days the holiday covers. The page shows each day's own
    tasks as that day actually arrives, using the device's own clock.
-2. **Combien de GIFs ?** — how many celebration GIFs to embed, split evenly across children. The
-   estimated size updates as you type (a rough number — it only counts what is already on disk, so
-   it costs nothing to try a few values). Asking for more than are approved just gives what exists.
-3. **📦 Générer le pack.** For several children over several weeks this reads a lot of tasks (one
+2. **Combien de GIFs ?** — how many celebration GIFs to embed, split evenly across the *selected*
+   children. The estimated size updates as you type (a rough number — it only counts what is
+   already on disk, so it costs nothing to try a few values). Asking for more than are approved
+   just gives what exists.
+3. **Pour quels enfants ?** — tap a child's chip to include or leave out their tasks and GIFs.
+   Everyone is selected by default; only one child going on holiday? Deselect the rest. At least
+   one must stay selected.
+4. **📦 Générer le pack.** For several children over several weeks this reads a lot of tasks (one
    round trip per child per day), so it can take a few seconds — wait for it rather than clicking
    again.
 

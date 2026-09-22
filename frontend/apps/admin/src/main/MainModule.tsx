@@ -383,7 +383,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
           <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
 
           {/* Offline kiosk export (ADR-0045) — a holiday-without-internet package */}
-          <OfflineExportSection />
+          <OfflineExportSection children={children} />
 
           {/* Database schema — renders only when the DB is behind the code */}
           <SchemaSection />
