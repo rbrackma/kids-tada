@@ -6,13 +6,13 @@ import { colourForSubject, type SubjectColour } from './documentColours'
 // by IP must reach the backend on the NAS too, not its own localhost.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
-// ─── Reward unit icon (admin-configurable: coin/star/heart) ────────────────
+// ─── Reward unit icon (admin-configurable: coin/star/heart/poop) ────────────────
 //
 // Purely cosmetic — the ledger underneath is always "coins". Fetched once
 // via /config (alongside the children list) and provided through context
 // so every component that renders the currency symbol doesn't need it
 // threaded through as a prop.
-const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️' }
+const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️', poop: '💩' }
 const RewardUnitContext = createContext(UNIT_ICONS.coin)
 function useRewardUnitIcon(): string {
   return useContext(RewardUnitContext)

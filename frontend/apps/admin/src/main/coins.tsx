@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API, ChildSummary, useRewardUnitIcon } from '../shared'
 
-// Coins: balances, direct adjustments, and the reward icon (coin, star or heart).
+// Coins: balances, direct adjustments, and the reward icon (coin, star, heart or poop).
 
 // ─── Coin adjustments — direct admin add/remove, no claim step ────────────────
 //
@@ -152,6 +152,7 @@ export const REWARD_UNIT_OPTIONS: { value: string; label: string }[] = [
   { value: 'coin', label: '🪙 Pièces' },
   { value: 'star', label: '⭐ Étoiles' },
   { value: 'heart', label: '❤️ Cœurs' },
+  { value: 'poop', label: '💩 Cacas' },
 ]
 
 export async function fetchRewardUnit(): Promise<string> {

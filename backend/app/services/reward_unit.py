@@ -1,4 +1,4 @@
-"""The household's chosen reward-unit icon — coin, star, or heart.
+"""The household's chosen reward-unit icon — coin, star, heart, or poop.
 
 Purely cosmetic: it only changes which glyph the kiosk and Admin render next
 to a coin balance/cost, never the underlying ledger or coin math. A single
@@ -11,7 +11,7 @@ from app.models import RewardUnitSettings
 
 _SETTINGS_ID = "global"
 DEFAULT_UNIT = "coin"
-UNITS = ("coin", "star", "heart")
+UNITS = ("coin", "star", "heart", "poop")
 
 
 class InvalidRewardUnitError(Exception):

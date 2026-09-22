@@ -35,3 +35,7 @@ class TestUpdateRewardUnit:
             update_reward_unit(db, "diamond")
         # Rejecting an update must not leave a half-written row behind.
         assert get_reward_unit(db) == DEFAULT_UNIT
+
+    def test_accepts_poop(self, db):
+        assert update_reward_unit(db, "poop") == "poop"
+        assert get_reward_unit(db) == "poop"
