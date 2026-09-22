@@ -257,3 +257,24 @@ def make_occurrence_id(event_id: str, date: str) -> str:
     return f"{event_id}_{date}"
 
 
+def split_evenly(total: int, n: int) -> list[int]:
+    """Split `total` as evenly as possible across `n` shares.
+
+    Equal split via `divmod`; any remainder goes to the first shares in
+    order rather than being dropped. Used to divide a daily GIF download
+    quota across children (`services/gifs.py`) and an offline export's GIF
+    count across children (`services/offline_export.py`, ADR-0045).
+
+    >>> split_evenly(90, 2)
+    [45, 45]
+    >>> split_evenly(90, 4)
+    [23, 23, 22, 22]
+    >>> split_evenly(5, 0)
+    []
+    """
+    if n <= 0:
+        return []
+    base, remainder = divmod(total, n)
+    return [base + 1 if i < remainder else base for i in range(n)]
+
+

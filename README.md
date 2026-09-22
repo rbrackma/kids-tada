@@ -110,7 +110,7 @@ and the kiosk looks exactly as it did before.
 
 | Doc | What it covers |
 |---|---|
-| [Architecture decisions](docs/adr/README.md) | All 39 ADRs — the *why* behind every non-obvious design choice |
+| [Architecture decisions](docs/adr/README.md) | All 42 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
@@ -123,6 +123,7 @@ and the kiosk looks exactly as it did before.
 | [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) | Full walkthrough: SSH/Docker access, credentials, Watchtower, backups, troubleshooting |
 | [Migrate/rename a NAS deployment](docs/how-to/migrate-nas-deployment.md) | Move to a new directory/project name **without losing the database** — the volume-rename gotcha and its fix |
 | [Set up a Chromebook kiosk](docs/how-to/setup-chromebook.md) | Thin-client kiosk display, no Linux needed |
+| [Offline kiosk export](docs/how-to/offline-kiosk-export.md) | Generate a single self-contained page for a holiday with no internet — no NAS, no Docker, no credentials |
 | [Early design notes](docs/mindmap/) | Raw brainstorming that shaped ADR-0001–0004 — **historical**, describes a Google Calendar-based design later superseded by Google Tasks (ADR-0012); kept for context, not as current architecture |
 
 ## API documentation and task payloads

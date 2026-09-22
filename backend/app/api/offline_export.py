@@ -1,0 +1,99 @@
+"""Offline kiosk export, for the Admin app (ADR-0045).
+
+Generates and manages the self-contained offline-kiosk zip on the NAS's own disk — nothing
+here ever hands a browser the zip's bytes directly (no in-browser download yet, by request;
+see ADR-0045's "later" section), only where it landed and how big it is. No auth model here
+either (ADR-0002-style): the worst an unexpected caller can do is generate or delete a zip of
+already-local, non-secret task titles and GIFs — never touch a credential, since none are
+ever read (app/services/offline_export.py never imports anything Google-shaped).
+"""
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.services.offline_export import (
+    ExportNotFoundError,
+    InvalidExportRequestError,
+    NoChildrenConfiguredError,
+    ProviderUnavailableError,
+    build_offline_export,
+    delete_export,
+    estimate_export_size,
+    list_exports,
+)
+
+router = APIRouter(prefix="/admin/offline-export", tags=["offline-export"])
+
+
+class SizeEstimateOut(BaseModel):
+    gifs_available: int
+    avg_gif_bytes: int
+    gif_bytes_total: int
+    shell_bytes: int
+    total_bytes: int
+
+
+class ExportOut(BaseModel):
+    filename: str
+    size_bytes: int
+    created_at: str
+    days: int
+    gif_count: int
+    child_ids: list[str]
+
+
+class ExportIn(BaseModel):
+    days: int
+    gif_count: int
+
+
+@router.get("/estimate", response_model=SizeEstimateOut)
+def estimate(
+    gif_count: int = 0, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> SizeEstimateOut:
+    result = estimate_export_size(db, gif_count)
+    return SizeEstimateOut(**result.__dict__)
+
+
+@router.get("", response_model=list[ExportOut])
+def list_offline_exports() -> list[ExportOut]:
+    return [
+        ExportOut(
+            filename=r.filename, size_bytes=r.size_bytes, created_at=r.created_at.isoformat(),
+            days=r.days, gif_count=r.gif_count, child_ids=r.child_ids,
+        )
+        for r in list_exports()
+    ]
+
+
+@router.post("", response_model=ExportOut)
+def create_offline_export(
+    body: ExportIn, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> ExportOut:
+    try:
+        result = build_offline_export(db, body.days, body.gif_count)
+    except NoChildrenConfiguredError:
+        raise HTTPException(status_code=409, detail="No children are configured") from None
+    except InvalidExportRequestError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except ProviderUnavailableError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Could not read tasks for child '{exc.child_id}' — the task provider is unavailable",
+        ) from None
+    return ExportOut(
+        filename=result.filename, size_bytes=result.size_bytes,
+        created_at=result.created_at.isoformat(), days=result.days,
+        gif_count=result.gif_count, child_ids=result.child_ids,
+    )
+
+
+@router.delete("/{filename}")
+def remove_offline_export(filename: str) -> dict:
+    try:
+        delete_export(filename)
+    except ExportNotFoundError:
+        raise HTTPException(status_code=404, detail="No such export") from None
+    return {"deleted": filename}

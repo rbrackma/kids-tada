@@ -43,6 +43,7 @@
 | [0042](0042-image-names-follow-container-names.md) | Image names follow container names; the classifier is `kids-tada-scanner-classifier`; every image is released | Accepted | 2026-09-21 |
 | [0043](0043-admin-modules-panel-and-tabs.md) | Admin — a status panel for every container, and one tab per module | Accepted | 2026-09-22 |
 | [0044](0044-task-provider-seam.md) | A task provider seam — Google Tasks behind an interface first, a container only when it earns one | Accepted (step 1 implemented) | 2026-09-22 |
+| [0045](0045-offline-kiosk-export.md) | Offline kiosk export — a single self-contained page for a holiday with no internet | Accepted | 2026-09-22 |
 
 ## Format
 
