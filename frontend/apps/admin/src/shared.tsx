@@ -6,13 +6,19 @@ import { createContext, useContext } from 'react'
 // by IP must reach the backend on the NAS too, not its own localhost.
 export const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
-// ─── Reward unit icon (admin-configurable: coin/star/heart/poop, ADR-0036) ──────
+// ─── Reward unit icon (admin-configurable: coin/star/heart/poop or custom emoji, ADR-0036) ──────
 //
 // Purely cosmetic — the ledger underneath is always "coins", and every French
 // label keeps saying "pièce(s)". Fetched once via /config (alongside the
 // children list) and provided through context so the many components that
 // render the currency symbol don't need it threaded through as a prop.
 export const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️', poop: '💩' }
+// A preset key maps to its emoji; anything else non-ASCII is a custom emoji
+// the parent typed in Admin, stored as-is (the backend validates it).
+export function unitIcon(unit: string | null | undefined): string {
+  if (!unit) return UNIT_ICONS.coin
+  return UNIT_ICONS[unit] ?? (/^[\x00-\x7f]*$/.test(unit) ? UNIT_ICONS.coin : unit)
+}
 export const RewardUnitContext = createContext(UNIT_ICONS.coin)
 export function useRewardUnitIcon(): string {
   return useContext(RewardUnitContext)

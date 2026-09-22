@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  API, ChildSummary, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, UNIT_ICONS, VersionInfo, fetchVersion,
+  API, ChildSummary, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, VersionInfo, fetchVersion, unitIcon,
 } from './shared'
 import { TabBar, TabDef, useHashRoute } from './ui'
 import ModulesPanel, { healthColour, useModules } from './modules/ModulesPanel'
@@ -55,7 +55,7 @@ export default function App() {
       .catch(() => {})
   }, [])
 
-  const rewardUnitIcon = UNIT_ICONS[rewardUnit] ?? UNIT_ICONS.coin
+  const rewardUnitIcon = unitIcon(rewardUnit)
 
   const tabs: TabDef<TabId>[] = ([
     { id: 'principal', label: 'Principal', icon: '🏠', hint: 'pièces · incitations · GIFs · tâches' },

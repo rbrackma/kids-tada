@@ -6,13 +6,18 @@ import { colourForSubject, type SubjectColour } from './documentColours'
 // by IP must reach the backend on the NAS too, not its own localhost.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
-// ─── Reward unit icon (admin-configurable: coin/star/heart/poop) ────────────────
+// ─── Reward unit icon (admin-configurable: coin/star/heart/poop or custom emoji) ────────────────
 //
 // Purely cosmetic — the ledger underneath is always "coins". Fetched once
 // via /config (alongside the children list) and provided through context
 // so every component that renders the currency symbol doesn't need it
 // threaded through as a prop.
 const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️', poop: '💩' }
+// Preset key → emoji; anything else non-ASCII is a custom emoji stored as-is.
+function unitIcon(unit: string | null | undefined): string {
+  if (!unit) return UNIT_ICONS.coin
+  return UNIT_ICONS[unit] ?? (/^[\x00-\x7f]*$/.test(unit) ? UNIT_ICONS.coin : unit)
+}
 const RewardUnitContext = createContext(UNIT_ICONS.coin)
 function useRewardUnitIcon(): string {
   return useContext(RewardUnitContext)
@@ -1898,7 +1903,7 @@ export default function App() {
     () => loadCache<ChildConfig[]>('config')?.data ?? []
   )
   const [rewardUnitIcon, setRewardUnitIcon] = useState<string>(
-    () => UNIT_ICONS[loadCache<string>('rewardUnit')?.data ?? ''] ?? UNIT_ICONS.coin
+    () => unitIcon(loadCache<string>('rewardUnit')?.data)
   )
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsGainedToday, setFamilyCoinsGainedToday] = useState(0)
@@ -1919,7 +1924,7 @@ export default function App() {
         setChildren(loaded)
         saveCache('config', loaded)
         const unit: string = data.reward_unit ?? 'coin'
-        setRewardUnitIcon(UNIT_ICONS[unit] ?? UNIT_ICONS.coin)
+        setRewardUnitIcon(unitIcon(unit))
         saveCache('rewardUnit', unit)
       })
       .catch(() => {})

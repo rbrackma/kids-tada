@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { API, ChildSummary, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, UNIT_ICONS, useRewardUnitIcon } from '../shared'
 
-// Coins: balances, direct adjustments, and the reward icon (coin, star, heart or poop).
+// Coins: balances, direct adjustments, and the reward icon (coin, star, heart, poop or any custom emoji).
 
 // ─── Coin adjustments — direct admin add/remove, no claim step ────────────────
 //
@@ -148,11 +148,16 @@ export function ChildCard({ child }: { child: ChildSummary }) {
 // Which glyph the kiosk and Admin render for the reward currency — cosmetic
 // only, no effect on coin math or on any of the French "pièce(s)" copy.
 
+// A custom unit is stored as the emoji itself (the backend validates it), so
+// any saved value that isn't a preset key means "custom".
+const CUSTOM_UNIT = 'custom'
+
 export const REWARD_UNIT_OPTIONS: { value: string; label: string }[] = [
   { value: 'coin', label: '🪙 Pièces' },
   { value: 'star', label: '⭐ Étoiles' },
   { value: 'heart', label: '❤️ Cœurs' },
   { value: 'poop', label: '💩 Cacas' },
+  { value: CUSTOM_UNIT, label: '✏️ Personnalisé…' },
 ]
 
 export async function fetchRewardUnit(): Promise<string> {
@@ -171,14 +176,21 @@ export function saveRewardUnit(unit: string): Promise<Response> {
 
 export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void }) {
   const [saved, setSaved] = useState<string | null>(null)
-  const [unit, setUnit] = useState('coin')
+  const [choice, setChoice] = useState('coin')
+  const [custom, setCustom] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const load = (u: string) => {
+    setSaved(u)
+    if (u in UNIT_ICONS) { setChoice(u) } else { setChoice(CUSTOM_UNIT); setCustom(u) }
+  }
+
   useEffect(() => {
-    fetchRewardUnit().then(u => { setSaved(u); setUnit(u) }).catch(() => setSaved(null))
+    fetchRewardUnit().then(load).catch(() => setSaved(null))
   }, [])
 
-  const dirty = saved !== null && unit !== saved
+  const unit = choice === CUSTOM_UNIT ? custom.trim() : choice
+  const dirty = saved !== null && unit !== '' && unit !== saved
 
   const save = async () => {
     setSaving(true)
@@ -186,8 +198,10 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
       const res = await saveRewardUnit(unit)
       if (res.ok) {
         const updated: string = (await res.json()).unit
-        setSaved(updated)
+        load(updated)
         onSaved(updated)
+      } else if (res.status === 422) {
+        window.alert('Mets un seul emoji (pas de lettres ni de chiffres).')
       } else {
         window.alert("Ça n'a pas marché — réessaie.")
       }
@@ -201,15 +215,26 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
       <h2 className="text-lg font-semibold text-white mb-3">🪙 Unité de récompense</h2>
       <p className="text-xs text-white/50 mb-3">
         Le symbole affiché partout sur le kiosque et dans Admin à la place des pièces.
+        « Personnalisé » accepte n'importe quel emoji.
       </p>
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-wrap items-center gap-3">
         <select
           className="border rounded-lg px-2 py-2 text-sm"
-          value={unit}
-          onChange={e => setUnit(e.target.value)}
+          value={choice}
+          onChange={e => setChoice(e.target.value)}
         >
           {REWARD_UNIT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+        {choice === CUSTOM_UNIT && (
+          <input
+            className="border rounded-lg px-2 py-2 text-xl w-20 text-center"
+            value={custom}
+            onChange={e => setCustom(e.target.value)}
+            placeholder="🦄"
+            maxLength={16}
+            aria-label="Emoji personnalisé"
+          />
+        )}
         <button
           disabled={!dirty || saving}
           onClick={save}

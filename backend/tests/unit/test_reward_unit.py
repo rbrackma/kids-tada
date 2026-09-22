@@ -39,3 +39,13 @@ class TestUpdateRewardUnit:
     def test_accepts_poop(self, db):
         assert update_reward_unit(db, "poop") == "poop"
         assert get_reward_unit(db) == "poop"
+
+    @pytest.mark.parametrize("emoji", ["🦄", "🍕", "👨‍👩‍👧", "🇫🇷", "👍🏽", "  🦄 "])
+    def test_accepts_a_custom_emoji(self, db, emoji):
+        assert update_reward_unit(db, emoji) == emoji.strip()
+        assert get_reward_unit(db) == emoji.strip()
+
+    @pytest.mark.parametrize("bad", ["", "   ", "abc", "🦄a", "🦄 🦄", "🦄" * 17, "<b>"])
+    def test_rejects_an_invalid_custom_unit(self, db, bad):
+        with pytest.raises(InvalidRewardUnitError):
+            update_reward_unit(db, bad)

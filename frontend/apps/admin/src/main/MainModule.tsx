@@ -297,7 +297,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
           {/* Direct coin add/remove — no claim step */}
           <CoinAdjustmentManager children={childrenWithCoins} onAdjust={handleAdjustCoins} />
 
-          {/* Reward-unit icon — coin/star/heart, shown throughout the kiosk and Admin (ADR-0036) */}
+          {/* Reward-unit icon — coin/star/heart/poop or custom emoji, shown throughout the kiosk and Admin (ADR-0036) */}
           <RewardUnitManager onSaved={onRewardUnitSaved} />
         </>
       ),

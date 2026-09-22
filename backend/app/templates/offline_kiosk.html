@@ -219,7 +219,8 @@
     column.className = "column";
     column.style.background = "linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), " + child.color;
 
-    var icon = UNIT_ICONS[data.reward_unit] || UNIT_ICONS.coin;
+    var unit = data.reward_unit || "";
+    var icon = UNIT_ICONS[unit] || (/^[\x00-\x7f]*$/.test(unit) ? UNIT_ICONS.coin : unit);
     var head = document.createElement("div");
     head.className = "head";
     var total = totalCoins(child.id, data.coin_value);
