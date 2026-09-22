@@ -88,7 +88,7 @@ A list not in this shape (an older list, or a typo) still matches its child via 
 
 ### Task Convention
 
-Parents create tasks in a matching list. The Google Tasks title becomes the task name. The integration reads task lists and tasks, and — as of ADR-0017 — also best-effort mirrors completion/undo onto the matching Google Task (see below).
+Parents create tasks in a matching list. The Google Tasks title becomes the task name. The integration reads task lists and tasks, and — as of ADR-0018 — also best-effort mirrors completion/undo onto the matching Google Task (see below).
 
 ### Compliance Warnings (ADR-0019)
 
@@ -110,7 +110,7 @@ Server polls configured Google accounts every 5 minutes using the Google Tasks A
 | Google Tasks | Task title and task-list ownership |
 | Our DB | Completion state, timestamps, coin transactions, reward history |
 
-Completion/undo state (who, when, whether a coin was awarded) always lives in our DB first — Google Tasks is never read back for it. As of ADR-0017, completing or undoing a task also best-effort PATCHes the matching Google Task's `status` (`completed`/`needsAction`) so a parent's own Google Tasks view matches the kiosk; this write is one-way and non-blocking — a failure never affects the local completion, undo, or coin ledger, and kids-tada does not attempt to reset a task back to `needsAction` the next day (see ADR-0017 for why).
+Completion/undo state (who, when, whether a coin was awarded) always lives in our DB first — Google Tasks is never read back for it. As of ADR-0018, completing or undoing a task also best-effort PATCHes the matching Google Task's `status` (`completed`/`needsAction`) so a parent's own Google Tasks view matches the kiosk; this write is one-way and non-blocking — a failure never affects the local completion, undo, or coin ledger, and kids-tada does not attempt to reset a task back to `needsAction` the next day (see ADR-0018 for why).
 
 ---
 

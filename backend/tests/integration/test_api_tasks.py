@@ -87,7 +87,7 @@ def mocked_children(monkeypatch):
         return result
 
     def tasks_patch(**kwargs):
-        # Stateful stand-in for the real Google Tasks backend (ADR-0017):
+        # Stateful stand-in for the real Google Tasks backend (ADR-0018):
         # a patch() actually flips the matching task's status, so a
         # subsequent list() call reflects it — same as the real API would.
         tasklist, task_id, new_status = kwargs["tasklist"], kwargs["task"], kwargs["body"]["status"]
@@ -174,7 +174,7 @@ class TestCompleteTaskEndpoint:
             session.close()
 
     def test_completing_task_marks_the_google_task_completed(self, client, mocked_children):
-        """ADR-0017: completion is mirrored onto the real Google Task, best-effort."""
+        """ADR-0018: completion is mirrored onto the real Google Task, best-effort."""
         occurrence_id = f"evt_a_{TODAY}"
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         assert response.status_code == 200
@@ -185,7 +185,7 @@ class TestCompleteTaskEndpoint:
     def test_completed_task_still_listed_same_day(self, client, mocked_children):
         """The Google-side mirror must not make a just-completed task vanish from
         today's list — it only disappears from Google's own `needsAction` view,
-        not from ours (ADR-0017's `_all_google_tasks` fetches every status)."""
+        not from ours (ADR-0018's `_all_google_tasks` fetches every status)."""
         occurrence_id = f"evt_a_{TODAY}"
         client.post(f"/children/child1/tasks/{occurrence_id}/complete")
 
@@ -209,7 +209,7 @@ class TestCompleteTaskEndpoint:
         Admin app, since both read the same `/children/{id}/tasks` endpoint, and
         must still be completable. kids-tada's own local per-day bookkeeping is
         the sole authority for "done today", never Google's own status
-        (ADR-0003/ADR-0017) — Google's checkbox is a one-way mirror only."""
+        (ADR-0003/ADR-0018) — Google's checkbox is a one-way mirror only."""
         def stale_completed_task_list(**kwargs):
             result = Mock()
             items = (
@@ -236,7 +236,7 @@ class TestCompleteTaskEndpoint:
 
     def test_google_write_back_failure_does_not_block_completion(self, client, mocked_children):
         """A Google Tasks API error on the mirror write must not affect the
-        response or the coin award — the local state is authoritative (ADR-0017)."""
+        response or the coin award — the local state is authoritative (ADR-0018)."""
         mocked_children.service.tasks.return_value.patch.side_effect = Exception("boom")
         occurrence_id = f"evt_a_{TODAY}"
 
@@ -250,7 +250,7 @@ class TestUncompleteTaskEndpoint:
     """POST /children/{child_id}/tasks/{occurrence_id}/uncomplete"""
 
     def test_undo_marks_the_google_task_needs_action_again(self, client, mocked_children):
-        """ADR-0017: undo mirrors the un-complete onto the real Google Task too."""
+        """ADR-0018: undo mirrors the un-complete onto the real Google Task too."""
         occurrence_id = f"evt_a_{TODAY}"
         client.post(f"/children/child1/tasks/{occurrence_id}/complete")
         mocked_children.service.tasks.return_value.patch.reset_mock()

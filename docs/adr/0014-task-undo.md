@@ -87,7 +87,7 @@ Here only a parent can undo, so a loop needs a parent taking part in it. The chi
 tap (ADR-0005); it stays exactly as it was. Releasing the key by detaching the *old* coin keeps
 that guarantee while letting a legitimate second completion through.
 
-**Google Tasks** is completed again on the second tick, like the first (ADR-0017).
+**Google Tasks** is completed again on the second tick, like the first (ADR-0018).
 
 **Cost.** The old coin row no longer points at its occurrence, so "which coin belonged to
 this task, first time round?" is answered by amount and date rather than by key. Nothing reads
