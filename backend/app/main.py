@@ -17,6 +17,7 @@ from app.api.documents import router as documents_router
 from app.api.gifs import router as gifs_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
+from app.api.modules import router as modules_router
 from app.api.reward_unit import router as reward_unit_router
 from app.api.rewards import router as rewards_router
 from app.api.schema import router as schema_router
@@ -121,6 +122,7 @@ app.include_router(documents_router)
 app.include_router(gifs_router)
 app.include_router(grades_router)
 app.include_router(homework_router)
+app.include_router(modules_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
