@@ -86,7 +86,9 @@ def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
 async def lifespan(app: FastAPI):
     init_db()
     log_google_tasks_startup_status(settings.children)
-    # TODO: start APScheduler Google Tasks sync job using settings.gtasks_sync_interval_seconds
+    # There is no background sync job: every /children/{id}/tasks request reads Google Tasks
+    # live (app/services/task_provider.py, ADR-0044) — a periodic poll was once planned here
+    # but never built, and nothing depends on it existing.
     scheduler.add_job(
         _run_daily_gif_download_job,
         CronTrigger(hour=DAILY_DOWNLOAD_HOUR, minute=0, timezone=settings.timezone),

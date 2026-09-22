@@ -1,8 +1,10 @@
 # ADR-0044: A Task Provider Seam — Google Tasks Behind an Interface First, a Container Only When It Earns One
 
 **Date:** 2026-09-22
-**Status:** Proposed — nothing here is built. It records a question that was asked, what the code
-actually looks like today, and the order in which the answer should be carried out.
+**Status:** Accepted. Step 1 (the in-process seam) is implemented — see "Implementation notes
+(step 1)" at the end for exactly what shipped and where it diverges from the sketch below.
+Steps 2 (a second, built-in provider) and 3 (extraction) remain proposed; nothing about them
+is built.
 
 **See also:** [ADR-0022](0022-pluggable-homework-provider-module.md) (the provider pattern this would
 follow) · [ADR-0003](0003-task-completion-state-separation.md) (completion and coins are ours, never
@@ -126,7 +128,8 @@ today's, where the backend cannot start usefully without Google.
   they are.
 - Tasks become testable without a Google client, and a Google outage becomes something the backend can
   choose how to handle (cache, degrade) in one place.
-- The dead sync code and the duplicate API call are removed rather than carried.
+- The dead sync code is removed rather than carried. The duplicate `tasklists().list()` call
+  (once for tasks, once for diagnostics) is *not* — see the implementation notes.
 - A household without Google becomes possible, and the Admin's status panel would list the container like
   any other module.
 
@@ -148,3 +151,46 @@ today's, where the backend cannot start usefully without Google.
   and new data, and Google would no longer be the only source of truth about what a child's day contains.
 - **Nothing here has been measured.** The claims about calls per poll come from reading the code, not from
   a trace against Google.
+
+## Implementation notes (step 1)
+
+What shipped: `backend/app/services/task_provider.py` (`TaskProvider`, `ProviderTask`, `ListIssue`,
+`GoogleTasksProvider`, `get_task_provider`/`set_task_provider`), `services/tasks.py` talking only to it,
+`gtasks_sync.py`'s `sync_all()` and the unused `GTASKS_SYNC_INTERVAL_SECONDS` setting deleted. It diverges
+from the sketch above in a few places, each a deliberate simplification rather than an oversight:
+
+- **`ChildConfig` stays the child type the interface passes around**, not a new provider-agnostic `child_id`.
+  Core already resolves it once per call (`_child_config`); reusing it means `GoogleTasksProvider` needs no
+  lookup of its own, at the cost of a provider being free to ignore fields it doesn't need
+  (`task_list_prefix`, `credentials_file`, `token_file`) — exactly the cost the "Costs and risks" section
+  above already named.
+- **`list_tasks(child, today)` takes `today` as a real parameter**, not folded into a `day` the provider
+  invents. Core computes it once (`_today_local()`) and hands it down, closing a real gap: before this, the
+  read path (building occurrence ids) and the Google fetch (deciding which weekday-coded lists are active)
+  each computed "now" independently, and could disagree for the length of one request right at local
+  midnight. `reopen`, which has no occurrence to derive a day from, keeps asking Google for its own
+  unfiltered "now" — the same as before this ADR, quirk included (see `GoogleTasksProvider.reopen`'s
+  docstring).
+- **No `start_hint` field, no `health()` method.** Extracting a time-of-day hint from a title (ADR-0009)
+  works the same regardless of what supplies the title, so it stays a single implementation in
+  `services/tasks.py` (`_start_iso`, now taking a plain title string) rather than being duplicated inside
+  every provider. `health()` is not in the `Protocol` because nothing calls it yet; it can be added when the
+  Admin's status panel ([ADR-0043](0043-admin-modules-panel-and-tabs.md)) or something else actually needs a
+  provider's own health signal.
+- **The duplicate `tasklists().list()` call was not removed.** `GoogleTasksProvider.list_tasks` and
+  `.diagnostics` still each fetch the account's task lists separately, exactly as `fetch_tasks_for_token` and
+  `fetch_task_lists_for_token` always did. Merging them is real, separate work (`get_todays_tasks` would
+  need `list_tasks` to also return diagnostics, or the two to share one fetch) and was left alone so this
+  step stays a pure reshaping.
+- **The core enforces "never blocks the caller" too**, not only `GoogleTasksProvider`
+  (`_mirror_best_effort` in `services/tasks.py`). A provider that violates the best-effort contract by
+  raising anyway still cannot fail an already-committed completion or undo — a small, real hardening beyond
+  what existed before, verified by a test with a provider that always raises.
+
+Tests: `tests/unit/test_task_provider.py` (`GoogleTasksProvider`, mocking Google exactly as
+`test_gtasks_sync.py` already did) and `tests/unit/test_tasks.py` (the core, against `FakeTaskProvider` —
+no Google client, no mock, no network — including four tests that used to be `pytest.skip`ped with "covered
+by the integration suite" as their only reason). `tests/integration/test_api_tasks.py` was **not changed**:
+it still patches `gtasks_sync.Credentials.from_authorized_user_file`/`build`, and it still passes, because
+`GoogleTasksProvider` is a thin reshaping of the exact same calls — that is the "no behaviour change" this
+step promised, checked the most direct way available: the existing tests, unedited, still green.

@@ -1,12 +1,12 @@
 """Task occurrence management — resolves which tasks are active for a given day.
 
-Google Tasks is the source of task titles and ownership (ADR-0012).
-Completion *state* — what counts as done today, coin awards, undo — lives
-entirely in our own DB (ADR-0003) and is never read back from Google. As of
-ADR-0018 this module also best-effort *mirrors* that local state onto the
-underlying Google Task (complete on completion, needsAction on undo) so a
-parent's own Google Tasks view matches what the kiosk shows — one-way only;
-a Google Tasks write failure never blocks the local completion/undo.
+A `TaskProvider` (task_provider.py, ADR-0044) is the source of task titles and ownership
+(ADR-0012) — Google Tasks today, and the only thing this module knows about it is that name.
+Completion *state* — what counts as done today, coin awards, undo — lives entirely in our own
+DB (ADR-0003) and is never read back from the provider. This module also best-effort *mirrors*
+that local state onto the provider (complete on completion, reopen on undo, ADR-0018) so a
+parent's own view there matches what the kiosk shows — one-way only; a mirror failure never
+blocks the local completion/undo.
 """
 import logging
 from datetime import UTC, date, datetime
@@ -18,14 +18,8 @@ from sqlalchemy.orm import Session
 from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, TaskOccurrence
 from app.services.coins import get_balance, get_todays_earned
-from app.services.gtasks_sync import (
-    build_service_for_token,
-    complete_google_task,
-    fetch_task_lists_for_token,
-    fetch_tasks_for_token,
-    uncomplete_google_task,
-)
-from app.utils import diagnose_list_title, extract_time_hint, make_occurrence_id
+from app.services.task_provider import ProviderTask, get_task_provider
+from app.utils import extract_time_hint, make_occurrence_id
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -68,31 +62,14 @@ def _today_local() -> date:
     return datetime.now(ZoneInfo(settings.timezone)).date()
 
 
-def _all_google_tasks(child: ChildConfig) -> list[dict]:
-    """This child's Google Tasks across all their mapped lists — every status,
-    `needsAction` and `completed` alike.
-
-    Google's own `status` is deliberately never used to decide what's shown or
-    completable: our local `task_occurrences` rows (scoped by date) are the
-    sole authority for "is this done today" (ADR-0003), exactly as before
-    ADR-0018's write-back. Fetching (and displaying/re-completing) every task
-    regardless of its current Google-side status is what keeps both the kiosk
-    and the parent's Admin app showing the full task list — including one
-    Google still shows `completed` from an earlier day it hasn't reset — since
-    kids-tada's own per-day bookkeeping, not Google's checkbox, decides
-    whether a task is pending again today.
-    """
-    tasks_by_child = fetch_tasks_for_token(child.token_file, [child])
-    return tasks_by_child.get(child.id, [])
-
-
 def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, int, list[dict]]:
     """Today's tasks for one child, merged with local completion state, plus their balance,
     how many coins were gained and lost today (as separate totals, not netted), and any
-    Google Tasks list-title compliance issues (ADR-0019) — see `_list_issues`."""
+    diagnostics the provider has about this child's own setup (ADR-0019, for Google Tasks)."""
     child = _child_config(child_id)
     today = _today_local()
-    google_tasks = _all_google_tasks(child)
+    provider = get_task_provider()
+    provider_tasks = provider.list_tasks(child, today)
 
     # undone_at.is_(None) is what makes a reset (parent undo) disappear from here —
     # the occurrence row survives (ADR-0014), but the child sees it as pending
@@ -109,39 +86,21 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
     tasks = [
         {
             "id": occurrence_id,
-            "summary": task["title"],
+            "summary": task.title,
             "completed": occurrence_id in completed_at_by_id,
             "completed_at": _completed_at_iso(completed_at_by_id.get(occurrence_id)),
-            "start_iso": _start_iso(task, today),
-            "section_label": task.get("_list_label"),
-            "section_id": task.get("_list_id"),
+            "start_iso": _start_iso(task.title, today),
+            "section_label": task.section_label,
+            "section_id": task.section_id,
         }
-        for task in google_tasks
-        for occurrence_id in [make_occurrence_id(task["id"], today.isoformat())]
+        for task in provider_tasks
+        for occurrence_id in [make_occurrence_id(task.id, today.isoformat())]
     ]
-    return (
-        tasks, get_balance(db, child_id),
-        *get_todays_earned(db, child_id), _list_issues(child),
-    )
-
-
-def _list_issues(child: ChildConfig) -> list[dict]:
-    """Non-compliant Google Tasks list titles (ADR-0019) among this child's
-    matched lists — a list that no longer follows the "DAYCODE - Childname -
-    Label" convention still works (backward-compatible fallback matching), but
-    is flagged here so the kiosk and Admin can nudge the parent to update it.
-    """
-    matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
-    issues = []
-    for task_list in matched_lists:
-        issue = diagnose_list_title(task_list["title"], child.name)
-        if issue is not None:
-            issues.append({
-                "list_title": task_list["title"],
-                "reason": issue.reason,
-                "suggestion": issue.suggestion,
-            })
-    return issues
+    issues = [
+        {"list_title": issue.list_title, "reason": issue.reason, "suggestion": issue.suggestion}
+        for issue in provider.diagnostics(child)
+    ]
+    return tasks, get_balance(db, child_id), *get_todays_earned(db, child_id), issues
 
 
 def _completed_at_iso(completed_at: datetime | None) -> str | None:
@@ -157,18 +116,17 @@ def _completed_at_iso(completed_at: datetime | None) -> str | None:
     return completed_at.replace(tzinfo=UTC).isoformat()
 
 
-def _start_iso(task: dict, today: date) -> str | None:
-    """This task's own effective start time, as a synthetic start_iso — used for its
-    displayed time badge and for ordering it against sibling tasks in the same
-    section.
+def _start_iso(title: str, today: date) -> str | None:
+    """A task's own effective start time, as a synthetic start_iso — used for its displayed
+    time badge and for ordering it against sibling tasks in the same section.
 
-    Google Tasks itself carries no time-of-day (ADR-0009). A task's own title
-    (e.g. "Se coucher à 19h25") is the only source for this — there is no
-    list-level time to fall back to any more (ADR-0019 dropped it: Google Tasks
-    has no per-task time field, so repeating one on every task in a list added
-    nothing a parent couldn't already read from the task's own title).
+    This is provider-independent on purpose: no provider has a per-task time field (Google
+    Tasks doesn't, ADR-0009), and there is no list-level time to fall back to either
+    (ADR-0019 dropped it — repeating one on every task in a list added nothing a parent
+    couldn't already read from the task's own title). Whatever a parent typed into a task's
+    title is the only source, whichever provider that title came from.
     """
-    hint = extract_time_hint(task["title"])
+    hint = extract_time_hint(title)
     if hint is not None:
         hour, minute = hint
         return f"{today.isoformat()}T{hour:02d}:{minute:02d}:00"
@@ -194,12 +152,13 @@ def complete_task(
     """
     child = _child_config(child_id)
     today = _today_local()
+    provider = get_task_provider()
 
-    matching_task = next(
+    matching_task: ProviderTask | None = next(
         (
             task
-            for task in _all_google_tasks(child)
-            if make_occurrence_id(task["id"], today.isoformat()) == task_occurrence_id
+            for task in provider.list_tasks(child, today)
+            if make_occurrence_id(task.id, today.isoformat()) == task_occurrence_id
         ),
         None,
     )
@@ -213,9 +172,9 @@ def complete_task(
         db.add(TaskOccurrence(
             id=task_occurrence_id,
             child_id=child_id,
-            google_task_id=matching_task["id"],
+            google_task_id=matching_task.id,
             occurrence_date=today,
-            title=matching_task["title"],
+            title=matching_task.title,
             completed_at=datetime.now(UTC),
         ))
     db.add(CoinTransaction(
@@ -227,7 +186,7 @@ def complete_task(
         db.rollback()
         raise AlreadyCompletedError(task_occurrence_id) from None
 
-    _mirror_to_google(child, matching_task, complete_google_task)
+    _mirror_best_effort("completion", provider.complete, child, matching_task)
 
     return coin_value, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
@@ -264,17 +223,16 @@ def _revive_undone(db: Session, child_id: str, task_occurrence_id: str) -> None:
     )
 
 
-def _mirror_to_google(child: ChildConfig, task: dict, patch_fn) -> None:
-    """Best-effort write-back of local completion state onto the underlying
-    Google Task (ADR-0018) — never raises, never blocks the caller.
+def _mirror_best_effort(action: str, fn, *args) -> None:
+    """Calls `fn(*args)` and never lets it fail the caller (ADR-0018): the provider mirror is
+    best-effort by contract, and this is the core's own backstop — a provider that violates
+    that contract (raises anyway) must not be able to turn an already-committed local
+    completion or undo into a failed request.
     """
     try:
-        service = build_service_for_token(child.token_file)
-        patch_fn(service, task["_list_id"], task["id"])
+        fn(*args)
     except Exception:
-        logger.exception(
-            "Failed to mirror completion state to Google Task %s for %s", task.get("id"), child.id
-        )
+        logger.exception("Task provider failed to mirror a %s", action)
 
 
 def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int, int, int, int]:
@@ -313,36 +271,16 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
         ))
     db.commit()
 
-    _mirror_undo_to_google(occurrence)
+    _mirror_best_effort("undo", _mirror_undo, occurrence.child_id, occurrence.google_task_id)
 
     return coins_removed, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
-def _mirror_undo_to_google(occurrence: TaskOccurrence) -> None:
-    """Best-effort: un-complete the same Google Task (ADR-0018). Needs a live
-    lookup to recover the task's `_list_id` (not persisted locally). If the
-    task can no longer be found (deleted list, etc.) this is skipped quietly —
-    the local undo above has already succeeded regardless.
+def _mirror_undo(child_id: str, task_id: str) -> None:
+    """Looks up this child's config fresh (only the id was persisted locally, on
+    `TaskOccurrence`) and asks the provider to reopen the task. Wrapped by
+    `_mirror_best_effort` in the caller — this itself only needs to exist as a plain
+    function `_mirror_best_effort` can call with no arguments of its own to unpack.
     """
-    try:
-        child = _child_config(occurrence.child_id)
-        matching_task = next(
-            (
-                task
-                for task in _all_google_tasks(child)
-                if task["id"] == occurrence.google_task_id
-            ),
-            None,
-        )
-        if matching_task is None:
-            logger.warning(
-                "Could not find Google Task %s for %s to mirror the undo",
-                occurrence.google_task_id, occurrence.child_id,
-            )
-            return
-        _mirror_to_google(child, matching_task, uncomplete_google_task)
-    except Exception:
-        logger.exception(
-            "Failed to mirror undo to Google Task %s for %s",
-            occurrence.google_task_id, occurrence.child_id,
-        )
+    child = _child_config(child_id)
+    get_task_provider().reopen(child, task_id)
