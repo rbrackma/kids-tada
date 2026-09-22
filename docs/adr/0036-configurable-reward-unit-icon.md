@@ -42,3 +42,25 @@ gender agreement throughout Admin, which was explicitly declined as out of scope
   already behaves).
 - Admin's own reflection of a saved change is immediate (the save handler updates the same
   top-level state that feeds the context), without a page reload.
+
+## Addendum (2026-09-22): adding a unit
+
+A 💩 `poop` unit ("Cacas") was added on request. Adding another unit means adding its key in
+five places, all of which must agree:
+
+1. `backend/app/services/reward_unit.py` — `UNITS` (the allow-list the PUT validates against)
+2. `frontend/apps/admin/src/shared.tsx` — `UNIT_ICONS` (key → emoji)
+3. `frontend/apps/admin/src/main/coins.tsx` — `REWARD_UNIT_OPTIONS` (the Admin dropdown label)
+4. `frontend/apps/screen/src/App.tsx` and `backend/app/templates/offline_kiosk.html` — their own
+   `UNIT_ICONS` copies for the kiosk and the offline kiosk
+
+## Addendum (2026-09-22): custom emoji
+
+Admin's dropdown also offers **✏️ Personnalisé…**, which reveals a text field for any emoji. A
+custom unit is stored in the same `unit` column as the emoji itself (not as a key), so no schema
+change was needed. `update_reward_unit` accepts either a preset key or a custom value of 1–16
+characters containing no ASCII, whitespace or control characters — enough for ZWJ sequences,
+flags and skin tones, while rejecting plain text and mistyped keys. Each frontend resolves the
+stored value with `unitIcon()`: preset key → its emoji, other non-ASCII value → shown as-is,
+anything else → 🪙. The kiosk and offline kiosk render it through `textContent`/React text, never
+as HTML.
