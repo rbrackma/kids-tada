@@ -8,7 +8,7 @@ already-local, non-secret task titles and GIFs — never touch a credential, sin
 ever read (app/services/offline_export.py never imports anything Google-shaped).
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -47,13 +47,17 @@ class ExportOut(BaseModel):
 class ExportIn(BaseModel):
     days: int
     gif_count: int
+    # One, two, or any subset of the configured children — omitted or null exports everyone,
+    # same as before this field existed.
+    child_ids: list[str] | None = None
 
 
 @router.get("/estimate", response_model=SizeEstimateOut)
 def estimate(
-    gif_count: int = 0, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    gif_count: int = 0, child_ids: list[str] | None = Query(None),  # noqa: B008 - FastAPI DI idiom
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> SizeEstimateOut:
-    result = estimate_export_size(db, gif_count)
+    result = estimate_export_size(db, gif_count, child_ids)
     return SizeEstimateOut(**result.__dict__)
 
 
@@ -73,7 +77,7 @@ def create_offline_export(
     body: ExportIn, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
 ) -> ExportOut:
     try:
-        result = build_offline_export(db, body.days, body.gif_count)
+        result = build_offline_export(db, body.days, body.gif_count, body.child_ids)
     except NoChildrenConfiguredError:
         raise HTTPException(status_code=409, detail="No children are configured") from None
     except InvalidExportRequestError as exc:

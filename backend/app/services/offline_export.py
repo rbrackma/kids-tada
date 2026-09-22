@@ -155,14 +155,21 @@ class SizeEstimate:
     total_bytes: int
 
 
-def estimate_export_size(db: Session, gif_count: int) -> SizeEstimate:
+def estimate_export_size(db: Session, gif_count: int, child_ids: list[str] | None = None) -> SizeEstimate:
     """A fast, local-files-only estimate — no Google Tasks calls, so a parent can drag a
     slider and see the number move without waiting on the network. Task data barely
     moves the total (a season of chores is a few KB of text even for two children and
     two months); the GIFs, base64-embedded, are what actually decides the size.
+
+    `child_ids`, when given, scopes `gifs_available` to only those children's own approved
+    GIFs — otherwise a household where one child has far more approved GIFs than another
+    would see a misleadingly high number while only the other child is selected.
     """
+    query = db.query(GifCandidate).filter(GifCandidate.status == "approved")
+    if child_ids is not None:
+        query = query.filter(GifCandidate.child_id.in_(child_ids))
     sizes = []
-    for row in db.query(GifCandidate).filter(GifCandidate.status == "approved").all():
+    for row in query.all():
         try:
             sizes.append(approved_path(row.child_id, row.giphy_id).stat().st_size)
         except OSError:
@@ -188,21 +195,40 @@ class ExportResult:
     child_ids: list[str]
 
 
-def build_offline_export(db: Session, days: int, gif_count: int) -> ExportResult:
+def build_offline_export(
+    db: Session, days: int, gif_count: int, child_ids: list[str] | None = None
+) -> ExportResult:
     """Generates the zip and writes it to EXPORT_DIR.
 
-    Raises InvalidExportRequestError for an out-of-range `days`/`gif_count`,
-    NoChildrenConfiguredError if there is nothing to export at all (both the caller's to
-    turn into an HTTP 4xx), or ProviderUnavailableError if the task provider fails partway
-    through (the caller's to turn into a 503 — nothing on disk is written in that case).
+    `child_ids`, when given, exports only those children — one, two, or any subset — still in
+    their *configured* order (never the order they were listed in the request), so the output
+    never depends on how a caller happened to send them. `None` (the default) exports every
+    configured child, same as before this parameter existed.
+
+    Raises InvalidExportRequestError for an out-of-range `days`/`gif_count`, an empty
+    `child_ids`, or a `child_ids` entry that names no real child; NoChildrenConfiguredError if
+    there is nothing to export at all (none of these are the caller's to turn into an HTTP
+    4xx); or ProviderUnavailableError if the task provider fails partway through (a 503 —
+    nothing on disk is written in that case).
     """
     if not (1 <= days <= MAX_DAYS):
         raise InvalidExportRequestError(f"days must be between 1 and {MAX_DAYS}")
     if not (0 <= gif_count <= MAX_GIFS):
         raise InvalidExportRequestError(f"gif_count must be between 0 and {MAX_GIFS}")
-    children = settings.children
-    if not children:
+    all_children = settings.children
+    if not all_children:
         raise NoChildrenConfiguredError
+
+    if child_ids is None:
+        children = all_children
+    else:
+        if not child_ids:
+            raise InvalidExportRequestError("child_ids must not be empty")
+        unknown = sorted(set(child_ids) - {c.id for c in all_children})
+        if unknown:
+            raise InvalidExportRequestError(f"unknown child id(s): {', '.join(unknown)}")
+        wanted = set(child_ids)
+        children = [c for c in all_children if c.id in wanted]
 
     start = _today_local()
     end = start + timedelta(days=days - 1)

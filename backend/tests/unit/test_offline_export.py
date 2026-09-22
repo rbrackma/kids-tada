@@ -150,6 +150,17 @@ class TestEstimate:
 
         assert estimate_export_size(db, gif_count=10).gifs_available == 0
 
+    def test_child_ids_scopes_availability_to_just_those_children(self, db, gif_storage):
+        _approve_gif(db, gif_storage, "lina", "t1", content=b"x" * 100)
+        _approve_gif(db, gif_storage, "lina", "t2", content=b"x" * 100)
+        _approve_gif(db, gif_storage, "jade", "j1", content=b"x" * 100)
+
+        only_jade = estimate_export_size(db, gif_count=10, child_ids=["jade"])
+        everyone = estimate_export_size(db, gif_count=10, child_ids=None)
+
+        assert only_jade.gifs_available == 1
+        assert everyone.gifs_available == 3
+
 
 class TestBuildValidatesInput:
     def test_zero_days_is_refused(self, db, two_children):
@@ -169,6 +180,60 @@ class TestBuildValidatesInput:
 
         with pytest.raises(NoChildrenConfiguredError):
             build_offline_export(db, days=1, gif_count=0)
+
+    def test_an_empty_child_ids_list_is_refused(self, db, two_children):
+        with pytest.raises(InvalidExportRequestError):
+            build_offline_export(db, days=1, gif_count=0, child_ids=[])
+
+    def test_an_unknown_child_id_is_refused(self, db, two_children):
+        with pytest.raises(InvalidExportRequestError):
+            build_offline_export(db, days=1, gif_count=0, child_ids=["not-a-real-child"])
+
+    def test_one_real_id_mixed_with_one_unknown_is_still_refused(self, db, two_children):
+        """Half-honouring a request that names a child who doesn't exist would be worse
+        than refusing it outright — the caller's list is wrong and should be told so,
+        not silently trimmed."""
+        with pytest.raises(InvalidExportRequestError):
+            build_offline_export(db, days=1, gif_count=0, child_ids=["lina", "ghost"])
+
+
+class TestBuildChildSelection:
+    def test_only_the_named_child_is_in_the_output(self, db, provider, export_dir):
+        result = build_offline_export(db, days=1, gif_count=0, child_ids=["jade"])
+
+        payload = _read_payload(result.path)
+        assert [c["id"] for c in payload["children"]] == ["jade"]
+        assert result.child_ids == ["jade"]
+
+    def test_the_provider_is_never_asked_about_an_excluded_child(self, db, provider, export_dir):
+        build_offline_export(db, days=1, gif_count=0, child_ids=["jade"])
+
+        assert not any(child_id == "lina" for child_id, _ in provider.asked)
+
+    def test_output_order_follows_configuration_not_the_request(self, db, provider, export_dir):
+        """lina is configured before jade (see the `two_children` fixture); the request
+        below deliberately lists them the other way round."""
+        result = build_offline_export(db, days=1, gif_count=0, child_ids=["jade", "lina"])
+
+        payload = _read_payload(result.path)
+        assert [c["id"] for c in payload["children"]] == ["lina", "jade"]
+
+    def test_gifs_are_split_only_across_the_selected_children(self, db, provider, gif_storage, export_dir):
+        for i in range(4):
+            _approve_gif(db, gif_storage, "lina", f"t{i}")
+        _approve_gif(db, gif_storage, "jade", "j1")
+
+        result = build_offline_export(db, days=1, gif_count=4, child_ids=["lina"])
+
+        payload = _read_payload(result.path)
+        assert len(payload["children"]) == 1
+        assert len(payload["children"][0]["gifs"]) == 4  # all 4 go to lina, none held back for jade
+
+    def test_no_child_ids_still_means_everyone_as_before(self, db, provider, export_dir):
+        result = build_offline_export(db, days=1, gif_count=0)
+
+        payload = _read_payload(result.path)
+        assert [c["id"] for c in payload["children"]] == ["lina", "jade"]
 
 
 class TestProviderFailure:
@@ -433,9 +498,13 @@ def client(monkeypatch, gif_storage, export_dir):
             session.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    fake = FakeProvider({"lina": {0: [ProviderTask("t1", "Ranger", "Le matin", "list-1")]}})
+    fake = FakeProvider({
+        "lina": {0: [ProviderTask("t1", "Ranger", "Le matin", "list-1")]},
+        "jade": {0: [ProviderTask("j1", "Ranger ses jouets", "Journée", "list-j")]},
+    })
     monkeypatch.setattr(settings, "_children", [
         ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "c.json", "t.json"),
+        ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "c.json", "t.json"),
     ])
     monkeypatch.setattr(task_provider_module, "_provider", fake)
     with TestClient(app) as c:
@@ -485,3 +554,31 @@ class TestTheEndpoints:
         response = client.delete("/admin/offline-export/..%2F..%2F.env")
 
         assert response.status_code in (404, 422)  # FastAPI may itself reject the raw path
+
+    def test_create_with_child_ids_exports_only_those_children(self, client):
+        response = client.post(
+            "/admin/offline-export", json={"days": 1, "gif_count": 0, "child_ids": ["jade"]}
+        )
+
+        assert response.status_code == 200
+        assert response.json()["child_ids"] == ["jade"]
+
+    def test_create_with_an_unknown_child_id_is_422(self, client):
+        response = client.post(
+            "/admin/offline-export", json={"days": 1, "gif_count": 0, "child_ids": ["not-a-real-child"]}
+        )
+
+        assert response.status_code == 422
+
+    def test_create_without_child_ids_still_exports_everyone(self, client):
+        response = client.post("/admin/offline-export", json={"days": 1, "gif_count": 0})
+
+        assert response.status_code == 200
+        assert set(response.json()["child_ids"]) == {"lina", "jade"}
+
+    def test_estimate_accepts_repeated_child_ids_query_params(self, client):
+        response = client.get(
+            "/admin/offline-export/estimate", params={"gif_count": 5, "child_ids": ["jade"]}
+        )
+
+        assert response.status_code == 200
