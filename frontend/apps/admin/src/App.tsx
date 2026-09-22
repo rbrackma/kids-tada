@@ -2676,8 +2676,8 @@ export default function App() {
 
       {/* Deployment info — confirms which image/version Watchtower actually deployed */}
       <footer className="mt-8 pt-4 border-t border-white/15 flex flex-wrap gap-x-6 gap-y-1 text-xs">
-        <DeploymentBadge label="Backend" info={backendVersion} />
-        <DeploymentBadge label="Admin" info={adminVersion} />
+        <DeploymentBadge label="kids-tada-backend" info={backendVersion} />
+        <DeploymentBadge label="kids-tada-admin-ui" info={adminVersion} />
       </footer>
     </div>
     </RewardUnitContext.Provider>
