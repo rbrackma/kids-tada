@@ -32,6 +32,11 @@ function formatDate(iso: string): string {
   })
 }
 
+// A plain link to the backend, not a fetch: the browser streams the file straight to disk
+// instead of holding a multi-megabyte zip in JS memory.
+const downloadUrl = (filename: string) =>
+  `${API}/admin/offline-export/${encodeURIComponent(filename)}/download`
+
 async function fetchEstimate(gifCount: number, childIds: string[]): Promise<SizeEstimate> {
   const params = new URLSearchParams({ gif_count: String(gifCount) })
   childIds.forEach(id => params.append('child_ids', id))
@@ -229,10 +234,16 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
         {justCreated && (
           <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900">
             <p className="font-semibold">Pack généré : {justCreated.filename} ({formatBytes(justCreated.size_bytes)})</p>
-            <p className="mt-1 text-emerald-800">
-              Il est sur le NAS, dans le dossier de données du backend :{' '}
+            <a
+              href={downloadUrl(justCreated.filename)} download={justCreated.filename}
+              className="inline-block mt-2 px-4 py-2 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600"
+            >
+              ⬇️ Télécharger
+            </a>
+            <p className="mt-2 text-xs text-emerald-800">
+              Une copie reste sur le NAS :{' '}
               <code className="font-mono bg-white/60 px-1 rounded">data/exports/{justCreated.filename}</code>.
-              Récupère-le par SFTP/File Station, puis décompresse-le où tu veux.
+              Décompresse-la où tu veux.
             </p>
           </div>
         )}
@@ -247,12 +258,20 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
                     <span className="font-mono text-xs">{e.filename}</span>
                     {' '}<span className="text-gray-400">· {formatBytes(e.size_bytes)} · {formatDate(e.created_at)}</span>
                   </span>
-                  <button
-                    onClick={() => remove(e.filename)}
-                    className="shrink-0 text-xs px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold"
-                  >
-                    Supprimer
-                  </button>
+                  <span className="shrink-0 flex gap-2">
+                    <a
+                      href={downloadUrl(e.filename)} download={e.filename}
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+                    >
+                      Télécharger
+                    </a>
+                    <button
+                      onClick={() => remove(e.filename)}
+                      className="text-xs px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold"
+                    >
+                      Supprimer
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>

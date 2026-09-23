@@ -319,6 +319,16 @@ def delete_export(filename: str) -> None:
         raise ExportNotFoundError(filename) from None
 
 
+def export_file_path(filename: str) -> Path:
+    """The on-disk path of an existing export, for streaming to a browser — same traversal
+    and naming guards as deletion, plus it must actually exist.
+    """
+    path = _safe_export_path(filename)
+    if not path.is_file():
+        raise ExportNotFoundError(filename)
+    return path
+
+
 def _safe_export_path(filename: str) -> Path:
     """Resolves `filename` to a real file inside EXPORT_DIR, or raises — never follows a
     path outside it. `filename` comes straight off the URL, so a value like

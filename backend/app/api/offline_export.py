@@ -1,14 +1,14 @@
 """Offline kiosk export, for the Admin app (ADR-0045).
 
-Generates and manages the self-contained offline-kiosk zip on the NAS's own disk — nothing
-here ever hands a browser the zip's bytes directly (no in-browser download yet, by request;
-see ADR-0045's "later" section), only where it landed and how big it is. No auth model here
-either (ADR-0002-style): the worst an unexpected caller can do is generate or delete a zip of
-already-local, non-secret task titles and GIFs — never touch a credential, since none are
-ever read (app/services/offline_export.py never imports anything Google-shaped).
+Generates and manages the self-contained offline-kiosk zip on the NAS's own disk, and serves
+it back for download from the Admin UI. No auth model here either (ADR-0002-style): the worst
+an unexpected caller can do is generate, download or delete a zip of already-local,
+non-secret task titles and GIFs — never touch a credential, since none are ever read
+(app/services/offline_export.py never imports anything Google-shaped).
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ from app.services.offline_export import (
     build_offline_export,
     delete_export,
     estimate_export_size,
+    export_file_path,
     list_exports,
 )
 
@@ -92,6 +93,15 @@ def create_offline_export(
         created_at=result.created_at.isoformat(), days=result.days,
         gif_count=result.gif_count, child_ids=result.child_ids,
     )
+
+
+@router.get("/{filename}/download")
+def download_offline_export(filename: str) -> FileResponse:
+    try:
+        path = export_file_path(filename)
+    except ExportNotFoundError:
+        raise HTTPException(status_code=404, detail="No such export") from None
+    return FileResponse(path, media_type="application/zip", filename=path.name)
 
 
 @router.delete("/{filename}")

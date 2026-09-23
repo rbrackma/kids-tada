@@ -91,12 +91,14 @@ inputs (days, GIF count) and a size estimate that updates as they change, a "Gé
 a list of previously generated packs with delete buttons. The estimate is local-files-only (GIF
 sizes actually on disk) and fast — no Google call, so it can update live as a number is typed.
 
-**The zip lands on the NAS, not in the browser.** `POST /admin/offline-export` writes
-`data/exports/kids-tada-offline-<timestamp>.zip` inside the backend's own data volume and returns
-where it is; nothing here hands a browser the file's bytes. A household fetches it by SFTP/File
-Station, same way as anything else on the NAS today. Shipping the zip *off* the NAS to whoever is
-actually going on holiday is a real next question, deliberately deferred — "later ask me about a
-way to ship that to a person."
+**The zip lands on the NAS, and can be downloaded from Admin.** `POST /admin/offline-export`
+writes `data/exports/kids-tada-offline-<timestamp>.zip` inside the backend's own data volume.
+Originally nothing handed a browser the file's bytes (SFTP/File Station only); that was the
+first cut, and `GET /admin/offline-export/{filename}/download` now streams it back so a parent
+can save it from the Admin card directly. It goes through the same traversal/naming guard as
+deletion, and exposes nothing new: the zip holds only non-secret task titles and GIFs, and the
+endpoint is as unauthenticated as its siblings. Shipping the zip on to whoever is actually going
+on holiday (email, a share link) remains a separate, deferred question.
 
 ### Safety and limits
 
