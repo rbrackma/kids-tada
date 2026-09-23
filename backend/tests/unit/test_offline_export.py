@@ -5,6 +5,7 @@ asked for, and is it impossible for it to contain anything it should not (a cred
 coin balance, more than was asked for).
 """
 
+import io
 import json
 import zipfile
 from datetime import date, timedelta
@@ -549,6 +550,31 @@ class TestTheEndpoints:
         response = client.delete("/admin/offline-export/kids-tada-offline-nope.zip")
 
         assert response.status_code == 404
+
+    def test_download_returns_the_zip_bytes(self, client):
+        filename = client.post("/admin/offline-export", json={"days": 1, "gif_count": 0}).json()["filename"]
+
+        response = client.get(f"/admin/offline-export/{filename}/download")
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/zip"
+        assert filename in response.headers["content-disposition"]
+        with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+            assert "kids-tada-offline.html" in zf.namelist()
+
+    def test_downloading_an_unknown_file_is_404(self, client):
+        response = client.get("/admin/offline-export/kids-tada-offline-nope.zip/download")
+
+        assert response.status_code == 404
+
+    def test_a_path_traversal_download_is_refused(self, client, export_dir):
+        export_dir.mkdir(parents=True, exist_ok=True)
+        (export_dir.parent / "kids-tada-offline-outside.zip").write_bytes(b"secret")
+
+        response = client.get("/admin/offline-export/..%2Fkids-tada-offline-outside.zip/download")
+
+        assert response.status_code in (404, 422)
+        assert b"secret" not in response.content
 
     def test_a_path_traversal_filename_is_404_not_500(self, client):
         response = client.delete("/admin/offline-export/..%2F..%2F.env")

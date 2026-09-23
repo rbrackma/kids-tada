@@ -35,10 +35,11 @@ In Admin → **Principal → Système** → **🌴 Pack hors ligne**:
    round trip per child per day), so it can take a few seconds — wait for it rather than clicking
    again.
 
-The result is a zip **on the NAS**, not a browser download:
-`data/exports/kids-tada-offline-<date>-<time>.zip`, inside the backend's own data folder. Fetch it
-by SFTP or your NAS's File Station, the same way you would any other file there. Admin lists every
-pack already generated, with its size and a delete button — nothing here ages them out on its own.
+The result is a zip, saved on the NAS as
+`data/exports/kids-tada-offline-<date>-<time>.zip` inside the backend's own data folder. Click
+**⬇️ Télécharger** to save it straight from your browser (SFTP or File Station still work too).
+Admin lists every pack already generated, with its size, a download link and a delete button —
+nothing here ages them out on its own.
 
 ## Use it
 
