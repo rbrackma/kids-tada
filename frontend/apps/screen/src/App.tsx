@@ -19,6 +19,31 @@ function unitIcon(unit: string | null | undefined): string {
   return UNIT_ICONS[unit] ?? (/^[\x00-\x7f]*$/.test(unit) ? UNIT_ICONS.coin : unit)
 }
 const RewardUnitContext = createContext(UNIT_ICONS.coin)
+
+// ─── 🌙 Sleep button ────────────────────────────────────────────────────────
+//
+// In Fully Kiosk Browser (Android) the page can switch the tablet's screen
+// off for real through its JavaScript interface; the screen then comes back
+// via the power key, a USB/Bluetooth wake key, Fully's motion detection or
+// its schedule (docs/how-to/setup-android-tablet.md). Anywhere else, the
+// fallback is a full-screen black overlay that a tap dismisses — the
+// backlight stays on, but nothing glows at night.
+declare global {
+  interface Window {
+    fully?: { turnScreenOff: (keepAlive?: boolean) => void }
+  }
+}
+
+function SleepOverlay({ onWake }: { onWake: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-[1000] bg-black cursor-none"
+      onClick={onWake}
+      role="button"
+      aria-label="Réveiller l'écran"
+    />
+  )
+}
 function useRewardUnitIcon(): string {
   return useContext(RewardUnitContext)
 }
@@ -1911,6 +1936,11 @@ export default function App() {
   const [screenVersion, setScreenVersion] = useState<VersionInfo | null>(null)
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
   const [networkIssue, setNetworkIssue] = useState(false)
+  const [sleeping, setSleeping] = useState(false)
+  const goToSleep = () => {
+    if (window.fully) window.fully.turnScreenOff()
+    else setSleeping(true)
+  }
   const screenVersionRef = useRef<VersionInfo | null>(null)
   const [clock, setClock] = useState(() => new Date())
 
@@ -2046,6 +2076,7 @@ export default function App() {
 
   return (
     <RewardUnitContext.Provider value={rewardUnitIcon}>
+    {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
     <div className="flex flex-col h-full w-full">
       <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
         <span className="tabular-nums shrink-0">
@@ -2066,6 +2097,13 @@ export default function App() {
           title="Rafraîchir la page — utile après une mise à jour"
         >
           🔄 Rafraîchir
+        </button>
+        <button
+          onClick={goToSleep}
+          className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
+          title="Éteindre l'écran"
+        >
+          🌙 Dodo
         </button>
         {networkIssue && (
           <span className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse">

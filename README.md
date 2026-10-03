@@ -123,6 +123,7 @@ and the kiosk looks exactly as it did before.
 | [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) | Full walkthrough: SSH/Docker access, credentials, Watchtower, backups, troubleshooting |
 | [Migrate/rename a NAS deployment](docs/how-to/migrate-nas-deployment.md) | Move to a new directory/project name **without losing the database** — the volume-rename gotcha and its fix |
 | [Set up a Chromebook kiosk](docs/how-to/setup-chromebook.md) | Thin-client kiosk display, no Linux needed |
+| [Set up an Android tablet kiosk](docs/how-to/setup-android-tablet.md) | Fully Kiosk Browser setup, plus turning the screen off without the power button: 🌙 Dodo button, schedule, motion wake, a USB button on the dock |
 | [Offline kiosk export](docs/how-to/offline-kiosk-export.md) | Generate a single self-contained page for a holiday with no internet — no NAS, no Docker, no credentials |
 | [Early design notes](docs/mindmap/) | Raw brainstorming that shaped ADR-0001–0004 — **historical**, describes a Google Calendar-based design later superseded by Google Tasks (ADR-0012); kept for context, not as current architecture |
 
