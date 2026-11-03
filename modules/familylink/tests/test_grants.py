@@ -126,6 +126,33 @@ def test_unknown_app_label_is_reported_clearly(db):
         )
 
 
+def test_an_explicit_app_package_skips_label_resolution_entirely(db):
+    """The catalog-dropdown path: a real package name works even for an app
+    with no entry at all in FAMILYLINK_CHILD_N_APPS (and even a mismatched
+    label), because it's never looked up."""
+    client = FakeClient(usage_limits={"com.other.app": {"dailyUsageLimitMins": 10, "enabled": True}})
+
+    grant = grant_reward(
+        db, client, reward_id="r8", child_id="child1", minutes=5,
+        device_label="Tablette", app_label="Not Configured At All", app_package="com.other.app",
+    )
+
+    assert client.set_limit_calls == [("person-1", "com.other.app", 15)]
+    assert grant.app_package == "com.other.app"
+
+
+def test_an_explicit_device_id_skips_label_resolution_entirely(db):
+    client = FakeClient()
+
+    grant = grant_reward(
+        db, client, reward_id="r9", child_id="child1", minutes=5,
+        device_label="Not Configured At All", device_id="device-xyz",
+    )
+
+    assert client.bonus_calls == [("person-1", "device-xyz", 5)]
+    assert grant.device_id == "device-xyz"
+
+
 def test_restore_puts_back_only_due_app_grants(db):
     client = FakeClient()
     past = Grant(

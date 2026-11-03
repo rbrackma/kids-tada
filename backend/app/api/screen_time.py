@@ -1,9 +1,11 @@
 """Screen-time rewards (ADR-0046, step 1): rules in Admin, claim on the kiosk, grant by hand."""
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models import ScreenTimeReward, ScreenTimeRule
 from app.schemas import (
@@ -25,7 +27,9 @@ def _rule_out(r: ScreenTimeRule) -> ScreenTimeRuleOut:
     return ScreenTimeRuleOut(
         id=r.id, child_id=r.child_id, provider=r.provider,
         task_list_id=r.task_list_id, task_list_label=r.task_list_label,
-        device=r.device, app=r.app, minutes=r.minutes, active=r.active,
+        device=r.device, app=r.app,
+        device_id=r.family_link_device_id, app_package=r.family_link_app_package,
+        minutes=r.minutes, active=r.active,
     )
 
 
@@ -71,6 +75,25 @@ def list_task_groups(child_id: str) -> list[TaskGroupOut]:
     return [TaskGroupOut(id=g.id, label=g.label, title=g.title) for g in _groups_for(child_id)]
 
 
+@router.get("/children/{child_id}/screen-time/familylink-catalog")
+def familylink_catalog(child_id: str) -> dict:
+    """This child's real devices/apps, straight from Family Link, for Admin's rule-form
+    dropdown (ADR-0046 follow-up). 404 when the module isn't configured at all, 502 when
+    it is but can't be reached right now -- either way the frontend falls back to the
+    original free-text inputs, so this never blocks creating a rule."""
+    url = settings.familylink_provider_url
+    if not url:
+        raise HTTPException(status_code=404, detail="Family Link module is not configured")
+    try:
+        response = httpx.get(
+            f"{url.rstrip('/')}/people/{child_id}/catalog", timeout=screen_time.FAMILYLINK_TIMEOUT_SECONDS
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the Family Link module") from exc
+    return response.json()
+
+
 @router.get("/screen-time/rules", response_model=list[ScreenTimeRuleOut])
 def admin_list_rules(db: Session = Depends(get_db)) -> list[ScreenTimeRuleOut]:  # noqa: B008 - FastAPI DI idiom
     return [_rule_out(r) for r in screen_time.list_rules(db)]
@@ -83,7 +106,8 @@ def admin_create_rule(
     groups = _groups_for(child_id)
     try:
         rule = screen_time.create_rule(
-            db, child_id, groups, body.task_list_id, body.device, body.app, body.minutes, body.provider
+            db, child_id, groups, body.task_list_id, body.device, body.app, body.minutes, body.provider,
+            body.device_id, body.app_package,
         )
     except screen_time.UnknownProviderError:
         raise HTTPException(status_code=400, detail="Unknown provider")
@@ -99,7 +123,10 @@ def admin_update_rule(
     rule_id: int, body: UpdateScreenTimeRuleRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
 ) -> ScreenTimeRuleOut:
     try:
-        rule = screen_time.update_rule(db, rule_id, body.device, body.app, body.minutes, body.active)
+        rule = screen_time.update_rule(
+            db, rule_id, body.device, body.app, body.minutes, body.active,
+            body.device_id, body.app_package,
+        )
     except screen_time.RuleNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown rule")
     except ValueError as exc:

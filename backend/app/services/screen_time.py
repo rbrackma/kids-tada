@@ -130,10 +130,15 @@ def _check_minutes(minutes: int) -> None:
 def create_rule(
     db: Session, child_id: str, groups: list[TaskGroup], task_list_id: str,
     device: str, app: str | None, minutes: int, provider: str = DEFAULT_PROVIDER,
+    family_link_device_id: str | None = None, family_link_app_package: str | None = None,
 ) -> ScreenTimeRule:
     """`groups` is the child's own lists, as the task provider sees them right now — the
     list must be one of them, so a rule can never point at another child's list
-    (ADR-0008). The label is copied from there, not trusted from the request."""
+    (ADR-0008). The label is copied from there, not trusted from the request.
+
+    `family_link_device_id`/`family_link_app_package` are the real ids, when the rule
+    was created by picking from the live catalog dropdown instead of typing a label --
+    optional, and otherwise unused (the free-text device/app stay as-is either way)."""
     if provider not in INCENTIVE_PROVIDERS:
         raise UnknownProviderError(provider)
     group = next((g for g in groups if g.id == task_list_id), None)
@@ -144,6 +149,8 @@ def create_rule(
         child_id=child_id, provider=provider, task_list_id=group.id, task_list_label=group.label,
         device=_clean_text(device, "device", required=True),
         app=_clean_text(app, "app", required=False),
+        family_link_device_id=family_link_device_id or None,
+        family_link_app_package=family_link_app_package or None,
         minutes=minutes, active=True,
     )
     db.add(rule)
@@ -158,6 +165,7 @@ def list_rules(db: Session) -> list[ScreenTimeRule]:
 
 def update_rule(
     db: Session, rule_id: int, device: str, app: str | None, minutes: int, active: bool,
+    family_link_device_id: str | None = None, family_link_app_package: str | None = None,
 ) -> ScreenTimeRule:
     """Changes apply to rewards earned from now on. A reward already earned today keeps
     the minutes it was earned with, except that switching the rule off withdraws an
@@ -168,6 +176,8 @@ def update_rule(
     _check_minutes(minutes)
     rule.device = _clean_text(device, "device", required=True)
     rule.app = _clean_text(app, "app", required=False)
+    rule.family_link_device_id = family_link_device_id or None
+    rule.family_link_app_package = family_link_app_package or None
     rule.minutes = minutes
     rule.active = active
     if not active:
@@ -281,7 +291,10 @@ def sync_rewards(
                 db.add(ScreenTimeReward(
                     rule_id=rule.id, child_id=child_id, reward_date=today, provider=rule.provider,
                     task_list_id=rule.task_list_id, task_list_label=rule.task_list_label,
-                    device=rule.device, app=rule.app, minutes=rule.minutes,
+                    device=rule.device, app=rule.app,
+                    family_link_device_id=rule.family_link_device_id,
+                    family_link_app_package=rule.family_link_app_package,
+                    minutes=rule.minutes,
                 ))
                 changed = True
             elif reward.revoked_at is not None and reward.claimed_at is None:
@@ -393,6 +406,8 @@ def attempt_automatic_grant(db: Session, reward: ScreenTimeReward) -> bool:
                 "device": reward.device,
                 "app": reward.app,
                 "minutes": reward.minutes,
+                "device_id": reward.family_link_device_id,
+                "app_package": reward.family_link_app_package,
             },
             timeout=FAMILYLINK_TIMEOUT_SECONDS,
         )

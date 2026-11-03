@@ -35,6 +35,16 @@ class FakeClient:
         self.bonus_calls.append((child_id, device_id, minutes))
         return "override-1"
 
+    def get_catalog(self, child_id):
+        if not self.healthy:
+            from app.services.familylink_client import FamilyLinkAuthError
+
+            raise FamilyLinkAuthError("expired")
+        return {
+            "devices": [{"id": "device-1", "label": "Tablette"}],
+            "apps": [{"package": "com.example.minecraft", "label": "Minecraft"}],
+        }
+
 
 CHILD = FamilyLinkChildConfig(
     id="child1", person_id="person-1",
@@ -98,6 +108,40 @@ def test_grant_for_an_unconfigured_child_is_a_422(api):
     })
 
     assert response.status_code == 422
+
+
+def test_grant_with_an_explicit_device_id_bypasses_label_resolution(api, fake_client):
+    response = api.post("/grant", json={
+        "reward_id": "r10", "child": "child1", "device": "Not Configured", "minutes": 5,
+        "device_id": "device-xyz",
+    })
+
+    assert response.status_code == 200
+    assert fake_client.bonus_calls == [("person-1", "device-xyz", 5)]
+
+
+def test_catalog_returns_the_childs_devices_and_apps(api):
+    response = api.get("/people/child1/catalog")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "devices": [{"id": "device-1", "label": "Tablette"}],
+        "apps": [{"package": "com.example.minecraft", "label": "Minecraft"}],
+    }
+
+
+def test_catalog_for_an_unconfigured_child_is_a_422(api):
+    response = api.get("/people/no-such-child/catalog")
+
+    assert response.status_code == 422
+
+
+def test_catalog_reports_502_when_the_session_has_expired(api, fake_client):
+    fake_client.healthy = False
+
+    response = api.get("/people/child1/catalog")
+
+    assert response.status_code == 502
 
 
 def test_health_reports_cookie_valid_true_when_signed_in(api, tmp_path, monkeypatch):

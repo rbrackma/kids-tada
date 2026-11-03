@@ -14,14 +14,21 @@ type TaskGroup = { id: string; label: string; title: string }
 // GET /screen-time/providers — the systems time can be granted in (INCENTIVE_PROVIDERS).
 type Provider = { id: string; label: string; target_label: string; item_label: string; automatic: boolean }
 
+// GET /children/{id}/screen-time/familylink-catalog — this child's real devices/apps,
+// straight from Family Link, for the rule form's dropdowns (ADR-0046 follow-up).
+type FamilyLinkDevice = { id: string; label: string }
+type FamilyLinkApp = { package: string; label: string }
+
 type Rule = {
   id: number; childId: string; provider: string; taskListId: string; taskListLabel: string
-  device: string; app: string | null; minutes: number; active: boolean
+  device: string; app: string | null; deviceId: string | null; appPackage: string | null
+  minutes: number; active: boolean
 }
 
 type BackendRule = {
   id: number; child_id: string; provider: string; task_list_id: string; task_list_label: string
-  device: string; app: string | null; minutes: number; active: boolean
+  device: string; app: string | null; device_id: string | null; app_package: string | null
+  minutes: number; active: boolean
 }
 
 type RewardStatus = 'pending' | 'claimed' | 'granted' | 'revoked'
@@ -41,7 +48,8 @@ type BackendReward = {
 function fromBackendRule(r: BackendRule): Rule {
   return {
     id: r.id, childId: r.child_id, provider: r.provider, taskListId: r.task_list_id, taskListLabel: r.task_list_label,
-    device: r.device, app: r.app, minutes: r.minutes, active: r.active,
+    device: r.device, app: r.app, deviceId: r.device_id, appPackage: r.app_package,
+    minutes: r.minutes, active: r.active,
   }
 }
 
@@ -187,8 +195,12 @@ function RuleForm({ children, providers, onCreated }: {
   const [childId, setChildId] = useState(children[0]?.id ?? '')
   const [groups, setGroups] = useState<TaskGroup[] | null>(null)
   const [listId, setListId] = useState('')
+  const [devices, setDevices] = useState<FamilyLinkDevice[] | null>(null)
+  const [apps, setApps] = useState<FamilyLinkApp[] | null>(null)
   const [device, setDevice] = useState('')
   const [app, setApp] = useState('')
+  const [deviceId, setDeviceId] = useState('')
+  const [appPackage, setAppPackage] = useState('')
   const [minutes, setMinutes] = useState(20)
   const [error, setError] = useState('')
 
@@ -211,14 +223,32 @@ function RuleForm({ children, providers, onCreated }: {
       .catch(() => { setGroups([]); setError('Impossible de lire les listes Google Tasks.') })
   }, [childId])
 
+  // This child's real devices/apps, straight from Family Link, so a parent picks from
+  // what's really on the account instead of typing a label that has to separately match
+  // an .env entry (ADR-0046 follow-up). Only worth asking for a provider that can use the
+  // real ids at all; any failure (module not configured/reachable) just falls back to the
+  // free-text inputs below, same as before this existed.
+  useEffect(() => {
+    setDevices(null); setApps(null); setDeviceId(''); setAppPackage('')
+    if (!childId || !provider?.automatic) return
+    getJson<{ devices: FamilyLinkDevice[]; apps: FamilyLinkApp[] }>(`/children/${childId}/screen-time/familylink-catalog`)
+      .then(c => {
+        setDevices(c.devices)
+        setApps(c.apps)
+        if (c.devices[0]) { setDevice(c.devices[0].label); setDeviceId(c.devices[0].id) }
+      })
+      .catch(() => { setDevices([]); setApps([]) })
+  }, [childId, provider?.automatic])
+
   const submit = () => {
     if (!providerId) { setError('Choisis un fournisseur.'); return }
     if (!listId) { setError('Choisis une liste.'); return }
     if (!device.trim()) { setError(`Indique : ${provider?.target_label ?? 'appareil'}.`); return }
     sendJson(`/children/${childId}/screen-time/rules`, 'POST', {
       provider: providerId, task_list_id: listId, device: device.trim(), app: app.trim() || null, minutes,
+      device_id: deviceId || null, app_package: appPackage || null,
     })
-      .then(() => { setError(''); setApp(''); onCreated() })
+      .then(() => { setError(''); setApp(''); setAppPackage(''); onCreated() })
       .catch(e => setError(e.message))
   }
 
@@ -257,16 +287,41 @@ function RuleForm({ children, providers, onCreated }: {
           {SCREEN_TIME_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
         </select>
         <span className="text-gray-500">sur</span>
-        <input
-          className="w-32 border rounded-lg px-2 py-2" placeholder={provider?.target_label ?? 'Appareil'}
-          value={device} onChange={e => setDevice(e.target.value)} maxLength={80}
-        />
-        <input
-          className="flex-1 min-w-[10rem] border rounded-lg px-2 py-2"
-          placeholder={`${provider?.item_label ?? 'Application'} (facultatif)`}
-          value={app} onChange={e => setApp(e.target.value)} maxLength={80}
-          onKeyDown={e => e.key === 'Enter' && submit()}
-        />
+        {devices && devices.length > 0 ? (
+          <select
+            className="w-40 border rounded-lg px-2 py-2" value={deviceId}
+            onChange={e => {
+              const d = devices.find(d => d.id === e.target.value)
+              setDeviceId(e.target.value); setDevice(d?.label ?? '')
+            }}
+          >
+            {devices.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
+        ) : (
+          <input
+            className="w-32 border rounded-lg px-2 py-2" placeholder={provider?.target_label ?? 'Appareil'}
+            value={device} onChange={e => setDevice(e.target.value)} maxLength={80}
+          />
+        )}
+        {apps && apps.length > 0 ? (
+          <select
+            className="flex-1 min-w-[10rem] border rounded-lg px-2 py-2" value={appPackage}
+            onChange={e => {
+              const a = apps.find(a => a.package === e.target.value)
+              setAppPackage(e.target.value); setApp(a?.label ?? '')
+            }}
+          >
+            <option value="">{provider?.item_label ?? 'Application'} (facultatif) — tout l'appareil</option>
+            {apps.map(a => <option key={a.package} value={a.package}>{a.label}</option>)}
+          </select>
+        ) : (
+          <input
+            className="flex-1 min-w-[10rem] border rounded-lg px-2 py-2"
+            placeholder={`${provider?.item_label ?? 'Application'} (facultatif)`}
+            value={app} onChange={e => setApp(e.target.value)} maxLength={80}
+            onKeyDown={e => e.key === 'Enter' && submit()}
+          />
+        )}
         <button
           onClick={submit}
           className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 active:scale-95 transition-all"
@@ -285,7 +340,8 @@ function RuleRow({ rule, child, providerLabel, onChanged }: {
 }) {
   const update = (changes: Partial<Pick<Rule, 'minutes' | 'active'>>) => {
     sendJson(`/screen-time/rules/${rule.id}`, 'PUT', {
-      device: rule.device, app: rule.app, minutes: rule.minutes, active: rule.active, ...changes,
+      device: rule.device, app: rule.app, device_id: rule.deviceId, app_package: rule.appPackage,
+      minutes: rule.minutes, active: rule.active, ...changes,
     }).then(onChanged).catch(() => {})
   }
   const remove = () => {

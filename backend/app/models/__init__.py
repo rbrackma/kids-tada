@@ -377,6 +377,13 @@ class ScreenTimeRule(Base):
     task_list_label: Mapped[str] = mapped_column(String, nullable=False, default="")
     device: Mapped[str] = mapped_column(String, nullable=False)
     app: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The real Family Link id picked from the live catalog dropdown, when the
+    # rule was created that way (ADR-0046 follow-up). Bypasses
+    # FAMILYLINK_CHILD_N_DEVICES/_APPS label lookup entirely when set; absent
+    # (both None) for a hand-typed rule, which keeps resolving `device`/`app`
+    # as a label exactly as before -- purely additive.
+    family_link_device_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    family_link_app_package: Mapped[str | None] = mapped_column(String, nullable=True)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -414,6 +421,9 @@ class ScreenTimeReward(Base):
     task_list_label: Mapped[str] = mapped_column(String, nullable=False, default="")
     device: Mapped[str] = mapped_column(String, nullable=False)
     app: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Copied from the rule at reward-creation time, same as device/app/provider.
+    family_link_device_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    family_link_app_package: Mapped[str | None] = mapped_column(String, nullable=True)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()

@@ -202,6 +202,27 @@ class FamilyLinkClient:
                 return (app.get("supervisionSetting") or {}).get("usageLimit")
         return None
 
+    def get_catalog(self, child_id: str) -> dict:
+        """Every device and app Family Link reports for this child right now --
+        for an Admin dropdown to pick a real id from, instead of a parent
+        hand-typing a label that has to separately match FAMILYLINK_CHILD_N_*
+        in .env. Same call as get_app_usage_limit, unfiltered."""
+        status, data = self._call("GET", f"people/{child_id}/appsandusage", params=APPSANDUSAGE_PARAMS)
+        if status != 200 or not data:
+            raise FamilyLinkError(f"Could not read the catalog for child {child_id} (HTTP {status})")
+        devices = [
+            {"id": d.get("deviceId"), "label": (d.get("displayInfo") or {}).get("friendlyName") or "?"}
+            for d in data.get("deviceInfo", [])
+        ]
+        apps = sorted(
+            (
+                {"package": a.get("packageName"), "label": a.get("title") or "?"}
+                for a in data.get("apps", [])
+            ),
+            key=lambda a: a["label"].lower(),
+        )
+        return {"devices": devices, "apps": apps}
+
     def set_app_limit(self, child_id: str, package_name: str, minutes: int | None) -> None:
         """minutes=None disables the limit (the app follows the device's own limit)."""
         inner = [[package_name]] if minutes is None else [[package_name], None, [minutes, 1]]

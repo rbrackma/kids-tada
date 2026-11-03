@@ -215,6 +215,10 @@ class CreateScreenTimeRuleRequest(BaseModel):
     device: str
     app: str | None = None
     minutes: int
+    # The real Family Link id, when the device/app were picked from the live catalog
+    # dropdown instead of typed -- optional, bypasses .env label lookup at grant time.
+    device_id: str | None = None
+    app_package: str | None = None
 
 
 class UpdateScreenTimeRuleRequest(BaseModel):
@@ -222,6 +226,8 @@ class UpdateScreenTimeRuleRequest(BaseModel):
     app: str | None = None
     minutes: int
     active: bool
+    device_id: str | None = None
+    app_package: str | None = None
 
 
 class ScreenTimeRuleOut(BaseModel):
@@ -232,6 +238,8 @@ class ScreenTimeRuleOut(BaseModel):
     task_list_label: str
     device: str
     app: str | None
+    device_id: str | None = None
+    app_package: str | None = None
     minutes: int
     active: bool
 

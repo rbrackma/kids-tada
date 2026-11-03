@@ -8,8 +8,10 @@ Tasks come from an in-memory provider — no Google involved.
 To run just this file:
     pytest tests/integration/test_api_screen_time.py -v
 """
+import httpx
 import pytest
 
+from app.core.config import settings
 from tests.unit.test_screen_time import FakeProviderWithGroups
 from tests.unit.test_tasks import _today
 
@@ -128,3 +130,44 @@ def test_provider_failure_reading_lists_is_a_502(client, setup, monkeypatch):
 
     monkeypatch.setattr(setup, "list_groups", broken)
     assert client.get("/children/child1/task-groups").status_code == 502
+
+
+def test_rule_round_trips_the_catalog_ids(client, setup):
+    """A rule created by picking a real device/app from the Family Link dropdown
+    carries those ids through creation and an edit, same as device/app already do."""
+    rule = _create_rule(client, device_id="device-1", app_package="com.example.minecraft").json()
+    assert (rule["device_id"], rule["app_package"]) == ("device-1", "com.example.minecraft")
+
+    updated = client.put(
+        f"/screen-time/rules/{rule['id']}",
+        json={
+            "device": "Tablette", "app": "Minecraft", "minutes": 20, "active": True,
+            "device_id": "device-1", "app_package": "com.example.minecraft",
+        },
+    ).json()
+    assert (updated["device_id"], updated["app_package"]) == ("device-1", "com.example.minecraft")
+
+
+def test_familylink_catalog_is_a_404_when_not_configured(client, setup):
+    assert client.get("/children/child1/screen-time/familylink-catalog").status_code == 404
+
+
+def test_familylink_catalog_proxies_the_module(client, setup, monkeypatch):
+    monkeypatch.setattr(settings, "familylink_provider_url", "http://kids-tada-familylink:8004")
+    catalog = {"devices": [{"id": "device-1", "label": "Tablette"}], "apps": []}
+    monkeypatch.setattr(
+        httpx, "get",
+        lambda url, timeout: httpx.Response(200, json=catalog, request=httpx.Request("GET", url)),
+    )
+
+    response = client.get("/children/child1/screen-time/familylink-catalog")
+
+    assert response.status_code == 200
+    assert response.json() == catalog
+
+
+def test_familylink_catalog_is_a_502_when_the_module_is_unreachable(client, setup, monkeypatch):
+    monkeypatch.setattr(settings, "familylink_provider_url", "http://kids-tada-familylink:8004")
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("refused")))
+
+    assert client.get("/children/child1/screen-time/familylink-catalog").status_code == 502

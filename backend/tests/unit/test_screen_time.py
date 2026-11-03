@@ -358,7 +358,38 @@ class TestAutomaticGrant:
         assert payload == {
             "reward_id": str(reward.id), "child": "child1",
             "device": "Tablette", "app": "Minecraft", "minutes": 20,
+            "device_id": None, "app_package": None,
         }
+
+    def test_a_rule_created_from_the_catalog_passes_its_real_ids_to_the_grant_call(
+        self, db, provider, children, configured, monkeypatch,
+    ):
+        """A rule created from the live Family Link dropdown stores the real device/app
+        ids (ADR-0046 follow-up); sync_rewards copies them onto the reward, and the
+        automatic-grant call must carry them so the module skips its own .env lookup."""
+        from app.services.screen_time import claim_reward, create_rule
+        from app.services.tasks import complete_task
+
+        calls = []
+        monkeypatch.setattr(
+            httpx, "post",
+            lambda url, json, timeout: (calls.append((url, json, timeout)), _grant_response(200))[1],
+        )
+        _setup_evening_list(provider)
+        create_rule(
+            db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
+            "soir", "Tablette", "Minecraft", 20,
+            family_link_device_id="device-1", family_link_app_package="com.example.minecraft",
+        )
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        reward = _rewards(db)[0]
+
+        claim_reward(db, "child1", reward.id)
+
+        [(_url, payload, _timeout)] = calls
+        assert payload["device_id"] == "device-1"
+        assert payload["app_package"] == "com.example.minecraft"
 
     def test_an_unreachable_module_leaves_it_merely_claimed_not_an_error(
         self, db, provider, children, configured, monkeypatch,

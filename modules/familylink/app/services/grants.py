@@ -41,6 +41,8 @@ def grant_reward(
     minutes: int,
     device_label: str,
     app_label: str | None = None,
+    device_id: str | None = None,
+    app_package: str | None = None,
 ) -> Grant:
     """Grants the reward, unless it already was -- `reward_id` is the
     primary key, so a retry of the same reward is a no-op (ADR-0046: "Each
@@ -48,14 +50,18 @@ def grant_reward(
 
     `device_label` and `app_label` are the free text a parent typed into
     ScreenTimeRule.device / .app in Admin (step 1) -- e.g. "Tablette" and
-    "Minecraft" -- resolved here to the actual Family Link device id / app
-    package name via this child's FAMILYLINK_CHILD_N_DEVICES / _APPS. An
-    empty `app_label` means the whole device, per the ADR (ScreenTimeRule:
-    "empty means the whole device"), so it grants bonus time; `device_label`
-    is required either way -- the app case does not need the device id for
-    Google's API, but the ADR's /grant contract always names one, for the
-    device reward case and for the kiosk card's own wording ("20 min on XYZ
-    · tablet")."""
+    "Minecraft" -- normally resolved here to the actual Family Link device
+    id / app package name via this child's FAMILYLINK_CHILD_N_DEVICES /
+    _APPS. When the caller already knows the real id (the rule was created
+    from the live catalog dropdown instead of hand-typed), pass `device_id`
+    / `app_package` directly and that lookup is skipped entirely -- this is
+    what makes the dropdown path immune to a label that doesn't match
+    what's in .env. An empty `app_label` (and no `app_package`) means the
+    whole device, per the ADR (ScreenTimeRule: "empty means the whole
+    device"), so it grants bonus time; `device_label` is required either
+    way -- the app case does not need the device id for Google's API, but
+    the ADR's /grant contract always names one, for the device reward case
+    and for the kiosk card's own wording ("20 min on XYZ · tablet")."""
     existing = db.get(Grant, reward_id)
     if existing is not None:
         logger.info("Reward %s already granted at %s, not granting twice", reward_id, existing.granted_at)
@@ -65,12 +71,13 @@ def grant_reward(
     if child is None:
         raise UnknownChildError(f"No FAMILYLINK_CHILD_N_* block configured for kiosk child {child_id!r}")
 
-    if app_label:
-        app_package = child.apps.get(app_label.strip().lower())
+    if app_label or app_package:
         if not app_package:
-            raise UnknownAppError(
-                f"No app named {app_label!r} configured for child {child_id!r} (FAMILYLINK_CHILD_N_APPS)"
-            )
+            app_package = child.apps.get(app_label.strip().lower())
+            if not app_package:
+                raise UnknownAppError(
+                    f"No app named {app_label!r} configured for child {child_id!r} (FAMILYLINK_CHILD_N_APPS)"
+                )
         original = client.get_app_usage_limit(child.person_id, app_package)
         original_minutes = (original or {}).get("dailyUsageLimitMins")
         new_minutes = (original_minutes or 0) + minutes
@@ -84,12 +91,13 @@ def grant_reward(
             restore_at=next_midnight(settings.familylink_timezone),
         )
     else:
-        device_id = child.devices.get(device_label.strip().lower())
         if not device_id:
-            raise UnknownDeviceError(
-                f"No device named {device_label!r} configured for child {child_id!r} "
-                f"(FAMILYLINK_CHILD_N_DEVICES)"
-            )
+            device_id = child.devices.get(device_label.strip().lower())
+            if not device_id:
+                raise UnknownDeviceError(
+                    f"No device named {device_label!r} configured for child {child_id!r} "
+                    f"(FAMILYLINK_CHILD_N_DEVICES)"
+                )
         client.grant_bonus_time(child.person_id, device_id, minutes)
         grant = Grant(
             reward_id=reward_id, child_id=child_id, device_id=device_id, minutes=minutes,
