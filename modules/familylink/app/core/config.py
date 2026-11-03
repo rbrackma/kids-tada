@@ -20,6 +20,7 @@ of 2026.
 """
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -96,8 +97,18 @@ class Settings(BaseSettings):
 
     def model_post_init(self, context: Any, /) -> None:
         extra = self.model_extra or {}
-        i = 1
-        while child_id := extra.get(f"familylink_child_{i}_id"):
+        # Scan for every FAMILYLINK_CHILD_N_ID present, rather than counting up
+        # from 1 and stopping at the first gap -- a household's children are
+        # not guaranteed to have Family Link accounts starting at N=1 (e.g.
+        # only CHILD_2 has one), and a gap must not silently hide every child
+        # after it.
+        indices = sorted(
+            int(match.group(1))
+            for key in extra
+            if (match := re.fullmatch(r"familylink_child_(\d+)_id", key))
+        )
+        for i in indices:
+            child_id = extra[f"familylink_child_{i}_id"]
             person_id = extra.get(f"familylink_child_{i}_person_id")
             if not person_id:
                 raise ValueError(
@@ -110,7 +121,6 @@ class Settings(BaseSettings):
                     id=str(child_id), person_id=str(person_id), devices=devices, apps=apps
                 )
             )
-            i += 1
 
     @property
     def children(self) -> list[FamilyLinkChildConfig]:
