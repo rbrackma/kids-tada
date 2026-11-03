@@ -23,7 +23,12 @@ from app.api.deps import get_client
 from app.api.grants import router as grants_router
 from app.core.config import ENV_FILE, settings
 from app.db.session import init_db
-from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
+from app.services.familylink_client import (
+    FamilyLinkAuthError,
+    FamilyLinkClient,
+    FamilyLinkError,
+    bootstrap_cookie_from_env,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -47,6 +52,14 @@ def _restore_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if bootstrap_cookie_from_env(
+        Path(settings.familylink_module_cookie_file), settings.familylink_initial_cookie
+    ):
+        logger.warning(
+            "Cookie file seeded from FAMILYLINK_INITIAL_COOKIE -- a real session cookie "
+            "sitting in .env is a security trade-off accepted for easier first setup "
+            "(see app/core/config.py's docstring); flagged for review by end of 2026."
+        )
     if not settings.children:
         logger.warning(
             "No Family Link children configured. Populate %s with FAMILYLINK_CHILD_1_ID, "

@@ -5,11 +5,18 @@ pattern as the Pronote module. ``FAMILYLINK_CHILD_N_ID`` must match the
 kiosk's own ``CHILD_N_ID`` -- that is how a ``POST /grant`` naming a kiosk
 child id is resolved to the Family Link person id Google's API needs.
 
-The Google session cookie is a path to a file on this module's own volume,
-never a value in .env: ADR-0046 is explicit that "the backend never holds
-the Google cookies. Only this module does." A parent pastes a fresh cookie
-export through ``POST /admin/cookie``, which writes that file; nothing here
-reads a cookie out of .env.
+The Google session cookie normally never touches .env: ADR-0046's design is
+that it lives only in a file on this module's own volume, written by a
+parent pasting a fresh export through ``POST /admin/cookie``. There is one
+deliberate exception -- ``FAMILYLINK_INITIAL_COOKIE`` -- added for a
+smoother *first* setup at the household's own request, and it is a real
+security trade-off (a live session cookie sitting in a shared config file,
+readable by anything with .env access, instead of only this module's own
+volume). It is a **one-time seed only**: used to create the cookie file if
+and only if none exists yet, so a later refresh pasted through
+``POST /admin/cookie`` is never silently overwritten by a stale .env value
+on the next container restart. Flagged in the ADR for a review by the end
+of 2026.
 """
 
 import os
@@ -71,6 +78,12 @@ class Settings(BaseSettings):
     familylink_module_cookie_file: str = Field(
         default="./data/familylink-cookie.txt", validation_alias="FAMILYLINK_MODULE_COOKIE_FILE"
     )
+
+    # One-time seed for the cookie file above, from .env -- see this module's
+    # own docstring for the security trade-off and the "review by end of
+    # 2026" note. Empty (the default) means: no cookie until one is pasted
+    # through POST /admin/cookie, exactly ADR-0046's original design.
+    familylink_initial_cookie: str = ""
 
     familylink_timezone: str = "Europe/Paris"
 
