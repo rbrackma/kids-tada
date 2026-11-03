@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, TaskOccurrence
+from app.services import screen_time
 from app.services.coins import get_balance, get_todays_earned
 from app.services.task_provider import ProviderTask, get_task_provider
 from app.utils import extract_time_hint, make_occurrence_id
@@ -74,14 +75,10 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
     # undone_at.is_(None) is what makes a reset (parent undo) disappear from here —
     # the occurrence row survives (ADR-0014), but the child sees it as pending
     # again with no completion time, same as never having done it today.
-    completed_at_by_id = {
-        row.id: row.completed_at
-        for row in db.query(TaskOccurrence.id, TaskOccurrence.completed_at).filter(
-            TaskOccurrence.child_id == child_id,
-            TaskOccurrence.occurrence_date == today,
-            TaskOccurrence.undone_at.is_(None),
-        )
-    }
+    completed_at_by_id = _completed_today(db, child_id, today)
+    # Every poll also re-checks screen-time rewards (ADR-0046), so a list that became
+    # complete some other way (a parent deleting its last pending task) is noticed too.
+    screen_time.sync_rewards_best_effort(db, child_id, today, provider_tasks, set(completed_at_by_id))
 
     tasks = [
         {
@@ -101,6 +98,19 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
         for issue in provider.diagnostics(child)
     ]
     return tasks, get_balance(db, child_id), *get_todays_earned(db, child_id), issues
+
+
+def _completed_today(db: Session, child_id: str, today: date) -> dict[str, datetime]:
+    """Occurrence id -> completion time, for every task this child has done today and
+    that has not been undone."""
+    return {
+        row.id: row.completed_at
+        for row in db.query(TaskOccurrence.id, TaskOccurrence.completed_at).filter(
+            TaskOccurrence.child_id == child_id,
+            TaskOccurrence.occurrence_date == today,
+            TaskOccurrence.undone_at.is_(None),
+        )
+    }
 
 
 def _completed_at_iso(completed_at: datetime | None) -> str | None:
@@ -154,10 +164,11 @@ def complete_task(
     today = _today_local()
     provider = get_task_provider()
 
+    provider_tasks = provider.list_tasks(child, today)
     matching_task: ProviderTask | None = next(
         (
             task
-            for task in provider.list_tasks(child, today)
+            for task in provider_tasks
             if make_occurrence_id(task.id, today.isoformat()) == task_occurrence_id
         ),
         None,
@@ -187,6 +198,11 @@ def complete_task(
         raise AlreadyCompletedError(task_occurrence_id) from None
 
     _mirror_best_effort("completion", provider.complete, child, matching_task)
+    # This tick may have finished the whole list: earn its screen-time reward now, so the
+    # kiosk can show it straight away rather than at the next poll (ADR-0046).
+    screen_time.sync_rewards_best_effort(
+        db, child_id, today, provider_tasks, set(_completed_today(db, child_id, today))
+    )
 
     return coin_value, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
@@ -272,8 +288,27 @@ def undo_task(db: Session, child_id: str, task_occurrence_id: str) -> tuple[int,
     db.commit()
 
     _mirror_best_effort("undo", _mirror_undo, occurrence.child_id, occurrence.google_task_id)
+    _withdraw_screen_time_after_undo(db, child_id, occurrence.occurrence_date)
 
     return coins_removed, get_balance(db, child_id), *get_todays_earned(db, child_id)
+
+
+def _withdraw_screen_time_after_undo(db: Session, child_id: str, occurrence_date: date) -> None:
+    """An undo can make a finished list unfinished again: withdraw its screen-time reward
+    at once if the child has not claimed it yet, rather than leaving it claimable until
+    the next poll (ADR-0046). Costs one provider call, and only when the undone task is
+    from today and the child has a rule at all. Never fails the undo."""
+    today = _today_local()
+    if occurrence_date != today or not screen_time.has_active_rules(db, child_id):
+        return
+    try:
+        provider_tasks = get_task_provider().list_tasks(_child_config(child_id), today)
+    except Exception:
+        logger.exception("Could not re-check screen-time rewards after an undo")
+        return
+    screen_time.sync_rewards_best_effort(
+        db, child_id, today, provider_tasks, set(_completed_today(db, child_id, today))
+    )
 
 
 def _mirror_undo(child_id: str, task_id: str) -> None:

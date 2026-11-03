@@ -201,3 +201,23 @@ class TestDiagnostics:
             "app.services.gtasks_sync.build", return_value=service
         ):
             assert GoogleTasksProvider().diagnostics(CHILD) == []
+
+
+class TestGoogleListGroups:
+    """`list_groups` (ADR-0046): every one of the child's lists, whatever its days."""
+
+    def test_returns_each_list_with_its_label_and_full_title(self):
+        from app.services.task_provider import GoogleTasksProvider, TaskGroup
+
+        child = ChildConfig("child1", "Lina", "Lina", "#fff", "c.json", "t.json")
+        lists = {"child1": [
+            {"id": "L1", "title": "--M---- - Lina - Mercredi après-midi"},
+            {"id": "L2", "title": "Lina - ancienne liste"},
+        ]}
+        with patch("app.services.task_provider.fetch_task_lists_for_token", return_value=lists):
+            groups = GoogleTasksProvider().list_groups(child)
+
+        assert groups == [
+            TaskGroup(id="L1", label="Mercredi après-midi", title="--M---- - Lina - Mercredi après-midi"),
+            TaskGroup(id="L2", label="Lina - ancienne liste", title="Lina - ancienne liste"),
+        ]

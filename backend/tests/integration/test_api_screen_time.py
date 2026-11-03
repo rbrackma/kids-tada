@@ -1,0 +1,130 @@
+"""
+Integration tests for the screen-time reward API (app/api/screen_time.py, ADR-0046 step 1).
+
+End to end through the real app: a parent creates a rule on one Google Tasks list, the
+child finishes the list on the kiosk, claims the reward, and the parent grants it.
+Tasks come from an in-memory provider — no Google involved.
+
+To run just this file:
+    pytest tests/integration/test_api_screen_time.py -v
+"""
+import pytest
+
+from tests.unit.test_screen_time import FakeProviderWithGroups
+from tests.unit.test_tasks import _today
+
+
+@pytest.fixture
+def setup(monkeypatch):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app import models  # noqa: F401 — register models on Base before create_all
+    from app.core.config import ChildConfig, settings
+    from app.db.session import Base, get_db
+    from app.main import app
+    from app.services import task_provider
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    TestSession = sessionmaker(bind=engine)
+
+    def override_get_db():
+        session = TestSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setattr(settings, "_children", [
+        ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json"),
+        ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json"),
+    ])
+    provider = FakeProviderWithGroups()
+    provider.add_task("child1", "devoirs", "Devoirs", section="soir")
+    provider.add_task("child1", "dents", "Dents", section="soir")
+    monkeypatch.setattr(task_provider, "_provider", provider)
+
+    yield provider
+
+    app.dependency_overrides.clear()
+
+
+def _create_rule(client, **overrides):
+    body = {"provider": "family_link", "task_list_id": "soir", "device": "Tablette", "app": "Minecraft", "minutes": 20, **overrides}
+    return client.post("/children/child1/screen-time/rules", json=body)
+
+
+def test_full_flow(client, setup):
+    assert client.get("/children/child1/task-groups").json() == [
+        {"id": "soir", "label": "soir", "title": "soir"}
+    ]
+    assert [p["id"] for p in client.get("/screen-time/providers").json()] == ["family_link"]
+    rule = _create_rule(client).json()
+    assert rule["task_list_label"] == "soir" and rule["active"] is True
+    assert rule["provider"] == "family_link"
+
+    for task in ("devoirs", "dents"):
+        assert client.post(f"/children/child1/tasks/{task}_{_today()}/complete").status_code == 200
+
+    [reward] = client.get("/children/child1/screen-time/rewards").json()
+    assert (reward["status"], reward["minutes"], reward["app"]) == ("pending", 20, "Minecraft")
+    assert reward["provider"] == "family_link"
+
+    claimed = client.post(f"/children/child1/screen-time/rewards/{reward['id']}/claim")
+    assert claimed.json()["status"] == "claimed"
+    assert client.post(f"/children/child1/screen-time/rewards/{reward['id']}/claim").status_code == 409
+
+    [in_admin] = client.get("/screen-time/rewards").json()
+    assert in_admin["status"] == "claimed"
+
+    assert client.post(f"/screen-time/rewards/{reward['id']}/grant").json()["status"] == "granted"
+    assert client.post(f"/screen-time/rewards/{reward['id']}/grant").status_code == 409
+
+
+def test_another_child_cannot_claim(client, setup):
+    _create_rule(client)
+    for task in ("devoirs", "dents"):
+        client.post(f"/children/child1/tasks/{task}_{_today()}/complete")
+    [reward] = client.get("/children/child1/screen-time/rewards").json()
+
+    assert client.post(f"/children/child2/screen-time/rewards/{reward['id']}/claim").status_code == 403
+
+
+def test_rule_on_a_list_that_is_not_the_childs_is_refused(client, setup):
+    assert _create_rule(client, task_list_id="someone-elses").status_code == 400
+
+
+def test_rule_validation(client, setup):
+    assert _create_rule(client, provider="steam").status_code == 400  # not offered yet
+    body = {"task_list_id": "soir", "device": "Tablette", "minutes": 20}
+    assert client.post("/children/child1/screen-time/rules", json=body).status_code == 422  # provider is required
+    assert _create_rule(client, minutes=0).status_code == 400
+    assert _create_rule(client, device="").status_code == 400
+
+
+def test_unknown_child(client, setup):
+    assert client.get("/children/nobody/task-groups").status_code == 404
+
+
+def test_update_and_delete_rule(client, setup):
+    rule = _create_rule(client).json()
+    updated = client.put(
+        f"/screen-time/rules/{rule['id']}",
+        json={"device": "Téléphone", "app": None, "minutes": 30, "active": False},
+    ).json()
+    assert (updated["device"], updated["app"], updated["minutes"], updated["active"]) == ("Téléphone", None, 30, False)
+
+    assert client.delete(f"/screen-time/rules/{rule['id']}").status_code == 204
+    assert client.get("/screen-time/rules").json() == []
+    assert client.delete(f"/screen-time/rules/{rule['id']}").status_code == 404
+
+
+def test_provider_failure_reading_lists_is_a_502(client, setup, monkeypatch):
+    def broken(child):
+        raise RuntimeError("Google is down")
+
+    monkeypatch.setattr(setup, "list_groups", broken)
+    assert client.get("/children/child1/task-groups").status_code == 502

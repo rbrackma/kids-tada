@@ -26,6 +26,7 @@ HEALTH = {
     "kids-tada-school-pronote": {"status": "ok"},
     "kids-tada-scanner-classifier": {"status": "ok", "scan_dir_exists": True, "children": 2, "pending": 0},
     "kids-tada-storage": {"status": "ok", "root_exists": True, "children": 2},
+    "kids-tada-familylink": {"status": "ok", "provider": "familylink", "children": 1, "cookie_valid": True},
     "kids-tada-kiosk-ui": VERSION_JSON,
     "kids-tada-admin-ui": VERSION_JSON,
 }
@@ -34,7 +35,7 @@ HEALTH = {
 @pytest.fixture
 def world(monkeypatch):
     """Everything switched on and answering; tests then break one thing at a time."""
-    monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage")
+    monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink")
     monkeypatch.setattr(settings, "homework_provider_url", "http://kids-tada-school-pronote:8001")
     monkeypatch.setattr(settings, "documents_provider_url", "http://kids-tada-scanner-classifier:8002")
 
@@ -71,7 +72,10 @@ class TestWhatIsKnown:
         assert not any("kids-tada-backend" in url for url in world.asked)
 
     def test_every_module_that_can_be_asked_and_is_on_reports_up(self, world):
-        for name in ("kids-tada-school-pronote", "kids-tada-scanner-classifier", "kids-tada-storage"):
+        for name in (
+            "kids-tada-school-pronote", "kids-tada-scanner-classifier", "kids-tada-storage",
+            "kids-tada-familylink",
+        ):
             assert status(name).state == UP, name
 
 
@@ -170,6 +174,14 @@ class TestRunningButNotDoingItsJob:
         world.answers["kids-tada-storage"] = {"status": "ok", "root_exists": False}
 
         assert "dossier synchronisé" in status("kids-tada-storage").warning
+
+    def test_a_familylink_module_with_an_expired_cookie_says_so(self, world):
+        world.answers["kids-tada-familylink"] = {"status": "ok", "cookie_valid": False}
+
+        result = status("kids-tada-familylink")
+
+        assert result.state == UP  # reachable, just not signed in -- not a fake DOWN
+        assert "expirée" in result.warning
 
     def test_a_healthy_module_has_no_warning(self, world):
         assert all(s.warning == "" for s in module_statuses())

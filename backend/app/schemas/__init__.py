@@ -185,3 +185,69 @@ class RewardOut(BaseModel):
     redeemed: bool
     affordable: bool  # current balance >= coin_cost — drives the neutral/green styling
     created_at: str
+
+
+# ─── Screen-time rewards (ADR-0046) ──────────────────────────────────────────
+
+
+class TaskGroupOut(BaseModel):
+    """One of a child's Google Tasks lists, as offered when a parent sets up a rule."""
+
+    id: str
+    label: str
+    title: str
+
+
+class IncentiveProviderOut(BaseModel):
+    """A system screen time is granted in (Family Link today, Steam later)."""
+
+    id: str
+    label: str
+    target_label: str
+    item_label: str
+    automatic: bool
+
+
+class CreateScreenTimeRuleRequest(BaseModel):
+    # Required: the parent always picks where the time is granted (INCENTIVE_PROVIDERS).
+    provider: str
+    task_list_id: str
+    device: str
+    app: str | None = None
+    minutes: int
+
+
+class UpdateScreenTimeRuleRequest(BaseModel):
+    device: str
+    app: str | None = None
+    minutes: int
+    active: bool
+
+
+class ScreenTimeRuleOut(BaseModel):
+    id: int
+    child_id: str
+    provider: str
+    task_list_id: str
+    task_list_label: str
+    device: str
+    app: str | None
+    minutes: int
+    active: bool
+
+
+class ScreenTimeRewardOut(BaseModel):
+    id: int
+    rule_id: int
+    child_id: str
+    reward_date: str
+    provider: str
+    task_list_id: str
+    task_list_label: str
+    device: str
+    app: str | None
+    minutes: int
+    # pending | claimed | granted | revoked — see ScreenTimeReward's own docstring.
+    status: str
+    claimed_at: str | None
+    granted_at: str | None

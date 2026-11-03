@@ -23,6 +23,9 @@ flowchart TD
 %%   and OneDrive sync + storage observer (ADR-0038). They meet in one NAS
 %%   folder and never touch chores or coins — see the Scanning, Sorting &
 %%   OneDrive Sync diagram.
+%%   Screen-time rewards (ADR-0046) live in the backend (node 22): a rule per Google
+%%   Tasks list and per incentive provider. The only provider, Google Family Link
+%%   (node 23), is not connected yet — a parent grants the time there by hand.
 %%
 %% Subgraphs:
 %%   A: External Systems  — Google Tasks API and OAuth 2.0 tokens
@@ -45,6 +48,7 @@ flowchart TD
   subgraph A["A: External Systems"]
     GTASKS([1. Google Tasks API])
     GAUTH([2. Google OAuth 2.0\ngoogle-api-token-account1.json])
+    FAMILYLINK(["23. Google Family Link\nnot connected — granted by hand"])
   end
 
   subgraph B["B: Backend — Python / FastAPI"]
@@ -52,6 +56,7 @@ flowchart TD
     API{{4. FastAPI REST API\nuvicorn · :8000}}
     CFG([5. pydantic-settings\n.env config])
     GIFSCHED{{17. GIF download scheduler\nAPScheduler daily cron · 03:00}}
+    SCREENTIME[[22. screen_time service\nrules per list + incentive providers]]
   end
 
   subgraph C["C: Data Layer"]
@@ -92,6 +97,9 @@ optional · profile storage}}
   CFG --> GIFSCHED
   API -->|invokes on every request| SYNC
   API -->|completion log + coin ledger| DB
+  API -->|after a tick, an undo, every poll| SCREENTIME
+  SCREENTIME -->|rules + rewards tables| DB
+  SCREENTIME -.->|"step 1: the parent grants by hand"| FAMILYLINK
   API -.->|"provider contract, only if configured"| HWMOD
   API -.->|"documents contract, only if configured"| CLSMOD
   SCANMOD -.->|"PDFs into the scans share"| CLSMOD
@@ -132,6 +140,8 @@ optional · profile storage}}
   click SCANMOD href "#arch-step19" "Optional container: SANE drives the ScanSnap iX500 over USB, one button press becomes a searchable PDF in the scans share (ADR-0030)"
   click CLSMOD href "#arch-step20" "Optional container: proposes which child and which folder a scan belongs to, files it on a child's accept — one rename; a delete goes to a restorable trash (ADR-0031 to 0040)"
   click STOMOD href "#arch-step21" "Optional: a read-only observer lists what changed in each child's folder, beside one off-the-shelf OneDrive sync engine per child (ADR-0038)"
+  click SCREENTIME href "#arch-step22" "app/services/screen_time.py + app/api/screen_time.py — a reward when every task of one Google Tasks list is done today; INCENTIVE_PROVIDERS lists where time can be granted (ADR-0046)"
+  click FAMILYLINK href "#arch-step23" "No public API; steps 2 and 3 of ADR-0046 would use its unofficial endpoints from an optional module"
   click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once GIPHY_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
@@ -142,3 +152,4 @@ optional · profile storage}}
   style F fill:#eef7f0,stroke:#3f7d5a
   style MIGRATE fill:#fdecea,stroke:#c0392b
   style ADMIN fill:#fdf0e1,stroke:#e67e22
+  style FAMILYLINK fill:#f5f5f5,stroke:#999,stroke-dasharray: 4 3

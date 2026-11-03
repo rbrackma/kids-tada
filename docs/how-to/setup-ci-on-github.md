@@ -1,7 +1,7 @@
 # How-To: Set Up CI on GitHub
 
 How [`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
-builds the seven images (one per container, each named exactly like its container —
+builds the eight images (one per container, each named exactly like its container —
 [ADR-0042](../adr/0042-image-names-follow-container-names.md)) and publishes them to GitHub Container
 Registry (GHCR), and the one-time repository configuration it needs to actually work.
 
@@ -16,7 +16,7 @@ them until a package's visibility is deliberately changed (see [Package visibili
   `doc-as-code-architecture/**`, `doc-as-code-specifications/**`, `docs/**`, `compose.yml`, or the workflow file
   itself — plus a manual `workflow_dispatch` (Actions tab → the workflow → **Run workflow**
   button, or `gh workflow run build-and-publish.yml`).
-- **Builds seven images** (a matrix job, one per container), `linux/amd64` only. The image is named
+- **Builds eight images** (a matrix job, one per container), `linux/amd64` only. The image is named
   exactly like the container that runs it:
 
   | Image = container | Build context | Dockerfile |
@@ -28,6 +28,7 @@ them until a package's visibility is deliberately changed (see [Package visibili
   | `kids-tada-scanner-scansnap` | `./modules/scan` | `modules/scan/Dockerfile` |
   | `kids-tada-scanner-classifier` | `./modules/classify` | `modules/classify/Dockerfile` |
   | `kids-tada-storage` | `./modules/storage` | `modules/storage/Dockerfile` |
+  | `kids-tada-familylink` | `./modules/familylink` | `modules/familylink/Dockerfile` |
 
   `containrrr/watchtower` and `driveone/onedrive` are third-party images and are not built here.
 
@@ -106,7 +107,7 @@ To change it, **after the first push has actually created the package** (an unpu
 package has no settings page yet): open the package from this repo's **Packages**
 sidebar (or `https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2F<container name>`,
 one per container — this link 404s until the first push completes) → **Package settings**
-→ **Change visibility** → **Public**. Repeat for each of the seven images separately; visibility is per-package, not repo-wide.
+→ **Change visibility** → **Public**. Repeat for each of the eight images separately; visibility is per-package, not repo-wide.
 
 ## Downloading the images
 
@@ -124,6 +125,7 @@ Requires `docker login ghcr.io` first unless the package has been made public (s
 | `kids-tada-scanner-scansnap` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:1.0.0` | [Packages → kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) |
 | `kids-tada-scanner-classifier` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:1.0.0` | [Packages → kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) |
 | `kids-tada-storage` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:1.0.0` | [Packages → kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) |
+| `kids-tada-familylink` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:1.0.0` | [Packages → kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) |
 
 Package page links (and the `:1.0.0` pulls above, which name the very first version)
 only resolve once the workflow has actually run at least once — see
@@ -190,7 +192,7 @@ git describe --tags --abbrev=0   # latest version tag reachable from the current
 gh run list --workflow=build-and-publish.yml
 gh run watch          # follow the most recent run live
 ```
-Or the **Actions** tab in the GitHub UI. A green run means all seven images were pushed;
+Or the **Actions** tab in the GitHub UI. A green run means all eight images were pushed;
 click into it to see per-service build logs if one failed.
 
 ## Where this feeds into deployment

@@ -1,0 +1,449 @@
+"""
+Unit tests for screen-time rewards (app/services/screen_time.py, ADR-0046 step 1).
+
+Business rules under test:
+  - A "group" is one Google Tasks list (one kiosk section). Its reward is earned once
+    every one of today's tasks in that list is done today — not before, and never
+    for another list.
+  - At most one reward per rule per day, however many polls or taps happen.
+  - An undo (or a new task) withdraws an unclaimed reward; finishing the list again
+    the same day brings it back. A claimed reward is never withdrawn.
+  - Only the owning child can claim, only once, and only today's reward.
+  - A parent can only grant a claimed reward, once.
+  - A rule can only target one of the child's own lists.
+
+To run just this file:
+    pytest tests/unit/test_screen_time.py -v
+"""
+from datetime import timedelta
+
+import httpx
+import pytest
+
+from app.core.config import ChildConfig, settings
+from app.services import task_provider
+from app.services.task_provider import ProviderTask, TaskGroup
+from tests.unit.test_tasks import FakeTaskProvider, _today
+
+
+def _grant_response(status: int, body: dict | None = None) -> httpx.Response:
+    return httpx.Response(
+        status, json=body or {}, request=httpx.Request("POST", "http://kids-tada-familylink:8004/grant")
+    )
+
+
+class FakeProviderWithGroups(FakeTaskProvider):
+    """Adds `list_groups`: every section any task was added to, plus explicit extras."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.extra_groups: dict[str, list[TaskGroup]] = {}
+
+    def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
+        seen: dict[str, TaskGroup] = {}
+        for t in self.tasks_by_child.get(child.id, []):
+            seen.setdefault(t.section_id, TaskGroup(id=t.section_id, label=t.section_label, title=t.section_label))
+        for g in self.extra_groups.get(child.id, []):
+            seen.setdefault(g.id, g)
+        return list(seen.values())
+
+
+@pytest.fixture
+def provider(monkeypatch) -> FakeProviderWithGroups:
+    fake = FakeProviderWithGroups()
+    monkeypatch.setattr(task_provider, "_provider", fake)
+    return fake
+
+
+@pytest.fixture
+def children(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "_children", [
+        ChildConfig("child1", "Child 1", "p", "#fff", "c.json", "t.json"),
+        ChildConfig("child2", "Child 2", "p", "#000", "c.json", "t.json"),
+    ])
+
+
+def _occ(task_id: str) -> str:
+    return f"{task_id}_{_today()}"
+
+
+def _rule(db, provider, child_id="child1", list_id="soir", minutes=20, app="Minecraft"):
+    from app.services.screen_time import create_rule
+
+    return create_rule(
+        db, child_id, provider.list_groups(next(c for c in settings.children if c.id == child_id)),
+        list_id, "Tablette", app, minutes,
+    )
+
+
+def _setup_evening_list(provider) -> None:
+    provider.add_task("child1", "devoirs", "Devoirs", section="soir")
+    provider.add_task("child1", "dents", "Dents", section="soir")
+    provider.add_task("child1", "lit", "Faire son lit", section="matin")
+
+
+def _rewards(db, child_id="child1"):
+    from app.services.screen_time import list_todays_rewards
+
+    return list_todays_rewards(db, child_id)
+
+
+class TestEarning:
+    def test_finishing_every_task_of_the_list_earns_the_reward(self, db, provider, children):
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        assert _rewards(db) == []  # one task of the list still to do
+
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        [reward] = _rewards(db)
+        assert (reward.minutes, reward.device, reward.app, reward.task_list_id) == (20, "Tablette", "Minecraft", "soir")
+        assert reward.reward_date == _today()
+
+    def test_another_list_being_finished_does_not_count(self, db, provider, children):
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+
+        complete_task(db, "child1", _occ("lit"), coin_value=1)
+
+        assert _rewards(db) == []
+
+    def test_a_list_with_no_tasks_today_is_never_finished(self, db, provider, children):
+        """A list whose DAYCODE excludes today has no tasks today, so it can't be earned."""
+        from app.services.tasks import get_todays_tasks
+
+        _setup_evening_list(provider)
+        provider.extra_groups["child1"] = [TaskGroup(id="mercredi", label="Mercredi", title="---M--- - Child 1 - Mercredi")]
+        _rule(db, provider, list_id="mercredi")
+
+        get_todays_tasks(db, "child1")
+
+        assert _rewards(db) == []
+
+    def test_polling_twice_earns_it_only_once(self, db, provider, children):
+        from app.models import ScreenTimeReward
+        from app.services.tasks import complete_task, get_todays_tasks
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+        get_todays_tasks(db, "child1")
+        get_todays_tasks(db, "child1")
+
+        assert db.query(ScreenTimeReward).count() == 1
+
+    def test_a_poll_notices_a_list_finished_by_removing_its_last_pending_task(self, db, provider, children):
+        from app.services.tasks import complete_task, get_todays_tasks
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+
+        provider.tasks_by_child["child1"] = [t for t in provider.tasks_by_child["child1"] if t.id != "dents"]
+        get_todays_tasks(db, "child1")
+
+        assert len(_rewards(db)) == 1
+
+    def test_an_inactive_rule_earns_nothing(self, db, provider, children):
+        from app.services.screen_time import update_rule
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        rule = _rule(db, provider)
+        update_rule(db, rule.id, "Tablette", "Minecraft", 20, active=False)
+
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+        assert _rewards(db) == []
+
+    def test_a_failure_in_the_reward_check_never_fails_the_completion(self, db, provider, children, monkeypatch):
+        from app.services import screen_time
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+
+        def broken(*args, **kwargs):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(screen_time, "sync_rewards", broken)
+
+        assert complete_task(db, "child1", _occ("devoirs"), coin_value=1)[0] == 1
+
+
+class TestWithdrawing:
+    def _earn(self, db, provider):
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+    def test_an_undo_withdraws_an_unclaimed_reward_at_once(self, db, provider, children):
+        from app.services.tasks import undo_task
+
+        self._earn(db, provider)
+        undo_task(db, "child1", _occ("dents"))
+
+        assert _rewards(db) == []
+
+    def test_finishing_the_list_again_brings_it_back(self, db, provider, children):
+        from app.models import ScreenTimeReward
+        from app.services.tasks import complete_task, undo_task
+
+        self._earn(db, provider)
+        undo_task(db, "child1", _occ("dents"))
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+        assert len(_rewards(db)) == 1
+        assert db.query(ScreenTimeReward).count() == 1  # the same row, not a second one
+
+    def test_a_new_task_in_the_list_withdraws_an_unclaimed_reward(self, db, provider, children):
+        from app.services.tasks import get_todays_tasks
+
+        self._earn(db, provider)
+        provider.add_task("child1", "pyjama", "Pyjama", section="soir")
+        get_todays_tasks(db, "child1")
+
+        assert _rewards(db) == []
+
+    def test_a_claimed_reward_is_never_withdrawn(self, db, provider, children):
+        from app.services.screen_time import claim_reward
+        from app.services.tasks import undo_task
+
+        self._earn(db, provider)
+        claim_reward(db, "child1", _rewards(db)[0].id)
+        undo_task(db, "child1", _occ("dents"))
+
+        [reward] = _rewards(db)
+        assert reward.claimed_at is not None and reward.revoked_at is None
+
+    def test_switching_the_rule_off_withdraws_todays_unclaimed_reward(self, db, provider, children):
+        from app.services.screen_time import list_rules, update_rule
+
+        self._earn(db, provider)
+        rule = list_rules(db)[0]
+        update_rule(db, rule.id, "Tablette", "Minecraft", 20, active=False)
+
+        assert _rewards(db) == []
+
+    def test_deleting_the_rule_keeps_a_claimed_reward_for_the_parent(self, db, provider, children):
+        from app.services.screen_time import (
+            claim_reward,
+            delete_rule,
+            list_recent_rewards,
+            list_rules,
+        )
+
+        self._earn(db, provider)
+        claim_reward(db, "child1", _rewards(db)[0].id)
+        delete_rule(db, list_rules(db)[0].id)
+
+        [reward] = list_recent_rewards(db)
+        assert reward.claimed_at is not None and reward.minutes == 20
+
+
+class TestClaimAndGrant:
+    def _earned(self, db, provider):
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        return _rewards(db)[0]
+
+    def test_claim_then_grant(self, db, provider, children):
+        from app.services.screen_time import claim_reward, grant_reward, reward_status
+
+        reward = self._earned(db, provider)
+        assert reward_status(reward) == "pending"
+        assert reward_status(claim_reward(db, "child1", reward.id)) == "claimed"
+        assert reward_status(grant_reward(db, reward.id)) == "granted"
+
+    def test_claiming_twice_is_refused(self, db, provider, children):
+        from app.services.screen_time import ScreenTimeRewardUnavailableError, claim_reward
+
+        reward = self._earned(db, provider)
+        claim_reward(db, "child1", reward.id)
+        with pytest.raises(ScreenTimeRewardUnavailableError):
+            claim_reward(db, "child1", reward.id)
+
+    def test_another_child_cannot_claim_it(self, db, provider, children):
+        from app.services.screen_time import ScreenTimeRewardNotOwnedError, claim_reward
+
+        reward = self._earned(db, provider)
+        with pytest.raises(ScreenTimeRewardNotOwnedError):
+            claim_reward(db, "child2", reward.id)
+
+    def test_yesterdays_reward_can_no_longer_be_claimed(self, db, provider, children):
+        from app.services.screen_time import ScreenTimeRewardUnavailableError, claim_reward
+
+        reward = self._earned(db, provider)
+        reward.reward_date = _today() - timedelta(days=1)
+        db.commit()
+        with pytest.raises(ScreenTimeRewardUnavailableError):
+            claim_reward(db, "child1", reward.id)
+
+    def test_an_unclaimed_reward_cannot_be_granted(self, db, provider, children):
+        from app.services.screen_time import ScreenTimeRewardUnavailableError, grant_reward
+
+        reward = self._earned(db, provider)
+        with pytest.raises(ScreenTimeRewardUnavailableError):
+            grant_reward(db, reward.id)
+
+    def test_an_old_claimed_reward_still_shows_up_for_the_parent(self, db, provider, children):
+        from app.services.screen_time import ADMIN_HISTORY_DAYS, claim_reward, list_recent_rewards
+
+        reward = self._earned(db, provider)
+        claim_reward(db, "child1", reward.id)
+        reward.reward_date = _today() - timedelta(days=ADMIN_HISTORY_DAYS + 5)
+        db.commit()
+
+        assert [r.id for r in list_recent_rewards(db)] == [reward.id]
+
+
+class TestAutomaticGrant:
+    """ADR-0046 step 3: claiming a reward whose provider has a reachable module grants
+    it for real, immediately. Everything else about claiming stays exactly as step 1
+    left it -- these tests never touch an already-passing TestClaimAndGrant test."""
+
+    def _earned(self, db, provider):
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider)
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        return _rewards(db)[0]
+
+    @pytest.fixture
+    def configured(self, monkeypatch):
+        monkeypatch.setattr(settings, "familylink_provider_url", "http://kids-tada-familylink:8004")
+
+    def test_not_configured_leaves_the_reward_merely_claimed(self, db, provider, children):
+        from app.services.screen_time import claim_reward, reward_status
+
+        # No `configured` fixture here: familylink_provider_url is "" by default,
+        # same as every household that has never set up the module.
+        reward = self._earned(db, provider)
+
+        assert reward_status(claim_reward(db, "child1", reward.id)) == "claimed"
+
+    def test_a_successful_grant_marks_it_granted_immediately(self, db, provider, children, configured, monkeypatch):
+        from app.services.screen_time import claim_reward, reward_status
+
+        calls = []
+        monkeypatch.setattr(
+            httpx, "post",
+            lambda url, json, timeout: (calls.append((url, json, timeout)), _grant_response(200))[1],
+        )
+        reward = self._earned(db, provider)
+
+        result = claim_reward(db, "child1", reward.id)
+
+        assert reward_status(result) == "granted"
+        assert result.granted_at is not None
+        [(url, payload, _timeout)] = calls
+        assert url == "http://kids-tada-familylink:8004/grant"
+        assert payload == {
+            "reward_id": str(reward.id), "child": "child1",
+            "device": "Tablette", "app": "Minecraft", "minutes": 20,
+        }
+
+    def test_an_unreachable_module_leaves_it_merely_claimed_not_an_error(
+        self, db, provider, children, configured, monkeypatch,
+    ):
+        from app.services.screen_time import claim_reward, reward_status
+
+        monkeypatch.setattr(httpx, "post", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("refused")))
+        reward = self._earned(db, provider)
+
+        result = claim_reward(db, "child1", reward.id)  # must not raise
+
+        assert reward_status(result) == "claimed"
+
+    def test_a_rejected_grant_leaves_it_merely_claimed(self, db, provider, children, configured, monkeypatch):
+        from app.services.screen_time import claim_reward, reward_status
+
+        monkeypatch.setattr(httpx, "post", lambda *a, **k: _grant_response(422, {"detail": "unknown app"}))
+        reward = self._earned(db, provider)
+
+        result = claim_reward(db, "child1", reward.id)
+
+        assert reward_status(result) == "claimed"
+
+    def test_attempt_automatic_grant_is_what_admins_manual_grant_would_also_set(
+        self, db, provider, children, configured, monkeypatch,
+    ):
+        """Confirms the automatic path reuses grant_reward rather than its own
+        copy of "mark granted" -- so Admin's history, timestamps and idempotency
+        all behave identically whichever way a reward got granted."""
+        from app.services.screen_time import (
+            ScreenTimeRewardUnavailableError,
+            attempt_automatic_grant,
+            claim_reward,
+            grant_reward,
+        )
+
+        monkeypatch.setattr(httpx, "post", lambda *a, **k: _grant_response(200))
+        reward = self._earned(db, provider)
+        claim_reward(db, "child1", reward.id)
+
+        assert attempt_automatic_grant(db, reward) is False  # already granted, not granted twice
+        with pytest.raises(ScreenTimeRewardUnavailableError):
+            grant_reward(db, reward.id)  # Admin can no longer grant it either
+
+
+class TestRules:
+    def test_a_rule_must_target_one_of_the_childs_own_lists(self, db, provider, children):
+        from app.services.screen_time import UnknownTaskListError
+
+        provider.add_task("child2", "x", "X", section="liste-de-child2")
+        _setup_evening_list(provider)
+        with pytest.raises(UnknownTaskListError):
+            _rule(db, provider, list_id="liste-de-child2")
+
+    def test_the_label_comes_from_the_list_not_the_request(self, db, provider, children):
+        provider.tasks_by_child["child1"] = [
+            ProviderTask(id="a", title="A", section_label="Le soir", section_id="soir"),
+        ]
+        assert _rule(db, provider).task_list_label == "Le soir"
+
+    @pytest.mark.parametrize("minutes", [0, -5, 601])
+    def test_minutes_must_be_sensible(self, db, provider, children, minutes):
+        _setup_evening_list(provider)
+        with pytest.raises(ValueError):
+            _rule(db, provider, minutes=minutes)
+
+    def test_the_provider_must_be_a_known_one_and_is_copied_onto_the_reward(self, db, provider, children):
+        from app.services.screen_time import UnknownProviderError, create_rule
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        groups = provider.list_groups(settings.children[0])
+        with pytest.raises(UnknownProviderError):
+            create_rule(db, "child1", groups, "soir", "Tablette", None, 20, provider="steam")
+
+        assert create_rule(db, "child1", groups, "soir", "Tablette", None, 20, provider="family_link").provider == "family_link"
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        assert _rewards(db)[0].provider == "family_link"
+
+    def test_device_is_required_and_app_is_optional(self, db, provider, children):
+        from app.services.screen_time import create_rule
+
+        _setup_evening_list(provider)
+        groups = provider.list_groups(settings.children[0])
+        with pytest.raises(ValueError):
+            create_rule(db, "child1", groups, "soir", "  ", None, 20)
+        assert create_rule(db, "child1", groups, "soir", "Tablette", "  ", 20).app is None

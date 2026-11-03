@@ -1,14 +1,16 @@
 # Kids-TaDa
 
-Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to motivate the children to tick themselves there task on a mural touchscreen & an extremly simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, display happy GIFs, and manages rewards for the coins to trade in.
+Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to make your children more autonomous by motivating your children to tick themselves their tasks of the moment on a mural touchscreen. This setup works for adults too 😉. It's also an extremely simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, displays happy GIFs, and manages rewards for the coins to trade in. Finishing a whole task list can also earn **screen time**, granted in Google Family Link (see [Modules](#modules)).
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     subgraph cloud["☁️ Cloud"]
-        gtasks["Google Tasks<br/>lists, prefix-mapped per child"]
+        gtasks["📱 Google API - Google Task API<br/>Tasks lists for one or more kids"]
         onedrive["OneDrive<br/>each child's personal account"]
+        giphy["Giphy<br/>celebration GIFs"]
+        familylink["🎮 Google API - Family Link API"]
     end
 
     subgraph server["🖥️ FastAPI backend · :8000"]
@@ -18,7 +20,7 @@ flowchart TD
     end
 
     subgraph clients["Frontends"]
-        screen["📺 Screen<br/>kiosk display"]
+        screen["📺 Kids Task Dashboard<br/>children kiosk display"]
         admin["📱 Admin<br/>home network, no auth"]
     end
 
@@ -28,19 +30,24 @@ flowchart TD
         classify["Classify · :8002<br/>proposes child + folder,<br/>files on a child's accept"]
         engine["OneDrive sync<br/>one engine per child"]
         storage["Storage · :8003<br/>what changed in a folder,<br/>read-only"]
+        familylink_module["FamilyLink · :8004<br/>automatic screen-time grants<br/>(off by default)"]
     end
 
     nas[("🗄️ NAS scans share<br/>one folder per child,<br/>a sub-folder per course")]
 
     gtasks <-->|"live read + write<br/>on every request"| api
-    screen -->|"poll every 60s<br/>+ tap to complete"| api
-    admin -->|"poll every 60s<br/>+ manage bonuses/undo"| api
+    api -->|"daily download,<br/>per child's keywords"| giphy
+    screen -->|"GET tasks/coins/rewards every 60s;<br/>POST on tap: tick a task, claim a reward"| api
+    admin -->|"GET the same data every 60s;<br/>POST: adjust coins, undo a tick, grant a reward"| api
     api -.->|"provider contract"| pronote
     api -.->|"documents strip"| classify
+    api -.->|"POST /grant on claim,<br/>if FAMILYLINK_PROVIDER_URL set"| familylink_module
     admin -.->|"direct"| classify
     admin -.->|"direct"| storage
     scan -->|"PDFs"| nas
     classify -->|"files on accept"| nas
+    admin -.->|"parent grants screen time<br/>(manual fallback)"| familylink
+    familylink_module -.->|"writes to"| familylink
     nas <-->|"two-way sync"| engine
     engine <-->|"OAuth"| onedrive
     storage -.->|"reads, read-only"| nas
@@ -66,7 +73,11 @@ pays a coin when a child files a scan under a school course; the modules themsel
 coins or colours.) A delete on the
 child's computer reaches the NAS too, so that folder is **not a backup**: recovery is OneDrive's
 own recycle bin. See the [Scanning, Sorting & OneDrive Sync](#interactive-documentation-pages)
-diagram for how a document travels from the button to the child's OneDrive.
+diagram for how a document travels from the button to the child's OneDrive. **FamilyLink** grants
+and restores a screen-time reward in Google Family Link automatically, as soon as a child claims
+it on the kiosk — off by default (`FAMILYLINK_PROVIDER_URL` empty), and whenever a grant attempt
+fails for any reason it falls back to a parent acting by hand in the Family Link app, same as
+before this module existed (see [Modules](#modules)).
 
 **Seeing what is running.** The top of the Admin app shows one card per container above — running,
 not answering, switched off, or "cannot be checked" (the scanner, Watchtower and the sync engines have no
@@ -89,6 +100,7 @@ the implementation changes nothing else.
 | **Scanning** | Optional, off by default (`COMPOSE_PROFILES=scan`) | Press a ScanSnap iX500's button and a searchable PDF appears in a NAS folder. Unlike the rows above it has **no link to the kiosk** and does not use the provider contract — it shares only the NAS and the deployment | [`modules/scan`](modules/scan/) — SANE (`scanimage`) driving the scanner over USB, `img2pdf` + `ocrmypdf` |
 | **Sorting scans** | Optional, off by default (`COMPOSE_PROFILES=scan,classify`) | Proposes which child and subject each scan belongs to, from its text and with no language model, and files it into `<child>/<subject>/` when a child accepts. **The kiosk shows each child their own documents with a one-tap accept or a correction**; parents tune the rules and review recent scans in Admin (**🗂️ Classement des scans**). A bad scan can be deleted — from the kiosk (two taps, own waiting scans only) or from Admin — into a restorable trash that is only erased after 30 days | [`modules/classify`](modules/classify/) — keyword rules over the OCR text; children's names come from the backend |
 | **OneDrive sync** | Optional, off by default (`COMPOSE_PROFILES=storage`) | Each child's school folder on the NAS is kept in step with their OneDrive **in both directions** — a file the child saves on their PC appears on the NAS, one filed from the kiosk (a scan a child accepts) reaches OneDrive. **Admin shows which files were added, changed or removed** (**☁️ Fichiers récents**). Like scanning it has **no link to the kiosk** | [`modules/storage`](modules/storage/) — a read-only folder observer, plus the off-the-shelf [`abraunegg/onedrive`](https://github.com/abraunegg/onedrive) client per child ([`compose.storage.yml`](compose.storage.yml)) |
+| **Screen-time rewards (Family Link)** | Optional, off by default (`COMPOSE_PROFILES=familylink` + `FAMILYLINK_PROVIDER_URL` on the backend) | A parent rewards a child finishing a whole Google Tasks list with screen time (a device, or one app): Admin → Principal → Incitations → **📱 Temps d'écran** sets the rule (provider, child, list, minutes, device, optional app); a 📱 card appears on the kiosk when the list is finished, the child taps to claim it. With this module enabled, claiming grants it for real in Family Link immediately; **any failure (not configured, module down, Google rejects it) falls back to Admin's `À accorder` list** for a parent to grant by hand, exactly as step 1 always worked | [`modules/familylink`](modules/familylink/) — talks to Google's unofficial, reverse-engineered Family Link API; the Google cookie lives only on its own volume, never in `.env` or the backend |
 
 - **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
 - **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
@@ -97,6 +109,8 @@ the implementation changes nothing else.
 - **Scanning:** [Enable scanning](docs/how-to/enable-scanning.md) to set it up, [ADR-0030](docs/adr/0030-scan-to-nas-module.md) for why it works the way it does
 
 - **Turn it on:** [Enable OneDrive sync](docs/how-to/enable-storage.md) · **Why it is built this way:** [ADR-0038](docs/adr/0038-external-storage-module.md)
+
+- **Turn it on:** [Enable the Family Link module](docs/how-to/enable-familylink.md) · **Why it is built this way, and what's still open:** [ADR-0046](docs/adr/0046-screen-time-rewards-and-family-link.md)
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
@@ -110,7 +124,7 @@ and the kiosk looks exactly as it did before.
 
 | Doc | What it covers |
 |---|---|
-| [Architecture decisions](docs/adr/README.md) | All 42 ADRs — the *why* behind every non-obvious design choice |
+| [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
@@ -140,73 +154,8 @@ When the backend is running locally:
 - ReDoc: http://localhost:8000/redoc
 - OpenAPI JSON: http://localhost:8000/openapi.json
 
-### Raw Google Tasks response
-
-Example of the upstream payload returned by Google Tasks:
-
-```json
-{
-  "kind": "tasks#task",
-  "id": "abc123",
-  "etag": "\"abc123\"",
-  "title": "Brush teeth",
-  "updated": "2026-09-08T07:10:00.000Z",
-  "selfLink": "https://www.googleapis.com/tasks/v1/lists/123/tasks/abc123",
-  "status": "needsAction",
-  "due": "2026-09-08T00:00:00.000Z"
-}
-```
-
-This payload is provided by Google and contains the task metadata, but it does not include our app's
-child-local completion state, coin balance, or the UI grouping logic used on the screen.
-
-### App response returned to the screen
-
-The app flattens and enriches the Google data before returning it to the frontend:
-
-```bash
-curl http://localhost:8000/children/child1/tasks
-```
-
-Example response:
-
-```json
-{
-  "tasks": [
-    {
-      "id": "evt_a_2026-09-08",
-      "summary": "Brush teeth",
-      "completed": false,
-      "start_iso": "2026-09-08T07:30:00",
-      "section_label": "Morning",
-      "section_id": "MTlisttaskslistid123"
-    },
-    {
-      "id": "evt_b_2026-09-08",
-      "summary": "Get dressed",
-      "completed": true,
-      "start_iso": null,
-      "section_label": "Morning",
-      "section_id": "MTlisttaskslistid123"
-    }
-  ],
-  "coins": 27,
-  "coins_gained_today": 4,
-  "coins_lost_today": 0,
-  "list_issues": []
-}
-```
-
-The app adds the fields the UI actually needs:
-
-- `completed`: whether this task occurrence has already been completed in our local database
-- `start_iso`: a synthetic start time, parsed from the task's own title (e.g. "à 7h30") — `null` when its title carries no time hint; Google Tasks has no time-of-day field of its own
-- `section_label`: grouping label, taken from the containing Google Tasks list's title, for example `Morning`
-- `section_id`: the containing Google Tasks list's own id — which section a task groups into
-- `list_issues`: any Google Tasks lists matched to this child whose title doesn't follow the `DAYCODE - Childname - Label` convention (see [ADR-0019](docs/adr/0019-weekday-coded-task-list-titles.md)), each as `{list_title, reason, suggestion}`
-- `coins`, `coins_gained_today` and `coins_lost_today`: local account totals derived from our own ledger, not from Google — gained/lost are reported separately rather than netted, so a same-day loss (a reward redemption, a countdown penalty) doesn't cancel out what was earned
-
-In short: Google provides the raw task list, while the app layer adds the family-specific completion and reward logic that the screen renders.
+For the raw Google Tasks payload next to the enriched one the backend actually returns to
+the kiosk, see [Explore the API: task payloads](docs/how-to/explore-the-api.md).
 
 ### Interactive documentation pages
 
@@ -282,8 +231,12 @@ kids-tada/
 │       ├── app/                         # classifier.py, rules.py, taxonomy.py (the rules); service.py, api.py, main.py (the container); cli.py (tuning)
 │       ├── tests/
 │       └── pyproject.toml
-│   └── storage/                         # Read-only observer of each child's synced folder: what was added, changed or removed (feeds Admin's Fichiers récents)
-│       ├── app/                         # walker.py (read a tree without touching it), service.py (settle, baseline, removals), api.py, main.py
+│   ├── storage/                         # Read-only observer of each child's synced folder: what was added, changed or removed (feeds Admin's Fichiers récents)
+│   │   ├── app/                         # walker.py (read a tree without touching it), service.py (settle, baseline, removals), api.py, main.py
+│   │   ├── tests/
+│   │   └── pyproject.toml
+│   └── familylink/                      # Automatic screen-time grants in Google Family Link — off by default (ADR-0046 step 3)
+│       ├── app/                         # familylink_client.py (the Google API), grants.py (grant/restore), api/ (the grant contract + admin cookie paste)
 │       ├── tests/
 │       └── pyproject.toml
 ├── compose.yml                          # The always-on stack, plus the optional modules behind compose profiles
@@ -314,7 +267,7 @@ kids-tada/
 │       └── functional-spec.md           # Static spec — living version is doc-as-code-specifications/
 ├── .github/
 │   └── workflows/
-│       └── build-and-publish.yml        # Builds all seven images, pushes to ghcr.io and cuts a release on push to main
+│       └── build-and-publish.yml        # Builds every image, pushes to ghcr.io and cuts a release on push to main
 ├── compose.yml                          # backend + pronote + screen + admin + watchtower — pulls from GHCR by default, --build for local source
 ├── .dockerignore                        # Repo-root build context (used by the admin service)
 ├── .env.example                         # All config vars documented inline
@@ -349,7 +302,7 @@ their PRs merge.
 ### Continuous Integration
 
 [`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml)
-builds and publishes seven images to GitHub Container Registry on every push to `main`
+builds and publishes eight images to GitHub Container Registry on every push to `main`
 (or manually via `workflow_dispatch`), using the built-in `GITHUB_TOKEN` — no secrets to
 configure. Each image also gets a version tag — a minor-only counter starting at
 `1.0.0` (see [ADR-0015](docs/adr/0015-minor-only-version-tagging.md)), no changelog
@@ -367,6 +320,7 @@ download table are documented in
 | `kids-tada-scanner-scansnap` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` — optional, see [Modules](#modules) |
 | `kids-tada-scanner-classifier` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` — optional, see [Modules](#modules) |
 | `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
+| `kids-tada-familylink` | [ghcr.io/rbrackma/kids-tada/kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` — optional, see [Modules](#modules) |
 
 (`compose.yml`'s other service, `kids-tada-watchtower`, and the per-child OneDrive sync engine are
 third-party images, not something this repo builds or publishes. Every image above is named exactly
@@ -392,7 +346,8 @@ What each container needs to download and to run, measured on the author's Synol
 | `kids-tada-scanner-classifier` | Sorting scans | 67 | 91 | 109 |
 | `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 59 | 69 |
 | `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | 39 | *not measured* | *not measured* |
-| **Everything except the sync engine** (its RAM is not measured yet) |  | **525** | **368** | **443** |
+| `kids-tada-familylink` | Screen-time rewards, automatic grant | *not measured* | *not measured* | *not measured* |
+| **Everything except the sync engine and familylink** (not measured yet) |  | **525** | **368** | **443** |
 | **Without the optional modules** (first four rows) |  | **136** | **108** | **127** |
 
 The two OneDrive rows were measured a day later (2026-09-21), on the same NAS. `kids-tada-storage`
@@ -407,6 +362,11 @@ more memory than a resting one.
 \* **Not a real peak for the scanner.** It was read before any document had been scanned, so it
 does not include OCR (Ghostscript and Tesseract), which is when this container uses the most
 memory. Treat 43 MiB as a floor, not a ceiling, until it is measured under load.
+
+**`kids-tada-familylink` is new (ADR-0046 step 3) and not yet measured.** It's a small FastAPI +
+SQLite service with no heavy dependencies (closer to `storage` than to `pronote`'s ENT login
+stack), so expect a similar footprint, but that's a guess, not a measurement — real numbers
+welcome.
 
 How these were measured, so you can compare against your own machine:
 

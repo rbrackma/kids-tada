@@ -88,6 +88,10 @@ jobs:
           - service: kids-tada-storage
             context: ./modules/storage
             dockerfile: ./modules/storage/Dockerfile
+          # Optional Family Link module (ADR-0046 step 3). Same reasoning as the modules above.
+          - service: kids-tada-familylink
+            context: ./modules/familylink
+            dockerfile: ./modules/familylink/Dockerfile
           - service: kids-tada-kiosk-ui
             context: ./frontend
             dockerfile: ./frontend/apps/screen/Dockerfile
@@ -157,12 +161,13 @@ jobs:
             echo
             echo "| Image (= container) | Needed when | This version | Package page |"
             echo "|---|---|---|---|"
-            for service in kids-tada-backend kids-tada-school-pronote kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-kiosk-ui kids-tada-admin-ui; do
+            for service in kids-tada-backend kids-tada-school-pronote kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-familylink kids-tada-kiosk-ui kids-tada-admin-ui; do
               case "$service" in
                 kids-tada-school-pronote) needed="Homework, timetable and grades" ;;
                 kids-tada-scanner-scansnap) needed="Scanning" ;;
                 kids-tada-scanner-classifier) needed="Sorting scans" ;;
                 kids-tada-storage) needed="OneDrive sync (Admin's Fichiers récents)" ;;
+                kids-tada-familylink) needed="Automatic screen-time grants in Family Link" ;;
                 *) needed="Always" ;;
               esac
               echo "| \`$service\` | $needed | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"

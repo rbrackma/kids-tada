@@ -3,6 +3,7 @@ import { ChildCard, CoinAdjustmentManager, POOL_TARGET, RewardUnitManager, Today
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
 import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
+import { ScreenTimeManager } from './screen_time'
 import { DebugSection, SchemaSection, SettingsSection } from './system'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, useRewardUnitIcon } from '../shared'
@@ -12,7 +13,7 @@ import { TabBar } from '../ui'
 
 export const MAIN_SUBS = [
   { id: 'coins', label: 'Pièces', icon: '🪙', hint: 'Soldes, ajustements, icône' },
-  { id: 'incentives', label: 'Incitations', icon: '🎯', hint: 'Bonus, récompenses, minuteurs' },
+  { id: 'incentives', label: 'Incitations', icon: '🎯', hint: "Bonus, temps d'écran, récompenses, minuteurs" },
   { id: 'gifs', label: 'GIFs', icon: '🎞️', hint: 'Mots-clés et validation' },
   { id: 'tasks', label: 'Tâches', icon: '✅', hint: 'Tâches du jour, listes Google' },
   { id: 'system', label: 'Système', icon: '⚙️', hint: 'Réglages, base de données, debug' },
@@ -314,6 +315,9 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
             onRevoke={handleRevokeBonus}
           />
 
+          {/* Screen-time rewards earned by finishing a whole Google Tasks list (ADR-0046) */}
+          <ScreenTimeManager children={childrenWithCoins} pollMs={TASKS_POLL_INTERVAL_MS} />
+
           {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
           <RewardsManager
             children={childrenWithCoins}
@@ -406,8 +410,8 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
         <span className="font-bold text-white">Module principal</span>{' '}
         <code className="font-mono text-xs bg-black/25 px-1.5 py-0.5 rounded">kids-tada-backend</code>
         <span className="text-white/80">
-          {' '}— le cœur de Kids Tada, toujours actif : il gère les pièces, les incitations (bonus, récompenses,
-          minuteurs), les GIFs de célébration et les tâches du jour.
+          {' '}— le cœur de Kids Tada, toujours actif : il gère les pièces, les incitations (bonus, temps d'écran,
+          récompenses, minuteurs), les GIFs de célébration et les tâches du jour.
         </span>
       </div>
 

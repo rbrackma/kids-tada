@@ -1,0 +1,110 @@
+"""Configuration for the Family Link provider module (ADR-0046 step 3).
+
+Children are declared with indexed ``FAMILYLINK_CHILD_N_*`` blocks, the same
+pattern as the Pronote module. ``FAMILYLINK_CHILD_N_ID`` must match the
+kiosk's own ``CHILD_N_ID`` -- that is how a ``POST /grant`` naming a kiosk
+child id is resolved to the Family Link person id Google's API needs.
+
+The Google session cookie is a path to a file on this module's own volume,
+never a value in .env: ADR-0046 is explicit that "the backend never holds
+the Google cookies. Only this module does." A parent pastes a fresh cookie
+export through ``POST /admin/cookie``, which writes that file; nothing here
+reads a cookie out of .env.
+"""
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field
+from pydantic.fields import PrivateAttr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Same trick as the kiosk backend and the Pronote module: pydantic-settings
+# only captures values from an actual .env FILE on disk.
+ENV_FILE = Path(
+    os.environ.get("KIDS_TADA_ENV_FILE") or Path(__file__).resolve().parents[4] / ".env"
+)
+
+
+def _parse_label_map(raw: str) -> dict[str, str]:
+    """"Tablette:dev-123,Portable:dev-456" -> {"tablette": "dev-123", "portable": "dev-456"}."""
+    result: dict[str, str] = {}
+    for pair in str(raw).split(","):
+        pair = pair.strip()
+        if not pair:
+            continue
+        label, _, value = pair.partition(":")
+        if label and value:
+            result[label.strip().lower()] = value.strip()
+    return result
+
+
+@dataclass
+class FamilyLinkChildConfig:
+    id: str  # matches the kiosk's CHILD_N_ID
+    person_id: str  # Family Link's own numeric person id for this child
+    # {device label (lowercased) -> Family Link device id}. The label is
+    # what a parent typed into ScreenTimeRule.device in Admin (step 1), free
+    # text like "Tablette" -- this is the only place that text is resolved
+    # to an actual device id.
+    devices: dict[str, str] = field(default_factory=dict)
+    # Same idea for ScreenTimeRule.app, e.g. "Minecraft" -> the real Android
+    # package name Google's API needs, e.g. "com.mojang.minecraftpe".
+    apps: dict[str, str] = field(default_factory=dict)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow")
+
+    # Deliberately NOT named DATABASE_URL -- see modules/pronote's config.py
+    # for why (the module shares the repo's single .env).
+    familylink_database_url: str = "sqlite:///./data/familylink.db"
+
+    # Where POST /admin/cookie writes, and where every call reads from.
+    # Relative to this module's own working directory / volume -- NOT the
+    # same variable as the throw-away spike's FAMILYLINK_COOKIE_FILE, which
+    # is a host-relative path for a script run on a parent's own computer
+    # (scripts/familylink_write_spike.py); reusing that name here would
+    # silently point this module at a path that only makes sense on a host.
+    familylink_module_cookie_file: str = Field(
+        default="./data/familylink-cookie.txt", validation_alias="FAMILYLINK_MODULE_COOKIE_FILE"
+    )
+
+    familylink_timezone: str = "Europe/Paris"
+
+    # How often to check for app-limit grants whose restore_at has passed.
+    # Restores are also attempted once at start-up, so a late check here
+    # only matters for a grant made while the module was already running.
+    familylink_restore_check_seconds: int = 900
+
+    _children: list[FamilyLinkChildConfig] = PrivateAttr(default_factory=list)
+
+    def model_post_init(self, context: Any, /) -> None:
+        extra = self.model_extra or {}
+        i = 1
+        while child_id := extra.get(f"familylink_child_{i}_id"):
+            person_id = extra.get(f"familylink_child_{i}_person_id")
+            if not person_id:
+                raise ValueError(
+                    f"FAMILYLINK_CHILD_{i}_PERSON_ID is required (child '{child_id}')."
+                )
+            devices = _parse_label_map(extra.get(f"familylink_child_{i}_devices", ""))
+            apps = _parse_label_map(extra.get(f"familylink_child_{i}_apps", ""))
+            self._children.append(
+                FamilyLinkChildConfig(
+                    id=str(child_id), person_id=str(person_id), devices=devices, apps=apps
+                )
+            )
+            i += 1
+
+    @property
+    def children(self) -> list[FamilyLinkChildConfig]:
+        return self._children
+
+    def child(self, child_id: str) -> FamilyLinkChildConfig | None:
+        return next((c for c in self._children if c.id == child_id), None)
+
+
+settings = Settings()

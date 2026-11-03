@@ -39,6 +39,11 @@ services:
       # was renamed (http://classify:8002) keeps working instead of pointing at a
       # hostname that no longer exists.
       DOCUMENTS_PROVIDER_URL: ${DOCUMENTS_PROVIDER_URL:+http://kids-tada-scanner-classifier:8002}
+      # Same switch, for the Family Link automatic-grant module (ADR-0046 step 3):
+      # set FAMILYLINK_PROVIDER_URL to anything non-empty in .env to turn on
+      # automatic granting. Leave it empty (the default) and a claimed reward
+      # behaves exactly as step 1 always did -- Admin's manual "to grant" list.
+      FAMILYLINK_PROVIDER_URL: ${FAMILYLINK_PROVIDER_URL:+http://kids-tada-familylink:8004}
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped
@@ -189,6 +194,33 @@ services:
       timeout: 5s
       retries: 3
 
+  # Family Link provider module (ADR-0046 step 3). Its own container, and off by
+  # default, for the same reason as Pronote: an unofficial, reverse-engineered
+  # Google API that can break without notice should only ever degrade automatic
+  # screen-time grants, never the kiosk's tasks and coins. The Google session
+  # cookie lives on this module's own volume, pasted through its own admin
+  # endpoint -- the kiosk backend never holds it.
+  kids-tada-familylink:
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest
+    container_name: kids-tada-familylink
+    profiles: ["familylink"]
+    build:
+      context: ./modules/familylink
+    ports:
+      - "8004:8004"
+    volumes:
+      - kids-tada-familylink-data:/app/data
+      # Same reason as Pronote: pydantic-settings only reads the dynamic
+      # FAMILYLINK_CHILD_N_* fields from a real file on disk.
+      - ./.env:/app/.env:ro
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   kids-tada-kiosk-ui:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest
     container_name: kids-tada-kiosk-ui
@@ -237,6 +269,7 @@ services:
       - kids-tada-scanner-scansnap
       - kids-tada-scanner-classifier
       - kids-tada-storage
+      - kids-tada-familylink
     restart: unless-stopped
 
 # Named explicitly (`name:`) so each volume's real name is exactly this, whatever
@@ -251,3 +284,5 @@ volumes:
     name: kids-tada-scanner-classifier-data
   kids-tada-storage-data:
     name: kids-tada-storage-data
+  kids-tada-familylink-data:
+    name: kids-tada-familylink-data

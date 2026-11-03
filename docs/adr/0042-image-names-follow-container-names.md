@@ -57,7 +57,7 @@ renaming them would break an existing `.env` for a name nobody types.
 **Every image is built, released and checked against the others.** The release notes now list each image
 under its real name with what it is needed for, and say which two images are third-party
 (`containrrr/watchtower`, `driveone/onedrive`). The build matrix, the release list, `compose.yml` and
-the Dockerfiles on disk name the same seven images by construction of a test
+the Dockerfiles on disk name the same images by construction of a test
 (`backend/tests/unit/test_release_images.py`): a service added to one and not the others fails the test
 rather than quietly missing from a release. It also asserts the three tags every image gets and that a
 release waits for every build.

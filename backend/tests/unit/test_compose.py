@@ -51,6 +51,7 @@ def test_the_container_names_are_the_agreed_ones(services):
         "kids-tada-scanner-scansnap",
         "kids-tada-scanner-classifier",
         "kids-tada-storage",
+        "kids-tada-familylink",
         "kids-tada-watchtower",
     }
 

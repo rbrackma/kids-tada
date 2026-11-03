@@ -43,3 +43,9 @@ Thumbs.db
 
 # Claude Code — personal permission preferences, not shared with the team
 .claude/settings.local.json
+
+# Family Link session cookies (scripts/familylink_list.py) — they open the whole Google account
+familylink-cookies*
+*cookies*.txt
+familylink-raw*.json
+scripts/familylink_write_spike.log

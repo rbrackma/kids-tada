@@ -22,6 +22,7 @@ from app.api.offline_export import router as offline_export_router
 from app.api.reward_unit import router as reward_unit_router
 from app.api.rewards import router as rewards_router
 from app.api.schema import router as schema_router
+from app.api.screen_time import router as screen_time_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
 from app.core.config import ENV_FILE, ChildConfig, settings
@@ -130,6 +131,7 @@ app.include_router(offline_export_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
+app.include_router(screen_time_router)
 app.include_router(timetable_router)
 
 # Approved celebration GIFs — served to the kiosk (and used as thumbnail

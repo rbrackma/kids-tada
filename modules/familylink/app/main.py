@@ -1,0 +1,104 @@
+"""Family Link provider module (ADR-0046 step 3).
+
+Runs as its own container so the Google cookie never has to live in the
+kiosk backend ("the backend never holds the Google cookies. Only this
+module does" -- ADR-0046), and so a Google-side breakage degrades automatic
+screen-time grants only, never the kiosk's tasks and coins. Mirrors the
+Pronote module's shape (app/api, app/services, app/db, app/core).
+"""
+
+import logging
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.admin import router as admin_router
+from app.api.deps import get_client
+from app.api.grants import router as grants_router
+from app.core.config import ENV_FILE, settings
+from app.db.session import init_db
+from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
+
+logger = logging.getLogger("uvicorn.error")
+
+scheduler = AsyncIOScheduler()
+
+
+def _restore_job() -> None:
+    from app.db.session import SessionLocal
+    from app.services.grants import restore_due_grants
+
+    db = SessionLocal()
+    try:
+        client = FamilyLinkClient(Path(settings.familylink_module_cookie_file))
+        restore_due_grants(db, client)
+    except Exception:
+        logger.exception("Restore check failed")
+    finally:
+        db.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    if not settings.children:
+        logger.warning(
+            "No Family Link children configured. Populate %s with FAMILYLINK_CHILD_1_ID, "
+            "FAMILYLINK_CHILD_1_PERSON_ID and FAMILYLINK_CHILD_1_DEVICES.",
+            ENV_FILE,
+        )
+    else:
+        logger.info("Family Link module configured for %d child(ren)", len(settings.children))
+
+    scheduler.add_job(
+        _restore_job,
+        IntervalTrigger(seconds=settings.familylink_restore_check_seconds),
+        id="familylink-restore",
+        # Also tried shortly after boot -- "a reboot never leaves an app
+        # unlimited" (ADR-0046) -- but not during startup itself.
+        next_run_time=datetime.now(ZoneInfo(settings.familylink_timezone)) + timedelta(seconds=10),
+    )
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+
+app = FastAPI(title="kids-tada-familylink", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https?://[^/]+:(12345|9999)$",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(grants_router)
+app.include_router(admin_router)
+
+
+@app.get("/health")
+def health(client: FamilyLinkClient = Depends(get_client)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    """Reachability for the generic status probe (ADR-0043), plus
+    `cookie_valid` for the richer "sign-in expired" message
+    (backend/app/services/modules.py reads this key)."""
+    cookie_valid: bool | None = None
+    if Path(settings.familylink_module_cookie_file).exists():
+        try:
+            client.health_check()
+            cookie_valid = True
+        except FamilyLinkAuthError:
+            cookie_valid = False
+        except FamilyLinkError:
+            cookie_valid = False
+    return {
+        "status": "ok",
+        "provider": "familylink",
+        "children": len(settings.children),
+        "cookie_valid": cookie_valid,
+    }

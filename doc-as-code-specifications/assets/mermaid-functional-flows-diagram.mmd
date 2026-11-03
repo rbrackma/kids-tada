@@ -31,6 +31,10 @@ flowchart TD
 %%   0039), and a OneDrive sync engine keeps that folder in step with the
 %%   child's OneDrive while a read-only observer tells parents what changed
 %%   (ADR-0038). It touches neither chores nor coins.
+%%   Flow 10 is screen time earned by finishing a whole Google Tasks list (ADR-0046):
+%%   a rule names a provider (Google Family Link today, Steam later), a list and the
+%%   minutes; the child claims the reward on the kiosk and a parent grants it by hand
+%%   in the provider's app, then ticks it in Admin. No coins move.
 %%   LAYOUT: the flows are independent of each other, and the ELK layout packs unconnected
 %%   subgraphs side by side (about 4,700 px wide, in reverse order). The invisible links
 %%   (~~~) at the end of the body chain the last node of each flow to the first node of the
@@ -48,6 +52,7 @@ flowchart TD
 %%   G: Flow 7 — Celebration GIF pipeline (daily download → parent review → kiosk)
 %%   H: Flow 8 — School module: homework, timetable & grade compensation (Pronote)
 %%   I: Flow 9 — Scan, sort and OneDrive sync (scan, classify, storage modules)
+%%   J: Flow 10 — Screen-time rewards (rule per list and provider, claim, grant by hand)
 %%
 %% Source:
 %%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py, gifs.py,
@@ -60,7 +65,9 @@ flowchart TD
 %%   modules/pronote/,
 %%   docs/adr/0022 0023 0024 0026 0028,
 %%   modules/scan/, modules/classify/, modules/storage/, compose.storage.yml,
-%%   docs/adr/0030 - 0039
+%%   docs/adr/0030 - 0039,
+%%   backend/app/services/screen_time.py, backend/app/api/screen_time.py,
+%%   frontend/apps/admin/src/main/screen_time.tsx, docs/adr/0046
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#flow-stepN)
 %%   and rows in mermaid-functional-flows-table.md must match 1:1.
@@ -201,6 +208,26 @@ flowchart TD
     ADMIN_SORT -.->|I.13 a parent deletes, filed or waiting, or restores| SCAN_TRASH
   end
 
+  subgraph J["J: Flow 10 — Screen-Time Rewards"]
+    ST_RULE([57. Parent — Admin\nprovider + child + list + minutes + device + app])
+    ST_RULE_ROW[(58. screen_time_rules row\none Google Tasks list, one provider)]
+    ST_LAST_TICK(["59. Child ticks the last task of that list"])
+    ST_SYNC{{60. sync_rewards\nafter a tick, an undo, and every poll}}
+    ST_REWARD_ROW[(61. screen_time_rewards row\none per rule per day)]
+    ST_CARD([62. 📱 card under the section\nchild taps to claim])
+    ST_TO_GRANT([63. Admin — À accorder\nlists provider, device, app])
+    ST_GRANT([64. Parent grants it by hand in Family Link\nthen taps ✓ Accordé])
+    ST_RULE -->|J.1 POST /children/id/screen-time/rules| ST_RULE_ROW
+    ST_LAST_TICK -->|J.2 completion| ST_SYNC
+    ST_RULE_ROW --> ST_SYNC
+    ST_SYNC -->|J.3 list finished today| ST_REWARD_ROW
+    ST_SYNC -.->|J.4 list unfinished again: withdraw if unclaimed| ST_REWARD_ROW
+    ST_REWARD_ROW -->|J.5 GET .../screen-time/rewards| ST_CARD
+    ST_CARD -->|J.6 POST .../claim, 403 other child, 409 twice| ST_TO_GRANT
+    ST_TO_GRANT --> ST_GRANT
+    ST_GRANT -->|J.7 POST /screen-time/rewards/id/grant| ST_REWARD_ROW
+  end
+
   GTASKS_T -->|lists and tasks, live read| SYNC
   SYNC ~~~ KIOSK
   MERGE ~~~ TAP
@@ -209,6 +236,7 @@ flowchart TD
   REVOKE_BONUS ~~~ SCHED
   GIFCELEB ~~~ PARENT_PRONOTE
   ADMIN_HW ~~~ SCAN_BTN
+  SCAN_TRASH ~~~ ST_RULE
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
   click GTASKS_T href "#flow-step2" "Child 1 lists must begin with CHILD_1_TASK_LIST_PREFIX — the only child configured in this repo's .env"
@@ -265,6 +293,14 @@ flowchart TD
   click OBSERVER href "#flow-step53" "Read-only mount; reports a file only once it has held still for two scans (ADR-0038)"
   click ADMIN_FILES href "#flow-step54" "Hidden when the storage container is not running"
   click ADMIN_SORT href "#flow-step55" "A document with no child is on no kiosk until a parent assigns one (ADR-0037); the Dossiers par matiere card appears when course folders are on (ADR-0039)"
+  click ST_RULE href "#flow-step57" "Admin → Incitations → 📱 Temps d'écran. The provider comes first: Google Family Link today, others such as Steam later (ADR-0046)"
+  click ST_RULE_ROW href "#flow-step58" "Keyed by the Google Tasks list's own id, so renaming the list does not break the rule"
+  click ST_LAST_TICK href "#flow-step59" "Finished = at least one task today and every one ticked today — the kiosk's own sectionAllDone"
+  click ST_SYNC href "#flow-step60" "app/services/screen_time.py::sync_rewards — idempotent, never fails the tick or the poll it runs in"
+  click ST_REWARD_ROW href "#flow-step61" "UNIQUE(rule_id, reward_date); status from timestamps: claimed_at, granted_at, revoked_at"
+  click ST_CARD href "#flow-step62" "Shown right under the section that earned it; a withdrawn reward is hidden, not shown as cancelled"
+  click ST_TO_GRANT href "#flow-step63" "A claimed reward stays here until granted, however old"
+  click ST_GRANT href "#flow-step64" "No Family Link connection yet — ADR-0046 steps 2 and 3 make this automatic"
   click SCAN_TRASH href "#flow-step56" "Hidden .trash at the top of the share, outside every child folder so never synced; a scan is erased only after CLASSIFY_TRASH_DAYS (ADR-0040)"
 
   style A fill:#e8f4ea,stroke:#2a7d46
@@ -276,4 +312,5 @@ flowchart TD
   style G fill:#e0f7f4,stroke:#0f766e
   style H fill:#fce8f3,stroke:#9d2a6b
   style I fill:#eef2ff,stroke:#4f46e5
+  style J fill:#e0f2fe,stroke:#0369a1
   style REWARDS_BIS fill:#fdecea,stroke:#c0392b

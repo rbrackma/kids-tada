@@ -274,6 +274,67 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
   )
 }
 
+// ─── Screen-time rewards (earned by finishing a whole list, ADR-0046) ──────────
+//
+// Shown right under the section (Google Tasks list) that earned it. Tapping claims it;
+// a parent then gives the time by hand in Family Link and ticks it as granted in Admin.
+
+type ScreenTimeReward = {
+  id: number; taskListId: string; device: string; app: string | null; minutes: number
+  status: 'pending' | 'claimed' | 'granted' | 'revoked'
+}
+
+type BackendScreenTimeReward = {
+  id: number; task_list_id: string; device: string; app: string | null; minutes: number
+  status: ScreenTimeReward['status']
+}
+
+async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward[]> {
+  const res = await fetch(`${API}/children/${childId}/screen-time/rewards`)
+  if (!res.ok) throw new Error(`GET screen-time rewards failed: ${res.status}`)
+  const data: BackendScreenTimeReward[] = await res.json()
+  return data.map(r => ({
+    id: r.id, taskListId: r.task_list_id, device: r.device, app: r.app, minutes: r.minutes, status: r.status,
+  }))
+}
+
+function ScreenTimeCard({ reward, onClaim }: { reward: ScreenTimeReward; onClaim: (id: number) => void }) {
+  const what = `${reward.minutes} min${reward.app ? ` sur ${reward.app}` : ''} (${reward.device})`
+  if (reward.status === 'granted') {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-500">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">📱</span>
+          <span className="flex-1 text-base text-gray-700">C'est activé : {what} — amuse-toi bien !</span>
+        </div>
+      </div>
+    )
+  }
+  if (reward.status === 'claimed') {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-400">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">⏳</span>
+          <span className="flex-1 text-base text-gray-700">Demandé : {what} — Maman ou Papa va l'activer</span>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <button
+      onClick={() => onClaim(reward.id)}
+      className="w-full text-left px-4 py-3 rounded-2xl font-bold transition-all
+        bg-gradient-to-r from-sky-300 via-cyan-300 to-sky-400 text-sky-900
+        border-2 border-sky-500 shadow-lg hover:scale-[1.02] active:scale-95 animate-pulse"
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-2xl shrink-0">📱</span>
+        <span className="flex-1 text-base">Bravo, liste finie ! Tu as gagné {what} — clique ici</span>
+      </div>
+    </button>
+  )
+}
+
 // ─── Rewards (recompensations) — parent-maintained goal list, read-only here ──
 //
 // The kiosk only ever displays this list; all editing (add/reorder/retune
@@ -1352,10 +1413,12 @@ function sectionStartMinutes(section: Section): number {
 
 // ─── Task section ─────────────────────────────────────────────────────────────
 
-function TaskSection({ section, nowMinutes, accent, onComplete, registerRef }: {
+function TaskSection({ section, nowMinutes, accent, onComplete, registerRef, footer }: {
   section: Section; nowMinutes: number; accent: string
   onComplete: (id: string) => void
   registerRef?: (el: HTMLDivElement | null) => void
+  // Anything earned by finishing this section — its screen-time reward (ADR-0046).
+  footer?: React.ReactNode
 }) {
   return (
     <div ref={registerRef} className="flex flex-col gap-2">
@@ -1370,6 +1433,7 @@ function TaskSection({ section, nowMinutes, accent, onComplete, registerRef }: {
           accent={accent} onComplete={onComplete}
         />
       ))}
+      {footer}
     </div>
   )
 }
@@ -1390,7 +1454,7 @@ function TodaySummary({ gained, lost }: { gained: number; lost: number }) {
 
 type ChildPanelCache = {
   tasks: Task[]; coins: number; coinsGainedToday: number; coinsLostToday: number
-  bonuses: Bonus[]; rewards: Reward[]
+  bonuses: Bonus[]; rewards: Reward[]; screenTime?: ScreenTimeReward[]
   listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView; grades?: GradesView
   documents?: DocumentsView
 }
@@ -1407,6 +1471,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [tasks, setTasks] = useState<Task[]>(initialCache?.data.tasks ?? [])
   const [bonuses, setBonuses] = useState<Bonus[]>(initialCache?.data.bonuses ?? [])
   const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
+  const [screenTime, setScreenTime] = useState<ScreenTimeReward[]>(initialCache?.data.screenTime ?? [])
   const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
   const [homework, setHomework] = useState<HomeworkView>(initialCache?.data.homework ?? EMPTY_HOMEWORK)
   const [timetable, setTimetable] = useState<TimetableView>(
@@ -1475,10 +1540,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       // And for scanned documents (ADR-0032): the classify module is one more
       // container that can be down without chores or coins noticing.
       fetchDocuments(childId).catch(() => EMPTY_DOCUMENTS),
+      // Screen-time rewards (ADR-0046) — same isolation: never fails the poll.
+      fetchScreenTimeRewards(childId).catch(() => [] as ScreenTimeReward[]),
     ])
       .then(([
         { tasks, coins, coinsGainedToday, coinsLostToday, listIssues }, bonuses, rewards, homework, timetable, grades,
-        documents,
+        documents, screenTime,
       ]) => {
         setTasks(tasks); updateCoins(coins, coinsGainedToday, coinsLostToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
@@ -1486,11 +1553,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         setTimetable(timetable)
         setGrades(grades)
         setDocuments(documents)
+        setScreenTime(screenTime)
         setStale(false)
         setLastSyncedAt(new Date().toISOString())
         saveCache<ChildPanelCache>(`child_${childId}`, {
           tasks, coins, coinsGainedToday, coinsLostToday, bonuses, rewards, listIssues, homework, timetable, grades,
-          documents,
+          documents, screenTime,
         })
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
@@ -1558,6 +1626,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     )
     if (result.ok) {
       updateCoins(result.data.balance, result.data.coins_gained_today, result.data.coins_lost_today)
+      // This tick may have finished a whole list and earned screen time (ADR-0046).
+      fetchScreenTimeRewards(childId).then(setScreenTime).catch(() => {})
     } else if (result.status !== 409) {
       // Rejected (e.g. 403 stale/foreign task) or still failing after the retry —
       // re-sync with the server's view and let the child know it didn't stick,
@@ -1694,6 +1764,16 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       showActionError()
     }
   }, [childId, refresh, updateCoins, showActionError])
+
+  const handleClaimScreenTime = useCallback(async (rewardId: number) => {
+    setScreenTime(prev => prev.map(r => r.id === rewardId ? { ...r, status: 'claimed' } : r))
+    setCelebrating(true)
+    const result = await postWithRetry(`${API}/children/${childId}/screen-time/rewards/${rewardId}/claim`)
+    if (!result.ok && result.status !== 409) {
+      refresh()
+      showActionError()
+    }
+  }, [childId, refresh, showActionError])
 
   // In strict mode: tap shows the 30s overlay; otherwise complete immediately
   const handlePress = useCallback((taskId: string) => {
@@ -1840,6 +1920,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
               if (el) sectionRefs.current.set(section.key, el)
               else sectionRefs.current.delete(section.key)
             }}
+            footer={screenTime
+              .filter(r => r.taskListId === section.key)
+              .map(r => <ScreenTimeCard key={`screen-${r.id}`} reward={r} onClaim={handleClaimScreenTime} />)}
           />
         ))}
       </div>

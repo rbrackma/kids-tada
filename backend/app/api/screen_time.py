@@ -1,0 +1,153 @@
+"""Screen-time rewards (ADR-0046, step 1): rules in Admin, claim on the kiosk, grant by hand."""
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.models import ScreenTimeReward, ScreenTimeRule
+from app.schemas import (
+    CreateScreenTimeRuleRequest,
+    IncentiveProviderOut,
+    ScreenTimeRewardOut,
+    ScreenTimeRuleOut,
+    TaskGroupOut,
+    UpdateScreenTimeRuleRequest,
+)
+from app.services import screen_time
+from app.services.task_provider import TaskGroup, get_task_provider
+from app.services.tasks import UnknownChildError, _child_config
+
+router = APIRouter(tags=["screen-time"])
+
+
+def _rule_out(r: ScreenTimeRule) -> ScreenTimeRuleOut:
+    return ScreenTimeRuleOut(
+        id=r.id, child_id=r.child_id, provider=r.provider,
+        task_list_id=r.task_list_id, task_list_label=r.task_list_label,
+        device=r.device, app=r.app, minutes=r.minutes, active=r.active,
+    )
+
+
+def _iso(value: datetime | None) -> str | None:
+    # Stored naive but always UTC (same convention as TaskOccurrence.completed_at).
+    return value.replace(tzinfo=UTC).isoformat() if value is not None else None
+
+
+def _reward_out(r: ScreenTimeReward) -> ScreenTimeRewardOut:
+    return ScreenTimeRewardOut(
+        id=r.id, rule_id=r.rule_id, child_id=r.child_id, reward_date=r.reward_date.isoformat(),
+        provider=r.provider,
+        task_list_id=r.task_list_id, task_list_label=r.task_list_label,
+        device=r.device, app=r.app, minutes=r.minutes, status=screen_time.reward_status(r),
+        claimed_at=_iso(r.claimed_at), granted_at=_iso(r.granted_at),
+    )
+
+
+def _groups_for(child_id: str) -> list[TaskGroup]:
+    try:
+        child = _child_config(child_id)
+    except UnknownChildError:
+        raise HTTPException(status_code=404, detail="Unknown child")
+    try:
+        return get_task_provider().list_groups(child)
+    except Exception:  # noqa: BLE001 - any provider failure means the lists can't be read
+        raise HTTPException(status_code=502, detail="Could not read the task lists")
+
+
+@router.get("/screen-time/providers", response_model=list[IncentiveProviderOut])
+def list_providers() -> list[IncentiveProviderOut]:
+    return [
+        IncentiveProviderOut(
+            id=p.id, label=p.label, target_label=p.target_label, item_label=p.item_label,
+            automatic=p.automatic,
+        )
+        for p in screen_time.INCENTIVE_PROVIDERS.values()
+    ]
+
+
+@router.get("/children/{child_id}/task-groups", response_model=list[TaskGroupOut])
+def list_task_groups(child_id: str) -> list[TaskGroupOut]:
+    return [TaskGroupOut(id=g.id, label=g.label, title=g.title) for g in _groups_for(child_id)]
+
+
+@router.get("/screen-time/rules", response_model=list[ScreenTimeRuleOut])
+def admin_list_rules(db: Session = Depends(get_db)) -> list[ScreenTimeRuleOut]:  # noqa: B008 - FastAPI DI idiom
+    return [_rule_out(r) for r in screen_time.list_rules(db)]
+
+
+@router.post("/children/{child_id}/screen-time/rules", response_model=ScreenTimeRuleOut)
+def admin_create_rule(
+    child_id: str, body: CreateScreenTimeRuleRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> ScreenTimeRuleOut:
+    groups = _groups_for(child_id)
+    try:
+        rule = screen_time.create_rule(
+            db, child_id, groups, body.task_list_id, body.device, body.app, body.minutes, body.provider
+        )
+    except screen_time.UnknownProviderError:
+        raise HTTPException(status_code=400, detail="Unknown provider")
+    except screen_time.UnknownTaskListError:
+        raise HTTPException(status_code=400, detail="This list is not one of this child's lists")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _rule_out(rule)
+
+
+@router.put("/screen-time/rules/{rule_id}", response_model=ScreenTimeRuleOut)
+def admin_update_rule(
+    rule_id: int, body: UpdateScreenTimeRuleRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> ScreenTimeRuleOut:
+    try:
+        rule = screen_time.update_rule(db, rule_id, body.device, body.app, body.minutes, body.active)
+    except screen_time.RuleNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown rule")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _rule_out(rule)
+
+
+@router.delete("/screen-time/rules/{rule_id}", status_code=204)
+def admin_delete_rule(rule_id: int, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
+    try:
+        screen_time.delete_rule(db, rule_id)
+    except screen_time.RuleNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown rule")
+
+
+@router.get("/screen-time/rewards", response_model=list[ScreenTimeRewardOut])
+def admin_list_rewards(db: Session = Depends(get_db)) -> list[ScreenTimeRewardOut]:  # noqa: B008 - FastAPI DI idiom
+    return [_reward_out(r) for r in screen_time.list_recent_rewards(db)]
+
+
+@router.post("/screen-time/rewards/{reward_id}/grant", response_model=ScreenTimeRewardOut)
+def admin_grant_reward(reward_id: int, db: Session = Depends(get_db)) -> ScreenTimeRewardOut:  # noqa: B008 - FastAPI DI idiom
+    try:
+        reward = screen_time.grant_reward(db, reward_id)
+    except screen_time.ScreenTimeRewardNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown reward")
+    except screen_time.ScreenTimeRewardUnavailableError:
+        raise HTTPException(status_code=409, detail="Not claimed yet, or already granted")
+    return _reward_out(reward)
+
+
+@router.get("/children/{child_id}/screen-time/rewards", response_model=list[ScreenTimeRewardOut])
+def list_child_rewards(child_id: str, db: Session = Depends(get_db)) -> list[ScreenTimeRewardOut]:  # noqa: B008 - FastAPI DI idiom
+    return [_reward_out(r) for r in screen_time.list_todays_rewards(db, child_id)]
+
+
+@router.post(
+    "/children/{child_id}/screen-time/rewards/{reward_id}/claim", response_model=ScreenTimeRewardOut
+)
+def claim_reward(
+    child_id: str, reward_id: int, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> ScreenTimeRewardOut:
+    try:
+        reward = screen_time.claim_reward(db, child_id, reward_id)
+    except screen_time.ScreenTimeRewardNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown reward")
+    except screen_time.ScreenTimeRewardNotOwnedError:
+        raise HTTPException(status_code=403, detail="This reward is not this child's")
+    except screen_time.ScreenTimeRewardUnavailableError:
+        raise HTTPException(status_code=409, detail="Already claimed, withdrawn, or from another day")
+    return _reward_out(reward)

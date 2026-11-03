@@ -82,6 +82,16 @@ class Settings(BaseSettings):
     # so unlike the homework coin value this has no per-item bonus concept.
     grade_coin_value: int = 1
 
+    # Family Link automatic-grant module (ADR-0046 step 3). Base URL of the
+    # kids-tada-familylink container. Empty disables automatic granting
+    # entirely: a claimed reward then behaves exactly as it did in step 1,
+    # landing in Admin's manual "to grant" list. Unlike homework's
+    # provider call, a claim is never blocked by this being unreachable or
+    # rejecting the grant — the reward is already claimed either way, and
+    # only whether it was *also* auto-granted differs (ADR-0046: "the child
+    # is never denied a reward because Google changed something").
+    familylink_provider_url: str = ""
+
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
     giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set

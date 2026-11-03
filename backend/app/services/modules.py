@@ -151,6 +151,14 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         unverifiable="Image tierce sans interface réseau : voir « docker ps » et « docker logs ».",
         docs="docs/how-to/enable-storage.md",
     ),
+    ModuleSpec(
+        container="kids-tada-familylink",
+        title="Temps d'écran (Family Link)",
+        description="Accorde automatiquement les récompenses de temps d'écran dans Google Family Link",
+        optional=True, profile="familylink", enabled=_profile_on("familylink"),
+        probe="http://kids-tada-familylink:8004/health",
+        docs="docs/how-to/enable-familylink.md",
+    ),
 )
 
 
@@ -202,6 +210,8 @@ def _warning(spec: ModuleSpec, payload: dict) -> str:
             return "Le dossier des scans est introuvable depuis ce conteneur."
     if spec.container == "kids-tada-storage" and payload.get("root_exists") is False:
         return "Le dossier synchronisé est introuvable depuis ce conteneur."
+    if spec.container == "kids-tada-familylink" and payload.get("cookie_valid") is False:
+        return "Connexion Family Link expirée : collez de nouveaux cookies."
     return ""
 
 

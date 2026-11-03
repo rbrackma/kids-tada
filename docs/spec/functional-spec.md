@@ -151,6 +151,35 @@ Completion/undo state (who, when, whether a coin was awarded) always lives in ou
 
 Parents never lose visibility or control over the coin economy.
 
+### Screen-time rewards (ADR-0046)
+
+Screen time is earned by **finishing a whole group of tasks**, not bought with coins.
+
+- **Group** = exactly **one Google Tasks list** of the child. It is the same thing the kiosk
+  shows as one section: titled `DAYCODE - Childname - Label`, shown only on the weekdays its
+  DAYCODE marks active, with each task at the time written in its own title.
+- **Rule** (set by a parent in Admin → Incitations → 📱 Temps d'écran):
+  *provider* + *child* + *list* + *minutes* + *device* + optional *app*. Example: "Google Family
+  Link — when Lina has finished *Après l'école*, he gets 20 min on Minecraft (Tablette)".
+- **Provider** = the system the time is granted in. Today only **Google Family Link**; others
+  (Steam) are planned, which is why it is chosen on each rule.
+- **Finished** = the list has at least one task today and every one of them is ticked today.
+  A list not shown today can't be finished today.
+- **Flow:**
+  1. The child ticks the last task of the list → a 📱 card appears under that section.
+  2. The child taps it to claim.
+  3. It appears in Admin under **À accorder**, with its provider.
+  4. The parent gives the time **by hand** in the provider's app (Family Link), then taps
+     **✓ Accordé**; the kiosk card shows it is on.
+- **Limits:**
+  - one reward per rule per day;
+  - an unclaimed reward disappears if the list becomes unfinished (a task undone or added),
+    and comes back if it is finished again the same day;
+  - a claimed reward is never taken back;
+  - an unclaimed reward expires at the end of the day;
+  - a claimed, not-yet-granted reward stays in Admin until granted, however old.
+- **Not yet:** an automatic grant through Family Link (ADR-0046 steps 2 and 3).
+
 ---
 
 ## 7. Permissions
@@ -164,6 +193,8 @@ Parents never lose visibility or control over the coin economy.
 | Adjust coins | ❌ | ❌ | ✅ |
 | Approve/deny reward requests | ❌ | ❌ | ✅ |
 | Manage reward catalog | ❌ | ❌ | ✅ |
+| Claim own screen-time reward | ✅ | ❌ | — |
+| Set screen-time rules, mark a reward granted | ❌ | ❌ | ✅ |
 
 All permissions enforced server-side — see ADR-0008.
 
@@ -187,6 +218,7 @@ Features:
 - Pending reward requests with approve / deny actions.
 - Reward catalog management (add, edit, remove rewards and coin costs).
 - Manual coin balance adjustment with reason note.
+- Screen-time rules (provider, list, minutes, device, app) and the "to grant" list (ADR-0046).
 - Task completion log.
 - Screen settings: sleep timeout, default coin value per task.
 

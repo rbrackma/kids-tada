@@ -347,3 +347,81 @@ class GradeSettings(Base):
     scale_max: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
     coin_threshold_min: Mapped[float] = mapped_column(Float, nullable=False, default=16.0)
     coin_threshold_max: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
+
+
+class ScreenTimeRule(Base):
+    """A parent's rule: when every task of one Google Tasks list is done today, the child
+    earns screen time (ADR-0046, step 1).
+
+    The "group" is exactly one Google Tasks list — the same thing the kiosk draws as one
+    section, on the weekdays its DAYCODE title says (ADR-0019), with its tasks at the
+    times their own titles give (ADR-0009). It is keyed by the list's own id, which
+    survives a rename; `task_list_label` is only a copy for display.
+
+    `provider` is the system the time is granted in — `family_link` today, others (Steam)
+    later; see `INCENTIVE_PROVIDERS` in `app/services/screen_time.py`. `device` and `app`
+    are free text a parent reads in the "to grant" list (step 1 connects to no provider,
+    so nothing machine-readable is needed yet): for Family Link, the device and the app;
+    for a future provider, whatever its own two labels say (e.g. account and game). `app`
+    empty means the whole device.
+    """
+
+    __tablename__ = "screen_time_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    provider: Mapped[str] = mapped_column(
+        String, nullable=False, default="family_link", server_default="family_link"
+    )
+    task_list_id: Mapped[str] = mapped_column(String, nullable=False)
+    task_list_label: Mapped[str] = mapped_column(String, nullable=False, default="")
+    device: Mapped[str] = mapped_column(String, nullable=False)
+    app: Mapped[str | None] = mapped_column(String, nullable=True)
+    minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+
+
+class ScreenTimeReward(Base):
+    """One screen-time reward earned on one day by one rule (ADR-0046, step 1).
+
+    At most one per rule per day — the unique key is what makes earning it idempotent
+    under repeated polls and double taps (same idea as ADR-0005). The rule's fields are
+    copied in, so the history stays readable after a rule is edited or deleted.
+
+    Status comes from timestamps, like `CoinBonus`:
+    * pending   — none set: shown on the kiosk, the child can tap to claim it;
+    * claimed   — `claimed_at`: waiting for a parent to grant it in Family Link;
+    * granted   — `granted_at` too: the parent ticked it as done;
+    * revoked   — `revoked_at` on an unclaimed reward: the list stopped being complete
+      (a task was undone or added) or its rule was switched off. It comes back to
+      pending if the list is complete again the same day. A claimed reward is never
+      revoked automatically.
+    """
+
+    __tablename__ = "screen_time_rewards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    rule_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    reward_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(
+        String, nullable=False, default="family_link", server_default="family_link"
+    )
+    task_list_id: Mapped[str] = mapped_column(String, nullable=False)
+    task_list_label: Mapped[str] = mapped_column(String, nullable=False, default="")
+    device: Mapped[str] = mapped_column(String, nullable=False)
+    app: Mapped[str | None] = mapped_column(String, nullable=True)
+    minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    granted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("rule_id", "reward_date", name="uq_screen_time_reward_per_rule_per_day"),
+    )

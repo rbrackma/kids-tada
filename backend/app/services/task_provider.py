@@ -28,7 +28,7 @@ from app.services.gtasks_sync import (
     fetch_tasks_for_token,
     uncomplete_google_task,
 )
-from app.utils import diagnose_list_title
+from app.utils import diagnose_list_title, parse_list_title
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -62,6 +62,19 @@ class ListIssue:
     suggestion: str
 
 
+@dataclass(frozen=True)
+class TaskGroup:
+    """One group of tasks — a Google Tasks list today — as a parent picks it for a
+    screen-time rule (ADR-0046). `id` is the same value as `ProviderTask.section_id`.
+    `label` is what the kiosk shows as the section title; `title` is the list's full
+    title, day code included, so a parent can tell two lists with the same label apart.
+    """
+
+    id: str
+    label: str
+    title: str
+
+
 class TaskProvider(Protocol):
     """What `services/tasks.py` needs from a source of tasks."""
 
@@ -86,6 +99,11 @@ class TaskProvider(Protocol):
 
     def diagnostics(self, child: ChildConfig) -> list[ListIssue]:
         """Anything about this child's own setup worth surfacing to a parent."""
+        ...
+
+    def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
+        """Every group of this child's tasks, whatever day it is active on — a rule can
+        target a list that only shows up on Wednesdays."""
         ...
 
 
@@ -123,6 +141,15 @@ class GoogleTasksProvider:
                     ListIssue(list_title=task_list["title"], reason=issue.reason, suggestion=issue.suggestion)
                 )
         return issues
+
+    def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
+        matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
+        groups = []
+        for task_list in matched_lists:
+            parsed = parse_list_title(task_list["title"])
+            label = parsed[2] if parsed is not None else task_list["title"]
+            groups.append(TaskGroup(id=task_list["id"], label=label, title=task_list["title"]))
+        return groups
 
     @staticmethod
     def _to_provider_tasks(tasks_by_child: dict, child_id: str) -> list[ProviderTask]:
