@@ -68,12 +68,12 @@ def _occ(task_id: str) -> str:
     return f"{task_id}_{_today()}"
 
 
-def _rule(db, provider, child_id="child1", list_id="soir", minutes=20, app="Minecraft"):
+def _rule(db, provider, child_id="child1", list_id="soir", list_ids=None, minutes=20, app="Minecraft"):
     from app.services.screen_time import create_rule
 
     return create_rule(
         db, child_id, provider.list_groups(next(c for c in settings.children if c.id == child_id)),
-        list_id, "Tablette", app, minutes,
+        list_ids or [list_id], "Tablette", app, minutes,
     )
 
 
@@ -379,7 +379,7 @@ class TestAutomaticGrant:
         _setup_evening_list(provider)
         create_rule(
             db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
-            "soir", "Tablette", "Minecraft", 20,
+            ["soir"], "Tablette", "Minecraft", 20,
             family_link_device_id="device-1", family_link_app_package="com.example.minecraft",
         )
         complete_task(db, "child1", _occ("devoirs"), coin_value=1)
@@ -464,9 +464,9 @@ class TestRules:
         _setup_evening_list(provider)
         groups = provider.list_groups(settings.children[0])
         with pytest.raises(UnknownProviderError):
-            create_rule(db, "child1", groups, "soir", "Tablette", None, 20, provider="steam")
+            create_rule(db, "child1", groups, ["soir"], "Tablette", None, 20, provider="steam")
 
-        assert create_rule(db, "child1", groups, "soir", "Tablette", None, 20, provider="family_link").provider == "family_link"
+        assert create_rule(db, "child1", groups, ["soir"], "Tablette", None, 20, provider="family_link").provider == "family_link"
         complete_task(db, "child1", _occ("devoirs"), coin_value=1)
         complete_task(db, "child1", _occ("dents"), coin_value=1)
         assert _rewards(db)[0].provider == "family_link"
@@ -477,8 +477,8 @@ class TestRules:
         _setup_evening_list(provider)
         groups = provider.list_groups(settings.children[0])
         with pytest.raises(ValueError):
-            create_rule(db, "child1", groups, "soir", "  ", None, 20)
-        assert create_rule(db, "child1", groups, "soir", "Tablette", "  ", 20).app is None
+            create_rule(db, "child1", groups, ["soir"], "  ", None, 20)
+        assert create_rule(db, "child1", groups, ["soir"], "Tablette", "  ", 20).app is None
 
 
 class TestAppChoices:
@@ -493,7 +493,7 @@ class TestAppChoices:
 
         _setup_evening_list(provider)
         return create_rule(
-            db, "child1", provider.list_groups(settings.children[0]), "soir", "Tablette", None, 20,
+            db, "child1", provider.list_groups(settings.children[0]), ["soir"], "Tablette", None, 20,
             app_choices=[AppChoice(**c) for c in app_choices], offer_whole_device=offer_whole_device, **kwargs,
         )
 
@@ -511,7 +511,7 @@ class TestAppChoices:
 
         _setup_evening_list(provider)
         rule = create_rule(
-            db, "child1", provider.list_groups(settings.children[0]), "soir", "Tablette", "Minecraft", 20,
+            db, "child1", provider.list_groups(settings.children[0]), ["soir"], "Tablette", "Minecraft", 20,
             family_link_app_package="com.example.minecraft",
         )
 
@@ -613,3 +613,70 @@ class TestAppChoices:
         result = claim_reward(db, "child1", reward.id, chosen_app_package="com.example.youtube")
 
         assert result.family_link_app_package == "com.example.minecraft"  # unchanged, pre-resolved at sync time
+
+
+class TestMultipleLists:
+    """A rule can require several lists at once -- earned only once every task of every
+    one of them is done today (ADR-0046 follow-up). `_setup_evening_list` gives two real
+    lists with tasks today: "soir" (devoirs, dents) and "matin" (lit)."""
+
+    def test_earned_only_once_every_targeted_list_is_done(self, db, provider, children):
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        _rule(db, provider, list_ids=["soir", "matin"])
+
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        assert _rewards(db) == []  # "soir" alone isn't enough
+
+        complete_task(db, "child1", _occ("lit"), coin_value=1)
+        [reward] = _rewards(db)
+        assert reward.task_list_id == "soir" and reward.task_list_label == "soir"
+
+    def test_a_list_with_no_tasks_today_does_not_block_the_reward(self, db, provider, children):
+        from app.services.screen_time import TaskListRef, create_rule, decode_task_lists
+        from app.services.task_provider import TaskGroup
+        from app.services.tasks import complete_task
+
+        _setup_evening_list(provider)
+        provider.extra_groups["child1"] = [TaskGroup(id="mercredi-seul", label="mercredi-seul", title="mercredi-seul")]
+        groups = provider.list_groups(settings.children[0])
+        rule = create_rule(db, "child1", groups, ["soir", "mercredi-seul"], "Tablette", None, 20)
+        assert decode_task_lists(rule.extra_task_lists) == [TaskListRef("mercredi-seul", "mercredi-seul")]
+
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+        [reward] = _rewards(db)  # "mercredi-seul" has no tasks today -- skipped, not a blocker
+        assert reward.task_list_id == "soir"
+
+    def test_a_rule_whose_every_list_is_inactive_today_never_earns(self, db, provider, children):
+        from app.services.screen_time import create_rule
+        from app.services.task_provider import TaskGroup
+
+        provider.extra_groups["child1"] = [TaskGroup(id="mercredi-seul", label="mercredi-seul", title="mercredi-seul")]
+        groups = provider.list_groups(settings.children[0])
+        create_rule(db, "child1", groups, ["mercredi-seul"], "Tablette", None, 20)
+
+        from app.services.tasks import get_todays_tasks
+
+        get_todays_tasks(db, "child1")  # triggers a sync poll with zero completions to check
+
+        assert _rewards(db) == []
+
+    def test_create_rule_rejects_an_empty_list_selection(self, db, provider, children):
+        from app.services.screen_time import create_rule
+
+        _setup_evening_list(provider)
+        groups = provider.list_groups(settings.children[0])
+        with pytest.raises(ValueError):
+            create_rule(db, "child1", groups, [], "Tablette", None, 20)
+
+    def test_create_rule_rejects_an_unknown_list_among_several(self, db, provider, children):
+        from app.services.screen_time import UnknownTaskListError, create_rule
+
+        _setup_evening_list(provider)
+        groups = provider.list_groups(settings.children[0])
+        with pytest.raises(UnknownTaskListError):
+            create_rule(db, "child1", groups, ["soir", "no-such-list"], "Tablette", None, 20)

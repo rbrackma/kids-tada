@@ -15,6 +15,7 @@ from app.schemas import (
     ScreenTimeAppChoice,
     ScreenTimeRewardOut,
     ScreenTimeRuleOut,
+    ScreenTimeTaskListRef,
     TaskGroupOut,
     UpdateScreenTimeRuleRequest,
 )
@@ -42,6 +43,7 @@ def _rule_out(r: ScreenTimeRule) -> ScreenTimeRuleOut:
     return ScreenTimeRuleOut(
         id=r.id, child_id=r.child_id, provider=r.provider,
         task_list_id=r.task_list_id, task_list_label=r.task_list_label,
+        task_lists=[ScreenTimeTaskListRef(id=tl.id, label=tl.label) for tl in screen_time.rule_task_lists(r)],
         device=r.device, app=r.app, device_id=r.family_link_device_id,
         app_choices=_app_choices_out(r.family_link_app_choices),
         offer_whole_device=r.family_link_offer_whole_device,
@@ -59,6 +61,7 @@ def _reward_out(r: ScreenTimeReward) -> ScreenTimeRewardOut:
         id=r.id, rule_id=r.rule_id, child_id=r.child_id, reward_date=r.reward_date.isoformat(),
         provider=r.provider,
         task_list_id=r.task_list_id, task_list_label=r.task_list_label,
+        task_lists=[ScreenTimeTaskListRef(id=tl.id, label=tl.label) for tl in screen_time.reward_task_lists(r)],
         device=r.device, app=r.app,
         app_choices=_app_choices_out(r.family_link_app_choices),
         offer_whole_device=r.family_link_offer_whole_device,
@@ -126,7 +129,7 @@ def admin_create_rule(
     choices = [screen_time.AppChoice(c.package, c.label) for c in body.app_choices]
     try:
         rule = screen_time.create_rule(
-            db, child_id, groups, body.task_list_id, body.device, body.app, body.minutes, body.provider,
+            db, child_id, groups, body.task_list_ids, body.device, body.app, body.minutes, body.provider,
             body.device_id, None, choices, body.offer_whole_device,
         )
     except screen_time.UnknownProviderError:

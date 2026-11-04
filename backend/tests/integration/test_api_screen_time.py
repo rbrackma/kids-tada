@@ -55,7 +55,10 @@ def setup(monkeypatch):
 
 
 def _create_rule(client, **overrides):
-    body = {"provider": "family_link", "task_list_id": "soir", "device": "Tablette", "app": "Minecraft", "minutes": 20, **overrides}
+    body = {
+        "provider": "family_link", "task_list_ids": ["soir"], "device": "Tablette", "app": "Minecraft",
+        "minutes": 20, **overrides,
+    }
     return client.post("/children/child1/screen-time/rules", json=body)
 
 
@@ -96,12 +99,12 @@ def test_another_child_cannot_claim(client, setup):
 
 
 def test_rule_on_a_list_that_is_not_the_childs_is_refused(client, setup):
-    assert _create_rule(client, task_list_id="someone-elses").status_code == 400
+    assert _create_rule(client, task_list_ids=["someone-elses"]).status_code == 400
 
 
 def test_rule_validation(client, setup):
     assert _create_rule(client, provider="steam").status_code == 400  # not offered yet
-    body = {"task_list_id": "soir", "device": "Tablette", "minutes": 20}
+    body = {"task_list_ids": ["soir"], "device": "Tablette", "minutes": 20}
     assert client.post("/children/child1/screen-time/rules", json=body).status_code == 422  # provider is required
     assert _create_rule(client, minutes=0).status_code == 400
     assert _create_rule(client, device="").status_code == 400
@@ -130,6 +133,23 @@ def test_provider_failure_reading_lists_is_a_502(client, setup, monkeypatch):
 
     monkeypatch.setattr(setup, "list_groups", broken)
     assert client.get("/children/child1/task-groups").status_code == 502
+
+
+def test_a_rule_on_several_lists_needs_every_one_of_them_done(client, setup):
+    """ADR-0046 follow-up: a rule can require more than one list, earned only once every
+    task of every one of them is done today."""
+    setup.add_task("child1", "lit", "Faire son lit", section="matin")
+
+    rule = _create_rule(client, task_list_ids=["soir", "matin"]).json()
+    assert [tl["id"] for tl in rule["task_lists"]] == ["soir", "matin"]
+
+    for task in ("devoirs", "dents"):
+        client.post(f"/children/child1/tasks/{task}_{_today()}/complete")
+    assert client.get("/children/child1/screen-time/rewards").json() == []  # "soir" alone isn't enough
+
+    client.post(f"/children/child1/tasks/lit_{_today()}/complete")
+    [reward] = client.get("/children/child1/screen-time/rewards").json()
+    assert [tl["id"] for tl in reward["task_lists"]] == ["soir", "matin"]
 
 
 def test_rule_round_trips_the_catalog_device_and_app_choices(client, setup):

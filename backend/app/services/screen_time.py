@@ -148,6 +148,37 @@ def _rule_app_choices(rule: ScreenTimeRule) -> list[AppChoice]:
     return []
 
 
+# ─── Task lists (ADR-0046 follow-up: a rule can require several) ──────────────
+
+
+@dataclass(frozen=True)
+class TaskListRef:
+    id: str
+    label: str
+
+
+def encode_task_lists(lists: list[TaskListRef]) -> str | None:
+    if not lists:
+        return None
+    return json.dumps([{"id": tl.id, "label": tl.label} for tl in lists])
+
+
+def decode_task_lists(raw: str | None) -> list[TaskListRef]:
+    if not raw:
+        return []
+    return [TaskListRef(id=tl["id"], label=tl["label"]) for tl in json.loads(raw)]
+
+
+def rule_task_lists(rule: ScreenTimeRule) -> list[TaskListRef]:
+    """Always at least one -- the primary list plus any extras. A rule from before this
+    existed has no extras, so this is just `[primary]`, exactly today's behaviour."""
+    return [TaskListRef(rule.task_list_id, rule.task_list_label)] + decode_task_lists(rule.extra_task_lists)
+
+
+def reward_task_lists(reward: ScreenTimeReward) -> list[TaskListRef]:
+    return [TaskListRef(reward.task_list_id, reward.task_list_label)] + decode_task_lists(reward.extra_task_lists)
+
+
 # ─── Rules (Admin) ────────────────────────────────────────────────────────────
 
 
@@ -168,14 +199,16 @@ def _check_minutes(minutes: int) -> None:
 
 
 def create_rule(
-    db: Session, child_id: str, groups: list[TaskGroup], task_list_id: str,
+    db: Session, child_id: str, groups: list[TaskGroup], task_list_ids: list[str],
     device: str, app: str | None, minutes: int, provider: str = DEFAULT_PROVIDER,
     family_link_device_id: str | None = None, family_link_app_package: str | None = None,
     app_choices: list[AppChoice] | None = None, offer_whole_device: bool = False,
 ) -> ScreenTimeRule:
-    """`groups` is the child's own lists, as the task provider sees them right now — the
-    list must be one of them, so a rule can never point at another child's list
-    (ADR-0008). The label is copied from there, not trusted from the request.
+    """`groups` is the child's own lists, as the task provider sees them right now — every
+    id in `task_list_ids` must be one of them, so a rule can never point at another child's
+    list (ADR-0008). Labels are copied from there, not trusted from the request. The reward
+    is earned only once every task of every targeted list is done today (ADR-0046
+    follow-up) -- a single list is the common case and behaves exactly as before.
 
     `family_link_device_id` is the real device id, when picked from the live catalog
     dropdown instead of typing a label -- optional, otherwise unused (free-text `device`
@@ -185,12 +218,20 @@ def create_rule(
     `app_choices` instead, even for a single app."""
     if provider not in INCENTIVE_PROVIDERS:
         raise UnknownProviderError(provider)
-    group = next((g for g in groups if g.id == task_list_id), None)
-    if group is None:
-        raise UnknownTaskListError(task_list_id)
+    if not task_list_ids:
+        raise ValueError("At least one task list is required")
+    by_id = {g.id: g for g in groups}
+    matched: list[TaskGroup] = []
+    for task_list_id in task_list_ids:
+        group = by_id.get(task_list_id)
+        if group is None:
+            raise UnknownTaskListError(task_list_id)
+        matched.append(group)
     _check_minutes(minutes)
     rule = ScreenTimeRule(
-        child_id=child_id, provider=provider, task_list_id=group.id, task_list_label=group.label,
+        child_id=child_id, provider=provider,
+        task_list_id=matched[0].id, task_list_label=matched[0].label,
+        extra_task_lists=encode_task_lists([TaskListRef(g.id, g.label) for g in matched[1:]]),
         device=_clean_text(device, "device", required=True),
         app=_clean_text(app, "app", required=False),
         family_link_device_id=family_link_device_id or None,
@@ -306,9 +347,12 @@ def sync_rewards(
 ) -> None:
     """Brings today's rewards in line with today's lists, for one child. Idempotent.
 
-    * A rule whose list is complete gets its reward for today (created, or brought back
-      if it had been withdrawn and was never claimed).
-    * A rule whose list is no longer complete has its unclaimed reward withdrawn.
+    * A rule earns its reward for today once every task of every one of its targeted lists
+      is done today (created, or brought back if it had been withdrawn and was never
+      claimed) -- a single list is the common case. A targeted list with no tasks at all
+      today is simply skipped, as long as at least one targeted list does have tasks today
+      (a rule whose every targeted list is inactive today never earns).
+    * A rule that is no longer earned has its unclaimed reward withdrawn.
     * A claimed reward is never touched: the child already asked for it.
     """
     rules = (
@@ -320,6 +364,7 @@ def sync_rewards(
         return
 
     done = completed_lists(provider_tasks, completed_occurrence_ids, today)
+    today_list_ids = {t.section_id for t in provider_tasks}
     label_by_list = {t.section_id: t.section_label for t in provider_tasks}
     existing = {
         r.rule_id: r
@@ -331,10 +376,16 @@ def sync_rewards(
     changed = False
     for rule in rules:
         reward = existing.get(rule.id)
-        if rule.task_list_id in done:
-            # Keep the copied label current, so a renamed list reads right in Admin.
-            if label_by_list.get(rule.task_list_id) and rule.task_list_label != label_by_list[rule.task_list_id]:
-                rule.task_list_label = label_by_list[rule.task_list_id]
+        task_lists = rule_task_lists(rule)
+        relevant_ids = [tl.id for tl in task_lists if tl.id in today_list_ids]
+        earned = bool(relevant_ids) and all(tid in done for tid in relevant_ids)
+        if earned:
+            # Keep copied labels current, so a renamed list reads right in Admin.
+            refreshed = [TaskListRef(tl.id, label_by_list.get(tl.id, tl.label)) for tl in task_lists]
+            if refreshed != task_lists:
+                rule.task_list_label = refreshed[0].label
+                rule.extra_task_lists = encode_task_lists(refreshed[1:])
+                task_lists = refreshed
                 changed = True
             if reward is None:
                 choices = _rule_app_choices(rule)
@@ -351,7 +402,8 @@ def sync_rewards(
                     resolved_app, resolved_package = rule.app, rule.family_link_app_package
                 db.add(ScreenTimeReward(
                     rule_id=rule.id, child_id=child_id, reward_date=today, provider=rule.provider,
-                    task_list_id=rule.task_list_id, task_list_label=rule.task_list_label,
+                    task_list_id=task_lists[0].id, task_list_label=task_lists[0].label,
+                    extra_task_lists=encode_task_lists(task_lists[1:]),
                     device=rule.device, app=resolved_app,
                     family_link_device_id=rule.family_link_device_id,
                     family_link_app_package=resolved_package,

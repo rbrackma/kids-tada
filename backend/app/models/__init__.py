@@ -375,6 +375,10 @@ class ScreenTimeRule(Base):
     )
     task_list_id: Mapped[str] = mapped_column(String, nullable=False)
     task_list_label: Mapped[str] = mapped_column(String, nullable=False, default="")
+    # Any lists beyond the one above (ADR-0046 follow-up) -- the reward requires every
+    # task of every targeted list, not just this one. Empty/absent means a single-list
+    # rule, exactly as before this existed. JSON [{"id": ..., "label": ...}, ...].
+    extra_task_lists: Mapped[str | None] = mapped_column(String, nullable=True)
     device: Mapped[str] = mapped_column(String, nullable=False)
     app: Mapped[str | None] = mapped_column(String, nullable=True)
     # The real Family Link id picked from the live catalog dropdown, when the
@@ -425,6 +429,8 @@ class ScreenTimeReward(Base):
     )
     task_list_id: Mapped[str] = mapped_column(String, nullable=False)
     task_list_label: Mapped[str] = mapped_column(String, nullable=False, default="")
+    # Copied from the rule at reward-creation time, same as device/app/provider.
+    extra_task_lists: Mapped[str | None] = mapped_column(String, nullable=True)
     device: Mapped[str] = mapped_column(String, nullable=False)
     app: Mapped[str | None] = mapped_column(String, nullable=True)
     # Copied from the rule at reward-creation time, same as device/app/provider.

@@ -215,10 +215,19 @@ class ScreenTimeAppChoice(BaseModel):
     label: str
 
 
+class ScreenTimeTaskListRef(BaseModel):
+    """One of the lists a rule requires (ADR-0046 follow-up: a rule can require several)."""
+
+    id: str
+    label: str
+
+
 class CreateScreenTimeRuleRequest(BaseModel):
     # Required: the parent always picks where the time is granted (INCENTIVE_PROVIDERS).
     provider: str
-    task_list_id: str
+    # Every task of every one of these lists must be done today to earn the reward --
+    # usually just one.
+    task_list_ids: list[str]
     device: str
     app: str | None = None
     minutes: int
@@ -247,6 +256,8 @@ class ScreenTimeRuleOut(BaseModel):
     provider: str
     task_list_id: str
     task_list_label: str
+    # Every targeted list, primary included -- always at least one entry.
+    task_lists: list[ScreenTimeTaskListRef] = []
     device: str
     app: str | None
     device_id: str | None = None
@@ -264,6 +275,7 @@ class ScreenTimeRewardOut(BaseModel):
     provider: str
     task_list_id: str
     task_list_label: str
+    task_lists: list[ScreenTimeTaskListRef] = []
     device: str
     app: str | None
     # The menu to choose from, only when there was one (2+ effective options) and the

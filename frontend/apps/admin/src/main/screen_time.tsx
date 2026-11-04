@@ -19,8 +19,12 @@ type Provider = { id: string; label: string; target_label: string; item_label: s
 type FamilyLinkDevice = { id: string; label: string }
 type FamilyLinkApp = { package: string; label: string }
 
+// A rule can require several lists at once (ADR-0046 follow-up) -- always at least one.
+type TaskListRef = { id: string; label: string }
+
 type Rule = {
   id: number; childId: string; provider: string; taskListId: string; taskListLabel: string
+  taskLists: TaskListRef[]
   device: string; app: string | null; deviceId: string | null
   appChoices: FamilyLinkApp[]; offerWholeDevice: boolean
   minutes: number; active: boolean
@@ -28,6 +32,7 @@ type Rule = {
 
 type BackendRule = {
   id: number; child_id: string; provider: string; task_list_id: string; task_list_label: string
+  task_lists: TaskListRef[]
   device: string; app: string | null; device_id: string | null
   app_choices: FamilyLinkApp[]; offer_whole_device: boolean
   minutes: number; active: boolean
@@ -37,12 +42,14 @@ type RewardStatus = 'pending' | 'claimed' | 'granted' | 'revoked'
 
 type Reward = {
   id: number; childId: string; rewardDate: string; provider: string; taskListLabel: string
+  taskLists: TaskListRef[]
   device: string; app: string | null; minutes: number; status: RewardStatus
   claimedAt: string | null
 }
 
 type BackendReward = {
   id: number; child_id: string; reward_date: string; provider: string; task_list_label: string
+  task_lists: TaskListRef[]
   device: string; app: string | null; minutes: number; status: RewardStatus
   claimed_at: string | null
 }
@@ -50,6 +57,7 @@ type BackendReward = {
 function fromBackendRule(r: BackendRule): Rule {
   return {
     id: r.id, childId: r.child_id, provider: r.provider, taskListId: r.task_list_id, taskListLabel: r.task_list_label,
+    taskLists: r.task_lists,
     device: r.device, app: r.app, deviceId: r.device_id,
     appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device,
     minutes: r.minutes, active: r.active,
@@ -64,9 +72,15 @@ function describeAppChoices(rule: Rule): string {
   return `sur ${parts.join(' ou ')} · `
 }
 
+// "« Devoirs »" for a single-list rule/reward, "« Devoirs » + « Rangement »" for several.
+function describeTaskLists(lists: TaskListRef[], fallbackLabel: string): string {
+  return lists.length > 1 ? lists.map(l => `« ${l.label} »`).join(' + ') : `« ${fallbackLabel} »`
+}
+
 function fromBackendReward(r: BackendReward): Reward {
   return {
     id: r.id, childId: r.child_id, rewardDate: r.reward_date, provider: r.provider, taskListLabel: r.task_list_label,
+    taskLists: r.task_lists,
     device: r.device, app: r.app, minutes: r.minutes, status: r.status, claimedAt: r.claimed_at,
   }
 }
@@ -149,7 +163,7 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
                   <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>
                   <span className="flex-1 text-sm text-gray-700">
                     +{whatText(r)} <span className="font-semibold">dans {providerLabel(r.provider)}</span>
-                    <span className="text-gray-400"> — « {r.taskListLabel} », {r.rewardDate}</span>
+                    <span className="text-gray-400"> — {describeTaskLists(r.taskLists, r.taskListLabel)}, {r.rewardDate}</span>
                   </span>
                   <button
                     onClick={() => grant(r.id)}
@@ -186,7 +200,7 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
               <div key={r.id} className="text-xs flex gap-2">
                 <span className="w-24 shrink-0">{r.rewardDate}</span>
                 <span className="w-20 shrink-0">{childOf(r.childId)?.name ?? r.childId}</span>
-                <span className="flex-1">{whatText(r)} · {providerLabel(r.provider)} — « {r.taskListLabel} »</span>
+                <span className="flex-1">{whatText(r)} · {providerLabel(r.provider)} — {describeTaskLists(r.taskLists, r.taskListLabel)}</span>
                 <span className="italic">{r.status === 'granted' ? 'accordé ✓' : 'pas encore réclamé'}</span>
               </div>
             ))}
@@ -205,7 +219,9 @@ function RuleForm({ children, providers, onCreated }: {
   const [providerId, setProviderId] = useState('')
   const [childId, setChildId] = useState(children[0]?.id ?? '')
   const [groups, setGroups] = useState<TaskGroup[] | null>(null)
-  const [listId, setListId] = useState('')
+  // Every task of every selected list must be done today to earn the reward (ADR-0046
+  // follow-up) -- usually just one, keyed by id so toggling a checkbox is add/remove.
+  const [selectedLists, setSelectedLists] = useState<Map<string, TaskGroup>>(new Map())
   const [devices, setDevices] = useState<FamilyLinkDevice[] | null>(null)
   const [apps, setApps] = useState<FamilyLinkApp[] | null>(null)
   const [device, setDevice] = useState('')
@@ -231,11 +247,19 @@ function RuleForm({ children, providers, onCreated }: {
   useEffect(() => {
     if (!childId) return
     setGroups(null)
-    setListId('')
+    setSelectedLists(new Map())
     getJson<TaskGroup[]>(`/children/${childId}/task-groups`)
-      .then(g => { setGroups(g); setListId(g[0]?.id ?? '') })
+      .then(g => { setGroups(g); if (g[0]) setSelectedLists(new Map([[g[0].id, g[0]]])) })
       .catch(() => { setGroups([]); setError('Impossible de lire les listes Google Tasks.') })
   }, [childId])
+
+  const toggleList = (g: TaskGroup) => {
+    setSelectedLists(prev => {
+      const next = new Map(prev)
+      if (next.has(g.id)) next.delete(g.id); else next.set(g.id, g)
+      return next
+    })
+  }
 
   // This child's real devices/apps, straight from Family Link, so a parent picks from
   // what's really on the account instead of typing a label that has to separately match
@@ -264,10 +288,10 @@ function RuleForm({ children, providers, onCreated }: {
 
   const submit = () => {
     if (!providerId) { setError('Choisis un fournisseur.'); return }
-    if (!listId) { setError('Choisis une liste.'); return }
+    if (selectedLists.size === 0) { setError('Choisis au moins une liste.'); return }
     if (!device.trim()) { setError(`Indique : ${provider?.target_label ?? 'appareil'}.`); return }
     sendJson(`/children/${childId}/screen-time/rules`, 'POST', {
-      provider: providerId, task_list_id: listId, device: device.trim(),
+      provider: providerId, task_list_ids: [...selectedLists.keys()], device: device.trim(),
       app: (apps && apps.length > 0) ? null : (app.trim() || null), minutes,
       device_id: deviceId || null,
       app_choices: [...selectedApps.values()], offer_whole_device: offerWholeDevice,
@@ -295,15 +319,19 @@ function RuleForm({ children, providers, onCreated }: {
         <select className="border rounded-lg px-2 py-2" value={childId} onChange={e => setChildId(e.target.value)}>
           {children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <span className="text-gray-500">a fini toute la liste</span>
-        <select
-          className="border rounded-lg px-2 py-2 max-w-[18rem]"
-          value={listId} onChange={e => setListId(e.target.value)} disabled={!groups?.length}
-        >
-          {groups === null && <option>Chargement…</option>}
-          {groups?.length === 0 && <option value="">Aucune liste</option>}
-          {groups?.map(g => <option key={g.id} value={g.id} title={g.title}>{g.label} ({g.title})</option>)}
-        </select>
+        <span className="text-gray-500">a fini {selectedLists.size > 1 ? 'les listes' : 'la liste'}</span>
+      </div>
+      <div className="flex flex-col gap-1 border rounded-lg p-2">
+        {groups === null && <span className="text-xs text-gray-400">Chargement…</span>}
+        {groups?.length === 0 && <span className="text-xs text-gray-400">Aucune liste</span>}
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {groups?.map(g => (
+            <label key={g.id} className="flex items-center gap-1 text-xs text-gray-700">
+              <input type="checkbox" checked={selectedLists.has(g.id)} onChange={() => toggleList(g)} />
+              {g.label} ({g.title})
+            </label>
+          ))}
+        </div>
       </div>
       <div className="flex gap-2 flex-wrap items-center text-sm">
         <span className="text-gray-500">il gagne</span>
@@ -390,7 +418,7 @@ function RuleRow({ rule, child, providerLabel, onChanged }: {
     <div className={`flex items-center gap-3 flex-wrap bg-white rounded-2xl px-4 py-3 shadow ${rule.active ? '' : 'opacity-50'}`}>
       <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? rule.childId}</span>
       <span className="flex-1 text-sm text-gray-700">
-        « {rule.taskListLabel} » fini → {describeAppChoices(rule)}{rule.device}
+        {describeTaskLists(rule.taskLists, rule.taskListLabel)} fini{rule.taskLists.length > 1 ? 's' : ''} → {describeAppChoices(rule)}{rule.device}
         <span className="text-gray-400"> · {providerLabel}</span>
       </span>
       <select
