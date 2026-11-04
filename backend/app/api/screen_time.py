@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -11,6 +12,7 @@ from app.models import ScreenTimeReward, ScreenTimeRule
 from app.schemas import (
     CreateScreenTimeRuleRequest,
     IncentiveProviderOut,
+    ScreenTimeAppChoice,
     ScreenTimeRewardOut,
     ScreenTimeRuleOut,
     TaskGroupOut,
@@ -20,15 +22,29 @@ from app.services import screen_time
 from app.services.task_provider import TaskGroup, get_task_provider
 from app.services.tasks import UnknownChildError, _child_config
 
+
+class ClaimScreenTimeRewardRequest(BaseModel):
+    """Which of the reward's own `app_choices`/`offer_whole_device` the child picked --
+    both optional, and ignored when the reward never had a choice to make."""
+
+    app_package: str | None = None
+    whole_device: bool = False
+
+
 router = APIRouter(tags=["screen-time"])
+
+
+def _app_choices_out(raw: str | None) -> list[ScreenTimeAppChoice]:
+    return [ScreenTimeAppChoice(package=c.package, label=c.label) for c in screen_time.decode_app_choices(raw)]
 
 
 def _rule_out(r: ScreenTimeRule) -> ScreenTimeRuleOut:
     return ScreenTimeRuleOut(
         id=r.id, child_id=r.child_id, provider=r.provider,
         task_list_id=r.task_list_id, task_list_label=r.task_list_label,
-        device=r.device, app=r.app,
-        device_id=r.family_link_device_id, app_package=r.family_link_app_package,
+        device=r.device, app=r.app, device_id=r.family_link_device_id,
+        app_choices=_app_choices_out(r.family_link_app_choices),
+        offer_whole_device=r.family_link_offer_whole_device,
         minutes=r.minutes, active=r.active,
     )
 
@@ -43,7 +59,10 @@ def _reward_out(r: ScreenTimeReward) -> ScreenTimeRewardOut:
         id=r.id, rule_id=r.rule_id, child_id=r.child_id, reward_date=r.reward_date.isoformat(),
         provider=r.provider,
         task_list_id=r.task_list_id, task_list_label=r.task_list_label,
-        device=r.device, app=r.app, minutes=r.minutes, status=screen_time.reward_status(r),
+        device=r.device, app=r.app,
+        app_choices=_app_choices_out(r.family_link_app_choices),
+        offer_whole_device=r.family_link_offer_whole_device,
+        minutes=r.minutes, status=screen_time.reward_status(r),
         claimed_at=_iso(r.claimed_at), granted_at=_iso(r.granted_at),
     )
 
@@ -104,10 +123,11 @@ def admin_create_rule(
     child_id: str, body: CreateScreenTimeRuleRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
 ) -> ScreenTimeRuleOut:
     groups = _groups_for(child_id)
+    choices = [screen_time.AppChoice(c.package, c.label) for c in body.app_choices]
     try:
         rule = screen_time.create_rule(
             db, child_id, groups, body.task_list_id, body.device, body.app, body.minutes, body.provider,
-            body.device_id, body.app_package,
+            body.device_id, None, choices, body.offer_whole_device,
         )
     except screen_time.UnknownProviderError:
         raise HTTPException(status_code=400, detail="Unknown provider")
@@ -122,10 +142,11 @@ def admin_create_rule(
 def admin_update_rule(
     rule_id: int, body: UpdateScreenTimeRuleRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
 ) -> ScreenTimeRuleOut:
+    choices = [screen_time.AppChoice(c.package, c.label) for c in body.app_choices]
     try:
         rule = screen_time.update_rule(
             db, rule_id, body.device, body.app, body.minutes, body.active,
-            body.device_id, body.app_package,
+            body.device_id, None, choices, body.offer_whole_device,
         )
     except screen_time.RuleNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown rule")
@@ -167,14 +188,19 @@ def list_child_rewards(child_id: str, db: Session = Depends(get_db)) -> list[Scr
     "/children/{child_id}/screen-time/rewards/{reward_id}/claim", response_model=ScreenTimeRewardOut
 )
 def claim_reward(
-    child_id: str, reward_id: int, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    child_id: str, reward_id: int,
+    body: ClaimScreenTimeRewardRequest | None = None,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> ScreenTimeRewardOut:
+    body = body or ClaimScreenTimeRewardRequest()
     try:
-        reward = screen_time.claim_reward(db, child_id, reward_id)
+        reward = screen_time.claim_reward(db, child_id, reward_id, body.app_package, body.whole_device)
     except screen_time.ScreenTimeRewardNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown reward")
     except screen_time.ScreenTimeRewardNotOwnedError:
         raise HTTPException(status_code=403, detail="This reward is not this child's")
     except screen_time.ScreenTimeRewardUnavailableError:
         raise HTTPException(status_code=409, detail="Already claimed, withdrawn, or from another day")
+    except screen_time.InvalidScreenTimeChoiceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     return _reward_out(reward)

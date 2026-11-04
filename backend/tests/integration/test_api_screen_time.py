@@ -132,20 +132,55 @@ def test_provider_failure_reading_lists_is_a_502(client, setup, monkeypatch):
     assert client.get("/children/child1/task-groups").status_code == 502
 
 
-def test_rule_round_trips_the_catalog_ids(client, setup):
-    """A rule created by picking a real device/app from the Family Link dropdown
-    carries those ids through creation and an edit, same as device/app already do."""
-    rule = _create_rule(client, device_id="device-1", app_package="com.example.minecraft").json()
-    assert (rule["device_id"], rule["app_package"]) == ("device-1", "com.example.minecraft")
+def test_rule_round_trips_the_catalog_device_and_app_choices(client, setup):
+    """A rule created by picking a real device/apps from the Family Link dropdown
+    carries them through creation and an edit, same as device/app already do."""
+    app_choices = [{"package": "com.example.minecraft", "label": "Minecraft"}]
+    rule = _create_rule(client, device_id="device-1", app_choices=app_choices, offer_whole_device=True).json()
+    assert rule["device_id"] == "device-1"
+    assert rule["app_choices"] == app_choices
+    assert rule["offer_whole_device"] is True
 
     updated = client.put(
         f"/screen-time/rules/{rule['id']}",
         json={
             "device": "Tablette", "app": "Minecraft", "minutes": 20, "active": True,
-            "device_id": "device-1", "app_package": "com.example.minecraft",
+            "device_id": "device-1", "app_choices": app_choices, "offer_whole_device": True,
         },
     ).json()
-    assert (updated["device_id"], updated["app_package"]) == ("device-1", "com.example.minecraft")
+    assert updated["device_id"] == "device-1"
+    assert updated["app_choices"] == app_choices
+    assert updated["offer_whole_device"] is True
+
+
+def test_claiming_a_multi_choice_reward_lets_the_child_pick(client, setup):
+    """A rule with 2+ effective options (app choices, or whole device) leaves the reward's
+    `app` null until the child claims it with one of the listed choices (ADR-0046 follow-up)."""
+    app_choices = [
+        {"package": "com.example.minecraft", "label": "Minecraft"},
+        {"package": "com.example.youtube", "label": "YouTube"},
+    ]
+    _create_rule(client, app_choices=app_choices, offer_whole_device=True, app=None)
+
+    for task in ("devoirs", "dents"):
+        client.post(f"/children/child1/tasks/{task}_{_today()}/complete")
+
+    [reward] = client.get("/children/child1/screen-time/rewards").json()
+    assert reward["app"] is None
+    assert reward["app_choices"] == app_choices
+    assert reward["offer_whole_device"] is True
+
+    bad = client.post(
+        f"/children/child1/screen-time/rewards/{reward['id']}/claim", json={"app_package": "com.evil.app"},
+    )
+    assert bad.status_code == 422
+    assert client.get("/children/child1/screen-time/rewards").json()[0]["status"] == "pending"
+
+    claimed = client.post(
+        f"/children/child1/screen-time/rewards/{reward['id']}/claim", json={"app_package": "com.example.youtube"},
+    ).json()
+    assert claimed["status"] == "claimed"
+    assert claimed["app"] == "YouTube"
 
 
 def test_familylink_catalog_is_a_404_when_not_configured(client, setup):

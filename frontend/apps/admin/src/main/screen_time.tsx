@@ -21,13 +21,15 @@ type FamilyLinkApp = { package: string; label: string }
 
 type Rule = {
   id: number; childId: string; provider: string; taskListId: string; taskListLabel: string
-  device: string; app: string | null; deviceId: string | null; appPackage: string | null
+  device: string; app: string | null; deviceId: string | null
+  appChoices: FamilyLinkApp[]; offerWholeDevice: boolean
   minutes: number; active: boolean
 }
 
 type BackendRule = {
   id: number; child_id: string; provider: string; task_list_id: string; task_list_label: string
-  device: string; app: string | null; device_id: string | null; app_package: string | null
+  device: string; app: string | null; device_id: string | null
+  app_choices: FamilyLinkApp[]; offer_whole_device: boolean
   minutes: number; active: boolean
 }
 
@@ -48,9 +50,18 @@ type BackendReward = {
 function fromBackendRule(r: BackendRule): Rule {
   return {
     id: r.id, childId: r.child_id, provider: r.provider, taskListId: r.task_list_id, taskListLabel: r.task_list_label,
-    device: r.device, app: r.app, deviceId: r.device_id, appPackage: r.app_package,
+    device: r.device, app: r.app, deviceId: r.device_id,
+    appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device,
     minutes: r.minutes, active: r.active,
   }
+}
+
+// What the rule-list row says a rule grants, e.g. "Minecraft, YouTube ou l'appareil".
+function describeAppChoices(rule: Rule): string {
+  if (rule.appChoices.length === 0) return rule.app ? `sur ${rule.app} · ` : ''
+  const parts = rule.appChoices.map(a => a.label)
+  if (rule.offerWholeDevice) parts.push("l'appareil entier")
+  return `sur ${parts.join(' ou ')} · `
 }
 
 function fromBackendReward(r: BackendReward): Reward {
@@ -200,7 +211,10 @@ function RuleForm({ children, providers, onCreated }: {
   const [device, setDevice] = useState('')
   const [app, setApp] = useState('')
   const [deviceId, setDeviceId] = useState('')
-  const [appPackage, setAppPackage] = useState('')
+  // The menu the child will pick from at claim time (ADR-0046 follow-up) -- keyed by
+  // package so toggling a checkbox is a simple add/remove.
+  const [selectedApps, setSelectedApps] = useState<Map<string, FamilyLinkApp>>(new Map())
+  const [offerWholeDevice, setOfferWholeDevice] = useState(false)
   const [minutes, setMinutes] = useState(20)
   const [error, setError] = useState('')
 
@@ -229,7 +243,7 @@ function RuleForm({ children, providers, onCreated }: {
   // real ids at all; any failure (module not configured/reachable) just falls back to the
   // free-text inputs below, same as before this existed.
   useEffect(() => {
-    setDevices(null); setApps(null); setDeviceId(''); setAppPackage('')
+    setDevices(null); setApps(null); setDeviceId(''); setSelectedApps(new Map()); setOfferWholeDevice(false)
     if (!childId || !provider?.automatic) return
     getJson<{ devices: FamilyLinkDevice[]; apps: FamilyLinkApp[] }>(`/children/${childId}/screen-time/familylink-catalog`)
       .then(c => {
@@ -240,15 +254,25 @@ function RuleForm({ children, providers, onCreated }: {
       .catch(() => { setDevices([]); setApps([]) })
   }, [childId, provider?.automatic])
 
+  const toggleApp = (a: FamilyLinkApp) => {
+    setSelectedApps(prev => {
+      const next = new Map(prev)
+      if (next.has(a.package)) next.delete(a.package); else next.set(a.package, a)
+      return next
+    })
+  }
+
   const submit = () => {
     if (!providerId) { setError('Choisis un fournisseur.'); return }
     if (!listId) { setError('Choisis une liste.'); return }
     if (!device.trim()) { setError(`Indique : ${provider?.target_label ?? 'appareil'}.`); return }
     sendJson(`/children/${childId}/screen-time/rules`, 'POST', {
-      provider: providerId, task_list_id: listId, device: device.trim(), app: app.trim() || null, minutes,
-      device_id: deviceId || null, app_package: appPackage || null,
+      provider: providerId, task_list_id: listId, device: device.trim(),
+      app: (apps && apps.length > 0) ? null : (app.trim() || null), minutes,
+      device_id: deviceId || null,
+      app_choices: [...selectedApps.values()], offer_whole_device: offerWholeDevice,
     })
-      .then(() => { setError(''); setApp(''); setAppPackage(''); onCreated() })
+      .then(() => { setError(''); setApp(''); setSelectedApps(new Map()); setOfferWholeDevice(false); onCreated() })
       .catch(e => setError(e.message))
   }
 
@@ -303,18 +327,7 @@ function RuleForm({ children, providers, onCreated }: {
             value={device} onChange={e => setDevice(e.target.value)} maxLength={80}
           />
         )}
-        {apps && apps.length > 0 ? (
-          <select
-            className="flex-1 min-w-[10rem] border rounded-lg px-2 py-2" value={appPackage}
-            onChange={e => {
-              const a = apps.find(a => a.package === e.target.value)
-              setAppPackage(e.target.value); setApp(a?.label ?? '')
-            }}
-          >
-            <option value="">{provider?.item_label ?? 'Application'} (facultatif) — tout l'appareil</option>
-            {apps.map(a => <option key={a.package} value={a.package}>{a.label}</option>)}
-          </select>
-        ) : (
+        {(!apps || apps.length === 0) && (
           <input
             className="flex-1 min-w-[10rem] border rounded-lg px-2 py-2"
             placeholder={`${provider?.item_label ?? 'Application'} (facultatif)`}
@@ -329,6 +342,29 @@ function RuleForm({ children, providers, onCreated }: {
           + Ajouter
         </button>
       </div>
+      {apps && apps.length > 0 && (
+        <div className="flex flex-col gap-1 border rounded-lg p-2">
+          <span className="text-xs text-gray-500">
+            {provider?.item_label ?? 'Application'}(s) proposée(s) à l'enfant (facultatif — l'enfant choisit
+            au moment de réclamer sa récompense si plusieurs cases sont cochées)
+          </span>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {apps.map(a => (
+              <label key={a.package} className="flex items-center gap-1 text-xs text-gray-700">
+                <input type="checkbox" checked={selectedApps.has(a.package)} onChange={() => toggleApp(a)} />
+                {a.label}
+              </label>
+            ))}
+            <label className="flex items-center gap-1 text-xs text-gray-700">
+              <input
+                type="checkbox" checked={offerWholeDevice}
+                onChange={e => setOfferWholeDevice(e.target.checked)}
+              />
+              Juste du temps libre (sans application précise)
+            </label>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -340,7 +376,8 @@ function RuleRow({ rule, child, providerLabel, onChanged }: {
 }) {
   const update = (changes: Partial<Pick<Rule, 'minutes' | 'active'>>) => {
     sendJson(`/screen-time/rules/${rule.id}`, 'PUT', {
-      device: rule.device, app: rule.app, device_id: rule.deviceId, app_package: rule.appPackage,
+      device: rule.device, app: rule.app, device_id: rule.deviceId,
+      app_choices: rule.appChoices, offer_whole_device: rule.offerWholeDevice,
       minutes: rule.minutes, active: rule.active, ...changes,
     }).then(onChanged).catch(() => {})
   }
@@ -353,7 +390,7 @@ function RuleRow({ rule, child, providerLabel, onChanged }: {
     <div className={`flex items-center gap-3 flex-wrap bg-white rounded-2xl px-4 py-3 shadow ${rule.active ? '' : 'opacity-50'}`}>
       <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? rule.childId}</span>
       <span className="flex-1 text-sm text-gray-700">
-        « {rule.taskListLabel} » fini → {rule.app ? `sur ${rule.app} · ` : ''}{rule.device}
+        « {rule.taskListLabel} » fini → {describeAppChoices(rule)}{rule.device}
         <span className="text-gray-400"> · {providerLabel}</span>
       </span>
       <select

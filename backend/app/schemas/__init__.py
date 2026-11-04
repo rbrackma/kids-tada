@@ -208,6 +208,13 @@ class IncentiveProviderOut(BaseModel):
     automatic: bool
 
 
+class ScreenTimeAppChoice(BaseModel):
+    """One entry in the menu a child picks from at claim time (ADR-0046 follow-up)."""
+
+    package: str
+    label: str
+
+
 class CreateScreenTimeRuleRequest(BaseModel):
     # Required: the parent always picks where the time is granted (INCENTIVE_PROVIDERS).
     provider: str
@@ -215,10 +222,13 @@ class CreateScreenTimeRuleRequest(BaseModel):
     device: str
     app: str | None = None
     minutes: int
-    # The real Family Link id, when the device/app were picked from the live catalog
-    # dropdown instead of typed -- optional, bypasses .env label lookup at grant time.
+    # The real Family Link device id, when picked from the live catalog dropdown instead
+    # of typed -- optional, bypasses .env label lookup at grant time.
     device_id: str | None = None
-    app_package: str | None = None
+    # The menu the child picks from at claim time -- 0, 1 or several apps, plus whether
+    # "whole device" is offered too. A single app still goes here, not `app_package`.
+    app_choices: list[ScreenTimeAppChoice] = []
+    offer_whole_device: bool = False
 
 
 class UpdateScreenTimeRuleRequest(BaseModel):
@@ -227,7 +237,8 @@ class UpdateScreenTimeRuleRequest(BaseModel):
     minutes: int
     active: bool
     device_id: str | None = None
-    app_package: str | None = None
+    app_choices: list[ScreenTimeAppChoice] = []
+    offer_whole_device: bool = False
 
 
 class ScreenTimeRuleOut(BaseModel):
@@ -239,7 +250,8 @@ class ScreenTimeRuleOut(BaseModel):
     device: str
     app: str | None
     device_id: str | None = None
-    app_package: str | None = None
+    app_choices: list[ScreenTimeAppChoice] = []
+    offer_whole_device: bool = False
     minutes: int
     active: bool
 
@@ -254,6 +266,10 @@ class ScreenTimeRewardOut(BaseModel):
     task_list_label: str
     device: str
     app: str | None
+    # The menu to choose from, only when there was one (2+ effective options) and the
+    # child hasn't claimed yet -- empty once `app` above is already final.
+    app_choices: list[ScreenTimeAppChoice] = []
+    offer_whole_device: bool = False
     minutes: int
     # pending | claimed | granted | revoked — see ScreenTimeReward's own docstring.
     status: str

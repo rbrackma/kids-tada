@@ -24,6 +24,7 @@ last pending task in Google Tasks) is noticed within one poll.
 """
 from __future__ import annotations
 
+import json
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
@@ -108,6 +109,45 @@ class ScreenTimeRewardUnavailableError(Exception):
     already granted."""
 
 
+class InvalidScreenTimeChoiceError(Exception):
+    """The claim named an app (or "whole device") that isn't one of the reward's own
+    configured options."""
+
+
+# ─── App choices (ADR-0046 follow-up: the child picks at claim time) ──────────
+
+
+@dataclass(frozen=True)
+class AppChoice:
+    package: str
+    label: str
+
+
+def encode_app_choices(choices: list[AppChoice]) -> str | None:
+    if not choices:
+        return None
+    return json.dumps([{"package": c.package, "label": c.label} for c in choices])
+
+
+def decode_app_choices(raw: str | None) -> list[AppChoice]:
+    if not raw:
+        return []
+    return [AppChoice(package=c["package"], label=c["label"]) for c in json.loads(raw)]
+
+
+def _rule_app_choices(rule: ScreenTimeRule) -> list[AppChoice]:
+    """The menu configured on this rule. A rule created with the single-app dropdown
+    (before this existed) has no `family_link_app_choices` but still has
+    `family_link_app_package` -- treated here as a one-item menu, so nothing needs to be
+    migrated for a rule a household already created."""
+    choices = decode_app_choices(rule.family_link_app_choices)
+    if choices:
+        return choices
+    if rule.family_link_app_package:
+        return [AppChoice(rule.family_link_app_package, rule.app or rule.family_link_app_package)]
+    return []
+
+
 # ─── Rules (Admin) ────────────────────────────────────────────────────────────
 
 
@@ -131,14 +171,18 @@ def create_rule(
     db: Session, child_id: str, groups: list[TaskGroup], task_list_id: str,
     device: str, app: str | None, minutes: int, provider: str = DEFAULT_PROVIDER,
     family_link_device_id: str | None = None, family_link_app_package: str | None = None,
+    app_choices: list[AppChoice] | None = None, offer_whole_device: bool = False,
 ) -> ScreenTimeRule:
     """`groups` is the child's own lists, as the task provider sees them right now — the
     list must be one of them, so a rule can never point at another child's list
     (ADR-0008). The label is copied from there, not trusted from the request.
 
-    `family_link_device_id`/`family_link_app_package` are the real ids, when the rule
-    was created by picking from the live catalog dropdown instead of typing a label --
-    optional, and otherwise unused (the free-text device/app stay as-is either way)."""
+    `family_link_device_id` is the real device id, when picked from the live catalog
+    dropdown instead of typing a label -- optional, otherwise unused (free-text `device`
+    stays as-is either way). `app_choices`/`offer_whole_device` are the menu the child
+    picks from at claim time (ADR-0046 follow-up); `family_link_app_package` is kept only
+    for an old caller that still passes a single pre-chosen app -- new rules should use
+    `app_choices` instead, even for a single app."""
     if provider not in INCENTIVE_PROVIDERS:
         raise UnknownProviderError(provider)
     group = next((g for g in groups if g.id == task_list_id), None)
@@ -151,6 +195,8 @@ def create_rule(
         app=_clean_text(app, "app", required=False),
         family_link_device_id=family_link_device_id or None,
         family_link_app_package=family_link_app_package or None,
+        family_link_app_choices=encode_app_choices(app_choices or []),
+        family_link_offer_whole_device=offer_whole_device,
         minutes=minutes, active=True,
     )
     db.add(rule)
@@ -166,6 +212,7 @@ def list_rules(db: Session) -> list[ScreenTimeRule]:
 def update_rule(
     db: Session, rule_id: int, device: str, app: str | None, minutes: int, active: bool,
     family_link_device_id: str | None = None, family_link_app_package: str | None = None,
+    app_choices: list[AppChoice] | None = None, offer_whole_device: bool = False,
 ) -> ScreenTimeRule:
     """Changes apply to rewards earned from now on. A reward already earned today keeps
     the minutes it was earned with, except that switching the rule off withdraws an
@@ -178,6 +225,8 @@ def update_rule(
     rule.app = _clean_text(app, "app", required=False)
     rule.family_link_device_id = family_link_device_id or None
     rule.family_link_app_package = family_link_app_package or None
+    rule.family_link_app_choices = encode_app_choices(app_choices or [])
+    rule.family_link_offer_whole_device = offer_whole_device
     rule.minutes = minutes
     rule.active = active
     if not active:
@@ -288,12 +337,26 @@ def sync_rewards(
                 rule.task_list_label = label_by_list[rule.task_list_id]
                 changed = True
             if reward is None:
+                choices = _rule_app_choices(rule)
+                offer_whole = rule.family_link_offer_whole_device
+                effective_count = len(choices) + (1 if offer_whole else 0)
+                if effective_count >= 2:
+                    # Nothing to choose yet -- the child picks at claim time.
+                    resolved_app, resolved_package = None, None
+                elif effective_count == 1 and choices:
+                    resolved_app, resolved_package = choices[0].label, choices[0].package
+                else:
+                    # 0 effective options: today's path, unchanged (free-text app, or
+                    # plain device-wide reward).
+                    resolved_app, resolved_package = rule.app, rule.family_link_app_package
                 db.add(ScreenTimeReward(
                     rule_id=rule.id, child_id=child_id, reward_date=today, provider=rule.provider,
                     task_list_id=rule.task_list_id, task_list_label=rule.task_list_label,
-                    device=rule.device, app=rule.app,
+                    device=rule.device, app=resolved_app,
                     family_link_device_id=rule.family_link_device_id,
-                    family_link_app_package=rule.family_link_app_package,
+                    family_link_app_package=resolved_package,
+                    family_link_app_choices=encode_app_choices(choices) if effective_count >= 2 else None,
+                    family_link_offer_whole_device=offer_whole if effective_count >= 2 else False,
                     minutes=rule.minutes,
                 ))
                 changed = True
@@ -344,8 +407,38 @@ def list_todays_rewards(db: Session, child_id: str) -> list[ScreenTimeReward]:
     )
 
 
-def claim_reward(db: Session, child_id: str, reward_id: int) -> ScreenTimeReward:
-    """The child taps the reward on the kiosk. Only today's, pending reward can be claimed."""
+def _resolve_claim_choice(
+    reward: ScreenTimeReward, chosen_app_package: str | None, chosen_whole_device: bool,
+) -> tuple[str | None, str | None]:
+    """What `app`/`family_link_app_package` should end up as once this reward is claimed.
+
+    A reward with fewer than 2 effective options already has its final values from
+    `sync_rewards` -- anything the caller sent is ignored, there's nothing to choose.
+    Otherwise the caller must name one of the reward's own configured options."""
+    choices = decode_app_choices(reward.family_link_app_choices)
+    effective_count = len(choices) + (1 if reward.family_link_offer_whole_device else 0)
+    if effective_count < 2:
+        return reward.app, reward.family_link_app_package
+    if chosen_whole_device:
+        if not reward.family_link_offer_whole_device:
+            raise InvalidScreenTimeChoiceError("Whole device was not offered for this reward")
+        return None, None
+    match = next((c for c in choices if c.package == chosen_app_package), None)
+    if match is None:
+        raise InvalidScreenTimeChoiceError(f"{chosen_app_package!r} is not one of this reward's choices")
+    return match.label, match.package
+
+
+def claim_reward(
+    db: Session, child_id: str, reward_id: int,
+    chosen_app_package: str | None = None, chosen_whole_device: bool = False,
+) -> ScreenTimeReward:
+    """The child taps the reward on the kiosk. Only today's, pending reward can be claimed.
+
+    `chosen_app_package`/`chosen_whole_device` name which of the reward's own configured
+    options the child picked, when there was more than one (ADR-0046 follow-up) --
+    validated against the reward's own `family_link_app_choices`/`family_link_offer_whole_device`
+    *before* anything is marked claimed, so a bad request claims nothing."""
     from app.services.tasks import _today_local
 
     reward = db.get(ScreenTimeReward, reward_id)
@@ -353,6 +446,8 @@ def claim_reward(db: Session, child_id: str, reward_id: int) -> ScreenTimeReward
         raise ScreenTimeRewardNotFoundError(reward_id)
     if reward.child_id != child_id:
         raise ScreenTimeRewardNotOwnedError(reward_id)
+
+    resolved_app, resolved_package = _resolve_claim_choice(reward, chosen_app_package, chosen_whole_device)
 
     # Atomic: two taps at once can't both claim it (same idea as ADR-0005).
     claimed = (
@@ -363,7 +458,10 @@ def claim_reward(db: Session, child_id: str, reward_id: int) -> ScreenTimeReward
             ScreenTimeReward.claimed_at.is_(None),
             ScreenTimeReward.revoked_at.is_(None),
         )
-        .update({"claimed_at": datetime.now(UTC)}, synchronize_session=False)
+        .update(
+            {"claimed_at": datetime.now(UTC), "app": resolved_app, "family_link_app_package": resolved_package},
+            synchronize_session=False,
+        )
     )
     if claimed == 0:
         db.rollback()

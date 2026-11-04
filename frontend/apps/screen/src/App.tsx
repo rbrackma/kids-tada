@@ -279,13 +279,20 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
 // Shown right under the section (Google Tasks list) that earned it. Tapping claims it;
 // a parent then gives the time by hand in Family Link and ticks it as granted in Admin.
 
+// What the child picks from at claim time, when a rule names more than one option
+// (ADR-0046 follow-up) -- same shape the Admin catalog dropdown already uses.
+type ScreenTimeAppChoice = { package: string; label: string }
+type ScreenTimeClaimChoice = { app_package?: string; whole_device?: boolean }
+
 type ScreenTimeReward = {
   id: number; taskListId: string; device: string; app: string | null; minutes: number
+  appChoices: ScreenTimeAppChoice[]; offerWholeDevice: boolean
   status: 'pending' | 'claimed' | 'granted' | 'revoked'
 }
 
 type BackendScreenTimeReward = {
   id: number; task_list_id: string; device: string; app: string | null; minutes: number
+  app_choices: ScreenTimeAppChoice[]; offer_whole_device: boolean
   status: ScreenTimeReward['status']
 }
 
@@ -294,11 +301,14 @@ async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward
   if (!res.ok) throw new Error(`GET screen-time rewards failed: ${res.status}`)
   const data: BackendScreenTimeReward[] = await res.json()
   return data.map(r => ({
-    id: r.id, taskListId: r.task_list_id, device: r.device, app: r.app, minutes: r.minutes, status: r.status,
+    id: r.id, taskListId: r.task_list_id, device: r.device, app: r.app, minutes: r.minutes,
+    appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device, status: r.status,
   }))
 }
 
-function ScreenTimeCard({ reward, onClaim }: { reward: ScreenTimeReward; onClaim: (id: number) => void }) {
+function ScreenTimeCard({ reward, onClaim }: {
+  reward: ScreenTimeReward; onClaim: (id: number, choice?: ScreenTimeClaimChoice) => void
+}) {
   const what = `${reward.minutes} min${reward.app ? ` sur ${reward.app}` : ''} (${reward.device})`
   if (reward.status === 'granted') {
     return (
@@ -316,6 +326,41 @@ function ScreenTimeCard({ reward, onClaim }: { reward: ScreenTimeReward; onClaim
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">⏳</span>
           <span className="flex-1 text-base text-gray-700">Demandé : {what} — Maman ou Papa va l'activer</span>
+        </div>
+      </div>
+    )
+  }
+  // 2+ things to choose from -- the child picks one before the reward is claimed.
+  const effectiveOptions = reward.appChoices.length + (reward.offerWholeDevice ? 1 : 0)
+  if (effectiveOptions >= 2) {
+    return (
+      <div
+        className="w-full text-left px-4 py-3 rounded-2xl font-bold
+          bg-gradient-to-r from-sky-300 via-cyan-300 to-sky-400 text-sky-900
+          border-2 border-sky-500 shadow-lg animate-pulse"
+      >
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-2xl shrink-0">📱</span>
+          <span className="flex-1 text-base">Bravo, liste finie ! Choisis où ajouter {reward.minutes} min :</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {reward.appChoices.map(a => (
+            <button
+              key={a.package}
+              onClick={() => onClaim(reward.id, { app_package: a.package })}
+              className="px-3 py-2 rounded-xl bg-white/80 hover:bg-white active:scale-95 font-semibold text-sm"
+            >
+              {a.label}
+            </button>
+          ))}
+          {reward.offerWholeDevice && (
+            <button
+              onClick={() => onClaim(reward.id, { whole_device: true })}
+              className="px-3 py-2 rounded-xl bg-white/80 hover:bg-white active:scale-95 font-semibold text-sm"
+            >
+              Temps libre sur l'appareil
+            </button>
+          )}
         </div>
       </div>
     )
@@ -1765,10 +1810,19 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
     }
   }, [childId, refresh, updateCoins, showActionError])
 
-  const handleClaimScreenTime = useCallback(async (rewardId: number) => {
-    setScreenTime(prev => prev.map(r => r.id === rewardId ? { ...r, status: 'claimed' } : r))
+  const handleClaimScreenTime = useCallback(async (rewardId: number, choice?: ScreenTimeClaimChoice) => {
+    setScreenTime(prev => prev.map(r => {
+      if (r.id !== rewardId) return r
+      // Optimistic: show the picked app right away rather than waiting for the next poll.
+      const pickedLabel = choice?.app_package
+        ? (r.appChoices.find(a => a.package === choice.app_package)?.label ?? r.app)
+        : (choice?.whole_device ? null : r.app)
+      return { ...r, status: 'claimed', app: pickedLabel }
+    }))
     setCelebrating(true)
-    const result = await postWithRetry(`${API}/children/${childId}/screen-time/rewards/${rewardId}/claim`)
+    const result = await postWithRetry(
+      `${API}/children/${childId}/screen-time/rewards/${rewardId}/claim`, 1, choice,
+    )
     if (!result.ok && result.status !== 409) {
       refresh()
       showActionError()

@@ -384,6 +384,12 @@ class ScreenTimeRule(Base):
     # as a label exactly as before -- purely additive.
     family_link_device_id: Mapped[str | None] = mapped_column(String, nullable=True)
     family_link_app_package: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The menu the child picks from at claim time, when there's more than one option
+    # (ADR-0046 follow-up) -- JSON [{"package": ..., "label": ...}, ...]. Empty/absent
+    # means nothing to choose: family_link_app_package above (or the PR #76 single-app
+    # value) already says the whole story, exactly as before this existed.
+    family_link_app_choices: Mapped[str | None] = mapped_column(String, nullable=True)
+    family_link_offer_whole_device: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -423,7 +429,15 @@ class ScreenTimeReward(Base):
     app: Mapped[str | None] = mapped_column(String, nullable=True)
     # Copied from the rule at reward-creation time, same as device/app/provider.
     family_link_device_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The chosen app, when there was a choice to make -- set at claim time, not sync time
+    # (ADR-0046 follow-up). Set at sync time instead, like device/app, when there was only
+    # ever one possible outcome (0 or 1 effective option -- see screen_time.py).
     family_link_app_package: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The menu copied from the rule, only when there actually was a choice to make (2+
+    # effective options); empty/absent means family_link_app_package above is already
+    # final. JSON [{"package": ..., "label": ...}, ...].
+    family_link_app_choices: Mapped[str | None] = mapped_column(String, nullable=True)
+    family_link_offer_whole_device: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()

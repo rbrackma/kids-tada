@@ -16,6 +16,7 @@ To run just this file:
     pytest tests/unit/test_screen_time.py -v
 """
 from datetime import timedelta
+from typing import ClassVar
 
 import httpx
 import pytest
@@ -478,3 +479,137 @@ class TestRules:
         with pytest.raises(ValueError):
             create_rule(db, "child1", groups, "soir", "  ", None, 20)
         assert create_rule(db, "child1", groups, "soir", "Tablette", "  ", 20).app is None
+
+
+class TestAppChoices:
+    """The child picks which app gets the time, when a rule names more than one option
+    (ADR-0046 follow-up: catalog-created rules only)."""
+
+    MINECRAFT: ClassVar = {"package": "com.example.minecraft", "label": "Minecraft"}
+    YOUTUBE: ClassVar = {"package": "com.example.youtube", "label": "YouTube"}
+
+    def _rule_with_choices(self, db, provider, app_choices=(), offer_whole_device=False, **kwargs):
+        from app.services.screen_time import AppChoice, create_rule
+
+        _setup_evening_list(provider)
+        return create_rule(
+            db, "child1", provider.list_groups(settings.children[0]), "soir", "Tablette", None, 20,
+            app_choices=[AppChoice(**c) for c in app_choices], offer_whole_device=offer_whole_device, **kwargs,
+        )
+
+    def _earn(self, db):
+        from app.services.tasks import complete_task
+
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        return _rewards(db)[0]
+
+    def test_rule_app_choices_falls_back_to_the_old_single_app_dropdown(self, db, provider, children):
+        """A rule created with PR #76's single-app dropdown (family_link_app_package set,
+        no app_choices) still reads as a one-item menu -- nothing to migrate."""
+        from app.services.screen_time import AppChoice, _rule_app_choices, create_rule
+
+        _setup_evening_list(provider)
+        rule = create_rule(
+            db, "child1", provider.list_groups(settings.children[0]), "soir", "Tablette", "Minecraft", 20,
+            family_link_app_package="com.example.minecraft",
+        )
+
+        assert _rule_app_choices(rule) == [AppChoice("com.example.minecraft", "Minecraft")]
+
+    def test_zero_effective_options_is_todays_unchanged_path(self, db, provider, children):
+        """A plain free-text rule, with no app_choices and no whole-device flag at all,
+        behaves exactly as it did before this feature existed."""
+        _setup_evening_list(provider)
+        _rule(db, provider, app="Minecraft")
+        reward = self._earn(db)
+
+        assert reward.app == "Minecraft"
+        assert reward.family_link_app_package is None
+        assert reward.family_link_app_choices is None
+
+    def test_one_effective_option_is_auto_resolved_no_picker_needed(self, db, provider, children):
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT])
+        reward = self._earn(db)
+
+        assert (reward.app, reward.family_link_app_package) == ("Minecraft", "com.example.minecraft")
+        assert reward.family_link_app_choices is None
+
+    def test_whole_device_alone_with_no_apps_is_also_auto_resolved(self, db, provider, children):
+        self._rule_with_choices(db, provider, offer_whole_device=True)
+        reward = self._earn(db)
+
+        assert (reward.app, reward.family_link_app_package) == (None, None)
+        assert reward.family_link_app_choices is None
+
+    def test_two_or_more_options_leaves_the_reward_unresolved_for_the_kiosk_to_pick(self, db, provider, children):
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT, self.YOUTUBE], offer_whole_device=True)
+        reward = self._earn(db)
+
+        assert (reward.app, reward.family_link_app_package) == (None, None)
+        assert reward.family_link_offer_whole_device is True
+        from app.services.screen_time import decode_app_choices
+
+        assert [c.package for c in decode_app_choices(reward.family_link_app_choices)] == [
+            "com.example.minecraft", "com.example.youtube",
+        ]
+
+    def test_claiming_with_a_listed_app_resolves_it(self, db, provider, children):
+        from app.services.screen_time import claim_reward
+
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT, self.YOUTUBE])
+        reward = self._earn(db)
+
+        result = claim_reward(db, "child1", reward.id, chosen_app_package="com.example.youtube")
+
+        assert (result.app, result.family_link_app_package) == ("YouTube", "com.example.youtube")
+
+    def test_claiming_with_whole_device_resolves_to_no_app(self, db, provider, children):
+        from app.services.screen_time import claim_reward
+
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT], offer_whole_device=True)
+        reward = self._earn(db)
+
+        result = claim_reward(db, "child1", reward.id, chosen_whole_device=True)
+
+        assert (result.app, result.family_link_app_package) == (None, None)
+
+    def test_claiming_with_an_unlisted_app_is_refused_and_claims_nothing(self, db, provider, children):
+        from app.services.screen_time import (
+            InvalidScreenTimeChoiceError,
+            claim_reward,
+            reward_status,
+        )
+
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT, self.YOUTUBE])
+        reward = self._earn(db)
+
+        with pytest.raises(InvalidScreenTimeChoiceError):
+            claim_reward(db, "child1", reward.id, chosen_app_package="com.evil.app")
+
+        assert reward_status(_rewards(db)[0]) == "pending"  # not claimed by the bad attempt
+
+        # A valid choice afterward still works.
+        result = claim_reward(db, "child1", reward.id, chosen_app_package="com.example.minecraft")
+        assert result.family_link_app_package == "com.example.minecraft"
+
+    def test_claiming_whole_device_when_it_was_not_offered_is_refused(self, db, provider, children):
+        from app.services.screen_time import InvalidScreenTimeChoiceError, claim_reward
+
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT, self.YOUTUBE], offer_whole_device=False)
+        reward = self._earn(db)
+
+        with pytest.raises(InvalidScreenTimeChoiceError):
+            claim_reward(db, "child1", reward.id, chosen_whole_device=True)
+
+    def test_a_claim_choice_is_ignored_when_the_reward_never_had_one(self, db, provider, children):
+        """Fewer than 2 effective options: nothing to choose, so a stray client-sent
+        choice (e.g. a stale kiosk tab) changes nothing."""
+        from app.services.screen_time import claim_reward
+
+        self._rule_with_choices(db, provider, app_choices=[self.MINECRAFT])
+        reward = self._earn(db)
+
+        result = claim_reward(db, "child1", reward.id, chosen_app_package="com.example.youtube")
+
+        assert result.family_link_app_package == "com.example.minecraft"  # unchanged, pre-resolved at sync time
