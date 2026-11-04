@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.bonuses import router as bonuses_router
@@ -107,6 +109,53 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="kids-tada", version=VERSION, lifespan=lifespan)
+
+
+async def _unhandled_exception_response(request: Request, exc: Exception) -> JSONResponse:
+    """The body of `_catch_unhandled_exceptions` below, factored out so it's unit-testable
+    without going through a real ASGI call. See that middleware's own docstring for why
+    this has to be a middleware and not `@app.exception_handler(Exception)`.
+
+    The single most common cause of an unhandled exception here, in practice: a feature
+    shipped with a new DB column (ADR-0025's additive schema repair) and the one-click
+    apply in Admin's own database section hasn't been clicked since deploying it. Detect
+    exactly that and say so, instead of a bare "internal server error."
+    """
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    detail = "Internal server error."
+    if isinstance(exc, OperationalError) and "no such column" in str(exc).lower():
+        from app.services.schema import inspect_schema
+
+        try:
+            addable, _ = inspect_schema()
+        except Exception:  # noqa: BLE001 - this is already inside error handling; never let the hint crash it
+            addable = []
+        if addable:
+            detail = (
+                "Internal server error: the database is missing a column this code "
+                "expects. Open Admin's \U0001F5C4 Base de données section and apply "
+                "the pending schema update, then try again."
+            )
+    return JSONResponse(status_code=500, content={"detail": detail})
+
+
+@app.middleware("http")
+async def _catch_unhandled_exceptions(request: Request, call_next):
+    """`@app.exception_handler(Exception)` (tried first) never gets CORS headers attached
+    to its response -- Starlette special-cases a handler registered for the literal
+    `Exception` class into `ServerErrorMiddleware`, which sits *outside* every
+    `add_middleware()` call including `CORSMiddleware` below. A browser then sees only an
+    opaque "Failed to fetch" with no readable error at all, hiding whatever actually went
+    wrong. Registering as `@app.middleware("http")` *before* `app.add_middleware(CORSMiddleware,
+    ...)` instead places it *inside* CORSMiddleware (confirmed via `app.build_middleware_stack()`
+    -- middleware wrap in last-added-is-outermost order), so the response it returns keeps
+    its CORS headers and the frontend's own error handling (which already reads `detail`
+    off a JSON body) gets something to show."""
+    try:
+        return await call_next(request)
+    except Exception as exc:  # noqa: BLE001 - this *is* the app's catch-all for an unhandled exception
+        return await _unhandled_exception_response(request, exc)
+
 
 app.add_middleware(
     CORSMiddleware,

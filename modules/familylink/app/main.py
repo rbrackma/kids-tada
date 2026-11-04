@@ -49,6 +49,45 @@ def _restore_job() -> None:
         db.close()
 
 
+def _cookie_health_transition(previous: bool | None, current: bool) -> str | None:
+    """The log line for this valid/invalid transition, or `None` if nothing changed --
+    kept separate from the job below so the wording is testable without a real client."""
+    if current == previous:
+        return None
+    if current:
+        return "Family Link cookie is valid again."
+    return "Family Link cookie just stopped working -- paste a fresh one via POST /admin/cookie."
+
+
+_last_cookie_valid: bool | None = None
+
+
+def _cookie_health_job() -> None:
+    """Runs on the same timer as the restore check (ADR-0046 follow-up). Logs only the
+    moment the cookie's validity changes, so the container's own logs become a free,
+    timestamped answer to "how long did this cookie actually survive" (ADR-0046's open
+    question 4) -- no Admin tab needs to be open, and no external monitoring is needed."""
+    global _last_cookie_valid
+    cookie_file = Path(settings.familylink_module_cookie_file)
+    if not cookie_file.exists():
+        return
+    try:
+        client = FamilyLinkClient(cookie_file)
+        try:
+            client.health_check()
+            current = True
+        except FamilyLinkAuthError:
+            current = False
+        except FamilyLinkError:
+            return  # some other transient failure, not a verdict on the cookie itself
+        message = _cookie_health_transition(_last_cookie_valid, current)
+        if message:
+            (logger.info if current else logger.warning)(message)
+        _last_cookie_valid = current
+    except Exception:
+        logger.exception("Cookie health check failed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -75,6 +114,12 @@ async def lifespan(app: FastAPI):
         id="familylink-restore",
         # Also tried shortly after boot -- "a reboot never leaves an app
         # unlimited" (ADR-0046) -- but not during startup itself.
+        next_run_time=datetime.now(ZoneInfo(settings.familylink_timezone)) + timedelta(seconds=10),
+    )
+    scheduler.add_job(
+        _cookie_health_job,
+        IntervalTrigger(seconds=settings.familylink_restore_check_seconds),
+        id="familylink-cookie-health",
         next_run_time=datetime.now(ZoneInfo(settings.familylink_timezone)) + timedelta(seconds=10),
     )
     scheduler.start()

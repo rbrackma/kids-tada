@@ -284,14 +284,21 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
 type ScreenTimeAppChoice = { package: string; label: string }
 type ScreenTimeClaimChoice = { app_package?: string; whole_device?: boolean }
 
+// Every list required to earn this reward, primary included -- always at least one
+// (ADR-0046 follow-up: a rule can require several). Used to say *which* numbered
+// list(s) a child just finished, instead of their Google Tasks label.
+type ScreenTimeTaskListRef = { id: string; label: string }
+
 type ScreenTimeReward = {
-  id: number; taskListId: string; device: string; app: string | null; minutes: number
+  id: number; taskListId: string; taskLists: ScreenTimeTaskListRef[]
+  device: string; app: string | null; minutes: number
   appChoices: ScreenTimeAppChoice[]; offerWholeDevice: boolean
   status: 'pending' | 'claimed' | 'granted' | 'revoked'
 }
 
 type BackendScreenTimeReward = {
-  id: number; task_list_id: string; device: string; app: string | null; minutes: number
+  id: number; task_list_id: string; task_lists: ScreenTimeTaskListRef[]
+  device: string; app: string | null; minutes: number
   app_choices: ScreenTimeAppChoice[]; offer_whole_device: boolean
   status: ScreenTimeReward['status']
 }
@@ -301,13 +308,28 @@ async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward
   if (!res.ok) throw new Error(`GET screen-time rewards failed: ${res.status}`)
   const data: BackendScreenTimeReward[] = await res.json()
   return data.map(r => ({
-    id: r.id, taskListId: r.task_list_id, device: r.device, app: r.app, minutes: r.minutes,
+    id: r.id, taskListId: r.task_list_id, taskLists: r.task_lists,
+    device: r.device, app: r.app, minutes: r.minutes,
     appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device, status: r.status,
   }))
 }
 
-function ScreenTimeCard({ reward, onClaim }: {
-  reward: ScreenTimeReward; onClaim: (id: number, choice?: ScreenTimeClaimChoice) => void
+// "liste 1", "liste 1 et 2", "liste 1, 2 et 3" -- the numbered list(s) (see sectionIndex
+// below) this reward's own targeted lists resolve to. Falls back to the generic phrase
+// if a targeted list isn't among today's numbered sections (shouldn't normally happen).
+function describeEarnedLists(reward: ScreenTimeReward, sectionIndex: Map<string, number>): string {
+  const numbers = reward.taskLists
+    .map(l => sectionIndex.get(l.id))
+    .filter((n): n is number => n != null)
+    .sort((a, b) => a - b)
+  if (numbers.length === 0) return 'ta liste'
+  if (numbers.length === 1) return `liste ${numbers[0]}`
+  return `liste ${numbers.slice(0, -1).join(', ')} et ${numbers[numbers.length - 1]}`
+}
+
+function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
+  reward: ScreenTimeReward; sectionIndex: Map<string, number>
+  onClaim: (id: number, choice?: ScreenTimeClaimChoice) => void
 }) {
   const what = `${reward.minutes} min${reward.app ? ` sur ${reward.app}` : ''} (${reward.device})`
   if (reward.status === 'granted') {
@@ -341,7 +363,7 @@ function ScreenTimeCard({ reward, onClaim }: {
       >
         <div className="flex items-center gap-2 mb-2">
           <span className="text-2xl shrink-0">📱</span>
-          <span className="flex-1 text-base">Bravo, liste finie ! Choisis où ajouter {reward.minutes} min :</span>
+          <span className="flex-1 text-base">Bravo, tu as fini {describeEarnedLists(reward, sectionIndex)} ! Choisis où ajouter {reward.minutes} min :</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {reward.appChoices.map(a => (
@@ -374,7 +396,7 @@ function ScreenTimeCard({ reward, onClaim }: {
     >
       <div className="flex items-center gap-2">
         <span className="text-2xl shrink-0">📱</span>
-        <span className="flex-1 text-base">Bravo, liste finie ! Tu as gagné {what} — clique ici</span>
+        <span className="flex-1 text-base">Bravo, tu as fini {describeEarnedLists(reward, sectionIndex)} ! Tu as gagné {what} — clique ici</span>
       </div>
     </button>
   )
@@ -1458,8 +1480,12 @@ function sectionStartMinutes(section: Section): number {
 
 // ─── Task section ─────────────────────────────────────────────────────────────
 
-function TaskSection({ section, nowMinutes, accent, onComplete, registerRef, footer }: {
-  section: Section; nowMinutes: number; accent: string
+function TaskSection({ section, index, nowMinutes, accent, onComplete, registerRef, footer }: {
+  section: Section
+  // This section's 1-based position among today's sections — "Liste N" is how a
+  // completion is announced (ScreenTimeCard), so the header names the same number.
+  index?: number
+  nowMinutes: number; accent: string
   onComplete: (id: string) => void
   registerRef?: (el: HTMLDivElement | null) => void
   // Anything earned by finishing this section — its screen-time reward (ADR-0046).
@@ -1469,7 +1495,7 @@ function TaskSection({ section, nowMinutes, accent, onComplete, registerRef, foo
     <div ref={registerRef} className="flex flex-col gap-2">
       {section.label && (
         <div className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold bg-black/20 text-white/80">
-          <span>{section.label}</span>
+          <span>{index ? `Liste ${index} - ${section.label}` : section.label}</span>
         </div>
       )}
       {section.tasks.map(t => (
@@ -1847,6 +1873,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   }, [pendingTask, handleComplete])
 
   const sections = useMemo(() => buildSections(tasks), [tasks])
+  // "Liste 1", "Liste 2", ... in display order -- the same number a screen-time
+  // completion message refers back to (ScreenTimeCard/describeEarnedLists).
+  const sectionIndex = useMemo(() => {
+    const m = new Map<string, number>()
+    sections.forEach((s, i) => m.set(s.key, i + 1))
+    return m
+  }, [sections])
   const sortedBonuses = useMemo(
     () => [...bonuses].sort((a, b) => timeToMinutes(a.timeBand) - timeToMinutes(b.timeBand)),
     [bonuses]
@@ -1968,7 +2001,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
         )}
         {sections.map(section => (
           <TaskSection
-            key={section.key} section={section} nowMinutes={nowMinutes}
+            key={section.key} section={section} index={sectionIndex.get(section.key)} nowMinutes={nowMinutes}
             accent={accent} onComplete={handlePress}
             registerRef={el => {
               if (el) sectionRefs.current.set(section.key, el)
@@ -1976,7 +2009,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
             }}
             footer={screenTime
               .filter(r => r.taskListId === section.key)
-              .map(r => <ScreenTimeCard key={`screen-${r.id}`} reward={r} onClaim={handleClaimScreenTime} />)}
+              .map(r => (
+                <ScreenTimeCard
+                  key={`screen-${r.id}`} reward={r} sectionIndex={sectionIndex} onClaim={handleClaimScreenTime}
+                />
+              ))}
           />
         ))}
       </div>

@@ -4,7 +4,10 @@
 **Status:** Accepted. Step 1 is implemented — see "Implementation notes (step 1)" at the end. Step 2
 (the spike) has run questions 1 and 2 — see "Spike results (step 2)"; questions 3 and 4 are still
 open. Step 3 is implemented, off by default — see "Implementation notes (step 3)"; its only
-remaining piece is an Admin UI for the cookie paste (a `curl` call today).
+remaining piece is an Admin UI for the cookie paste (a `curl` call today). Three follow-ups are
+also implemented — the live catalog dropdown, a rule offering a mix of app/whole-device choices
+for the child to pick from, and a rule requiring several task lists — see "Implementation notes
+(follow-ups)" at the end.
 
 **See also:** [ADR-0005](0005-coin-reward-idempotency.md) (idempotent rewards) ·
 [ADR-0014](0014-task-undo.md) (undo) · [ADR-0022](0022-pluggable-homework-provider-module.md) (the
@@ -265,3 +268,47 @@ attempt on at all.
 - **Still to build:** an Admin UI control for pasting the cookie (today that's a `curl` call,
   documented in the how-to). Question 3 (writes from a second, non-managing parent account) is
   also still open — see "Spike results (step 2)" above.
+
+## Implementation notes (follow-ups: catalog dropdown, app choice, multi-list)
+
+Built after step 3, same module, same `/grant` contract — these change how a rule is *created*
+in Admin and how a reward is *resolved*, not the architecture above.
+
+- **Live catalog dropdown.** Admin's rule form fetches the child's real devices/apps straight
+  from Family Link (`GET /people/{child}/catalog`, proxied by the backend) instead of a parent
+  typing a label that has to separately match `FAMILYLINK_CHILD_N_DEVICES`/`_APPS`, with no
+  validation that it does. Picking from the dropdown carries the real Family Link id through to
+  the grant call, bypassing that `.env` lookup entirely; free text still works exactly as before
+  when the catalog can't be reached.
+
+  ⚠️ **Google's catalog call only lists an app once it already has *some* restriction set on it
+  in the Family Link app** (a limit, a block, or "always allowed") — an app nobody has ever
+  touched there won't appear, however it was installed. Set any limit on it once, by hand, and
+  it shows up from then on.
+
+- **App reward vs. device reward — what each actually does.** These are two genuinely different
+  grants, not two ways of writing the same thing:
+  - An **app reward** raises *that one app's own* daily limit by the granted minutes: reads its
+    current limit, adds the minutes, writes it back, and restores the exact original value at
+    midnight (see "Granting" under step 3 above; confirmed by spike question 1). It unlocks
+    extra time **on that specific app only** — every other app, and the device's own limit, are
+    untouched.
+  - A **device reward** grants Family Link's own "bonus time" instead: extra time on the
+    **whole device**, not tied to any app. Confirmed device-wide and independent of every app's
+    own limit (spike question 2). Google tracks and expires this on its own, so there is nothing
+    for the module to restore.
+
+- **A rule can offer a mix of both, and the child picks** (`app_choices`/`offer_whole_device`,
+  `backend/app/services/screen_time.py`). A rule names zero, one, or several specific apps, plus
+  whether "whole device" is offered too. With 0 or 1 effective option there's nothing to choose
+  — the reward resolves exactly as it always did, no picker. With 2+, the reward is created
+  unresolved and the **child** picks on the kiosk, right after finishing the list, which option
+  the earned minutes go to; the pick is validated against that reward's own menu before the
+  grant call runs. This is exactly why mixing matters: one rule can let the child choose "20
+  minutes on Minecraft specifically" *or* "20 minutes of free time on the tablet," instead of a
+  parent pre-deciding and writing two separate rules for the same task list.
+
+- **A rule can require several lists, not just one** (`task_list_ids` at creation,
+  `extra_task_lists` stored). The reward is earned once every task of every one of the targeted
+  lists is done today — a list with nothing scheduled today doesn't block it, but a rule whose
+  *every* targeted list is inactive today never earns.
