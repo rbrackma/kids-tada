@@ -14,6 +14,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     func,
 )
@@ -198,7 +199,32 @@ class Countdown(Base):
     penalty_applied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     penalty_source: Mapped[str | None] = mapped_column(String, nullable=True)  # "timeout" | "enforced"
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    superseded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # replaced by a newer one for the same target
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # legacy: no longer set — several countdowns can now run side by side
+    # Superhero flows (ADR-0047). mode: "stop" (Super stop — answer "did you
+    # really stop?" once time is up) or "listen" (Super j'écoute — tick the
+    # chosen tasks before time is up); None = a pre-ADR-0047 classic countdown.
+    mode: Mapped[str | None] = mapped_column(String, nullable=True)
+    source: Mapped[str | None] = mapped_column(String, nullable=True)  # "kiosk" | "admin"
+    # JSON: [{"child_id", "task_id" (occurrence id), "summary"}] — listen mode only
+    listen_tasks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # JSON: [{"label", "done"}] — free-text tasks a parent added, ticked on the kiosk
+    extra_tasks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # What the penalty actually cost once applied (2x penalty_coins for a cheat)
+    applied_penalty_coins: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class SuperStopOption(Base):
+    """One admin-curated "thing to stop" for a child (ADR-0047) — the kiosk's
+    Super stop picker offers these as one-tap choices, so starting a flow stays
+    click-only; a free-text entry is still possible there for anything missing.
+    """
+
+    __tablename__ = "super_stop_options"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    child_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
 
 class ChildSetting(Base):

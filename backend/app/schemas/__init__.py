@@ -88,12 +88,51 @@ class AdjustCoinsResponse(BaseModel):
     coins_lost_today: int
 
 
+class ListenTaskIn(BaseModel):
+    child_id: str
+    task_id: str  # today's occurrence id, as returned by GET /children/{id}/tasks
+    summary: str
+
+
 class CreateCountdownRequest(BaseModel):
     child_id: str | None = None  # required unless pool=True
     pool: bool = False
-    label: str
+    label: str = ""  # required for stop/classic; listen builds one from its tasks when empty
     duration_seconds: int
     penalty_coins: int
+    mode: Literal["stop", "listen"] | None = None  # None = classic countdown (ack any time)
+    source: Literal["kiosk", "admin"] = "admin"
+    listen_tasks: list[ListenTaskIn] = []
+    extra_tasks: list[str] = []
+
+
+class UpdateCountdownRequest(BaseModel):
+    label: str | None = None
+    duration_seconds: int | None = None
+    penalty_coins: int | None = None
+
+
+class ListenTaskOut(BaseModel):
+    child_id: str
+    task_id: str
+    summary: str
+    done: bool
+
+
+class ExtraTaskOut(BaseModel):
+    label: str
+    done: bool
+
+
+class SuperStopOptionIn(BaseModel):
+    child_id: str
+    label: str
+
+
+class SuperStopOptionOut(BaseModel):
+    id: int
+    child_id: str
+    label: str
 
 
 class CountdownOut(BaseModel):
@@ -110,6 +149,11 @@ class CountdownOut(BaseModel):
     penalty_source: str | None
     cancelled: bool
     superseded: bool
+    mode: str | None = None
+    source: str | None = None
+    listen_tasks: list[ListenTaskOut] = []
+    extra_tasks: list[ExtraTaskOut] = []
+    applied_penalty_coins: int | None = None
 
 
 class CountdownActionResponse(BaseModel):

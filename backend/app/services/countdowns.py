@@ -7,25 +7,52 @@ nullable timestamps rather than an enum, so it can never drift out of sync,
 and every transition doubles as its own audit trail (ADR-0003-style, see
 app/models.py::Countdown's own docstring for the full state machine).
 
-A countdown always carries a fixed grace window (`GRACE_SECONDS`) on top of
-the parent-chosen `duration_seconds` before it counts as expired — the child
-watching it never sees the exact number the parent typed as the true
-deadline, which keeps a "5 minutes" from ever feeling like a hair-trigger.
+A countdown always carries a fixed grace window on top of the parent-chosen
+`duration_seconds` before it counts as expired — the child watching it never
+sees the exact number the parent typed as the true deadline, which keeps a
+"5 minutes" from ever feeling like a hair-trigger.
+
+Superhero flows (ADR-0047) — every countdown now has a `mode`:
+- "stop" (Super stop): the timer can't be acknowledged early. Once it runs
+  out, the child answers "did you really stop the whole time?" — yes means no
+  penalty, no means the normal penalty; a parent who later catches a lie
+  applies the cheat penalty (CHEAT_MULTIPLIER × the announced one).
+- "listen" (Super j'écoute): the parent picks some of today's tasks (plus
+  optional free-text ones); the countdown succeeds on its own as soon as all
+  of them are ticked, and otherwise costs the penalty at the deadline.
+- None: a classic countdown from before ADR-0047 — acknowledge any time.
+
+Several countdowns can run at once, also for the same child: starting a new
+one never replaces an older one.
 """
+import json
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import CoinTransaction, Countdown
+from app.models import CoinTransaction, Countdown, SuperStopOption, TaskOccurrence
 from app.services.coins import pooled_child_ids
 from app.services.tasks import UnknownChildError
 
 GRACE_SECONDS = 60
 
+# Super stop: once the main timer runs out, the child gets this long to answer
+# "did you really stop?" — longer than the classic grace, since the child is by
+# design *away* from whatever they had to stop, maybe not at the kiosk either.
+# No answer in time counts as "no".
+STOP_ANSWER_SECONDS = 300
+
+MODES = ("stop", "listen")
+
+# A cheat (answering "yes I stopped", or ticking a free-text task, without
+# actually doing it) costs this many times the announced penalty — the kiosk
+# says so up front.
+CHEAT_MULTIPLIER = 2
+
 # How long a just-resolved countdown (acknowledged or penalized) keeps showing
-# up in get_active_countdown_for_child() — long enough for the kiosk to render
-# the outcome banner before it disappears on its own on a later poll.
+# up on the kiosk — long enough to render the outcome banner before it
+# disappears on its own on a later poll.
 RESULT_DISPLAY_SECONDS = 20
 
 
@@ -47,6 +74,22 @@ class CountdownAlreadyPenalizedError(Exception):
 
 class NoPooledChildrenError(Exception):
     """A pool-wide countdown was requested but no child is configured with coin_pool."""
+
+
+class CountdownStillRunningError(Exception):
+    """A Super stop can only be answered once its timer has fully run out."""
+
+
+class CountdownTasksIncompleteError(Exception):
+    """A Super j'écoute only succeeds once every chosen task is ticked."""
+
+
+class CountdownWrongModeError(Exception):
+    """This action only applies to a different kind of countdown."""
+
+
+class SuperStopOptionNotFoundError(Exception):
+    """No SuperStopOption row matches this id."""
 
 
 def _now_naive_utc() -> datetime:
@@ -72,14 +115,62 @@ def _child_is_target(countdown: Countdown, child_id: str) -> bool:
     return countdown.child_id == child_id
 
 
+def _main_phase_over(countdown: Countdown) -> bool:
+    return _now_naive_utc() >= countdown.started_at + timedelta(seconds=countdown.duration_seconds)
+
+
+def grace_seconds_for(countdown: Countdown) -> int:
+    return STOP_ANSWER_SECONDS if countdown.mode == "stop" else GRACE_SECONDS
+
+
+def listen_tasks_of(countdown: Countdown) -> list[dict]:
+    return json.loads(countdown.listen_tasks) if countdown.listen_tasks else []
+
+
+def extra_tasks_of(countdown: Countdown) -> list[dict]:
+    return json.loads(countdown.extra_tasks) if countdown.extra_tasks else []
+
+
+def listen_task_status(db: Session, countdown: Countdown) -> list[dict]:
+    """The chosen tasks, each with whether it's ticked right now (a parent's
+    undo un-ticks it again, same as on the task list itself)."""
+    tasks = listen_tasks_of(countdown)
+    if not tasks:
+        return []
+    done_ids = {
+        row.id
+        for row in db.query(TaskOccurrence.id).filter(
+            TaskOccurrence.id.in_([t["task_id"] for t in tasks]),
+            TaskOccurrence.undone_at.is_(None),
+        )
+    }
+    return [{**t, "done": t["task_id"] in done_ids} for t in tasks]
+
+
+def all_listen_tasks_done(db: Session, countdown: Countdown) -> bool:
+    return all(t["done"] for t in listen_task_status(db, countdown)) and all(
+        t["done"] for t in extra_tasks_of(countdown)
+    )
+
+
 def start_countdown(
-    db: Session, *, child_id: str | None, pool: bool, label: str, duration_seconds: int, penalty_coins: int
+    db: Session, *, child_id: str | None, pool: bool, label: str, duration_seconds: int, penalty_coins: int,
+    mode: str | None = None, source: str = "admin",
+    listen_tasks: list[dict] | None = None, extra_tasks: list[str] | None = None,
 ) -> Countdown:
-    """Start a new countdown, superseding (not deleting) any other still-running
-    countdown for the exact same target — a parent re-triggering the same
-    nag just replaces the old one rather than stacking a second banner.
+    """Start a new countdown. Never touches any other running countdown — two
+    flows for the same child run side by side and each resolves on its own.
     """
+    if mode is not None and mode not in MODES:
+        raise ValueError(f"Unknown countdown mode: {mode}")
+    tasks = list(listen_tasks or []) if mode == "listen" else []
+    extras = [e.strip() for e in (extra_tasks or []) if e.strip()] if mode == "listen" else []
     label = label.strip()
+    if mode == "listen":
+        if not tasks and not extras:
+            raise ValueError("Super j'écoute needs at least one task")
+        if not label:
+            label = "Super j'écoute : " + ", ".join([t["summary"] for t in tasks] + extras)
     if not label:
         raise ValueError("Countdown label must not be empty")
     if duration_seconds <= 0:
@@ -95,25 +186,14 @@ def start_countdown(
         if not child_id or not any(c.id == child_id for c in settings.children):
             raise UnknownChildError(child_id)
 
-    superseded = (
-        db.query(Countdown)
-        .filter(
-            Countdown.pool.is_(pool),
-            Countdown.child_id == child_id,
-            Countdown.acknowledged_at.is_(None),
-            Countdown.penalty_applied_at.is_(None),
-            Countdown.cancelled_at.is_(None),
-            Countdown.superseded_at.is_(None),
-        )
-        .all()
-    )
-    now = _now_naive_utc()
-    for old in superseded:
-        old.superseded_at = now
-
     countdown = Countdown(
         child_id=child_id, pool=pool, label=label,
-        duration_seconds=duration_seconds, penalty_coins=penalty_coins, started_at=now,
+        duration_seconds=duration_seconds, penalty_coins=penalty_coins, started_at=_now_naive_utc(),
+        mode=mode, source=source,
+        listen_tasks=json.dumps(
+            [{"child_id": t["child_id"], "task_id": t["task_id"], "summary": t["summary"]} for t in tasks]
+        ) if tasks else None,
+        extra_tasks=json.dumps([{"label": e, "done": False} for e in extras]) if extras else None,
     )
     db.add(countdown)
     db.commit()
@@ -121,34 +201,51 @@ def start_countdown(
     return countdown
 
 
+def update_countdown(
+    db: Session, countdown_id: int, *,
+    label: str | None = None, duration_seconds: int | None = None, penalty_coins: int | None = None,
+) -> Countdown:
+    """Parent adjusts a still-running countdown — typically one started from the kiosk."""
+    countdown = db.query(Countdown).filter(Countdown.id == countdown_id).first()
+    if countdown is None:
+        raise CountdownNotFoundError(countdown_id)
+    if not _is_unresolved(countdown):
+        raise CountdownAlreadyResolvedError(countdown_id)
+    if label is not None:
+        if not label.strip():
+            raise ValueError("Countdown label must not be empty")
+        countdown.label = label.strip()
+    if duration_seconds is not None:
+        if duration_seconds <= 0:
+            raise ValueError("Countdown duration must be positive")
+        countdown.duration_seconds = duration_seconds
+    if penalty_coins is not None:
+        if penalty_coins <= 0:
+            raise ValueError("Countdown penalty must be a positive number of coins")
+        countdown.penalty_coins = penalty_coins
+    db.commit()
+    db.refresh(countdown)
+    return countdown
+
+
 def list_countdowns(db: Session) -> list[Countdown]:
     """Every countdown ever started, newest first — the admin history view."""
-    return db.query(Countdown).order_by(Countdown.started_at.desc()).all()
+    return db.query(Countdown).order_by(Countdown.started_at.desc(), Countdown.id.desc()).all()
 
 
-def get_active_countdown_for_child(db: Session, child_id: str) -> Countdown | None:
-    """The one countdown the kiosk should currently show this child, or None.
-
-    That's the most recently started countdown targeting them (directly, or
-    via the pool they belong to) — shown while it's still live, and for a
-    short grace window after it resolves so the kiosk can display the
-    outcome (ack success or penalty applied) before it disappears. A
-    cancelled or superseded countdown never reappears — those are silent,
-    parent-only corrections.
-    """
+def _recent_rows_for_child(db: Session, child_id: str, limit: int) -> list[Countdown]:
     if not any(c.id == child_id for c in settings.children):
         raise UnknownChildError(child_id)
     in_pool = any(c.id == child_id and c.coin_pool for c in settings.children)
 
-    # LIMIT 5 per scope, not the whole table: this is polled every few
-    # seconds per child, and only ever needs to see "recent enough to still
-    # matter" — the countdowns table otherwise grows unbounded (list_countdowns
-    # is the admin's full, unpruned history view).
+    # LIMIT per scope, not the whole table: this is polled every few seconds
+    # per child, and only ever needs "recent enough to still matter" — the
+    # countdowns table otherwise grows unbounded.
     rows = (
         db.query(Countdown)
         .filter(Countdown.child_id == child_id, Countdown.pool.is_(False))
         .order_by(Countdown.started_at.desc())
-        .limit(5)
+        .limit(limit)
         .all()
     )
     if in_pool:
@@ -156,19 +253,30 @@ def get_active_countdown_for_child(db: Session, child_id: str) -> Countdown | No
             db.query(Countdown)
             .filter(Countdown.pool.is_(True))
             .order_by(Countdown.started_at.desc())
-            .limit(5)
+            .limit(limit)
             .all()
         )
+    return rows
 
-    # The most recent *showable* row, not just the most recent row overall —
-    # otherwise a brand-new countdown of one scope (e.g. a pool-wide one)
-    # that has already resolved and aged out of its display window would
-    # hide an older, still-unresolved countdown of the other scope (e.g. an
-    # individual one for this same child) that's still ticking down.
-    showable = [c for c in rows if _should_show(c)]
+
+def get_active_countdown_for_child(db: Session, child_id: str) -> Countdown | None:
+    """The most recently started countdown the kiosk should show this child, or
+    None. Kept for older kiosks — current ones use list_active_countdowns_for_child().
+
+    Shown while still live, and for a short window after it resolves so the
+    kiosk can display the outcome. A cancelled or superseded countdown never
+    reappears — those are silent, parent-only corrections.
+    """
+    showable = [c for c in _recent_rows_for_child(db, child_id, 5) if _should_show(c)]
     if not showable:
         return None
     return max(showable, key=lambda c: c.started_at)
+
+
+def list_active_countdowns_for_child(db: Session, child_id: str) -> list[Countdown]:
+    """Every countdown the kiosk should currently show this child, oldest first."""
+    rows = _recent_rows_for_child(db, child_id, 20)
+    return sorted((c for c in rows if _should_show(c)), key=lambda c: (c.started_at, c.id))
 
 
 def _should_show(countdown: Countdown) -> bool:
@@ -178,19 +286,31 @@ def _should_show(countdown: Countdown) -> bool:
     return resolved_at is not None and _now_naive_utc() - resolved_at < timedelta(seconds=RESULT_DISPLAY_SECONDS)
 
 
-def acknowledge_countdown(db: Session, child_id: str, countdown_id: int) -> Countdown:
-    """Child taps to acknowledge before time runs out — no penalty, unless a
-    parent later overrides it with enforce_penalty() anyway.
-    """
+def _get_owned(db: Session, child_id: str, countdown_id: int) -> Countdown:
     countdown = db.query(Countdown).filter(Countdown.id == countdown_id).first()
     if countdown is None:
         raise CountdownNotFoundError(countdown_id)
     if not _child_is_target(countdown, child_id):
         raise CountdownNotOwnedError(countdown_id)
+    return countdown
+
+
+def acknowledge_countdown(db: Session, child_id: str, countdown_id: int) -> Countdown:
+    """Child taps to acknowledge — no penalty, unless a parent later overrides
+    it with enforce_penalty() anyway.
+
+    Super stop: only once the timer has fully run out (that tap is the child's
+    "yes, I really stopped"). Super j'écoute: only once every task is ticked.
+    """
+    countdown = _get_owned(db, child_id, countdown_id)
+    if countdown.mode == "stop" and not _main_phase_over(countdown):
+        raise CountdownStillRunningError(countdown_id)
+    if countdown.mode == "listen" and not all_listen_tasks_done(db, countdown):
+        raise CountdownTasksIncompleteError(countdown_id)
 
     # Atomic claim, same idea as claim_bonus(): only succeeds if still
     # unresolved at the moment of the UPDATE, so a double-tap/retry can't
-    # race past cancel/penalize/supersede happening in between.
+    # race past cancel/penalize happening in between.
     updated = (
         db.query(Countdown)
         .filter(
@@ -209,11 +329,46 @@ def acknowledge_countdown(db: Session, child_id: str, countdown_id: int) -> Coun
     return countdown
 
 
+def admit_not_stopped(db: Session, child_id: str, countdown_id: int) -> Countdown:
+    """Super stop, once time is up: the child honestly answers "no, I didn't
+    really stop" — the normal (not doubled) penalty applies right away."""
+    countdown = _get_owned(db, child_id, countdown_id)
+    if countdown.mode != "stop":
+        raise CountdownWrongModeError(countdown_id)
+    if not _main_phase_over(countdown):
+        raise CountdownStillRunningError(countdown_id)
+    if not _is_unresolved(countdown):
+        raise CountdownAlreadyResolvedError(countdown_id)
+    _apply_penalty(db, countdown, source="admitted")
+    db.commit()
+    db.refresh(countdown)
+    return countdown
+
+
+def tick_extra_task(db: Session, child_id: str, countdown_id: int, index: int) -> Countdown:
+    """Super j'écoute: the child ticks one of the parent's free-text tasks
+    (those have no Google task behind them, so they're ticked on the banner)."""
+    countdown = _get_owned(db, child_id, countdown_id)
+    if countdown.mode != "listen":
+        raise CountdownWrongModeError(countdown_id)
+    if not _is_unresolved(countdown):
+        raise CountdownAlreadyResolvedError(countdown_id)
+    extras = extra_tasks_of(countdown)
+    if not 0 <= index < len(extras):
+        raise CountdownNotFoundError(countdown_id)
+    extras[index]["done"] = True
+    countdown.extra_tasks = json.dumps(extras)
+    if all_listen_tasks_done(db, countdown):
+        countdown.acknowledged_at = _now_naive_utc()
+    db.commit()
+    db.refresh(countdown)
+    return countdown
+
+
 def cancel_countdown(db: Session, countdown_id: int) -> Countdown:
     """Parent aborts a countdown outright (e.g. started by mistake) — no
     penalty, and it stops showing on the kiosk immediately. Only valid while
-    still unresolved; once acknowledged or penalized there's nothing left to
-    call off.
+    still unresolved.
     """
     countdown = db.query(Countdown).filter(Countdown.id == countdown_id).first()
     if countdown is None:
@@ -227,22 +382,24 @@ def cancel_countdown(db: Session, countdown_id: int) -> Countdown:
     return countdown
 
 
-def _apply_penalty(db: Session, countdown: Countdown, source: str) -> None:
+def _apply_penalty(db: Session, countdown: Countdown, source: str, multiplier: int = 1) -> None:
+    coins = countdown.penalty_coins * multiplier
+    reason = countdown.label if multiplier == 1 else f"{countdown.label} (triche ×{multiplier})"
     db.add(CoinTransaction(
         child_id=penalized_child_id(countdown), task_occurrence_id=None,
-        amount=-countdown.penalty_coins, reason=countdown.label,
+        amount=-coins, reason=reason,
     ))
     countdown.penalty_applied_at = _now_naive_utc()
     countdown.penalty_source = source
+    countdown.applied_penalty_coins = coins
 
 
-def enforce_penalty(db: Session, countdown_id: int) -> Countdown:
+def enforce_penalty(db: Session, countdown_id: int, cheat: bool = False) -> Countdown:
     """Parent's manual override: apply the coin penalty right now, regardless
-    of whether the child already acknowledged in time — for when a tap was
-    made in anger/bad faith rather than actual compliance. Blocked only once
-    the penalty has already landed (never double-charge) or the countdown was
-    cancelled/superseded (nothing live left to enforce; use a direct coin
-    adjustment instead if a consequence is still warranted).
+    of whether the child already acknowledged — for a tap made in bad faith.
+    With `cheat=True` it costs CHEAT_MULTIPLIER × the penalty (the child was
+    caught lying). Blocked once a penalty already landed (never double-charge)
+    or the countdown was cancelled/superseded.
     """
     countdown = db.query(Countdown).filter(Countdown.id == countdown_id).first()
     if countdown is None:
@@ -252,18 +409,22 @@ def enforce_penalty(db: Session, countdown_id: int) -> Countdown:
     if countdown.cancelled_at is not None or countdown.superseded_at is not None:
         raise CountdownAlreadyResolvedError(countdown_id)
 
-    _apply_penalty(db, countdown, source="enforced")
+    if cheat:
+        _apply_penalty(db, countdown, source="cheat", multiplier=CHEAT_MULTIPLIER)
+    else:
+        _apply_penalty(db, countdown, source="enforced")
     db.commit()
     db.refresh(countdown)
     return countdown
 
 
 def sweep_expired_countdowns(db: Session) -> list[Countdown]:
-    """Background sweep (APScheduler, see main.py): apply the penalty to any
-    countdown whose full window — duration + the fixed grace period — has
-    elapsed with no acknowledgement. This is what makes the penalty actually
-    automatic rather than depending on the same kiosk that showed the
-    countdown still being online at the exact second it expires.
+    """Background sweep (APScheduler, see main.py), every few seconds:
+    - a Super j'écoute whose tasks are all ticked succeeds on its own;
+    - any countdown whose full window (duration + grace) has elapsed with no
+      acknowledgement gets its penalty — automatic, never depending on the
+      kiosk being online at that exact second.
+    Returns the countdowns that were penalized.
     """
     now = _now_naive_utc()
     candidates = (
@@ -276,13 +437,18 @@ def sweep_expired_countdowns(db: Session) -> list[Countdown]:
         )
         .all()
     )
-    expired = [
-        c for c in candidates
-        if now >= c.started_at + timedelta(seconds=c.duration_seconds + GRACE_SECONDS)
-    ]
-    for countdown in expired:
-        _apply_penalty(db, countdown, source="timeout")
-    if expired:
+    changed = False
+    expired = []
+    for c in candidates:
+        if c.mode == "listen" and all_listen_tasks_done(db, c):
+            c.acknowledged_at = now
+            changed = True
+            continue
+        if now >= c.started_at + timedelta(seconds=c.duration_seconds + grace_seconds_for(c)):
+            _apply_penalty(db, c, source="timeout")
+            expired.append(c)
+            changed = True
+    if changed:
         db.commit()
     return expired
 
@@ -294,3 +460,34 @@ def penalized_child_id(countdown: Countdown) -> str:
     family total moves by the same amount regardless of which one that is.
     """
     return countdown.child_id if not countdown.pool else pooled_child_ids()[0]
+
+
+# ─── Super stop options (admin-curated "things to stop", per child) ─────────
+
+
+def list_super_stop_options(db: Session, child_id: str | None = None) -> list[SuperStopOption]:
+    q = db.query(SuperStopOption)
+    if child_id is not None:
+        q = q.filter(SuperStopOption.child_id == child_id)
+    return q.order_by(SuperStopOption.child_id, SuperStopOption.label).all()
+
+
+def create_super_stop_option(db: Session, child_id: str, label: str) -> SuperStopOption:
+    if not any(c.id == child_id for c in settings.children):
+        raise UnknownChildError(child_id)
+    label = label.strip()
+    if not label:
+        raise ValueError("Label must not be empty")
+    option = SuperStopOption(child_id=child_id, label=label)
+    db.add(option)
+    db.commit()
+    db.refresh(option)
+    return option
+
+
+def delete_super_stop_option(db: Session, option_id: int) -> None:
+    option = db.query(SuperStopOption).filter(SuperStopOption.id == option_id).first()
+    if option is None:
+        raise SuperStopOptionNotFoundError(option_id)
+    db.delete(option)
+    db.commit()

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { ChildCard, CoinAdjustmentManager, POOL_TARGET, RewardUnitManager, TodaySummary } from './coins'
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
-import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
+import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, SuperStopOption, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, fetchSuperStopOptions, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
 import { ScreenTimeManager } from './screen_time'
 import { DebugSection, SchemaSection, SettingsSection } from './system'
@@ -87,6 +87,12 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
     return () => clearInterval(id)
   }, [refreshCountdowns])
 
+  const [stopOptions, setStopOptions] = useState<SuperStopOption[]>([])
+  const refreshStopOptions = useCallback(() => {
+    fetchSuperStopOptions().then(setStopOptions).catch(() => {})
+  }, [])
+  useEffect(() => { refreshStopOptions() }, [refreshStopOptions])
+
   // Rewards — one fetch per child, plus the shared common bucket once any
   // child is coin-pooled (same per-owner fan-out as refreshTasksAndCoins).
   const [rewardsByOwner, setRewardsByOwner] = useState<Record<string, Reward[]>>({})
@@ -168,6 +174,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
       body: JSON.stringify({
         child_id: isPool ? null : target, pool: isPool,
         label, duration_seconds: minutes * 60, penalty_coins: penaltyCoins,
+        mode: 'stop', source: 'admin',
       }),
     }).then(refreshCountdowns).catch(() => {})
   }
@@ -178,10 +185,33 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
 
   // Applies the penalty immediately, regardless of whether the child already
   // acknowledged — also moves coins, so the balance display needs refreshing too.
-  const handleEnforceCountdown = (countdownId: number) => {
-    fetch(`${API}/countdowns/${countdownId}/enforce`, { method: 'POST' })
+  const handleEnforceCountdown = (countdownId: number, cheat: boolean) => {
+    fetch(`${API}/countdowns/${countdownId}/enforce${cheat ? '?cheat=true' : ''}`, { method: 'POST' })
       .then(() => { refreshCountdowns(); refreshTasksAndCoins() })
       .catch(() => {})
+  }
+
+  const handleUpdateCountdown = (countdownId: number, changes: { minutes?: number; penaltyCoins?: number }) => {
+    fetch(`${API}/countdowns/${countdownId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        duration_seconds: changes.minutes !== undefined ? changes.minutes * 60 : undefined,
+        penalty_coins: changes.penaltyCoins,
+      }),
+    }).then(refreshCountdowns).catch(() => {})
+  }
+
+  const handleAddStopOption = (childId: string, label: string) => {
+    fetch(`${API}/super-stop-options`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ child_id: childId, label }),
+    }).then(refreshStopOptions).catch(() => {})
+  }
+
+  const handleDeleteStopOption = (optionId: number) => {
+    fetch(`${API}/super-stop-options/${optionId}`, { method: 'DELETE' }).then(refreshStopOptions).catch(() => {})
   }
 
   const handleCreateReward = (ownerId: string, title: string, coinCost: number) => {
@@ -330,13 +360,17 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
             onUndoRedeem={handleUndoRedeemReward}
           />
 
-          {/* Countdown pressure timers */}
+          {/* Super stop & Super j'écoute (superhero countdowns) */}
           <CountdownManager
             children={childrenWithCoins}
             countdowns={countdowns}
+            stopOptions={stopOptions}
             onStart={handleStartCountdown}
             onCancel={handleCancelCountdown}
             onEnforce={handleEnforceCountdown}
+            onUpdate={handleUpdateCountdown}
+            onAddOption={handleAddStopOption}
+            onDeleteOption={handleDeleteStopOption}
           />
         </>
       ),

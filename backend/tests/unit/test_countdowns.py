@@ -83,26 +83,17 @@ class TestStartCountdown:
         assert countdown.pool is True
         assert countdown.child_id is None
 
-    def test_starting_a_new_one_supersedes_the_previous_active_one(self, db, monkeypatch):
+    def test_a_second_countdown_for_the_same_child_does_not_replace_the_first(self, db, monkeypatch):
+        """ADR-0047: several flows run side by side — none supersedes another."""
         _children(monkeypatch)
-        from app.services.countdowns import start_countdown
+        from app.services.countdowns import list_active_countdowns_for_child, start_countdown
 
         first = start_countdown(db, child_id="child1", pool=False, label="a", duration_seconds=60, penalty_coins=1)
         second = start_countdown(db, child_id="child1", pool=False, label="b", duration_seconds=60, penalty_coins=1)
 
         db.refresh(first)
-        assert first.superseded_at is not None
-        assert second.superseded_at is None
-
-    def test_does_not_supersede_a_different_childs_countdown(self, db, monkeypatch):
-        _children(monkeypatch)
-        from app.services.countdowns import start_countdown
-
-        other = start_countdown(db, child_id="child2", pool=False, label="a", duration_seconds=60, penalty_coins=1)
-        start_countdown(db, child_id="child1", pool=False, label="b", duration_seconds=60, penalty_coins=1)
-
-        db.refresh(other)
-        assert other.superseded_at is None
+        assert first.superseded_at is None
+        assert [c.id for c in list_active_countdowns_for_child(db, "child1")] == [first.id, second.id]
 
 
 class TestGetActiveCountdownForChild:
@@ -176,7 +167,11 @@ class TestGetActiveCountdownForChild:
 
     def test_cancelled_countdown_never_reappears(self, db, monkeypatch):
         _children(monkeypatch)
-        from app.services.countdowns import cancel_countdown, get_active_countdown_for_child, start_countdown
+        from app.services.countdowns import (
+            cancel_countdown,
+            get_active_countdown_for_child,
+            start_countdown,
+        )
 
         countdown = start_countdown(db, child_id="child1", pool=False, label="x", duration_seconds=60, penalty_coins=1)
         cancel_countdown(db, countdown.id)
@@ -237,7 +232,11 @@ class TestAcknowledgeCountdown:
 
     def test_wrong_child_cannot_acknowledge(self, db, monkeypatch):
         _children(monkeypatch)
-        from app.services.countdowns import CountdownNotOwnedError, acknowledge_countdown, start_countdown
+        from app.services.countdowns import (
+            CountdownNotOwnedError,
+            acknowledge_countdown,
+            start_countdown,
+        )
 
         countdown = start_countdown(db, child_id="child1", pool=False, label="x", duration_seconds=60, penalty_coins=1)
 
@@ -302,7 +301,11 @@ class TestCancelCountdown:
 
     def test_double_cancel_raises(self, db, monkeypatch):
         _children(monkeypatch)
-        from app.services.countdowns import CountdownAlreadyResolvedError, cancel_countdown, start_countdown
+        from app.services.countdowns import (
+            CountdownAlreadyResolvedError,
+            cancel_countdown,
+            start_countdown,
+        )
 
         countdown = start_countdown(db, child_id="child1", pool=False, label="x", duration_seconds=60, penalty_coins=1)
         cancel_countdown(db, countdown.id)
@@ -465,3 +468,186 @@ class TestSweepExpiredCountdowns:
 
         assert second_pass == []
         assert get_balance(db, "child1") == -2
+
+
+# ─── Superhero flows (ADR-0047) ──────────────────────────────────────────────
+
+
+def _age(db, countdown, seconds):
+    from app.services.countdowns import _now_naive_utc
+    countdown.started_at = _now_naive_utc() - timedelta(seconds=seconds)
+    db.add(countdown)
+    db.commit()
+
+
+class TestSuperStop:
+    def _start(self, db):
+        from app.services.countdowns import start_countdown
+        return start_countdown(
+            db, child_id="child1", pool=False, label="La tablette", duration_seconds=60,
+            penalty_coins=3, mode="stop", source="kiosk",
+        )
+
+    def test_cannot_be_answered_while_running(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.countdowns import (
+            CountdownStillRunningError,
+            acknowledge_countdown,
+            admit_not_stopped,
+        )
+
+        countdown = self._start(db)
+        with pytest.raises(CountdownStillRunningError):
+            acknowledge_countdown(db, "child1", countdown.id)
+        with pytest.raises(CountdownStillRunningError):
+            admit_not_stopped(db, "child1", countdown.id)
+
+    def test_yes_after_time_is_up_costs_nothing(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.coins import get_balance
+        from app.services.countdowns import acknowledge_countdown
+
+        countdown = self._start(db)
+        _age(db, countdown, 61)
+        acknowledge_countdown(db, "child1", countdown.id)
+
+        assert get_balance(db, "child1") == 0
+
+    def test_no_after_time_is_up_costs_the_normal_penalty(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.coins import get_balance
+        from app.services.countdowns import admit_not_stopped
+
+        countdown = self._start(db)
+        _age(db, countdown, 61)
+        admit_not_stopped(db, "child1", countdown.id)
+
+        assert get_balance(db, "child1") == -3
+        assert countdown.penalty_source == "admitted"
+
+    def test_caught_cheating_costs_double(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.coins import get_balance
+        from app.services.countdowns import acknowledge_countdown, enforce_penalty
+
+        countdown = self._start(db)
+        _age(db, countdown, 61)
+        acknowledge_countdown(db, "child1", countdown.id)
+        enforce_penalty(db, countdown.id, cheat=True)
+
+        assert get_balance(db, "child1") == -6
+        assert countdown.applied_penalty_coins == 6
+
+    def test_gets_a_longer_answer_window_before_timing_out(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.countdowns import (
+            GRACE_SECONDS,
+            STOP_ANSWER_SECONDS,
+            sweep_expired_countdowns,
+        )
+
+        countdown = self._start(db)
+        _age(db, countdown, 60 + GRACE_SECONDS + 1)
+        assert sweep_expired_countdowns(db) == []
+
+        _age(db, countdown, 60 + STOP_ANSWER_SECONDS + 1)
+        assert [c.id for c in sweep_expired_countdowns(db)] == [countdown.id]
+
+
+class TestSuperListen:
+    def _start(self, db, extras=None):
+        from app.services.countdowns import start_countdown
+        return start_countdown(
+            db, child_id="child1", pool=False, label="", duration_seconds=60, penalty_coins=2,
+            mode="listen", source="kiosk",
+            listen_tasks=[{"child_id": "child1", "task_id": "t1_2026-11-11", "summary": "Brosser les dents"}],
+            extra_tasks=extras or [],
+        )
+
+    def _complete(self, db):
+        from datetime import date
+
+        from app.models import TaskOccurrence
+        db.add(TaskOccurrence(
+            id="t1_2026-11-11", child_id="child1", google_task_id="t1",
+            occurrence_date=date(2026, 11, 11), title="Brosser les dents",
+        ))
+        db.commit()
+
+    def test_needs_at_least_one_task(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.countdowns import start_countdown
+
+        with pytest.raises(ValueError):
+            start_countdown(db, child_id="child1", pool=False, label="", duration_seconds=60,
+                            penalty_coins=2, mode="listen")
+
+    def test_builds_a_label_from_its_tasks(self, db, monkeypatch):
+        _children(monkeypatch)
+        countdown = self._start(db, extras=["Ranger le salon"])
+        assert "Brosser les dents" in countdown.label
+        assert "Ranger le salon" in countdown.label
+
+    def test_cannot_be_acknowledged_before_every_task_is_ticked(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.countdowns import CountdownTasksIncompleteError, acknowledge_countdown
+
+        countdown = self._start(db)
+        with pytest.raises(CountdownTasksIncompleteError):
+            acknowledge_countdown(db, "child1", countdown.id)
+
+    def test_succeeds_on_its_own_once_every_task_is_ticked(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.coins import get_balance
+        from app.services.countdowns import sweep_expired_countdowns, tick_extra_task
+
+        countdown = self._start(db, extras=["Ranger le salon"])
+        self._complete(db)
+        sweep_expired_countdowns(db)
+        db.refresh(countdown)
+        assert countdown.acknowledged_at is None  # free-text task still open
+
+        tick_extra_task(db, "child1", countdown.id, 0)
+        db.refresh(countdown)
+        assert countdown.acknowledged_at is not None
+        assert get_balance(db, "child1") == 0
+
+    def test_penalized_at_the_deadline_when_tasks_are_left(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.coins import get_balance
+        from app.services.countdowns import GRACE_SECONDS, sweep_expired_countdowns
+
+        countdown = self._start(db)
+        _age(db, countdown, 60 + GRACE_SECONDS + 1)
+        sweep_expired_countdowns(db)
+
+        assert get_balance(db, "child1") == -2
+
+
+class TestUpdateCountdown:
+    def test_parent_can_adjust_a_running_countdown(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.countdowns import start_countdown, update_countdown
+
+        countdown = start_countdown(db, child_id="child1", pool=False, label="x", duration_seconds=60,
+                                    penalty_coins=3, mode="stop", source="kiosk")
+        update_countdown(db, countdown.id, penalty_coins=1, duration_seconds=300, label="y")
+
+        assert (countdown.penalty_coins, countdown.duration_seconds, countdown.label) == (1, 300, "y")
+
+
+class TestSuperStopOptions:
+    def test_add_list_delete(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.countdowns import (
+            create_super_stop_option,
+            delete_super_stop_option,
+            list_super_stop_options,
+        )
+
+        option = create_super_stop_option(db, "child1", "  La tablette ")
+        create_super_stop_option(db, "child2", "La télé")
+
+        assert [o.label for o in list_super_stop_options(db, "child1")] == ["La tablette"]
+        delete_super_stop_option(db, option.id)
+        assert list_super_stop_options(db, "child1") == []

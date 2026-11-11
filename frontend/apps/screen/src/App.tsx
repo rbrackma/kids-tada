@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Countdown, SuperHeroBanner, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild } from './SuperHero'
 import Celebration from './Celebration'
 import { colourForSubject, type SubjectColour } from './documentColours'
 
@@ -472,42 +473,8 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
 // the coin penalty) is enforced server-side regardless of whether this kiosk
 // is even online at that moment (see backend/app/services/countdowns.py).
 
-type Countdown = {
-  id: number
-  childId: string | null
-  pool: boolean
-  label: string
-  durationSeconds: number
-  graceSeconds: number
-  penaltyCoins: number
-  startedAt: string
-  acknowledged: boolean
-  penaltyApplied: boolean
-  cancelled: boolean
-}
-
-// GET /children/{id}/countdown response shape (see backend/app/schemas/__init__.py)
-type BackendCountdown = {
-  id: number; child_id: string | null; pool: boolean; label: string
-  duration_seconds: number; grace_seconds: number; penalty_coins: number; started_at: string
-  acknowledged: boolean; penalty_applied: boolean; cancelled: boolean
-}
-
-function fromBackendCountdown(c: BackendCountdown): Countdown {
-  return {
-    id: c.id, childId: c.child_id, pool: c.pool, label: c.label,
-    durationSeconds: c.duration_seconds, graceSeconds: c.grace_seconds, penaltyCoins: c.penalty_coins,
-    startedAt: c.started_at, acknowledged: c.acknowledged, penaltyApplied: c.penalty_applied,
-    cancelled: c.cancelled,
-  }
-}
-
-async function fetchCountdownForChild(childId: string): Promise<Countdown | null> {
-  const res = await fetch(`${API}/children/${childId}/countdown`)
-  if (!res.ok) throw new Error(`GET countdown failed: ${res.status}`)
-  const data: BackendCountdown | null = await res.json()
-  return data ? fromBackendCountdown(data) : null
-}
+// The Countdown type and its fetch live in SuperHero.tsx (ADR-0047), shared
+// by the classic banner below and the superhero banners.
 
 const COUNTDOWN_POLL_INTERVAL_MS = 3_000
 
@@ -2216,15 +2183,15 @@ export default function App() {
   // deduped by id since a pool-wide countdown comes back identically for
   // every pooled child and must only render as a single banner.
   const [countdownsById, setCountdownsById] = useState<Record<number, Countdown>>({})
+  const loadCountdownsRef = useRef<() => void>(() => {})
   useEffect(() => {
     if (children.length === 0) return
     const load = () => {
-      Promise.all(children.map(c => fetchCountdownForChild(c.id).catch(() => null))).then(results => {
-        setCountdownsById(Object.fromEntries(
-          results.filter((c): c is Countdown => c !== null).map(c => [c.id, c])
-        ))
+      Promise.all(children.map(c => fetchCountdownsForChild(API, c.id).catch(() => [] as Countdown[]))).then(results => {
+        setCountdownsById(Object.fromEntries(results.flat().map(c => [c.id, c])))
       })
     }
+    loadCountdownsRef.current = load
     load()
     const id = setInterval(load, COUNTDOWN_POLL_INTERVAL_MS)
     return () => clearInterval(id)
@@ -2235,17 +2202,23 @@ export default function App() {
     [countdownsById]
   )
 
-  const handleAcknowledgeCountdown = useCallback((countdown: Countdown) => {
-    // Any pooled child can acknowledge on behalf of the whole pool (server
-    // ownership check allows it) — pick the first one for a pool-wide countdown.
+  // Acknowledge (classic tap, or Super stop's « oui, j'ai arrêté »), admit
+  // (Super stop's « non ») and ticking a Super j'écoute free-text task all
+  // work the same way. Any pooled child can act on behalf of the whole pool
+  // (server ownership check allows it) — pick the first one for a pool-wide countdown.
+  const postCountdownAction = useCallback((countdown: Countdown, action: string) => {
     const actingChildId = countdown.pool ? children.find(c => c.coinPool)?.id : countdown.childId
     if (!actingChildId) return
-    postWithRetry(`${API}/children/${actingChildId}/countdowns/${countdown.id}/acknowledge`)
-      .then(() => fetchCountdownForChild(actingChildId))
-      .then(updated => {
-        if (updated) setCountdownsById(prev => ({ ...prev, [updated.id]: updated }))
-      })
-      .catch(() => {})
+    postWithRetry<{ countdown: Parameters<typeof countdownFromActionResponse>[0]['countdown'] }>(
+      `${API}/children/${actingChildId}/countdowns/${countdown.id}/${action}`
+    ).then(result => {
+      if (result.ok) {
+        const updated = countdownFromActionResponse(result.data)
+        setCountdownsById(prev => ({ ...prev, [updated.id]: updated }))
+      } else {
+        loadCountdownsRef.current()
+      }
+    }).catch(() => {})
   }, [children])
 
   return (
@@ -2264,6 +2237,12 @@ export default function App() {
               (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> aujourd'hui)
             </span>
           </>
+        )}
+        {children.length > 0 && (
+          <SuperHeroLauncher
+            api={API} children={children} icon={rewardUnitIcon}
+            onStarted={() => loadCountdownsRef.current()}
+          />
         )}
         <button
           onClick={() => window.location.reload()}
@@ -2291,10 +2270,17 @@ export default function App() {
           ? children.filter(c => c.coinPool).map(c => c.name).join(' & ') || 'Toute la fratrie'
           : targetChild?.name ?? countdown.childId ?? ''
         const accent = countdown.pool ? '#a855f7' : targetChild?.color ?? '#f97316'
-        return (
+        return countdown.mode ? (
+          <SuperHeroBanner
+            key={countdown.id} countdown={countdown} childLabel={childLabel} icon={rewardUnitIcon}
+            onAcknowledge={() => postCountdownAction(countdown, 'acknowledge')}
+            onAdmit={() => postCountdownAction(countdown, 'admit')}
+            onTickExtra={index => postCountdownAction(countdown, `extra-tasks/${index}/tick`)}
+          />
+        ) : (
           <CountdownBanner
             key={countdown.id} countdown={countdown} childLabel={childLabel} accent={accent}
-            onAcknowledge={() => handleAcknowledgeCountdown(countdown)}
+            onAcknowledge={() => postCountdownAction(countdown, 'acknowledge')}
           />
         )
       })}

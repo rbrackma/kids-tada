@@ -1,0 +1,541 @@
+import { useEffect, useMemo, useState } from 'react'
+
+// ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
+//
+// A parent taps « Appeler un super-héros », picks who, the penalty, the time
+// limit and the mindset, then starts it — all clicks, a free text only when
+// the proposed choices aren't enough. A child could tap the button too, but
+// all it can do is start a challenge, never anything in its own favour.
+//
+// - Super stop: the countdown can't be stopped. When it runs out the child
+//   answers « did you really stop the whole time? » — a lie caught later by a
+//   parent costs double, and the banner says so from the start.
+// - Super j'écoute: the chosen tasks must be ticked before the end; it
+//   succeeds on its own as soon as they all are.
+//
+// The backend is the clock and applies every penalty itself (see
+// backend/app/services/countdowns.py); this only displays and reports taps.
+// Several can run at once — each gets its own banner.
+
+export type CountdownMode = 'stop' | 'listen'
+
+export type Countdown = {
+  id: number
+  childId: string | null
+  pool: boolean
+  label: string
+  durationSeconds: number
+  graceSeconds: number
+  penaltyCoins: number
+  startedAt: string
+  acknowledged: boolean
+  penaltyApplied: boolean
+  penaltySource: string | null
+  cancelled: boolean
+  mode: CountdownMode | null
+  listenTasks: { childId: string; taskId: string; summary: string; done: boolean }[]
+  extraTasks: { label: string; done: boolean }[]
+  appliedPenaltyCoins: number | null
+}
+
+type BackendCountdown = {
+  id: number; child_id: string | null; pool: boolean; label: string
+  duration_seconds: number; grace_seconds: number; penalty_coins: number; started_at: string
+  acknowledged: boolean; penalty_applied: boolean; penalty_source: string | null; cancelled: boolean
+  mode?: CountdownMode | null
+  listen_tasks?: { child_id: string; task_id: string; summary: string; done: boolean }[]
+  extra_tasks?: { label: string; done: boolean }[]
+  applied_penalty_coins?: number | null
+}
+
+function fromBackendCountdown(c: BackendCountdown): Countdown {
+  return {
+    id: c.id, childId: c.child_id, pool: c.pool, label: c.label,
+    durationSeconds: c.duration_seconds, graceSeconds: c.grace_seconds, penaltyCoins: c.penalty_coins,
+    startedAt: c.started_at, acknowledged: c.acknowledged, penaltyApplied: c.penalty_applied,
+    penaltySource: c.penalty_source, cancelled: c.cancelled, mode: c.mode ?? null,
+    listenTasks: (c.listen_tasks ?? []).map(t => ({ childId: t.child_id, taskId: t.task_id, summary: t.summary, done: t.done })),
+    extraTasks: c.extra_tasks ?? [],
+    appliedPenaltyCoins: c.applied_penalty_coins ?? null,
+  }
+}
+
+export async function fetchCountdownsForChild(api: string, childId: string): Promise<Countdown[]> {
+  const res = await fetch(`${api}/children/${childId}/countdowns`)
+  if (!res.ok) throw new Error(`GET countdowns failed: ${res.status}`)
+  const data: BackendCountdown[] = await res.json()
+  return data.map(fromBackendCountdown)
+}
+
+export function countdownFromActionResponse(data: { countdown: BackendCountdown }): Countdown {
+  return fromBackendCountdown(data.countdown)
+}
+
+export const SUPER_STOP_IMAGE = '/super-stop.jpg'
+export const SUPER_LISTEN_IMAGE = '/super-listen.jpg'
+const CHEAT_MULTIPLIER = 2 // must match backend/app/services/countdowns.py CHEAT_MULTIPLIER
+const MINUTE_OPTIONS = [1, 2, 3, 5, 10, 15, 20, 30]
+const DEFAULT_MINUTES = 15
+const PENALTY_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1)
+const DEFAULT_PENALTY = 3
+const URGENT_SECONDS = 60
+
+function formatMMSS(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(id)
+  }, [])
+  return now
+}
+
+// ─── Banner (one per running superhero countdown) ──────────────────────────
+
+export function SuperHeroBanner({ countdown, childLabel, icon, onAcknowledge, onAdmit, onTickExtra }: {
+  countdown: Countdown
+  childLabel: string
+  icon: string
+  onAcknowledge: () => void
+  onAdmit: () => void
+  onTickExtra: (index: number) => void
+}) {
+  const now = useNow()
+  const [busy, setBusy] = useState(false)
+  const isStop = countdown.mode === 'stop'
+  const penalty = countdown.penaltyCoins
+  const cheatPenalty = penalty * CHEAT_MULTIPLIER
+  const image = isStop ? SUPER_STOP_IMAGE : SUPER_LISTEN_IMAGE
+  const title = isStop ? 'SUPER STOP' : 'SUPER J’ÉCOUTE'
+
+  const elapsed = (now - new Date(countdown.startedAt).getTime()) / 1000
+  const mainRemaining = countdown.durationSeconds - elapsed
+  const timeUp = mainRemaining <= 0
+  const answerRemaining = countdown.graceSeconds + mainRemaining
+  const resolved = countdown.acknowledged || countdown.penaltyApplied || countdown.cancelled
+
+  // Re-enable the buttons once the server's answer arrives with the next poll.
+  useEffect(() => { setBusy(false) }, [countdown.acknowledged, countdown.penaltyApplied, countdown.extraTasks])
+
+  if (resolved) {
+    if (countdown.cancelled) return null
+    const lost = countdown.appliedPenaltyCoins ?? penalty
+    const outcome = countdown.acknowledged
+      ? {
+          className: 'bg-green-600',
+          text: isStop
+            ? `🦸 Bravo ${childLabel}, vrai super-héros ! (Si tu as triché, c’est −${cheatPenalty} ${icon} !)`
+            : `🦸 Mission accomplie ${childLabel} ! Toutes les tâches sont faites.`,
+        }
+      : {
+          className: 'bg-red-700',
+          text: {
+            admitted: `Merci d’avoir dit la vérité, ${childLabel} — −${lost} ${icon}`,
+            cheat: `🚨 Triche découverte ! ${childLabel} perd le double : −${lost} ${icon}`,
+            enforced: `⚡ ${childLabel} — pénalité : −${lost} ${icon}`,
+          }[countdown.penaltySource ?? ''] ?? (isStop
+            ? `⏰ ${childLabel} n’a pas répondu à temps — −${lost} ${icon}`
+            : `⏰ Temps écoulé, ${childLabel} — −${lost} ${icon}`),
+        }
+    return (
+      <div className={`flex items-center justify-center gap-3 px-4 py-3 text-center text-white font-bold ${outcome.className}`}>
+        <img src={image} alt="" className="h-12 w-12 object-cover rounded-full bg-white" />
+        <span>{outcome.text}</span>
+      </div>
+    )
+  }
+
+  const bg = timeUp
+    ? 'countdown-flash'
+    : mainRemaining <= URGENT_SECONDS ? 'bg-orange-600/90' : isStop ? 'bg-red-900/80' : 'bg-teal-900/80'
+
+  const press = (fn: () => void) => { setBusy(true); fn() }
+
+  const tasks = [
+    ...countdown.listenTasks.map(t => ({ label: t.summary, done: t.done, extraIndex: null as number | null })),
+    ...countdown.extraTasks.map((t, i) => ({ label: t.label, done: t.done, extraIndex: i as number | null })),
+  ]
+
+  return (
+    <div className={`flex items-stretch gap-4 px-4 py-3 transition-colors ${bg}`}>
+      <img src={image} alt={title} className="h-36 w-auto max-w-[9rem] object-contain rounded-2xl bg-white p-1 shrink-0 self-center" />
+      <div className="flex-1 flex flex-col items-center gap-1 text-white text-center min-w-0">
+        <span className="text-2xl font-black tracking-wide">{title} — {childLabel}</span>
+
+        {isStop ? (
+          <span className="text-lg font-bold">✋ Arrête : {countdown.label}</span>
+        ) : (
+          <>
+            <span className="text-base font-bold">Coche ces tâches avant la fin du compte à rebours :</span>
+            <div className="flex flex-wrap justify-center gap-2 my-1">
+              {tasks.map((t, i) => t.extraIndex !== null && !t.done ? (
+                <button
+                  key={i}
+                  disabled={busy}
+                  onClick={() => press(() => onTickExtra(t.extraIndex as number))}
+                  className="px-3 py-1.5 rounded-xl bg-white text-gray-900 font-semibold shadow active:scale-95 transition-all"
+                >
+                  ⬜ {t.label}
+                </button>
+              ) : (
+                <span
+                  key={i}
+                  className={`px-3 py-1.5 rounded-xl font-semibold ${t.done ? 'bg-green-500 text-white' : 'bg-white/20 text-white'}`}
+                >
+                  {t.done ? '✅' : '⬜'} {t.label}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+
+        {!(isStop && timeUp) && (
+          <span className={`font-extrabold tabular-nums ${mainRemaining <= URGENT_SECONDS ? 'text-7xl' : 'text-6xl'}`}>
+            {timeUp ? `-${formatMMSS(-mainRemaining)}` : formatMMSS(mainRemaining)}
+          </span>
+        )}
+
+        {isStop && !timeUp && (
+          <span className="text-sm text-white/85">
+            Le compte à rebours ne s’arrête pas — tiens bon jusqu’au bout, super-héros !
+          </span>
+        )}
+        {!isStop && (
+          <span className="text-sm text-white/85">
+            {timeUp ? `Dernière chance — sinon −${penalty} ${icon}` : `Si tout n’est pas coché à temps : −${penalty} ${icon}`}
+          </span>
+        )}
+
+        {isStop && timeUp && (
+          <div className="flex flex-col items-center gap-2 mt-1">
+            <span className="text-xl font-bold">
+              As-tu vraiment arrêté « {countdown.label} » pendant tout ce temps ?
+            </span>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                disabled={busy}
+                onClick={() => press(onAcknowledge)}
+                className="px-6 py-3 rounded-2xl bg-white text-green-700 font-black text-lg shadow-lg active:scale-95 transition-all disabled:opacity-60"
+              >
+                🦸 Oui, j’ai vraiment arrêté
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => press(onAdmit)}
+                className="px-6 py-3 rounded-2xl bg-white/20 text-white font-bold text-lg border-2 border-white active:scale-95 transition-all disabled:opacity-60"
+              >
+                😔 Non, je n’ai pas arrêté (−{penalty} {icon})
+              </button>
+            </div>
+            <span className="text-sm text-white/85 tabular-nums">
+              Réponds dans {formatMMSS(answerRemaining)} — sinon −{penalty} {icon}
+            </span>
+          </div>
+        )}
+
+        {isStop && (
+          <span className="mt-1 text-sm font-bold px-3 py-1 rounded-full bg-yellow-300 text-red-800">
+            ⚠️ Attention : si tu triches, tu perds le double (−{cheatPenalty} {icon}) !
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ─── Launcher (button + pop-up) ─────────────────────────────────────────────
+
+export type SuperHeroChild = { id: string; name: string; color: string; coinPool: boolean }
+
+type PendingTask = { childId: string; taskId: string; summary: string }
+
+const POOL = '__pool__'
+
+export function SuperHeroLauncher({ api, children, icon, onStarted }: {
+  api: string
+  children: SuperHeroChild[]
+  icon: string
+  onStarted: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="shrink-0 text-sm font-bold px-3 py-1 rounded-full bg-gradient-to-r from-red-500 to-yellow-400 text-white shadow hover:brightness-110 active:scale-95 transition-all"
+        title="Lancer un Super stop ou un Super j’écoute"
+      >
+        🦸 Appeler un super-héros
+      </button>
+      {open && (
+        <SuperHeroDialog
+          api={api} children={children} icon={icon}
+          onClose={() => setOpen(false)}
+          onStarted={() => { setOpen(false); onStarted() }}
+        />
+      )}
+    </>
+  )
+}
+
+function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
+  api: string
+  children: SuperHeroChild[]
+  icon: string
+  onClose: () => void
+  onStarted: () => void
+}) {
+  const hasPool = children.some(c => c.coinPool)
+  const [target, setTarget] = useState<string>(children[0]?.id ?? '')
+  const [penalty, setPenalty] = useState(DEFAULT_PENALTY)
+  const [minutes, setMinutes] = useState(DEFAULT_MINUTES)
+  const [mode, setMode] = useState<CountdownMode | null>(null)
+  const [stopChoice, setStopChoice] = useState('')
+  const [stopFreeText, setStopFreeText] = useState('')
+  const [stopOptions, setStopOptions] = useState<{ childId: string; label: string }[]>([])
+  const [tasks, setTasks] = useState<PendingTask[] | null>(null)
+  const [pickedTaskIds, setPickedTaskIds] = useState<Set<string>>(new Set())
+  const [extras, setExtras] = useState<string[]>([])
+  const [extraDraft, setExtraDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+
+  const targetChildIds = useMemo(
+    () => target === POOL ? children.filter(c => c.coinPool).map(c => c.id) : [target],
+    [target, children]
+  )
+
+  useEffect(() => {
+    fetch(`${api}/super-stop-options`)
+      .then(r => r.ok ? r.json() : [])
+      .then((data: { child_id: string; label: string }[]) => setStopOptions(data.map(o => ({ childId: o.child_id, label: o.label }))))
+      .catch(() => {})
+  }, [api])
+
+  // Today's not-yet-ticked tasks of whoever is targeted, for Super j'écoute.
+  useEffect(() => {
+    if (mode !== 'listen') return
+    let cancelled = false
+    setTasks(null)
+    setPickedTaskIds(new Set())
+    Promise.all(targetChildIds.map(id =>
+      fetch(`${api}/children/${id}/tasks`)
+        .then(r => r.ok ? r.json() : { tasks: [] })
+        .then((data: { tasks: { id: string; summary: string; completed: boolean }[] }) =>
+          data.tasks.filter(t => !t.completed).map(t => ({ childId: id, taskId: t.id, summary: t.summary })))
+        .catch(() => [] as PendingTask[])
+    )).then(lists => { if (!cancelled) setTasks(lists.flat()) })
+    return () => { cancelled = true }
+  }, [api, mode, targetChildIds])
+
+  const stopLabels = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
+  useEffect(() => { setStopChoice('') }, [target])
+
+  const stopLabel = stopChoice === '__free__' ? stopFreeText.trim() : stopChoice
+  const listenCount = pickedTaskIds.size + extras.length
+  const ready = mode === 'stop' ? stopLabel !== '' : mode === 'listen' ? listenCount > 0 : false
+
+  const addExtra = () => {
+    const v = extraDraft.trim()
+    if (!v) return
+    setExtras(e => [...e, v])
+    setExtraDraft('')
+  }
+
+  const toggleTask = (taskId: string) => setPickedTaskIds(prev => {
+    const next = new Set(prev)
+    if (next.has(taskId)) next.delete(taskId); else next.add(taskId)
+    return next
+  })
+
+  const start = async () => {
+    if (!ready || !mode) return
+    setSending(true)
+    setError('')
+    const isPool = target === POOL
+    try {
+      const res = await fetch(`${api}/countdowns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          child_id: isPool ? null : target, pool: isPool,
+          label: mode === 'stop' ? stopLabel : '',
+          duration_seconds: minutes * 60, penalty_coins: penalty,
+          mode, source: 'kiosk',
+          listen_tasks: mode === 'listen'
+            ? (tasks ?? []).filter(t => pickedTaskIds.has(t.taskId)).map(t => ({ child_id: t.childId, task_id: t.taskId, summary: t.summary }))
+            : [],
+          extra_tasks: mode === 'listen' ? extras : [],
+        }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      onStarted()
+    } catch {
+      setError('Oups, le super-héros n’a pas pu partir. Réessaie.')
+      setSending(false)
+    }
+  }
+
+  const chip = (active: boolean) =>
+    `px-4 py-2 rounded-2xl font-semibold transition-all active:scale-95 border-2 ${
+      active ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-white text-gray-700 border-gray-200 hover:border-indigo-300'
+    }`
+  const childName = (id: string) => children.find(c => c.id === id)?.name ?? id
+
+  return (
+    <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div
+        className="bg-white text-gray-800 text-base font-normal rounded-3xl shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 flex flex-col gap-5"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-black text-gray-800">🦸 Appeler un super-héros</h2>
+          <button onClick={onClose} className="text-2xl text-gray-400 hover:text-gray-700 px-2" aria-label="Fermer">✕</button>
+        </div>
+
+        {/* Who / which cagnotte */}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Pour qui ?</span>
+          <div className="flex flex-wrap gap-2">
+            {children.map(c => (
+              <button key={c.id} onClick={() => setTarget(c.id)} className={chip(target === c.id)}>
+                <span style={target === c.id ? {} : { color: c.color }}>{c.name}</span>
+                <span className="block text-xs font-normal opacity-75">
+                  {c.coinPool ? 'cagnotte familiale' : `cagnotte de ${c.name}`}
+                </span>
+              </button>
+            ))}
+            {hasPool && (
+              <button onClick={() => setTarget(POOL)} className={chip(target === POOL)}>
+                👨‍👩‍👧‍👦 Toute la fratrie
+                <span className="block text-xs font-normal opacity-75">cagnotte familiale</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Penalty + time limit */}
+        <div className="flex flex-wrap gap-6">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Si ce n’est pas fait</span>
+            <select
+              value={penalty} onChange={e => setPenalty(Number(e.target.value))}
+              className="border-2 rounded-xl px-3 py-2 text-lg font-semibold text-red-600"
+            >
+              {PENALTY_OPTIONS.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Temps maximum</span>
+            <select
+              value={minutes} onChange={e => setMinutes(Number(e.target.value))}
+              className="border-2 rounded-xl px-3 py-2 text-lg font-semibold"
+            >
+              {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
+            </select>
+          </label>
+        </div>
+
+        {/* Mindset */}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Quel super-héros ?</span>
+          <div className="grid grid-cols-2 gap-3">
+            {([['stop', SUPER_STOP_IMAGE, 'Super stop', 'Arrêter quelque chose'],
+               ['listen', SUPER_LISTEN_IMAGE, 'Super j’écoute', 'Faire des tâches']] as const).map(([m, img, name, hint]) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`flex flex-col items-center gap-2 p-3 rounded-2xl border-4 transition-all active:scale-95 ${
+                  mode === m ? 'border-indigo-600 bg-indigo-50 shadow-lg' : 'border-gray-200 hover:border-indigo-300'
+                }`}
+              >
+                <img src={img} alt={name} className="h-36 object-contain" />
+                <span className="text-xl font-black text-gray-800">{name}</span>
+                <span className="text-sm text-gray-500">{hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {mode === 'stop' && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Qu’est-ce qu’il faut arrêter ?</span>
+            <select
+              value={stopChoice} onChange={e => setStopChoice(e.target.value)}
+              className="border-2 rounded-xl px-3 py-3 text-lg"
+            >
+              <option value="">— Choisis —</option>
+              {stopLabels.map(l => <option key={l} value={l}>{l}</option>)}
+              <option value="__free__">✏️ Autre chose…</option>
+            </select>
+            {stopChoice === '__free__' && (
+              <input
+                autoFocus type="text" value={stopFreeText} onChange={e => setStopFreeText(e.target.value)}
+                placeholder="Ex : Crier dans la maison"
+                className="border-2 rounded-xl px-3 py-3 text-lg"
+              />
+            )}
+            {stopLabels.length === 0 && (
+              <span className="text-xs text-gray-400">Astuce : ajoute des choix dans l’admin (Incitations → Super stop).</span>
+            )}
+          </div>
+        )}
+
+        {mode === 'listen' && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Quelles tâches commencer avant la fin ?</span>
+            {tasks === null ? (
+              <span className="text-gray-400">Chargement des tâches…</span>
+            ) : tasks.length === 0 ? (
+              <span className="text-gray-400">Aucune tâche restante aujourd’hui — ajoute-en une ci-dessous.</span>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {tasks.map(t => (
+                  <button key={t.taskId} onClick={() => toggleTask(t.taskId)} className={chip(pickedTaskIds.has(t.taskId))}>
+                    {pickedTaskIds.has(t.taskId) ? '✅' : '⬜'} {t.summary}
+                    {targetChildIds.length > 1 && <span className="ml-1 text-xs opacity-75">({childName(t.childId)})</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 items-center">
+              {extras.map((e, i) => (
+                <span key={i} className="inline-flex items-center gap-1 px-3 py-2 rounded-2xl bg-indigo-600 text-white font-semibold">
+                  ✅ {e}
+                  <button onClick={() => setExtras(x => x.filter((_, j) => j !== i))} className="ml-1 opacity-75 hover:opacity-100">✕</button>
+                </span>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text" value={extraDraft} onChange={e => setExtraDraft(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addExtra()}
+                placeholder="Autre tâche (texte libre)"
+                className="flex-1 border-2 rounded-xl px-3 py-2 text-lg"
+              />
+              <button onClick={addExtra} className="px-4 py-2 rounded-xl bg-gray-100 font-semibold hover:bg-gray-200">+ Ajouter</button>
+            </div>
+          </div>
+        )}
+
+        {error && <p className="text-red-600 font-semibold">{error}</p>}
+
+        <button
+          disabled={!ready || sending}
+          onClick={start}
+          className={`w-full py-4 rounded-2xl text-xl font-black transition-all ${
+            ready && !sending
+              ? 'bg-gradient-to-r from-red-500 to-yellow-400 text-white shadow-lg active:scale-95'
+              : 'bg-gray-100 text-gray-300 cursor-not-allowed'
+          }`}
+        >
+          {sending ? '…' : `🚀 Démarrer (${minutes} min)`}
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, useRewardUnitIcon } from '../shared'
 
-// Incentives: coin bonuses, countdown timers and the rewards catalogue.
+// Incentives: coin bonuses, Super stop / Super j'écoute countdowns and the rewards catalogue.
 
 // ─── Coin bonuses ─────────────────────────────────────────────────────────────
 
@@ -157,16 +157,19 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   )
 }
 
-// ─── Countdown pressure timers ─────────────────────────────────────────────
+// ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
 //
-// A parent starts a big on-screen countdown ("stop the tablet in 5 minutes")
-// that costs the child coins if it isn't acknowledged in time. Targets one
-// child or the whole coin-pool at once (same POOL_TARGET sentinel pattern as
-// CoinAdjustmentManager above). The backend always appends a fixed grace
-// window after the parent's chosen duration before it counts as expired, and
-// applies the penalty automatically — this page just starts/cancels timers
-// and, separately, can force the penalty at any time regardless of whether
-// the child already tapped acknowledge (e.g. tapped in anger, didn't comply).
+// Countdowns are mostly started from the kiosk's « Appeler un super-héros »
+// button now; this page lets a parent adjust them (penalty, duration), call
+// them off, force the penalty, or apply the doubled cheat penalty when a child
+// answered « oui, j'ai arrêté » without really stopping. It also keeps each
+// child's list of « choses à arrêter » the kiosk offers as one-tap choices.
+// A parent can still start a Super stop from here too.
+//
+// Several countdowns can run at once — starting one never replaces another.
+
+export type ListenTask = { childId: string; taskId: string; summary: string; done: boolean }
+export type ExtraTask = { label: string; done: boolean }
 
 export type Countdown = {
   id: number
@@ -182,6 +185,11 @@ export type Countdown = {
   penaltySource: string | null
   cancelled: boolean
   superseded: boolean
+  mode: 'stop' | 'listen' | null
+  source: string | null
+  listenTasks: ListenTask[]
+  extraTasks: ExtraTask[]
+  appliedPenaltyCoins: number | null
 }
 
 // GET /countdowns response shape (see backend/app/schemas/__init__.py)
@@ -190,6 +198,10 @@ export type BackendCountdown = {
   duration_seconds: number; grace_seconds: number; penalty_coins: number; started_at: string
   acknowledged: boolean; penalty_applied: boolean; penalty_source: string | null
   cancelled: boolean; superseded: boolean
+  mode?: 'stop' | 'listen' | null; source?: string | null
+  listen_tasks?: { child_id: string; task_id: string; summary: string; done: boolean }[]
+  extra_tasks?: { label: string; done: boolean }[]
+  applied_penalty_coins?: number | null
 }
 
 export function fromBackendCountdown(c: BackendCountdown): Countdown {
@@ -198,6 +210,10 @@ export function fromBackendCountdown(c: BackendCountdown): Countdown {
     durationSeconds: c.duration_seconds, graceSeconds: c.grace_seconds, penaltyCoins: c.penalty_coins,
     startedAt: c.started_at, acknowledged: c.acknowledged, penaltyApplied: c.penalty_applied,
     penaltySource: c.penalty_source, cancelled: c.cancelled, superseded: c.superseded,
+    mode: c.mode ?? null, source: c.source ?? null,
+    listenTasks: (c.listen_tasks ?? []).map(t => ({ childId: t.child_id, taskId: t.task_id, summary: t.summary, done: t.done })),
+    extraTasks: c.extra_tasks ?? [],
+    appliedPenaltyCoins: c.applied_penalty_coins ?? null,
   }
 }
 
@@ -208,27 +224,107 @@ export async function fetchCountdowns(): Promise<Countdown[]> {
   return data.map(fromBackendCountdown)
 }
 
+export type SuperStopOption = { id: number; childId: string; label: string }
+
+export async function fetchSuperStopOptions(): Promise<SuperStopOption[]> {
+  const res = await fetch(`${API}/super-stop-options`)
+  if (!res.ok) throw new Error(`GET super-stop-options failed: ${res.status}`)
+  const data: { id: number; child_id: string; label: string }[] = await res.json()
+  return data.map(o => ({ id: o.id, childId: o.child_id, label: o.label }))
+}
+
 export const COUNTDOWN_MINUTE_OPTIONS = [1, 2, 3, 5, 10, 15, 20, 30]
+export const DEFAULT_COUNTDOWN_MINUTES = 15
+export const PENALTY_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1)
+export const DEFAULT_PENALTY = 3
 
 export function countdownStatusLabel(c: Countdown): { text: string; className: string } {
   if (c.penaltyApplied) {
-    return {
-      text: c.penaltySource === 'enforced' ? 'pénalité forcée' : 'pénalité (temps écoulé)',
-      className: 'bg-red-50 text-red-600',
-    }
+    const coins = c.appliedPenaltyCoins ?? c.penaltyCoins
+    const text = {
+      enforced: `pénalité forcée (−${coins})`,
+      cheat: `triche ×2 (−${coins})`,
+      admitted: `a avoué (−${coins})`,
+    }[c.penaltySource ?? ''] ?? `temps écoulé (−${coins})`
+    return { text, className: 'bg-red-50 text-red-600' }
   }
   if (c.cancelled) return { text: 'annulée', className: 'bg-gray-100 text-gray-500' }
   if (c.superseded) return { text: 'remplacée', className: 'bg-gray-100 text-gray-500' }
-  if (c.acknowledged) return { text: 'acquittée ✓', className: 'bg-green-50 text-green-700' }
+  if (c.acknowledged) {
+    return {
+      text: c.mode === 'stop' ? 'a dit « oui, j’ai arrêté » ✓' : c.mode === 'listen' ? 'tâches faites ✓' : 'acquittée ✓',
+      className: 'bg-green-50 text-green-700',
+    }
+  }
   return { text: 'en cours', className: 'bg-amber-50 text-amber-700 animate-pulse' }
 }
 
-export function CountdownManager({ children, countdowns, onStart, onCancel, onEnforce }: {
+const MODE_BADGE: Record<string, string> = { stop: '✋ Super stop', listen: '👂 Super j’écoute' }
+
+function StopOptionsEditor({ children, options, onAdd, onDelete }: {
+  children: ChildSummary[]
+  options: SuperStopOption[]
+  onAdd: (childId: string, label: string) => void
+  onDelete: (id: number) => void
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const add = (childId: string) => {
+    const label = (drafts[childId] ?? '').trim()
+    if (!label) return
+    onAdd(childId, label)
+    setDrafts(d => ({ ...d, [childId]: '' }))
+  }
+  return (
+    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
+      <h3 className="text-sm font-semibold text-gray-800 mb-1">✋ Choses à arrêter (proposées sur le kiosque)</h3>
+      <p className="text-xs text-gray-500 mb-2">
+        Le kiosque propose ces choix en un clic pour un Super stop — un texte libre reste possible là-bas.
+      </p>
+      <div className="flex flex-col gap-3">
+        {children.map(child => (
+          <div key={child.id}>
+            <span className="text-sm font-semibold" style={{ color: child.color }}>{child.name}</span>
+            <div className="flex flex-wrap gap-2 mt-1 items-center">
+              {options.filter(o => o.childId === child.id).map(o => (
+                <span key={o.id} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700">
+                  {o.label}
+                  <button onClick={() => onDelete(o.id)} className="text-gray-400 hover:text-red-500" title="Retirer">✕</button>
+                </span>
+              ))}
+              <input
+                type="text"
+                className="border rounded-lg px-2 py-1 text-xs min-w-[10rem]"
+                placeholder="Ex : La tablette"
+                value={drafts[child.id] ?? ''}
+                onChange={e => setDrafts(d => ({ ...d, [child.id]: e.target.value }))}
+                onKeyDown={e => e.key === 'Enter' && add(child.id)}
+              />
+              <button
+                onClick={() => add(child.id)}
+                className="text-xs px-2 py-1 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600"
+              >
+                + Ajouter
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function CountdownManager({
+  children, countdowns, stopOptions, onStart, onCancel, onEnforce, onUpdate, onAddOption, onDeleteOption,
+}: {
   children: ChildSummary[]
   countdowns: Countdown[]
+  stopOptions: SuperStopOption[]
   onStart: (target: string, label: string, minutes: number, penaltyCoins: number) => void
   onCancel: (id: number) => void
-  onEnforce: (id: number) => void
+  onEnforce: (id: number, cheat: boolean) => void
+  onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void
+  onAddOption: (childId: string, label: string) => void
+  onDeleteOption: (id: number) => void
 }) {
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
@@ -240,23 +336,23 @@ export function CountdownManager({ children, countdowns, onStart, onCancel, onEn
 
   const [target, setTarget] = useState(targets[0]?.value ?? '')
   const [label, setLabel] = useState('')
-  const [minutes, setMinutes] = useState(5)
-  const [penaltyCoins, setPenaltyCoins] = useState('')
+  const [minutes, setMinutes] = useState(DEFAULT_COUNTDOWN_MINUTES)
+  const [penaltyCoins, setPenaltyCoins] = useState(DEFAULT_PENALTY)
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (!target && targets.length > 0) setTarget(targets[0].value)
   }, [targets, target])
 
+  const targetChildIds = target === POOL_TARGET ? pooled.map(c => c.id) : [target]
+  const suggestions = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
+
   const submit = () => {
-    const coins = Number(penaltyCoins)
     if (!target) { setError('Choisis un enfant ou la cagnotte.'); return }
-    if (!label.trim()) { setError('Décris ce que l’enfant doit faire.'); return }
-    if (!Number.isInteger(coins) || coins <= 0) { setError('Le nombre de pièces perdues doit être un entier positif.'); return }
+    if (!label.trim()) { setError('Dis ce que l’enfant doit arrêter.'); return }
     setError('')
-    onStart(target, label.trim(), minutes, coins)
+    onStart(target, label.trim(), minutes, penaltyCoins)
     setLabel('')
-    setPenaltyCoins('')
   }
 
   const findChild = (childId: string | null) => children.find(c => c.id === childId)
@@ -264,46 +360,40 @@ export function CountdownManager({ children, countdowns, onStart, onCancel, onEn
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">⏳ Comptes à rebours</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🦸 Super stop &amp; Super j’écoute</h2>
       <p className="text-xs text-white/50 mb-3">
-        Affiche un grand compte à rebours sur l'écran de l'enfant (ou de toute la fratrie) — s'il n'appuie
-        pas sur « j'ai compris » à temps, il perd les pièces indiquées. Un délai de grâce fixe s'ajoute
-        toujours à la durée choisie. Tu peux forcer la pénalité à tout moment, même s'il a déjà acquitté.
+        Les super-héros se lancent surtout depuis le kiosque (bouton « Appeler un super-héros »). Ici tu peux
+        ajuster ceux en cours, les annuler, forcer la pénalité, ou appliquer la pénalité de triche (×2) si
+        l’enfant a dit « oui, j’ai arrêté » sans vraiment arrêter. Plusieurs peuvent tourner en même temps.
       </p>
 
+      <StopOptionsEditor children={children} options={stopOptions} onAdd={onAddOption} onDelete={onDeleteOption} />
+
       <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
+        <h3 className="text-sm font-semibold text-gray-800">✋ Lancer un Super stop d’ici</h3>
         {error && <p className="text-red-500 text-xs">{error}</p>}
         <div className="flex gap-2 flex-wrap items-center">
-          <select
-            className="border rounded-lg px-2 py-2 text-sm"
-            value={target}
-            onChange={e => setTarget(e.target.value)}
-          >
+          <select className="border rounded-lg px-2 py-2 text-sm" value={target} onChange={e => setTarget(e.target.value)}>
             {targets.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
           <input
             type="text"
+            list="super-stop-suggestions"
             className="flex-1 min-w-[12rem] border rounded-lg px-3 py-2 text-sm"
-            placeholder="Ex : Arrête la tablette"
+            placeholder="Ce qu’il faut arrêter — ex : La tablette"
             value={label}
             onChange={e => setLabel(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
           />
-          <select
-            className="border rounded-lg px-2 py-2 text-sm"
-            value={minutes}
-            onChange={e => setMinutes(Number(e.target.value))}
-          >
+          <datalist id="super-stop-suggestions">
+            {suggestions.map(s => <option key={s} value={s} />)}
+          </datalist>
+          <select className="border rounded-lg px-2 py-2 text-sm" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
             {COUNTDOWN_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
           </select>
-          <input
-            type="number" min={1}
-            className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder={`${icon} perdues`}
-            value={penaltyCoins}
-            onChange={e => setPenaltyCoins(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && submit()}
-          />
+          <select className="border rounded-lg px-2 py-2 text-sm" value={penaltyCoins} onChange={e => setPenaltyCoins(Number(e.target.value))}>
+            {PENALTY_OPTIONS.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
+          </select>
           <button
             onClick={submit}
             className="px-4 py-2 bg-orange-500 text-white rounded-xl text-sm font-semibold hover:bg-orange-600 active:scale-95 transition-all"
@@ -318,35 +408,89 @@ export function CountdownManager({ children, countdowns, onStart, onCancel, onEn
           {sorted.map(c => {
             const child = findChild(c.childId)
             const status = countdownStatusLabel(c)
-            const canCancel = !c.acknowledged && !c.penaltyApplied && !c.cancelled && !c.superseded
+            const running = !c.acknowledged && !c.penaltyApplied && !c.cancelled && !c.superseded
             const canEnforce = !c.penaltyApplied && !c.cancelled && !c.superseded
+            const currentMinutes = Math.round(c.durationSeconds / 60)
+            const minuteChoices = [...new Set([...COUNTDOWN_MINUTE_OPTIONS, currentMinutes])].sort((a, b) => a - b)
+            const penaltyChoices = [...new Set([...PENALTY_OPTIONS, c.penaltyCoins])].sort((a, b) => a - b)
             return (
-              <div key={c.id} className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
-                <span className="text-sm font-semibold" style={{ color: c.pool ? '#a855f7' : child?.color }}>
-                  {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
-                </span>
-                <span className="flex-1 text-sm text-gray-700">
-                  {c.label} · {Math.round(c.durationSeconds / 60)} min (+{c.graceSeconds}s de grâce) · −{icon}{c.penaltyCoins}
-                </span>
-                <span className={`text-xs px-2 py-1 rounded-full font-semibold ${status.className}`}>
-                  {status.text}
-                </span>
-                {canCancel && (
-                  <button
-                    onClick={() => onCancel(c.id)}
-                    className="text-xs px-3 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
-                  >
-                    ✕ Annuler
-                  </button>
+              <div key={c.id} className="flex flex-col gap-2 bg-white rounded-2xl px-4 py-3 shadow">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="text-sm font-semibold" style={{ color: c.pool ? '#a855f7' : child?.color }}>
+                    {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
+                  </span>
+                  {c.mode && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
+                      {MODE_BADGE[c.mode]}
+                    </span>
+                  )}
+                  {c.source === 'kiosk' && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">depuis le kiosque</span>
+                  )}
+                  <span className="flex-1 text-sm text-gray-700 min-w-[10rem]">
+                    {c.label}
+                    {!running && <> · {currentMinutes} min · −{icon}{c.penaltyCoins}</>}
+                  </span>
+                  <span className={`text-xs px-2 py-1 rounded-full font-semibold ${status.className}`}>{status.text}</span>
+                </div>
+
+                {(c.listenTasks.length > 0 || c.extraTasks.length > 0) && (
+                  <ul className="flex flex-wrap gap-2">
+                    {[...c.listenTasks.map(t => ({ label: t.summary, done: t.done })), ...c.extraTasks].map((t, i) => (
+                      <li key={i} className={`text-xs px-2 py-1 rounded-full ${t.done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                        {t.done ? '✅' : '⬜'} {t.label}
+                      </li>
+                    ))}
+                  </ul>
                 )}
-                {canEnforce && (
-                  <button
-                    onClick={() => onEnforce(c.id)}
-                    className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
-                    title="Applique la perte de pièces maintenant, même si déjà acquitté"
-                  >
-                    ⚡ Forcer la pénalité
-                  </button>
+
+                {(running || canEnforce) && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {running && (
+                      <>
+                        <label className="text-xs text-gray-500">Durée</label>
+                        <select
+                          className="border rounded-lg px-2 py-1 text-xs"
+                          value={currentMinutes}
+                          onChange={e => onUpdate(c.id, { minutes: Number(e.target.value) })}
+                        >
+                          {minuteChoices.map(m => <option key={m} value={m}>{m} min</option>)}
+                        </select>
+                        <label className="text-xs text-gray-500">Pénalité</label>
+                        <select
+                          className="border rounded-lg px-2 py-1 text-xs"
+                          value={c.penaltyCoins}
+                          onChange={e => onUpdate(c.id, { penaltyCoins: Number(e.target.value) })}
+                        >
+                          {penaltyChoices.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
+                        </select>
+                        <button
+                          onClick={() => onCancel(c.id)}
+                          className="text-xs px-3 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
+                        >
+                          ✕ Annuler
+                        </button>
+                      </>
+                    )}
+                    {canEnforce && (
+                      <button
+                        onClick={() => onEnforce(c.id, false)}
+                        className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
+                        title="Applique la perte de pièces maintenant, même si déjà acquitté"
+                      >
+                        ⚡ Forcer la pénalité (−{c.penaltyCoins})
+                      </button>
+                    )}
+                    {canEnforce && c.mode && (
+                      <button
+                        onClick={() => onEnforce(c.id, true)}
+                        className="text-xs px-3 py-1 rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold transition-colors"
+                        title="L’enfant a triché : pénalité doublée"
+                      >
+                        🚨 Triche ! (−{c.penaltyCoins * 2})
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )
