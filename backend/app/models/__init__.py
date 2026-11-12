@@ -227,6 +227,19 @@ class SuperStopOption(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 
 
+class SuperHeroDisabledChild(Base):
+    """A child the parent has taken off the kiosk's « Appeler un super-héros »
+    picker (ADR-0047). A row means "not offered on the kiosk"; no row means
+    offered — so every child is available by default and adding a child to
+    .env needs no extra step. A parent can still start a Super stop for them
+    from the Admin page.
+    """
+
+    __tablename__ = "super_hero_disabled_children"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class ChildSetting(Base):
     """Parent-editable per-child overrides that must survive a container restart.
 

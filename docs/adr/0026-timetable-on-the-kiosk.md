@@ -112,3 +112,11 @@ can take the other down.
 - If Pronote ever reports a lesson id that turns out to be stable (unlike homework's, which
   rotates per session — ADR-0022), it would not change anything here, since the wholesale
   replace-per-sync approach never relies on it being stable across runs.
+
+## Addendum — the school day at a glance
+
+Above the two columns, one bold line states the day's span: « Aujourd'hui : 8:00 – 17:00 »,
+the first held lesson's start to the last held lesson's end (cancelled lessons are ignored, so a
+cancelled first period shows the later start). With no class today it reads « Pas cours
+aujourd'hui · lundi : 9:00 – 16:00 » for the next school day. Computed on the kiosk from the
+lessons it already receives; no backend change.

@@ -60,3 +60,13 @@ duration and penalty while it runs, cancel it, force the penalty, or apply the c
 - The free-text Listen tasks are honour-system ticks, like the Super stop answer — the doubled
   cheat penalty is the deterrent.
 - `CHEAT_MULTIPLIER` is duplicated in the kiosk (`SuperHero.tsx`) for the warning text.
+
+## Addendum — taking a child off the kiosk picker
+
+A parent can untick a child under « Qui peut être choisi sur le kiosque ? » in the Admin
+section (`PUT /children/{id}/super-hero {"enabled": false}`). That child is no longer offered
+under « Pour qui ? » on the kiosk (`/config` now carries `super_hero_enabled`, and the kiosk
+re-reads `/config` every minute), and the backend refuses a kiosk-sourced countdown for them
+(403). « Toute la fratrie » stays available while at least one pooled child is still enabled.
+The Admin page can still start a Super stop for anyone. Stored in the new
+`super_hero_disabled_children` table (a row = disabled), created on start-up.

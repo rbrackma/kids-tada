@@ -11,6 +11,7 @@ from app.schemas import (
     CreateCountdownRequest,
     ExtraTaskOut,
     ListenTaskOut,
+    SuperHeroEnabledIn,
     SuperStopOptionIn,
     SuperStopOptionOut,
     UpdateCountdownRequest,
@@ -25,6 +26,7 @@ from app.services.countdowns import (
     CountdownTasksIncompleteError,
     CountdownWrongModeError,
     NoPooledChildrenError,
+    SuperHeroDisabledError,
     SuperStopOptionNotFoundError,
     acknowledge_countdown,
     admit_not_stopped,
@@ -40,6 +42,7 @@ from app.services.countdowns import (
     list_super_stop_options,
     listen_task_status,
     penalized_child_id,
+    set_super_hero_enabled,
     start_countdown,
     tick_extra_task,
     update_countdown,
@@ -114,6 +117,8 @@ def admin_start_countdown(
         raise HTTPException(status_code=404, detail="Unknown child")
     except NoPooledChildrenError:
         raise HTTPException(status_code=400, detail="No child is configured with a shared coin pool")
+    except SuperHeroDisabledError:
+        raise HTTPException(status_code=403, detail="Superheroes are turned off for this child on the kiosk")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return _to_out(db, countdown)
@@ -260,3 +265,14 @@ def remove_super_stop_option(option_id: int, db: Session = Depends(get_db)) -> N
         delete_super_stop_option(db, option_id)
     except SuperStopOptionNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown option")
+
+
+@router.put("/children/{child_id}/super-hero")
+def put_super_hero_enabled(
+    child_id: str, body: SuperHeroEnabledIn, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """Admin: offer or hide a child on the kiosk's « Appeler un super-héros » picker."""
+    try:
+        return {"child_id": child_id, "enabled": set_super_hero_enabled(db, child_id, body.enabled)}
+    except UnknownChildError:
+        raise HTTPException(status_code=404, detail="Unknown child")

@@ -106,6 +106,10 @@ class CreateCountdownRequest(BaseModel):
     extra_tasks: list[str] = []
 
 
+class SuperHeroEnabledIn(BaseModel):
+    enabled: bool
+
+
 class UpdateCountdownRequest(BaseModel):
     label: str | None = None
     duration_seconds: int | None = None

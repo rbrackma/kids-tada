@@ -31,7 +31,13 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import CoinTransaction, Countdown, SuperStopOption, TaskOccurrence
+from app.models import (
+    CoinTransaction,
+    Countdown,
+    SuperHeroDisabledChild,
+    SuperStopOption,
+    TaskOccurrence,
+)
 from app.services.coins import pooled_child_ids
 from app.services.tasks import UnknownChildError
 
@@ -74,6 +80,10 @@ class CountdownAlreadyPenalizedError(Exception):
 
 class NoPooledChildrenError(Exception):
     """A pool-wide countdown was requested but no child is configured with coin_pool."""
+
+
+class SuperHeroDisabledError(Exception):
+    """The kiosk asked for a superhero on a child a parent took off the kiosk picker."""
 
 
 class CountdownStillRunningError(Exception):
@@ -185,6 +195,16 @@ def start_countdown(
     else:
         if not child_id or not any(c.id == child_id for c in settings.children):
             raise UnknownChildError(child_id)
+
+    # The kiosk only offers enabled children; refuse a stale or crafted request
+    # too. The Admin page stays free to start one for anyone.
+    if source == "kiosk":
+        disabled = super_hero_disabled_child_ids(db)
+        if pool:
+            if all(cid in disabled for cid in pooled_child_ids()):
+                raise SuperHeroDisabledError
+        elif child_id in disabled:
+            raise SuperHeroDisabledError
 
     countdown = Countdown(
         child_id=child_id, pool=pool, label=label,
@@ -491,3 +511,23 @@ def delete_super_stop_option(db: Session, option_id: int) -> None:
         raise SuperStopOptionNotFoundError(option_id)
     db.delete(option)
     db.commit()
+
+
+# ─── Which children the kiosk's superhero picker offers ─────────────────────
+
+
+def super_hero_disabled_child_ids(db: Session) -> set[str]:
+    return {row.child_id for row in db.query(SuperHeroDisabledChild).all()}
+
+
+def set_super_hero_enabled(db: Session, child_id: str, enabled: bool) -> bool:
+    """Offer (or stop offering) `child_id` on the kiosk's superhero picker."""
+    if not any(c.id == child_id for c in settings.children):
+        raise UnknownChildError(child_id)
+    row = db.get(SuperHeroDisabledChild, child_id)
+    if enabled and row is not None:
+        db.delete(row)
+    elif not enabled and row is None:
+        db.add(SuperHeroDisabledChild(child_id=child_id))
+    db.commit()
+    return enabled

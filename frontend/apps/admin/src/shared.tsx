@@ -37,6 +37,7 @@ export type ChildSummary = {
   id: string; name: string; coins: number
   coinsGainedToday: number; coinsLostToday: number
   color: string; coinPool: boolean
+  superHeroEnabled: boolean // offered on the kiosk's « Appeler un super-héros » picker
 }
 
 // ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─

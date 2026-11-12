@@ -210,6 +210,19 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
     }).then(refreshStopOptions).catch(() => {})
   }
 
+  // The kiosk's superhero picker per child — local overrides on top of
+  // /config so a toggle shows at once (App only reads /config on load).
+  const [superHeroOverrides, setSuperHeroOverrides] = useState<Record<string, boolean>>({})
+  const handleToggleSuperHero = (childId: string, enabled: boolean) => {
+    setSuperHeroOverrides(o => ({ ...o, [childId]: enabled }))
+    fetch(`${API}/children/${childId}/super-hero`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    }).then(r => { if (!r.ok) throw new Error(String(r.status)) })
+      .catch(() => setSuperHeroOverrides(o => ({ ...o, [childId]: !enabled })))
+  }
+
   const handleDeleteStopOption = (optionId: number) => {
     fetch(`${API}/super-stop-options/${optionId}`, { method: 'DELETE' }).then(refreshStopOptions).catch(() => {})
   }
@@ -362,7 +375,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
 
           {/* Super stop & Super j'écoute (superhero countdowns) */}
           <CountdownManager
-            children={childrenWithCoins}
+            children={childrenWithCoins.map(c => ({ ...c, superHeroEnabled: superHeroOverrides[c.id] ?? c.superHeroEnabled }))}
             countdowns={countdowns}
             stopOptions={stopOptions}
             onStart={handleStartCountdown}
@@ -371,6 +384,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
             onUpdate={handleUpdateCountdown}
             onAddOption={handleAddStopOption}
             onDeleteOption={handleDeleteStopOption}
+            onToggleSuperHero={handleToggleSuperHero}
           />
         </>
       ),

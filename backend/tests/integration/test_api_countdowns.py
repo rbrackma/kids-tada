@@ -8,6 +8,8 @@ involved, so no mocking needed there (same pattern as test_api_rewards.py).
 To run just this file:
     pytest tests/integration/test_api_countdowns.py -v
 """
+from typing import ClassVar
+
 import pytest
 
 
@@ -257,3 +259,44 @@ class TestListCountdownsEndpoint:
         assert response.status_code == 200
         ids = [c["id"] for c in response.json()]
         assert ids == [second["id"], first["id"]]
+
+
+class TestSuperHeroEnabledEndpoint:
+    """PUT /children/{child_id}/super-hero — take a child off the kiosk picker."""
+
+    _KIOSK: ClassVar[dict] = {"pool": False, "label": "Arrête", "duration_seconds": 60, "penalty_coins": 1, "source": "kiosk"}
+
+    def _flags(self, client) -> dict[str, bool]:
+        return {c["id"]: c["super_hero_enabled"] for c in client.get("/config").json()["children"]}
+
+    def test_every_child_is_enabled_by_default(self, client, countdown_children):
+        assert self._flags(client) == {"child1": True, "child2": True}
+
+    def test_disable_then_re_enable(self, client, countdown_children):
+        assert client.put("/children/child1/super-hero", json={"enabled": False}).status_code == 200
+        assert self._flags(client) == {"child1": False, "child2": True}
+        # idempotent both ways
+        assert client.put("/children/child1/super-hero", json={"enabled": False}).status_code == 200
+        assert client.put("/children/child1/super-hero", json={"enabled": True}).status_code == 200
+        assert client.put("/children/child1/super-hero", json={"enabled": True}).status_code == 200
+        assert self._flags(client) == {"child1": True, "child2": True}
+
+    def test_unknown_child_returns_404(self, client, countdown_children):
+        assert client.put("/children/ghost/super-hero", json={"enabled": False}).status_code == 404
+
+    def test_kiosk_cannot_start_for_disabled_child(self, client, countdown_children):
+        client.put("/children/child1/super-hero", json={"enabled": False})
+        assert client.post("/countdowns", json={**self._KIOSK, "child_id": "child1"}).status_code == 403
+        assert client.post("/countdowns", json={**self._KIOSK, "child_id": "child2"}).status_code == 200
+
+    def test_admin_can_still_start_for_disabled_child(self, client, countdown_children):
+        client.put("/children/child1/super-hero", json={"enabled": False})
+        response = client.post("/countdowns", json={**self._KIOSK, "child_id": "child1", "source": "admin"})
+        assert response.status_code == 200
+
+    def test_kiosk_pool_refused_only_when_every_pooled_child_is_disabled(self, client, pooled_countdown_children):
+        pool = {**self._KIOSK, "pool": True, "child_id": None}
+        client.put("/children/child1/super-hero", json={"enabled": False})
+        assert client.post("/countdowns", json=pool).status_code == 200
+        client.put("/children/child2/super-hero", json={"enabled": False})
+        assert client.post("/countdowns", json=pool).status_code == 403

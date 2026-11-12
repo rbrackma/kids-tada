@@ -978,6 +978,39 @@ function LessonChip({ lesson }: { lesson: LessonItem }) {
   )
 }
 
+function dayClock(iso: string): string {
+  const d = new Date(iso)
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+// The school day's span — first lesson's start to last lesson's end, ignoring
+// cancelled lessons (a cancelled first period means a later start). Null when
+// nothing is actually held that day.
+function schoolDaySpan(lessons: LessonItem[]): { start: string; end: string } | null {
+  const held = lessons.filter(l => !l.canceled)
+  if (held.length === 0) return null
+  const start = held.reduce((a, l) => (new Date(l.start) < new Date(a) ? l.start : a), held[0].start)
+  const end = held.reduce((a, l) => (new Date(l.end) > new Date(a) ? l.end : a), held[0].end)
+  return { start: dayClock(start), end: dayClock(end) }
+}
+
+// One big, plain line above the two columns: when does school start and end
+// today? Falls back to the next school day when there is no class today.
+function SchoolDayLine({ timetable }: { timetable: TimetableView }) {
+  const today = schoolDaySpan(timetable.today)
+  const next = schoolDaySpan(timetable.nextSchoolDay)
+  const nextLabel = nextSchoolDayLabel(timetable.nextSchoolDayDate)
+  let text: string
+  if (today) text = `Aujourd'hui : ${today.start} – ${today.end}`
+  else if (next && nextLabel) text = `Pas cours aujourd'hui · ${nextLabel} : ${next.start} – ${next.end}`
+  else text = "Pas cours aujourd'hui"
+  return (
+    <div className="px-3 py-1.5 rounded-xl bg-white/95 text-gray-900 text-lg font-black first-letter:uppercase">
+      🏫 {text}
+    </div>
+  )
+}
+
 function TimetableColumn({ label, lessons }: { label: string; lessons: LessonItem[] }) {
   return (
     <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -1000,6 +1033,7 @@ function TimetableStrip({ timetable }: { timetable: TimetableView }) {
         <span>🗓️ Emploi du temps</span>
         {!timetable.available && <span className="text-xs opacity-75">⚠️</span>}
       </div>
+      <SchoolDayLine timetable={timetable} />
       <div className="flex gap-2">
         <TimetableColumn label="Aujourd'hui" lessons={timetable.today} />
         <TimetableColumn
@@ -2059,7 +2093,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
-type ChildConfig = { id: string; name: string; color: string; coinPool: boolean }
+type ChildConfig = { id: string; name: string; color: string; coinPool: boolean; superHeroEnabled: boolean }
 
 export default function App() {
   // Hydrated straight from cache at mount — without this, a hard refresh
@@ -2068,6 +2102,8 @@ export default function App() {
   const [children, setChildren] = useState<ChildConfig[]>(
     () => loadCache<ChildConfig[]>('config')?.data ?? []
   )
+  // `!== false`: a config cached before this flag existed means "offered".
+  const superHeroChildren = useMemo(() => children.filter(c => c.superHeroEnabled !== false), [children])
   const [rewardUnitIcon, setRewardUnitIcon] = useState<string>(
     () => unitIcon(loadCache<string>('rewardUnit')?.data)
   )
@@ -2085,20 +2121,31 @@ export default function App() {
   const screenVersionRef = useRef<VersionInfo | null>(null)
   const [clock, setClock] = useState(() => new Date())
 
+  // Re-read every minute, not just once: a parent taking a child off the
+  // superhero picker in Admin must reach the kiosk without a reload.
   useEffect(() => {
-    fetch(`${API}/config`)
-      .then(r => r.json())
-      .then(data => {
-        const loaded: ChildConfig[] = (data.children ?? []).map((c: {
-          id: string; name: string; color: string; coin_pool?: boolean
-        }) => ({ id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false }))
-        setChildren(loaded)
-        saveCache('config', loaded)
-        const unit: string = data.reward_unit ?? 'coin'
-        setRewardUnitIcon(unitIcon(unit))
-        saveCache('rewardUnit', unit)
-      })
-      .catch(() => {})
+    const loadConfig = () => {
+      fetch(`${API}/config`)
+        .then(r => r.json())
+        .then(data => {
+          const loaded: ChildConfig[] = (data.children ?? []).map((c: {
+            id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
+          }) => ({
+            id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
+            superHeroEnabled: c.super_hero_enabled ?? true,
+          }))
+          // Same content → keep the old array, so a poll re-renders nothing.
+          setChildren(prev => (JSON.stringify(prev) === JSON.stringify(loaded) ? prev : loaded))
+          saveCache('config', loaded)
+          const unit: string = data.reward_unit ?? 'coin'
+          setRewardUnitIcon(unitIcon(unit))
+          saveCache('rewardUnit', unit)
+        })
+        .catch(() => {})
+    }
+    loadConfig()
+    const id = setInterval(loadConfig, 60_000)
+    return () => clearInterval(id)
   }, [])
 
   useEffect(() => {
@@ -2238,9 +2285,11 @@ export default function App() {
             </span>
           </>
         )}
-        {children.length > 0 && (
+        {/* Only the children a parent left on the superhero picker (Admin →
+            Super stop) — none left, no button at all. */}
+        {superHeroChildren.length > 0 && (
           <SuperHeroLauncher
-            api={API} children={children} icon={rewardUnitIcon}
+            api={API} children={superHeroChildren} icon={rewardUnitIcon}
             onStarted={() => loadCountdownsRef.current()}
           />
         )}

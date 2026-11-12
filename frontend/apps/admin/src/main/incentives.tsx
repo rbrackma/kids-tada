@@ -261,6 +261,38 @@ export function countdownStatusLabel(c: Countdown): { text: string; className: s
 
 const MODE_BADGE: Record<string, string> = { stop: '✋ Super stop', listen: '👂 Super j’écoute' }
 
+// Which children the kiosk's « Appeler un super-héros » picker offers. A child
+// switched off here simply isn't on the kiosk's « Pour qui ? » list (and the
+// backend refuses a kiosk request for them); this page can still start one.
+function SuperHeroChildrenEditor({ children, onToggle }: {
+  children: ChildSummary[]
+  onToggle: (childId: string, enabled: boolean) => void
+}) {
+  if (children.length === 0) return null
+  return (
+    <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
+      <h3 className="text-sm font-semibold text-gray-800">🦸 Qui peut être choisi sur le kiosque ?</h3>
+      <div className="flex flex-wrap gap-2">
+        {children.map(c => (
+          <label
+            key={c.id}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm cursor-pointer select-none
+              ${c.superHeroEnabled ? 'border-gray-200' : 'border-gray-200 bg-gray-50 text-gray-400'}`}
+          >
+            <input
+              type="checkbox"
+              checked={c.superHeroEnabled}
+              onChange={e => onToggle(c.id, e.target.checked)}
+            />
+            <span className="font-semibold" style={c.superHeroEnabled ? { color: c.color } : {}}>{c.name}</span>
+            {!c.superHeroEnabled && <span className="text-xs">désactivé</span>}
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function StopOptionsEditor({ children, options, onAdd, onDelete }: {
   children: ChildSummary[]
   options: SuperStopOption[]
@@ -315,6 +347,7 @@ function StopOptionsEditor({ children, options, onAdd, onDelete }: {
 
 export function CountdownManager({
   children, countdowns, stopOptions, onStart, onCancel, onEnforce, onUpdate, onAddOption, onDeleteOption,
+  onToggleSuperHero,
 }: {
   children: ChildSummary[]
   countdowns: Countdown[]
@@ -325,6 +358,7 @@ export function CountdownManager({
   onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void
   onAddOption: (childId: string, label: string) => void
   onDeleteOption: (id: number) => void
+  onToggleSuperHero: (childId: string, enabled: boolean) => void
 }) {
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
@@ -366,6 +400,8 @@ export function CountdownManager({
         ajuster ceux en cours, les annuler, forcer la pénalité, ou appliquer la pénalité de triche (×2) si
         l’enfant a dit « oui, j’ai arrêté » sans vraiment arrêter. Plusieurs peuvent tourner en même temps.
       </p>
+
+      <SuperHeroChildrenEditor children={children} onToggle={onToggleSuperHero} />
 
       <StopOptionsEditor children={children} options={stopOptions} onAdd={onAddOption} onDelete={onDeleteOption} />
 

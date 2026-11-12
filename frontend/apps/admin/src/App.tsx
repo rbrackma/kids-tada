@@ -44,9 +44,10 @@ export default function App() {
       .then(r => r.json())
       .then(data => {
         const loaded: ChildSummary[] = (data.children ?? []).map((c: {
-          id: string; name: string; color: string; coin_pool?: boolean
+          id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
         }) => ({
           id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
+          superHeroEnabled: c.super_hero_enabled ?? true,
           coins: 0, coinsGainedToday: 0, coinsLostToday: 0,
         }))
         setChildren(loaded)
