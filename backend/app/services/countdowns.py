@@ -35,6 +35,7 @@ from app.models import (
     CoinTransaction,
     Countdown,
     SuperHeroDisabledChild,
+    SuperHeroImageChoice,
     SuperStopOption,
     TaskOccurrence,
 )
@@ -531,3 +532,43 @@ def set_super_hero_enabled(db: Session, child_id: str, enabled: bool) -> bool:
         db.add(SuperHeroDisabledChild(child_id=child_id))
     db.commit()
     return enabled
+
+
+# ─── Which picture each child's superheroes show (ADR-0047 addendum) ────────
+
+# The images a parent can pick per mode; the first one is the default. The
+# kiosk (SuperHero.tsx) and Admin (incentives.tsx) map these ids to files.
+SUPER_HERO_IMAGES: dict[str, list[str]] = {
+    "stop": ["super-stop"],
+    "listen": ["super-listen", "super-elephant"],
+}
+NO_IMAGE = "none"  # text-only banner
+
+
+class UnknownSuperHeroImageError(Exception):
+    """The image id isn't offered for that mode."""
+
+
+def super_hero_images(db: Session) -> dict[str, dict[str, str]]:
+    """{child_id: {"stop": image, "listen": image}} for every configured child,
+    defaults filled in — what /config hands to the kiosk and Admin."""
+    chosen = {(r.child_id, r.mode): r.image for r in db.query(SuperHeroImageChoice).all()}
+    return {
+        c.id: {mode: chosen.get((c.id, mode), images[0]) for mode, images in SUPER_HERO_IMAGES.items()}
+        for c in settings.children
+    }
+
+
+def set_super_hero_image(db: Session, child_id: str, mode: str, image: str) -> str:
+    """Pick `image` (or NO_IMAGE) for `child_id`'s `mode` superhero."""
+    if not any(c.id == child_id for c in settings.children):
+        raise UnknownChildError(child_id)
+    if mode not in SUPER_HERO_IMAGES or (image != NO_IMAGE and image not in SUPER_HERO_IMAGES[mode]):
+        raise UnknownSuperHeroImageError(image)
+    row = db.get(SuperHeroImageChoice, (child_id, mode))
+    if row is None:
+        db.add(SuperHeroImageChoice(child_id=child_id, mode=mode, image=image))
+    else:
+        row.image = image
+    db.commit()
+    return image

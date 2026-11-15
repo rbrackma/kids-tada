@@ -110,6 +110,11 @@ class SuperHeroEnabledIn(BaseModel):
     enabled: bool
 
 
+class SuperHeroImageIn(BaseModel):
+    mode: Literal["stop", "listen"]
+    image: str  # an id from SUPER_HERO_IMAGES[mode], or "none" (text only)
+
+
 class UpdateCountdownRequest(BaseModel):
     label: str | None = None
     duration_seconds: int | None = None

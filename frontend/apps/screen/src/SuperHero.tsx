@@ -71,8 +71,42 @@ export function countdownFromActionResponse(data: { countdown: BackendCountdown 
   return fromBackendCountdown(data.countdown)
 }
 
-export const SUPER_STOP_IMAGE = '/super-stop.jpg'
-export const SUPER_LISTEN_IMAGE = '/super-listen.jpg'
+// ─── Which picture each child's superheroes show (ADR-0047 addendum) ──────
+//
+// Admin picks one per child and mode, or "none" for a text-only banner; it
+// comes in on /config as `super_hero_images`. Ids must match the backend's
+// SUPER_HERO_IMAGES (backend/app/services/countdowns.py).
+
+export type SuperHeroImages = { stop: string; listen: string }
+export const DEFAULT_SUPER_HERO_IMAGES: SuperHeroImages = { stop: 'super-stop', listen: 'super-listen' }
+const NO_IMAGE = 'none'
+const IMAGE_FILES: Record<string, string> = {
+  'super-stop': '/super-stop.jpg',
+  'super-listen': '/super-listen.jpg',
+  'super-elephant': '/super-elephant.png',
+}
+
+// Tolerates a config cached before this field existed (or a partial one).
+export function normalizeSuperHeroImages(raw: unknown): SuperHeroImages {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<string, unknown>>
+  return {
+    stop: typeof r.stop === 'string' ? r.stop : DEFAULT_SUPER_HERO_IMAGES.stop,
+    listen: typeof r.listen === 'string' ? r.listen : DEFAULT_SUPER_HERO_IMAGES.listen,
+  }
+}
+
+// The picture for `mode` given the targeted children's choices, or null for
+// text only. A pool-wide countdown shows a picture as soon as one pooled child
+// has one (the first such choice); text only when they all chose none. An id
+// this kiosk doesn't know yet (newer backend) falls back to the mode default.
+export function superHeroImageUrl(mode: CountdownMode, choices: (SuperHeroImages | undefined)[]): string | null {
+  const ids = choices.map(c => normalizeSuperHeroImages(c)[mode])
+  const id = ids.length === 0 ? DEFAULT_SUPER_HERO_IMAGES[mode] : ids.find(i => i !== NO_IMAGE)
+  if (id === undefined) return null
+  return IMAGE_FILES[id] ?? IMAGE_FILES[DEFAULT_SUPER_HERO_IMAGES[mode]]
+}
+
+const MODE_EMOJI: Record<CountdownMode, string> = { stop: '✋', listen: '👂' }
 const CHEAT_MULTIPLIER = 2 // must match backend/app/services/countdowns.py CHEAT_MULTIPLIER
 const MINUTE_OPTIONS = [1, 2, 3, 5, 10, 15, 20, 30]
 const DEFAULT_MINUTES = 15
@@ -96,10 +130,11 @@ function useNow(): number {
 
 // ─── Banner (one per running superhero countdown) ──────────────────────────
 
-export function SuperHeroBanner({ countdown, childLabel, icon, onAcknowledge, onAdmit, onTickExtra }: {
+export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onAcknowledge, onAdmit, onTickExtra }: {
   countdown: Countdown
   childLabel: string
   icon: string
+  image?: string | null // null = text only (Admin's choice for this child)
   onAcknowledge: () => void
   onAdmit: () => void
   onTickExtra: (index: number) => void
@@ -109,7 +144,6 @@ export function SuperHeroBanner({ countdown, childLabel, icon, onAcknowledge, on
   const isStop = countdown.mode === 'stop'
   const penalty = countdown.penaltyCoins
   const cheatPenalty = penalty * CHEAT_MULTIPLIER
-  const image = isStop ? SUPER_STOP_IMAGE : SUPER_LISTEN_IMAGE
   const title = isStop ? 'SUPER STOP' : 'SUPER J’ÉCOUTE'
 
   const elapsed = (now - new Date(countdown.startedAt).getTime()) / 1000
@@ -143,7 +177,7 @@ export function SuperHeroBanner({ countdown, childLabel, icon, onAcknowledge, on
         }
     return (
       <div className={`flex items-center justify-center gap-3 px-4 py-3 text-center text-white font-bold ${outcome.className}`}>
-        <img src={image} alt="" className="h-12 w-12 object-cover rounded-full bg-white" />
+        {image && <img src={image} alt="" className="h-12 w-12 object-cover rounded-full bg-white" />}
         <span>{outcome.text}</span>
       </div>
     )
@@ -162,9 +196,13 @@ export function SuperHeroBanner({ countdown, childLabel, icon, onAcknowledge, on
 
   return (
     <div className={`flex items-stretch gap-4 px-4 py-3 transition-colors ${bg}`}>
-      <img src={image} alt={title} className="h-36 w-auto max-w-[9rem] object-contain rounded-2xl bg-white p-1 shrink-0 self-center" />
+      {image && (
+        <img src={image} alt={title} className="h-36 w-auto max-w-[9rem] object-contain rounded-2xl bg-white p-1 shrink-0 self-center" />
+      )}
       <div className="flex-1 flex flex-col items-center gap-1 text-white text-center min-w-0">
-        <span className="text-2xl font-black tracking-wide">{title} — {childLabel}</span>
+        <span className={`font-black tracking-wide ${image ? 'text-2xl' : 'text-3xl'}`}>
+          {!image && `${MODE_EMOJI[isStop ? 'stop' : 'listen']} `}{title} — {childLabel}
+        </span>
 
         {isStop ? (
           <span className="text-lg font-bold">✋ Arrête : {countdown.label}</span>
@@ -249,7 +287,7 @@ export function SuperHeroBanner({ countdown, childLabel, icon, onAcknowledge, on
 
 // ─── Launcher (button + pop-up) ─────────────────────────────────────────────
 
-export type SuperHeroChild = { id: string; name: string; color: string; coinPool: boolean }
+export type SuperHeroChild = { id: string; name: string; color: string; coinPool: boolean; images?: SuperHeroImages }
 
 type PendingTask = { childId: string; taskId: string; summary: string }
 
@@ -332,6 +370,7 @@ function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
     return () => { cancelled = true }
   }, [api, mode, targetChildIds])
 
+  const targetImages = targetChildIds.map(id => children.find(c => c.id === id)?.images)
   const stopLabels = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
   useEffect(() => { setStopChoice('') }, [target])
 
@@ -444,8 +483,10 @@ function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
         <div className="flex flex-col gap-2">
           <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Quel super-héros ?</span>
           <div className="grid grid-cols-2 gap-3">
-            {([['stop', SUPER_STOP_IMAGE, 'Super stop', 'Arrêter quelque chose'],
-               ['listen', SUPER_LISTEN_IMAGE, 'Super j’écoute', 'Faire des tâches']] as const).map(([m, img, name, hint]) => (
+            {([['stop', 'Super stop', 'Arrêter quelque chose'],
+               ['listen', 'Super j’écoute', 'Faire des tâches']] as const).map(([m, name, hint]) => {
+              const img = superHeroImageUrl(m, targetImages)
+              return (
               <button
                 key={m}
                 onClick={() => setMode(m)}
@@ -453,11 +494,14 @@ function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
                   mode === m ? 'border-indigo-600 bg-indigo-50 shadow-lg' : 'border-gray-200 hover:border-indigo-300'
                 }`}
               >
-                <img src={img} alt={name} className="h-36 object-contain" />
+                {img
+                  ? <img src={img} alt={name} className="h-36 object-contain" />
+                  : <span className="h-36 flex items-center text-8xl" aria-hidden>{MODE_EMOJI[m]}</span>}
                 <span className="text-xl font-black text-gray-800">{name}</span>
                 <span className="text-sm text-gray-500">{hint}</span>
               </button>
-            ))}
+              )
+            })}
           </div>
         </div>
 

@@ -12,6 +12,7 @@ from app.schemas import (
     ExtraTaskOut,
     ListenTaskOut,
     SuperHeroEnabledIn,
+    SuperHeroImageIn,
     SuperStopOptionIn,
     SuperStopOptionOut,
     UpdateCountdownRequest,
@@ -28,6 +29,7 @@ from app.services.countdowns import (
     NoPooledChildrenError,
     SuperHeroDisabledError,
     SuperStopOptionNotFoundError,
+    UnknownSuperHeroImageError,
     acknowledge_countdown,
     admit_not_stopped,
     cancel_countdown,
@@ -43,6 +45,7 @@ from app.services.countdowns import (
     listen_task_status,
     penalized_child_id,
     set_super_hero_enabled,
+    set_super_hero_image,
     start_countdown,
     tick_extra_task,
     update_countdown,
@@ -276,3 +279,17 @@ def put_super_hero_enabled(
         return {"child_id": child_id, "enabled": set_super_hero_enabled(db, child_id, body.enabled)}
     except UnknownChildError:
         raise HTTPException(status_code=404, detail="Unknown child")
+
+
+@router.put("/children/{child_id}/super-hero-image")
+def put_super_hero_image(
+    child_id: str, body: SuperHeroImageIn, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """Admin: which picture this child's Super stop / Super j'écoute shows ("none" = text only)."""
+    try:
+        image = set_super_hero_image(db, child_id, body.mode, body.image)
+    except UnknownChildError:
+        raise HTTPException(status_code=404, detail="Unknown child")
+    except UnknownSuperHeroImageError:
+        raise HTTPException(status_code=400, detail="Unknown image for this mode")
+    return {"child_id": child_id, "mode": body.mode, "image": image}

@@ -1,5 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Countdown, SuperHeroBanner, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild } from './SuperHero'
+import {
+  Countdown, SuperHeroBanner, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
+  normalizeSuperHeroImages, superHeroImageUrl,
+} from './SuperHero'
 import Celebration from './Celebration'
 import { HomeworkLinkBadges, HomeworkLinkList } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
@@ -2120,14 +2123,19 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
-type ChildConfig = { id: string; name: string; color: string; coinPool: boolean; superHeroEnabled: boolean }
+type ChildConfig = {
+  id: string; name: string; color: string; coinPool: boolean; superHeroEnabled: boolean
+  superHeroImages: SuperHeroImages // which picture (or text only) each superhero shows — Admin's choice
+}
 
 export default function App() {
   // Hydrated straight from cache at mount — without this, a hard refresh
   // with no network renders zero panels (the "goes blank/404" complaint)
   // until a /config fetch resolves, which offline never happens.
   const [children, setChildren] = useState<ChildConfig[]>(
-    () => loadCache<ChildConfig[]>('config')?.data ?? []
+    // Normalised: a config cached by a kiosk version before superHeroImages
+    // existed must still render (see the kiosk-cache-safe-changes skill).
+    () => (loadCache<ChildConfig[]>('config')?.data ?? []).map(c => ({ ...c, superHeroImages: normalizeSuperHeroImages(c.superHeroImages) }))
   )
   // `!== false`: a config cached before this flag existed means "offered".
   const superHeroChildren = useMemo(() => children.filter(c => c.superHeroEnabled !== false), [children])
@@ -2157,9 +2165,11 @@ export default function App() {
         .then(data => {
           const loaded: ChildConfig[] = (data.children ?? []).map((c: {
             id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
+            super_hero_images?: { stop?: string; listen?: string }
           }) => ({
             id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
             superHeroEnabled: c.super_hero_enabled ?? true,
+            superHeroImages: normalizeSuperHeroImages(c.super_hero_images),
           }))
           // Same content → keep the old array, so a poll re-renders nothing.
           setChildren(prev => (JSON.stringify(prev) === JSON.stringify(loaded) ? prev : loaded))
@@ -2316,7 +2326,7 @@ export default function App() {
             Super stop) — none left, no button at all. */}
         {superHeroChildren.length > 0 && (
           <SuperHeroLauncher
-            api={API} children={superHeroChildren} icon={rewardUnitIcon}
+            api={API} children={superHeroChildren.map(c => ({ ...c, images: c.superHeroImages }))} icon={rewardUnitIcon}
             onStarted={() => loadCountdownsRef.current()}
           />
         )}
@@ -2349,6 +2359,10 @@ export default function App() {
         return countdown.mode ? (
           <SuperHeroBanner
             key={countdown.id} countdown={countdown} childLabel={childLabel} icon={rewardUnitIcon}
+            image={superHeroImageUrl(
+              countdown.mode,
+              (countdown.pool ? children.filter(c => c.coinPool) : targetChild ? [targetChild] : []).map(c => c.superHeroImages),
+            )}
             onAcknowledge={() => postCountdownAction(countdown, 'acknowledge')}
             onAdmit={() => postCountdownAction(countdown, 'admit')}
             onTickExtra={index => postCountdownAction(countdown, `extra-tasks/${index}/tick`)}

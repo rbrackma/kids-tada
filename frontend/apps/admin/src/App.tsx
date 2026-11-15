@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  API, ChildSummary, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, VersionInfo, fetchVersion, unitIcon,
+  API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
+  fetchVersion, unitIcon,
 } from './shared'
 import { TabBar, TabDef, useHashRoute } from './ui'
 import ModulesPanel, { healthColour, useModules } from './modules/ModulesPanel'
@@ -45,9 +46,11 @@ export default function App() {
       .then(data => {
         const loaded: ChildSummary[] = (data.children ?? []).map((c: {
           id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
+          super_hero_images?: Partial<SuperHeroImages>
         }) => ({
           id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
           superHeroEnabled: c.super_hero_enabled ?? true,
+          superHeroImages: { ...DEFAULT_SUPER_HERO_IMAGES, ...c.super_hero_images },
           coins: 0, coinsGainedToday: 0, coinsLostToday: 0,
         }))
         setChildren(loaded)

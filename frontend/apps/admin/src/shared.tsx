@@ -33,11 +33,17 @@ export const DOCS_ORIGIN = import.meta.env.DEV
   ? `${window.location.protocol}//${window.location.hostname}:9998`
   : ''
 
+// Which picture a child's Super stop / Super j'écoute shows on the kiosk
+// (ADR-0047 addendum). Ids match the backend's SUPER_HERO_IMAGES.
+export type SuperHeroImages = { stop: string; listen: string }
+export const DEFAULT_SUPER_HERO_IMAGES: SuperHeroImages = { stop: 'super-stop', listen: 'super-listen' }
+
 export type ChildSummary = {
   id: string; name: string; coins: number
   coinsGainedToday: number; coinsLostToday: number
   color: string; coinPool: boolean
   superHeroEnabled: boolean // offered on the kiosk's « Appeler un super-héros » picker
+  superHeroImages: SuperHeroImages // picture per superhero, or 'none' = text only on the kiosk
 }
 
 // ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─

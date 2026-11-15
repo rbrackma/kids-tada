@@ -240,6 +240,20 @@ class SuperHeroDisabledChild(Base):
     child_id: Mapped[str] = mapped_column(String, primary_key=True)
 
 
+class SuperHeroImageChoice(Base):
+    """Which picture a child's Super stop / Super j'écoute shows on the kiosk
+    (ADR-0047 addendum). One row per (child, mode); no row = the mode's default
+    image. `image` is an id from services/countdowns.py SUPER_HERO_IMAGES, or
+    "none" for a text-only banner.
+    """
+
+    __tablename__ = "super_hero_image_choices"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    mode: Mapped[str] = mapped_column(String, primary_key=True)
+    image: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class ChildSetting(Base):
     """Parent-editable per-child overrides that must survive a container restart.
 

@@ -203,15 +203,17 @@ def get_version() -> dict:
 @app.get("/config")
 def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
-    from app.services.countdowns import super_hero_disabled_child_ids
+    from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
     from app.services.reward_unit import get_reward_unit
 
     hero_off = super_hero_disabled_child_ids(db)
+    hero_images = super_hero_images(db)
     return {
         "children": [
             {
                 "id": c.id, "name": c.name, "color": c.color, "coin_pool": c.coin_pool,
                 "super_hero_enabled": c.id not in hero_off,
+                "super_hero_images": hero_images[c.id],
             }
             for c in settings.children
         ],

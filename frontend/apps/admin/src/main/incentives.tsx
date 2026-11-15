@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { POOL_TARGET } from './coins'
-import { API, ChildSummary, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
 
 // Incentives: coin bonuses, Super stop / Super j'écoute countdowns and the rewards catalogue.
 
@@ -293,6 +293,71 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
   )
 }
 
+// Which picture each child's superheroes show on the kiosk — or none at all
+// (text-only banner), e.g. for an older child who finds the pictures babyish.
+const SUPER_HERO_IMAGE_CHOICES: Record<keyof SuperHeroImages, { id: string; file: string; name: string }[]> = {
+  stop: [{ id: 'super-stop', file: '/super-heroes/super-stop.jpg', name: 'Super stop' }],
+  listen: [
+    { id: 'super-listen', file: '/super-heroes/super-listen.jpg', name: 'Super j’écoute' },
+    { id: 'super-elephant', file: '/super-heroes/super-elephant.png', name: 'Éléphant' },
+  ],
+}
+const SUPER_HERO_MODE_LABEL: Record<keyof SuperHeroImages, string> = { stop: '✋ Super stop', listen: '👂 Super j’écoute' }
+
+function SuperHeroImagesEditor({ children, onSet }: {
+  children: ChildSummary[]
+  onSet: (childId: string, mode: keyof SuperHeroImages, image: string, previous: string) => void
+}) {
+  if (children.length === 0) return null
+  const tile = (active: boolean) =>
+    `flex flex-col items-center justify-center gap-1 w-24 h-24 p-1 rounded-xl border-2 text-xs transition-all ${
+      active ? 'border-indigo-600 bg-indigo-50 shadow' : 'border-gray-200 hover:border-indigo-300'
+    }`
+  return (
+    <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-3 mb-4">
+      <div>
+        <h3 className="text-sm font-semibold text-gray-800">🖼️ Image des super-héros sur le kiosque</h3>
+        <p className="text-xs text-gray-500">Par enfant — « Texte seul » affiche le compte à rebours sans image.</p>
+      </div>
+      {children.map(c => (
+        <div key={c.id} className="flex flex-col gap-2 border-t border-gray-100 pt-2 first:border-t-0 first:pt-0">
+          <span className="text-sm font-semibold" style={{ color: c.color }}>{c.name}</span>
+          <div className="flex flex-wrap gap-6">
+            {(Object.keys(SUPER_HERO_IMAGE_CHOICES) as (keyof SuperHeroImages)[]).map(mode => {
+              const current = c.superHeroImages[mode]
+              return (
+                <div key={mode} className="flex flex-col gap-1">
+                  <span className="text-xs text-gray-500">{SUPER_HERO_MODE_LABEL[mode]}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {SUPER_HERO_IMAGE_CHOICES[mode].map(img => (
+                      <button
+                        key={img.id} type="button" title={img.name}
+                        onClick={() => current !== img.id && onSet(c.id, mode, img.id, current)}
+                        className={tile(current === img.id)}
+                      >
+                        <img src={img.file} alt={img.name} className="max-h-16 max-w-full object-contain" />
+                        <span className="text-gray-600 truncate max-w-full">{img.name}</span>
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => current !== 'none' && onSet(c.id, mode, 'none', current)}
+                      className={tile(current === 'none')}
+                    >
+                      <span className="text-2xl font-black text-gray-400">Aa</span>
+                      <span className="text-gray-600">Texte seul</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function StopOptionsEditor({ children, options, onAdd, onDelete }: {
   children: ChildSummary[]
   options: SuperStopOption[]
@@ -347,7 +412,7 @@ function StopOptionsEditor({ children, options, onAdd, onDelete }: {
 
 export function CountdownManager({
   children, countdowns, stopOptions, onStart, onCancel, onEnforce, onUpdate, onAddOption, onDeleteOption,
-  onToggleSuperHero,
+  onToggleSuperHero, onSetSuperHeroImage,
 }: {
   children: ChildSummary[]
   countdowns: Countdown[]
@@ -359,6 +424,7 @@ export function CountdownManager({
   onAddOption: (childId: string, label: string) => void
   onDeleteOption: (id: number) => void
   onToggleSuperHero: (childId: string, enabled: boolean) => void
+  onSetSuperHeroImage: (childId: string, mode: keyof SuperHeroImages, image: string, previous: string) => void
 }) {
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
@@ -402,6 +468,8 @@ export function CountdownManager({
       </p>
 
       <SuperHeroChildrenEditor children={children} onToggle={onToggleSuperHero} />
+
+      <SuperHeroImagesEditor children={children} onSet={onSetSuperHeroImage} />
 
       <StopOptionsEditor children={children} options={stopOptions} onAdd={onAddOption} onDelete={onDeleteOption} />
 

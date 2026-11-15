@@ -70,3 +70,29 @@ re-reads `/config` every minute), and the backend refuses a kiosk-sourced countd
 (403). « Toute la fratrie » stays available while at least one pooled child is still enabled.
 The Admin page can still start a Super stop for anyone. Stored in the new
 `super_hero_disabled_children` table (a row = disabled), created on start-up.
+
+## Addendum — picture per child, or text only
+
+Each child's Super stop and Super j'écoute now has an **image** parameter, chosen in Admin
+under « Image des super-héros sur le kiosque » (`PUT /children/{id}/super-hero-image
+{"mode": "stop"|"listen", "image": <id>|"none"}`). The choices are fixed in
+`SUPER_HERO_IMAGES` (backend/app/services/countdowns.py): `super-stop` for Super stop;
+`super-listen` and the new `super-elephant` for Super j'écoute. The first one is the default.
+`"none"` means text only — handy when one child likes the pictures and an older one finds them
+babyish.
+
+- `/config` carries `super_hero_images: {"stop": …, "listen": …}` per child (defaults filled
+  in). The kiosk already re-reads `/config` every minute, so a change shows up without a reload.
+- Kiosk: the banner and the « Quel super-héros ? » cards use the targeted child's picture. With
+  text only, the banner drops the picture and puts ✋ / 👂 in front of a bigger title, and the
+  picker card shows the emoji instead. A pool-wide countdown shows a picture if at least one
+  pooled child has one (the first such choice). An id the kiosk doesn't know yet falls back to
+  the mode's default.
+- The kiosk normalises a cached `/config` that has no `superHeroImages` (written by an older
+  kiosk version), so a deploy can't black out the screen.
+- Admin shows small copies of the pictures from `frontend/apps/admin/public/super-heroes/`; the
+  full-size files stay in `frontend/apps/screen/public/`. Adding an image means updating
+  `SUPER_HERO_IMAGES` plus the two frontend catalogues (`IMAGE_FILES` in `SuperHero.tsx`,
+  `SUPER_HERO_IMAGE_CHOICES` in `incentives.tsx`).
+- Stored in the new `super_hero_image_choices` table (one row per child and mode, no row =
+  default), created on start-up. No schema update is needed.

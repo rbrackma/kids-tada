@@ -6,7 +6,7 @@ import OfflineExportSection from './offline_export'
 import { ScreenTimeManager } from './screen_time'
 import { DebugSection, SchemaSection, SettingsSection } from './system'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
-import { API, ChildSummary, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
 import { TabBar } from '../ui'
 
 // The main module (kids-tada-backend): coins, incentives, GIFs, tasks and system settings.
@@ -223,6 +223,21 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
       .catch(() => setSuperHeroOverrides(o => ({ ...o, [childId]: !enabled })))
   }
 
+  // Picture per child and superhero ('none' = text only) — same local-override
+  // pattern as the picker toggle above.
+  const [superHeroImageOverrides, setSuperHeroImageOverrides] = useState<Record<string, Partial<SuperHeroImages>>>({})
+  const handleSetSuperHeroImage = (childId: string, mode: keyof SuperHeroImages, image: string, previous: string) => {
+    const setTo = (value: string) =>
+      setSuperHeroImageOverrides(o => ({ ...o, [childId]: { ...o[childId], [mode]: value } }))
+    setTo(image)
+    fetch(`${API}/children/${childId}/super-hero-image`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, image }),
+    }).then(r => { if (!r.ok) throw new Error(String(r.status)) })
+      .catch(() => setTo(previous))
+  }
+
   const handleDeleteStopOption = (optionId: number) => {
     fetch(`${API}/super-stop-options/${optionId}`, { method: 'DELETE' }).then(refreshStopOptions).catch(() => {})
   }
@@ -375,7 +390,11 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
 
           {/* Super stop & Super j'écoute (superhero countdowns) */}
           <CountdownManager
-            children={childrenWithCoins.map(c => ({ ...c, superHeroEnabled: superHeroOverrides[c.id] ?? c.superHeroEnabled }))}
+            children={childrenWithCoins.map(c => ({
+              ...c,
+              superHeroEnabled: superHeroOverrides[c.id] ?? c.superHeroEnabled,
+              superHeroImages: { ...c.superHeroImages, ...superHeroImageOverrides[c.id] },
+            }))}
             countdowns={countdowns}
             stopOptions={stopOptions}
             onStart={handleStartCountdown}
@@ -385,6 +404,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
             onAddOption={handleAddStopOption}
             onDeleteOption={handleDeleteStopOption}
             onToggleSuperHero={handleToggleSuperHero}
+            onSetSuperHeroImage={handleSetSuperHeroImage}
           />
         </>
       ),

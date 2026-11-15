@@ -300,3 +300,36 @@ class TestSuperHeroEnabledEndpoint:
         assert client.post("/countdowns", json=pool).status_code == 200
         client.put("/children/child2/super-hero", json={"enabled": False})
         assert client.post("/countdowns", json=pool).status_code == 403
+
+
+class TestSuperHeroImageEndpoint:
+    """PUT /children/{child_id}/super-hero-image — picture (or text only) per child and mode."""
+
+    def _images(self, client) -> dict[str, dict[str, str]]:
+        return {c["id"]: c["super_hero_images"] for c in client.get("/config").json()["children"]}
+
+    def test_defaults(self, client, countdown_children):
+        default = {"stop": "super-stop", "listen": "super-listen"}
+        assert self._images(client) == {"child1": default, "child2": default}
+
+    def test_pick_an_image_and_text_only_per_child(self, client, countdown_children):
+        assert client.put("/children/child1/super-hero-image", json={"mode": "listen", "image": "super-elephant"}).status_code == 200
+        assert client.put("/children/child2/super-hero-image", json={"mode": "stop", "image": "none"}).status_code == 200
+        assert client.put("/children/child2/super-hero-image", json={"mode": "listen", "image": "none"}).status_code == 200
+        assert self._images(client) == {
+            "child1": {"stop": "super-stop", "listen": "super-elephant"},
+            "child2": {"stop": "none", "listen": "none"},
+        }
+        # change again (update, not insert)
+        assert client.put("/children/child1/super-hero-image", json={"mode": "listen", "image": "super-listen"}).status_code == 200
+        assert self._images(client)["child1"]["listen"] == "super-listen"
+
+    def test_image_not_offered_for_mode_returns_400(self, client, countdown_children):
+        assert client.put("/children/child1/super-hero-image", json={"mode": "stop", "image": "super-elephant"}).status_code == 400
+        assert client.put("/children/child1/super-hero-image", json={"mode": "stop", "image": "nope"}).status_code == 400
+
+    def test_bad_mode_returns_422(self, client, countdown_children):
+        assert client.put("/children/child1/super-hero-image", json={"mode": "x", "image": "none"}).status_code == 422
+
+    def test_unknown_child_returns_404(self, client, countdown_children):
+        assert client.put("/children/ghost/super-hero-image", json={"mode": "stop", "image": "none"}).status_code == 404
