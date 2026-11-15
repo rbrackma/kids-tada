@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
 import App from './App'
+import KioskErrorBoundary from './KioskErrorBoundary'
 
 // Lets a hard refresh keep working while the LAN/NAS is unreachable — without
 // this, that navigation request has nothing to fall back to and the browser
@@ -15,6 +16,8 @@ if ('serviceWorker' in navigator) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <KioskErrorBoundary>
+      <App />
+    </KioskErrorBoundary>
   </React.StrictMode>
 )

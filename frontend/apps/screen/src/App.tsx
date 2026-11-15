@@ -1094,6 +1094,21 @@ const EMPTY_HOMEWORK: HomeworkView = {
   maxExtraDays: 0, aheadBonusCoins: 0, availableBeyond: 0,
 }
 
+// Same reason as documentsFromCache: a kiosk's cached homework may predate `links` (#82),
+// and HomeworkLinkBadges read it on the very first render — that blacked out the kiosk.
+function homeworkFromCache(cached: Partial<HomeworkView> | undefined): HomeworkView {
+  if (!cached) return EMPTY_HOMEWORK
+  return {
+    enabled: cached.enabled ?? false,
+    available: cached.available ?? false,
+    items: (cached.items ?? []).map(item => ({ ...item, links: item.links ?? [] })),
+    revealedExtraDays: cached.revealedExtraDays ?? 0,
+    maxExtraDays: cached.maxExtraDays ?? 0,
+    aheadBonusCoins: cached.aheadBonusCoins ?? 0,
+    availableBeyond: cached.availableBeyond ?? 0,
+  }
+}
+
 async function fetchHomework(childId: string, extraDays: number | null): Promise<HomeworkView> {
   const query = extraDays === null ? '' : `?extra_days=${extraDays}`
   const res = await fetch(`${API}/children/${childId}/homework${query}`)
@@ -1555,7 +1570,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
   const [screenTime, setScreenTime] = useState<ScreenTimeReward[]>(initialCache?.data.screenTime ?? [])
   const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
-  const [homework, setHomework] = useState<HomeworkView>(initialCache?.data.homework ?? EMPTY_HOMEWORK)
+  const [homework, setHomework] = useState<HomeworkView>(
+    () => homeworkFromCache(initialCache?.data.homework)
+  )
   const [timetable, setTimetable] = useState<TimetableView>(
     initialCache?.data.timetable ?? EMPTY_TIMETABLE
   )

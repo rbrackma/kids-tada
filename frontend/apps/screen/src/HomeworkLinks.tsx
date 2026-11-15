@@ -134,7 +134,9 @@ function groupByKind(links: string[]): { kind: LinkKind; count: number }[] {
 }
 
 // The compact marker for a homework row: a few overlapping icons and, past that, "+N".
-export function HomeworkLinkBadges({ links, size = 14 }: { links: string[]; size?: number }) {
+// `links` is optional on purpose: a kiosk's cached homework can predate the field, and a
+// missing marker is harmless where a throw here blanks the whole screen.
+export function HomeworkLinkBadges({ links = [], size = 14 }: { links?: string[]; size?: number }) {
   if (links.length === 0) return null
   const groups = groupByKind(links)
   const shown = groups.slice(0, MAX_KINDS)
@@ -167,7 +169,7 @@ export function HomeworkLinkBadges({ links, size = 14 }: { links: string[]; size
 
 // The detail view has room to say where each link goes — by site name, not full URL,
 // since the child will type or find it on another device anyway.
-export function HomeworkLinkList({ links }: { links: string[] }) {
+export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
   if (links.length === 0) return null
   return (
     <div className="flex flex-col gap-1.5">
