@@ -29,6 +29,8 @@ class HomeworkOut(BaseModel):
     subject: str
     color: str
     description: str
+    # External web links (videos, pages) to flag on the kiosk. May be empty.
+    links: list[str] = []
     due_date: date
     done: bool
     # True while a local completion has not reached the upstream system yet.
@@ -54,6 +56,7 @@ def _to_out(row: Homework, subject: Subject, year: SchoolYear) -> HomeworkOut:
         subject=subject.display_name or subject.name,
         color=subject.color,
         description=row.description,
+        links=list(row.links or []),
         due_date=row.due_date,
         done=row.done,
         pending_sync=row.push_pending,

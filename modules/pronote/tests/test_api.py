@@ -236,3 +236,11 @@ def test_grades_can_be_filtered_by_child(client, seeded, db):
 
     assert len(client.get("/grades", params={"child_id": "child1"}).json()) == 1
     assert len(client.get("/grades").json()) == 2
+
+
+def test_homework_exposes_links_defaulting_to_empty(client, seeded, db):
+    db.get(Homework, "hw-french").links = ["https://www.youtube.com/watch?v=abc"]
+    db.commit()
+    body = {h["id"]: h for h in client.get("/homework", params={"include_done": True}).json()}
+    assert body["hw-french"]["links"] == ["https://www.youtube.com/watch?v=abc"]
+    assert body["hw-maths"]["links"] == []

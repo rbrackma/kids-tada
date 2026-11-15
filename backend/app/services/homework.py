@@ -22,7 +22,7 @@ Display policy, in one place:
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -82,6 +82,9 @@ class HomeworkItem:
     # Due beyond the always-visible horizon, so it earns the work-ahead bonus.
     ahead: bool
     coin_value: int
+    # External web links the provider found on the item (videos, pages). The
+    # kiosk only flags them -- it is not a browser.
+    links: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -259,6 +262,8 @@ def _build(db: Session, child_id: str, today: date) -> tuple[list[HomeworkItem],
             done=raw["done"] or raw["id"] in completed_ids,
             ahead=False,
             coin_value=settings.homework_coin_value,
+            # Optional in the provider contract: older providers simply omit it.
+            links=[u for u in (raw.get("links") or []) if isinstance(u, str)],
         )
         for raw in raws
     ]

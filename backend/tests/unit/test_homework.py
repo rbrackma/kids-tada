@@ -89,6 +89,16 @@ def provider(monkeypatch):
 
 
 class TestDisplayPolicy:
+    def test_links_pass_through_and_default_to_empty(self, db, provider):
+        with_links = item(1, "SVT")
+        with_links["links"] = ["https://youtu.be/xyz", 42]  # junk entries are dropped
+        provider["items"] = [with_links, item(1)]  # the second omits `links` entirely
+
+        view = get_homework(db, "child1")
+
+        links = {i.id: i.links for i in view.items}
+        assert links == {"hw-SVT-1": ["https://youtu.be/xyz"], "hw-FRANCAIS-1": []}
+
     def test_tomorrow_is_always_visible_without_asking(self, db, provider):
         provider["items"] = [item(1)]
         view = get_homework(db, "child1")

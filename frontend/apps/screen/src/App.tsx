@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Countdown, SuperHeroBanner, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild } from './SuperHero'
 import Celebration from './Celebration'
+import { HomeworkLinkBadges, HomeworkLinkList } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
@@ -1069,6 +1070,8 @@ const STATE_OPACITY: Record<VisualState, string> = {
 type HomeworkItem = {
   id: string; subject: string; color: string; description: string
   dueDate: string; done: boolean; ahead: boolean; coinValue: number
+  // External web links (videos, pages) — flagged with small icons, never opened here.
+  links: string[]
 }
 
 type HomeworkView = {
@@ -1080,7 +1083,8 @@ type HomeworkView = {
 type BackendHomework = {
   enabled: boolean; available: boolean
   items: { id: string; subject: string; color: string; description: string
-    due_date: string; done: boolean; ahead: boolean; coin_value: number }[]
+    due_date: string; done: boolean; ahead: boolean; coin_value: number
+    links?: string[] }[]
   revealed_extra_days: number; max_extra_days: number
   ahead_bonus_coins: number; available_beyond: number
 }
@@ -1101,6 +1105,7 @@ async function fetchHomework(childId: string, extraDays: number | null): Promise
     items: data.items.map(i => ({
       id: i.id, subject: i.subject, color: i.color, description: i.description,
       dueDate: i.due_date, done: i.done, ahead: i.ahead, coinValue: i.coin_value,
+      links: i.links ?? [],
     })),
     revealedExtraDays: data.revealed_extra_days,
     maxExtraDays: data.max_extra_days,
@@ -1151,8 +1156,11 @@ function HomeworkRow({ item, compact, onSelect }: {
         {/* The subject's own colour, as published by the school's system */}
         <span className="w-1.5 self-stretch rounded-full shrink-0" style={{ background: item.color }} />
         <div className="flex-1 min-w-0">
-          <div className={`text-sm font-bold truncate ${item.done ? 'line-through' : ''}`}>
-            {item.subject}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className={`text-sm font-bold truncate ${item.done ? 'line-through' : ''}`}>
+              {item.subject}
+            </span>
+            <HomeworkLinkBadges links={item.links} size={compact ? 14 : 16} />
           </div>
           <div className={`text-xs text-gray-600 ${compact ? 'truncate' : ''}`}>
             {item.description || '—'}
@@ -1337,6 +1345,8 @@ function HomeworkDetail({ item, onClose, onDone }: {
         <div className="flex-1 min-h-0 overflow-y-auto text-xl leading-relaxed whitespace-pre-wrap break-words">
           {item.description || 'Pas de détail pour ce devoir.'}
         </div>
+
+        <HomeworkLinkList links={item.links} />
 
         <div className="flex gap-3">
           <button

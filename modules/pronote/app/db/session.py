@@ -29,8 +29,10 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 def init_db() -> None:
     from app import models  # noqa: F401 — register models on Base before create_all
+    from app.db.schema import apply_schema
 
     Base.metadata.create_all(bind=engine)
+    apply_schema(engine)
 
 
 def get_db() -> Session:

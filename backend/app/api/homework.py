@@ -39,6 +39,7 @@ class HomeworkItemOut(BaseModel):
     done: bool
     ahead: bool
     coin_value: int
+    links: list[str] = []
 
 
 class HomeworkOut(BaseModel):

@@ -554,3 +554,56 @@ def test_a_failed_grades_fetch_keeps_the_previous_set(db, child, use_client):
 
     # The failed fetch never reached the delete step, so the cached copy stays.
     assert db.query(Grade).count() == 1
+
+
+class FakeAttachment:
+    def __init__(self, url: str, kind: int = 0):
+        self.url = url
+        self.name = url
+        self.type = kind
+
+
+def test_extract_links_takes_link_attachments_and_typed_urls_but_not_files():
+    item = FakeHomework(
+        TODAY,
+        "SVT",
+        "Regarder https://www.youtube.com/watch?v=abc. Puis lire https://fr.vikidia.org/x",
+    )
+    item.files = [
+        FakeAttachment("https://www.facebook.com/page"),
+        FakeAttachment("https://pronote.example/FichiersExternes/secret/doc.pdf", kind=1),
+        FakeAttachment("https://www.youtube.com/watch?v=abc"),  # duplicate of the typed one
+    ]
+
+    assert sync_module.extract_links(item) == [
+        "https://www.facebook.com/page",
+        "https://www.youtube.com/watch?v=abc",
+        "https://fr.vikidia.org/x",
+    ]
+
+
+def test_extract_links_survives_a_broken_attachment_list():
+    class Broken(FakeHomework):
+        @property
+        def files(self):
+            raise RuntimeError("cannot decrypt")
+
+    item = Broken(TODAY, "SVT", "voir http://example.org/page")
+    assert sync_module.extract_links(item) == ["http://example.org/page"]
+
+
+def test_sync_stores_links_and_refreshes_them(db, child, use_client):
+    item = FakeHomework(TODAY + timedelta(days=1), "SVT", "vidéo")
+    item.files = [FakeAttachment("https://youtu.be/xyz")]
+    client = use_client([item])
+
+    sync_child(db, child, today=TODAY)
+    db.commit()
+    row = db.query(Homework).one()
+    assert row.links == ["https://youtu.be/xyz"]
+
+    client.items[0].files = []
+    sync_child(db, child, today=TODAY)
+    db.commit()
+    db.refresh(row)
+    assert row.links == []

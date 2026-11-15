@@ -14,6 +14,7 @@ stays `push_pending` and the next scheduled sync retries it.
 
 import hashlib
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -54,6 +55,45 @@ class SyncResult:
     school_class: str
     lessons_synced: int = 0
     grades_synced: int = 0
+
+
+# A bare URL typed into a homework description. Pronote strips the HTML, so an
+# anchor's href is gone by the time the text reaches us -- what survives is a
+# URL the teacher pasted as text. Trailing punctuation is trimmed afterwards.
+_URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_URL_TRAILING = ".,;:!?)]}»"
+# Enough to signal "several links" on the kiosk without letting a pasted
+# reading list bloat the row.
+MAX_LINKS = 10
+
+
+def extract_links(item) -> list[str]:
+    """External web links on one Pronote homework item, deduplicated, in order.
+
+    Two sources: attachments of the *link* kind (`type == 0`), and URLs typed
+    into the description. File attachments are left out on purpose -- their
+    URL is tied to the current Pronote session and is not an external site.
+    """
+    found: list[str] = []
+    try:
+        files = list(getattr(item, "files", None) or [])
+    except Exception:  # noqa: BLE001 - a broken attachment list must not fail the sync
+        logger.warning("Pronote: could not read attachments for a homework item")
+        files = []
+    for attachment in files:
+        if getattr(attachment, "type", None) != 0:
+            continue
+        url = (getattr(attachment, "url", "") or "").strip()
+        if url.lower().startswith(("http://", "https://")):
+            found.append(url)
+    for match in _URL_RE.findall(getattr(item, "description", "") or ""):
+        found.append(match.rstrip(_URL_TRAILING))
+
+    unique: list[str] = []
+    for url in found:
+        if url not in unique:
+            unique.append(url)
+    return unique[:MAX_LINKS]
 
 
 def stable_id(child_id: str, due: date, subject: str, description: str) -> str:
@@ -330,6 +370,7 @@ def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = N
                         school_year_id=year.id,
                         subject_id=subject.id,
                         description=item.description or "",
+                        links=extract_links(item),
                         due_date=item.date,
                         done=item.done,
                         remote_done=item.done,
@@ -344,6 +385,7 @@ def sync_child(db: Session, child: PronoteChildConfig, *, today: date | None = N
             row.school_year_id = year.id
             row.subject_id = subject.id
             row.description = item.description or ""
+            row.links = extract_links(item)
             row.due_date = item.date
             row.last_seen_at = now
 

@@ -13,6 +13,7 @@ Pronote (by the child on the website, or a teacher) is adopted on the next pull.
 from datetime import date, datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Date,
     DateTime,
@@ -86,6 +87,10 @@ class Homework(Base):
         Integer, ForeignKey("subjects.id"), nullable=False, index=True
     )
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # External web links the teacher attached or typed into the description, so
+    # the kiosk can flag "there is something to open online" (a video, a page).
+    # Nullable so an existing deployment's table can gain the column in place.
+    links: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
 
     # Local truth — what the kiosk shows and what wins an unpushed conflict.
