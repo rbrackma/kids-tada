@@ -342,10 +342,12 @@ function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
 
-  const targetChildIds = useMemo(
-    () => target === POOL ? children.filter(c => c.coinPool).map(c => c.id) : [target],
-    [target, children]
-  )
+  // Keyed on the ids' *content*, not the `children` array: the kiosk re-renders
+  // every countdown poll (3 s) and may hand a fresh array each time — depending
+  // on its identity re-ran the task fetch below, so the Super j'écoute list
+  // blinked "Chargement…" ↔ tasks and lost the ticks every few seconds.
+  const targetKey = target === POOL ? children.filter(c => c.coinPool).map(c => c.id).join('\n') : target
+  const targetChildIds = useMemo(() => targetKey.split('\n').filter(Boolean), [targetKey])
 
   useEffect(() => {
     fetch(`${api}/super-stop-options`)

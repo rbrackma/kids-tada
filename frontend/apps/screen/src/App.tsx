@@ -977,6 +977,7 @@ function LessonChip({ lesson }: { lesson: LessonItem }) {
       >
         {lesson.subject}
       </span>
+      {lesson.room && <span className="text-gray-500 truncate max-w-[40%] shrink">{lesson.room}</span>}
       <span className="text-gray-500 shrink-0">{lessonTime(lesson.start)}</span>
     </div>
   )
@@ -990,12 +991,23 @@ function dayClock(iso: string): string {
 // The school day's span — first lesson's start to last lesson's end, ignoring
 // cancelled lessons (a cancelled first period means a later start). Null when
 // nothing is actually held that day.
-function schoolDaySpan(lessons: LessonItem[]): { start: string; end: string } | null {
+function schoolDaySpan(lessons: LessonItem[]): { start: string; end: string; room: string } | null {
   const held = lessons.filter(l => !l.canceled)
   if (held.length === 0) return null
-  const start = held.reduce((a, l) => (new Date(l.start) < new Date(a) ? l.start : a), held[0].start)
+  const first = held.reduce((a, l) => (new Date(l.start) < new Date(a.start) ? l : a), held[0])
   const end = held.reduce((a, l) => (new Date(l.end) > new Date(a) ? l.end : a), held[0].end)
-  return { start: dayClock(start), end: dayClock(end) }
+  return { start: dayClock(first.start), end: dayClock(end), room: dayRoom(held, first) }
+}
+
+// Where to go: the one room when the whole day happens there (typical in
+// primary school), else the first lesson's room — the one that matters when
+// leaving home. `?? ''`: a lesson cached before rooms were read has none.
+function dayRoom(held: LessonItem[], first: LessonItem): string {
+  const rooms = [...new Set(held.map(l => (l.room ?? '').trim()).filter(Boolean))]
+  if (rooms.length === 0) return ''
+  if (rooms.length === 1) return ` en salle ${rooms[0]}`
+  const firstRoom = (first.room ?? '').trim()
+  return firstRoom ? ` · 1er cours en salle ${firstRoom}` : ''
 }
 
 // One big, plain line above the two columns: when does school start and end
@@ -1005,8 +1017,8 @@ function SchoolDayLine({ timetable }: { timetable: TimetableView }) {
   const next = schoolDaySpan(timetable.nextSchoolDay)
   const nextLabel = nextSchoolDayLabel(timetable.nextSchoolDayDate)
   let text: string
-  if (today) text = `Aujourd'hui : ${today.start} – ${today.end}`
-  else if (next && nextLabel) text = `Pas cours aujourd'hui · ${nextLabel} : ${next.start} – ${next.end}`
+  if (today) text = `Aujourd'hui : ${today.start} – ${today.end}${today.room}`
+  else if (next && nextLabel) text = `Pas cours aujourd'hui · ${nextLabel} : ${next.start} – ${next.end}${next.room}`
   else text = "Pas cours aujourd'hui"
   return (
     <div className="px-3 py-1.5 rounded-xl bg-white/95 text-gray-900 text-lg font-black first-letter:uppercase">
@@ -2138,7 +2150,12 @@ export default function App() {
     () => (loadCache<ChildConfig[]>('config')?.data ?? []).map(c => ({ ...c, superHeroImages: normalizeSuperHeroImages(c.superHeroImages) }))
   )
   // `!== false`: a config cached before this flag existed means "offered".
-  const superHeroChildren = useMemo(() => children.filter(c => c.superHeroEnabled !== false), [children])
+  // Mapped here, once per config change — a fresh array on every render would
+  // reset the open superhero dialog each countdown poll.
+  const superHeroChildren = useMemo(
+    () => children.filter(c => c.superHeroEnabled !== false).map(c => ({ ...c, images: c.superHeroImages })),
+    [children]
+  )
   const [rewardUnitIcon, setRewardUnitIcon] = useState<string>(
     () => unitIcon(loadCache<string>('rewardUnit')?.data)
   )
@@ -2326,7 +2343,7 @@ export default function App() {
             Super stop) — none left, no button at all. */}
         {superHeroChildren.length > 0 && (
           <SuperHeroLauncher
-            api={API} children={superHeroChildren.map(c => ({ ...c, images: c.superHeroImages }))} icon={rewardUnitIcon}
+            api={API} children={superHeroChildren} icon={rewardUnitIcon}
             onStarted={() => loadCountdownsRef.current()}
           />
         )}
