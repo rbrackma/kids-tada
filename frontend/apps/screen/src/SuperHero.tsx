@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 // ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
 //
@@ -128,6 +128,51 @@ function useNow(): number {
   return now
 }
 
+// Text that grows to fill its box's width on one line (between minPx and
+// maxPx) — the Super stop « Arrête : … » must be readable from across the room.
+function FitText({ text, minPx = 24, maxPx = 160, className = '' }: {
+  text: string
+  minPx?: number
+  maxPx?: number
+  className?: string
+}) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const textRef = useRef<HTMLSpanElement>(null)
+  const [size, setSize] = useState(minPx)
+
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const span = textRef.current
+    if (!box || !span) return
+    const fit = () => {
+      const REF = 100
+      span.style.fontSize = `${REF}px`
+      const natural = span.scrollWidth
+      const available = box.clientWidth
+      const next = natural > 0 ? Math.floor(REF * available / natural * 0.97) : minPx
+      const clamped = Math.max(minPx, Math.min(maxPx, next))
+      span.style.fontSize = `${clamped}px`
+      setSize(clamped)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(box)
+    return () => ro.disconnect()
+  }, [text, minPx, maxPx])
+
+  return (
+    <div ref={boxRef} className="w-full min-w-0 overflow-hidden">
+      <span
+        ref={textRef}
+        className={`block whitespace-nowrap leading-tight ${className}`}
+        style={{ fontSize: `${size}px` }}
+      >
+        {text}
+      </span>
+    </div>
+  )
+}
+
 // ─── Banner (one per running superhero countdown) ──────────────────────────
 
 export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onAcknowledge, onAdmit, onTickExtra }: {
@@ -205,7 +250,7 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
         </span>
 
         {isStop ? (
-          <span className="text-lg font-bold">✋ Arrête : {countdown.label}</span>
+          <FitText text={`✋ Arrête : ${countdown.label}`} className="font-black" />
         ) : (
           <>
             <span className="text-base font-bold">Coche ces tâches avant la fin du compte à rebours :</span>
