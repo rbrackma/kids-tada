@@ -12,6 +12,7 @@
   "dependencies": {
     "@kids-tada/types": "workspace:*",
     "@kids-tada/ui": "workspace:*",
+    "qrcode-generator": "^1.5.2",
     "react": "^19.0",
     "react-dom": "^19.0"
   },

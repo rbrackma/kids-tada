@@ -1,11 +1,12 @@
 // Small "there is something online for this homework" markers.
 //
-// The kiosk is not a browser — nothing here is clickable. The point is only that a child
-// glancing at the wall sees "this one has a video / a page to open" and goes to a real
-// device for it. So the icons stay tiny, and many links never widen the row: links are
+// The kiosk is not a browser — nothing here opens a page. The point is that a child
+// glancing at the wall sees "this one has a video / a page to open" and opens it on a real
+// device: the detail view shows a QR code for each link, one at a time, to scan with a phone. So the icons stay tiny, and many links never widen the row: links are
 // grouped by kind, at most MAX_KINDS distinct icons are drawn, and the rest is a "+N".
 
-import type { ReactElement } from 'react'
+import { useMemo, useState, type ReactElement } from 'react'
+import qrcode from 'qrcode-generator'
 
 type LinkKind =
   | 'youtube' | 'dailymotion' | 'vimeo' | 'facebook' | 'instagram' | 'tiktok'
@@ -167,29 +168,110 @@ export function HomeworkLinkBadges({ links = [], size = 14 }: { links?: string[]
   )
 }
 
-// The detail view has room to say where each link goes — by site name, not full URL,
-// since the child will type or find it on another device anyway.
+// Turns a link into something a phone can open: the kiosk is not a browser, but anyone
+// standing in front of it has a camera. One square module = one cell of the viewBox, plus
+// a 4-module quiet zone (the margin the QR spec asks for, or scanners struggle).
+// The URL goes through `new URL().href` first so it is plain ASCII (percent-encoded path,
+// punycode host): the library's default byte encoding would mangle "é" in a Wikipédia link.
+export function LinkQrCode({ url, size = 200 }: { url: string; size?: number }) {
+  const path = useMemo(() => {
+    let data = url
+    try { data = new URL(url).href } catch { /* keep as typed */ }
+    try {
+      const qr = qrcode(0, 'M')
+      qr.addData(data)
+      qr.make()
+      const n = qr.getModuleCount()
+      let d = ''
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`
+        }
+      }
+      return { d, n: n + 8 }
+    } catch {
+      return null // far too long for a QR code: nothing sensible to show
+    }
+  }, [url])
+
+  if (!path) return <div className="text-sm text-gray-500">Lien trop long pour un QR code.</div>
+  return (
+    <svg
+      width={size} height={size} viewBox={`0 0 ${path.n} ${path.n}`}
+      shapeRendering="crispEdges" role="img" aria-label={`QR code : ${url}`}
+      className="rounded-lg bg-white"
+    >
+      <rect width={path.n} height={path.n} fill="#fff" />
+      <path d={path.d} fill="#000" />
+    </svg>
+  )
+}
+
+function linkName(url: string): string {
+  const kind = linkKind(url)
+  return kind === 'web' ? hostOf(url) || LABELS.web : LABELS[kind]
+}
+
+// The detail view lists each link by site name. Tapping one shows its QR code, big enough
+// to scan from a step away. Only one QR at a time, so ten links stay ten small chips rather
+// than ten squares; a single link opens straight away, as there is nothing to choose.
 export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
+  const [open, setOpen] = useState<string | null>(links.length === 1 ? links[0] : null)
   if (links.length === 0) return null
+  // The homework can be re-synced while the dialog is open: drop a link that vanished.
+  const shown = open && links.includes(open) ? open : null
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-sm font-bold text-gray-500">
-        🔗 {links.length === 1 ? 'Un lien à ouvrir' : `${links.length} liens à ouvrir`} sur un autre appareil
+        🔗 {links.length === 1 ? 'Un lien' : `${links.length} liens`} — {shown
+          ? 'scanne le QR code avec un téléphone'
+          : 'touche un lien pour afficher son QR code'}
       </div>
       <div className="flex flex-wrap gap-2">
         {links.map(url => {
-          const kind = linkKind(url)
+          const active = url === shown
           return (
-            <span
+            <button
               key={url}
-              className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full bg-gray-100 text-sm text-gray-700"
+              type="button"
+              onClick={() => setOpen(active ? null : url)}
+              aria-pressed={active}
+              className={`inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full text-sm
+                active:scale-95 transition-all
+                ${active ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
-              <LinkIcon kind={kind} size={18} />
-              <span className="truncate">{kind === 'web' ? hostOf(url) || LABELS.web : LABELS[kind]}</span>
-            </span>
+              <LinkIcon kind={linkKind(url)} size={18} />
+              <span className="truncate">{linkName(url)}</span>
+              <QrGlyph />
+            </button>
           )
         })}
       </div>
+      {shown && (
+        <div className="flex items-center gap-4 mt-1">
+          <LinkQrCode url={shown} />
+          <div className="min-w-0 text-sm text-gray-500 break-all">
+            <div className="font-bold text-gray-700 mb-1">{linkName(shown)}</div>
+            {shown}
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+// A tiny "this shows a QR code" hint on each chip, drawn in currentColor.
+function QrGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="shrink-0 opacity-70">
+      <g fill="none" stroke="currentColor" strokeWidth="1.4">
+        <rect x="1" y="1" width="4.5" height="4.5" />
+        <rect x="8.5" y="1" width="4.5" height="4.5" />
+        <rect x="1" y="8.5" width="4.5" height="4.5" />
+      </g>
+      <rect x="9" y="9" width="2" height="2" fill="currentColor" />
+      <rect x="11.5" y="11.5" width="1.5" height="1.5" fill="currentColor" />
+    </svg>
   )
 }
