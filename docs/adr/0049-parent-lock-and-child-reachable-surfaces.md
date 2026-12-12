@@ -91,6 +91,16 @@ Its checklist:
   port: what do they see, and what can they change?"
 - **Third-party sign-ins** (Steam, Google) check that the account belongs to a parent.
 
+## Built since (December 2026)
+
+- **Layer 1, partly:** the Steam module keeps a QR sign-in only if it's an adult of the
+  children's family (ADR-0048, "renewing the sign-in from the kiosk"). Module ports are still
+  published.
+- **Layer 3, for Steam:** the kiosk's ⚙️ with the state and the renewal QR code. It's safe without
+  the parent lock, because completing it needs a parent's Steam app *and* passes the adult check,
+  and the kiosk never links into Admin. Family Link renewal on the kiosk is not built (its cookie
+  can't be renewed from a phone).
+
 ## Consequences (if built)
 
 - Admin asks for a PIN once per device every 30 days.

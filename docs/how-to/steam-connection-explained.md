@@ -149,8 +149,22 @@ Any of these ends the connection at once:
 Kids-TaDa then shows "Connexion Steam expirée" in Admin, and rewards fall back to the **À
 accorder** list until you scan a new QR code.
 
+## Renewing from the kiosk
+
+The kiosk's top bar has a small **⚙️**. It turns orange with **🎮⚠️** when the Steam connection
+has expired or ends within two weeks. Tap it: *Connexion Steam · Réservé aux parents* shows until
+when it's valid, and **Afficher le QR code** shows the same QR code as the module's page. Scan it
+with your Steam app, as in steps 2 to 4 above. No Admin, no computer needed.
+
+**Why that's safe on a child's screen:** the QR code is only a *request*.
+- It completes only when someone approves it in their own Steam app, and Kids-TaDa then checks
+  that the account is an **adult of the Steam Family that holds your children**.
+- If your child scans it with their own Steam app, it's refused (*"seul un compte parent… Rien n'a
+  changé"*) and your connection stays as it was.
+- The kiosk never opens Admin, and never shows a token or an account name.
+
 ## When it asks again
 
 About every 7 months, or after you revoke it: Admin's module panel says *"La connexion Steam
-expire dans N jour(s)"* or *"Connexion Steam expirée"*. Open the module's `/admin/login` page and
-scan a new QR code. Steps 2 to 4 above, about one minute. Steam Guard (step 1) is already done.
+expire dans N jour(s)"* or *"Connexion Steam expirée"*, and the kiosk's ⚙️ turns orange. Tap the
+⚙️ on the kiosk (or open the module's `/admin/login` page) and scan a new QR code. Steps 2 to 4 above, about one minute. Steam Guard (step 1) is already done.

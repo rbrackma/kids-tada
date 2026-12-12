@@ -162,6 +162,23 @@ parent's edit.
 - **Not mirrored yet:** Steam's *Allowed Games* and *Settings* tabs (library, store, community,
   chat access).
 
+## Follow-up: renewing the sign-in from the kiosk
+
+A **⚙️** in the kiosk's top bar shows the Steam sign-in's state (orange 🎮⚠️ when expired, or
+ending within 14 days) and opens *Connexion Steam · Réservé aux parents*, with the QR code to
+renew it. This takes two pieces of ADR-0049, without its parent lock:
+
+- **A QR sign-in is kept only if it's a parent's** (`SteamClient.check_parent`, run on every new
+  sign-in before it is saved, on the module's own page too). With the new sign-in, the module
+  reads the Steam Family: the account must be an adult (role 1) of a family holding every
+  configured child. A child approving the kiosk's QR code with their own Steam app is refused,
+  and the parent's sign-in stays.
+- **Kiosk-safe routes:** `GET /kiosk/steam/status`, `POST /kiosk/steam/login/start` and `/poll`
+  return a state and a QR image only: no token, no account name, no link into Admin. They can't
+  change anything but start a sign-in request that only a parent can complete.
+- Not cached by the kiosk (fetched live, absent offline). The dialog is portalled to `<body>`,
+  because the top bar clips any overlay positioned inside it.
+
 ## Consequences
 
 - One more automatic incentive with no new concept for the parent: same rules, same kiosk card

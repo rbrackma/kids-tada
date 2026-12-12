@@ -176,8 +176,13 @@ the same settings, and **↻ Rafraîchir** shows what's in Steam right now.
 ## When the sign-in runs out
 
 Admin's module panel ("Temps de jeu (Steam)") warns **14 days before** the sign-in expires, and
-again once it no longer works (a password change or "sign out everywhere" ends it early). Open
-`/admin/login` and scan a new QR code. Nothing else changes.
+again once it no longer works (a password change or "sign out everywhere" ends it early); the
+kiosk's **⚙️** turns orange (🎮⚠️) at the same time. Tap it on the kiosk, or open `/admin/login`,
+and scan a new QR code. Nothing else changes.
+
+Either way, the module keeps a new sign-in **only if its account is an adult of the Steam Family
+that holds the configured children**. Anyone else's approval (a child scanning the kiosk's QR code
+with their own Steam app) is refused and never saved.
 
 ## Troubleshooting
 

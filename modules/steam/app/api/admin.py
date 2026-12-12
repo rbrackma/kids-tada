@@ -42,7 +42,8 @@ class LoginStart(BaseModel):
 
 
 class LoginPoll(BaseModel):
-    status: str  # pending | done | expired | idle
+    status: str  # pending | done | expired | idle | refused (not a parent: discarded)
+    detail: str | None = None
     qr_svg: str | None = None  # set when Steam rotated the code
     account_name: str | None = None
     expires_at: datetime | None = None
@@ -117,9 +118,14 @@ def login_poll(client: SteamClient = Depends(get_client)) -> LoginPoll:  # noqa:
         _pending["current"] = new
     if creds is None:
         return LoginPoll(status="pending", qr_svg=_qr_data_uri(new.url) if rotated else None)
-    creds.save(_credentials_path())
     with _pending_lock:
         _pending.pop("current", None)
+    refused = client.check_parent(creds, [c.steamid for c in settings.children])
+    if refused:
+        # Never saved: whoever approved isn't a parent of these children (a child
+        # scanning the kiosk's QR with their own Steam app lands here).
+        return LoginPoll(status="refused", detail=refused)
+    creds.save(_credentials_path())
     return LoginPoll(status="done", account_name=creds.account_name, expires_at=creds.expires_at)
 
 
@@ -230,6 +236,9 @@ go.onclick = async () => {
         if (p.status === 'done') {
           clearInterval(timer); qr.hidden = true; msg.className = 'ok';
           msg.textContent = `Connecté : ${p.account_name || 'compte parent'} — valable jusqu’au ${new Date(p.expires_at).toLocaleDateString('fr-FR')}.`;
+        } else if (p.status === 'refused') {
+          clearInterval(timer); qr.hidden = true; msg.className = 'err';
+          msg.textContent = 'Refusé : seul un compte parent de la famille Steam peut connecter Kids-TaDa.';
         } else if (p.status === 'expired' || p.status === 'idle') {
           clearInterval(timer); qr.hidden = true; msg.className = 'err';
           msg.textContent = 'Le QR code a expiré. Clique à nouveau sur le bouton.';

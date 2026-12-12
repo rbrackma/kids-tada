@@ -190,3 +190,20 @@ def test_family_is_a_get(tmp_path):
     assert client.get_family() == {"family_groupid": "1"}
     method, url, _body, _headers = transport.calls[1]
     assert method == "GET" and "include_family_group_response=1" in url and "format=json" in url
+
+
+def _family(*members):
+    import json
+    return json.dumps({"response": {"family_group": {"members": [{"steamid": s, "role": r} for s, r in members]}}}).encode()
+
+
+@pytest.mark.parametrize("members, approver, verdict", [
+    ([(PARENT, 1), (CHILD, 2)], PARENT, None),
+    ([(PARENT, 1), (CHILD, 2)], CHILD, "not an adult"),           # the child approved it
+    ([(PARENT, 1)], PARENT, "does not hold"),                       # an adult of some other family
+])
+def test_check_parent(tmp_path, members, approver, verdict):
+    client, _ = _client(tmp_path, [(200, ACCESS), (200, _family(*members))])
+    creds = Credentials(make_jwt(("web", "mobile", "renew", "derive"), sub=approver), approver, "x")
+    result = client.check_parent(creds, [CHILD])
+    assert result is None if verdict is None else verdict in result

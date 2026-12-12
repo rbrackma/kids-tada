@@ -57,3 +57,8 @@ scripts/steam_qr.svg
 *steam-token*
 modules/steam/data/
 scripts/steam_spike.log
+
+# Editor swap/backup files -- an open .env leaves a .env.swp holding every secret
+*.swp
+*.swo
+*~

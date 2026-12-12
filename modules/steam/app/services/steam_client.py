@@ -32,6 +32,7 @@ import base64
 import json
 import logging
 import struct
+import tempfile
 import threading
 import urllib.error
 import urllib.parse
@@ -369,6 +370,29 @@ class SteamClient:
         steamid = str(jwt_claims(refresh).get("sub", ""))
         creds = Credentials(refresh_token=refresh, steamid=steamid, account_name=pb.get_str(fields, 6) or "")
         return creds, challenge
+
+    def check_parent(self, creds: Credentials, child_steamids: list[str]) -> str | None:
+        """Why `creds` must NOT be kept, or None if it's a parent's. Run on every new
+        QR sign-in, before it's saved: the QR code can be shown where a child can scan it
+        (the kiosk), and a child approving it with their own Steam app must not replace
+        the parent's sign-in. Reads the family with the new sign-in itself: its account
+        must be an adult (role 1) of the Steam Family that holds every configured child."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pending.json"
+            creds.save(path)
+            try:
+                family = SteamClient(path, transport=self._transport).get_family()
+            except SteamError as exc:
+                return f"could not read the Steam Family with that sign-in ({exc})"
+        members = {
+            str(m.get("steamid")): str(m.get("role"))
+            for m in (family.get("family_group") or {}).get("members") or []
+        }
+        if members.get(creds.steamid) != "1":
+            return "this account is not an adult of a Steam Family"
+        if any(steamid not in members for steamid in child_steamids):
+            return "this Steam Family does not hold the configured children"
+        return None
 
     # ── tokens ──
 

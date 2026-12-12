@@ -62,3 +62,59 @@ def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 -
 @router.put("/children/{child_id}/steam/today")
 def put_today(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/today", body)
+
+
+# ─── Kiosk: renewing the Steam sign-in from the wall screen ───────────────────
+#
+# The kiosk's ⚙️ shows whether the Steam sign-in still works and, for a parent,
+# the QR code to renew it. Safe for a child-reachable screen because:
+# - a QR code is only a sign-in *request*: it completes only when someone approves it
+#   in their own Steam app, and the module keeps it only if that account is an adult
+#   of the children's Steam Family (check_parent) -- a child approving it with their
+#   own account is refused and never saved;
+# - these routes return only a QR image and a state: never a token, an account name or
+#   a link into Admin, and they can't change anything else.
+# (The household's broader exposure -- Admin and module ports open on the LAN -- is
+# ADR-0049, unchanged by this.)
+
+STEAM_WARN_DAYS = 14
+
+
+def _module_or_none(method: str, path: str) -> Any:
+    try:
+        return _call(method, path)
+    except HTTPException as exc:
+        if exc.status_code == 404:  # module not configured: the kiosk shows nothing
+            return None
+        raise
+
+
+@router.get("/kiosk/steam/status")
+def kiosk_steam_status() -> dict:
+    """{state: off | ok | expiring | expired | unreachable, until: ISO date or null}."""
+    from datetime import UTC, datetime
+
+    try:
+        status = _module_or_none("GET", "/admin/status")
+    except HTTPException:
+        return {"state": "unreachable", "until": None}
+    if status is None:
+        return {"state": "off", "until": None}
+    until = status.get("expires_at")
+    if not status.get("sign_in_valid"):
+        return {"state": "expired", "until": until}
+    days_left = (datetime.fromisoformat(until) - datetime.now(UTC)).days if until else None
+    state = "expiring" if days_left is not None and days_left <= STEAM_WARN_DAYS else "ok"
+    return {"state": state, "until": until}
+
+
+@router.post("/kiosk/steam/login/start")
+def kiosk_steam_login_start() -> dict:
+    return {"qr_svg": _call("POST", "/admin/login/start")["qr_svg"]}
+
+
+@router.post("/kiosk/steam/login/poll")
+def kiosk_steam_login_poll() -> dict:
+    """{status: pending | done | expired | idle | refused, qr_svg (when rotated), until}."""
+    body = _call("POST", "/admin/login/poll")
+    return {"status": body.get("status"), "qr_svg": body.get("qr_svg"), "until": body.get("expires_at")}

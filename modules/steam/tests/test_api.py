@@ -47,6 +47,11 @@ class FakeClient(FakeSteam):
     def begin_qr_login(self, name="Kids-TaDa"):
         return QRChallenge(11, b"r", "https://s.team/q/1/11", 5.0)
 
+    approver_is_parent = True
+
+    def check_parent(self, creds, child_steamids):
+        return None if self.approver_is_parent else "this account is not an adult of a Steam Family"
+
     def poll_qr_login(self, challenge):
         self.polls.append(challenge.client_id)
         if len(self.polls) == 1:
@@ -149,3 +154,14 @@ def test_grant_on_a_day_with_no_hours_is_a_409_with_a_code(client, fake):
     assert response.status_code == 409 and response.json()["detail"]["code"] == "not_playable_today"
     body = {"reward_id": "1", "child": "child1", "minutes": 20, "allow_outside_hours": True}
     assert client.post("/grant", json=body).status_code == 200
+
+
+def test_a_childs_approval_is_refused_and_never_saved(client, fake, tmp_path):
+    """The QR can be shown on the kiosk: a child approving it with their own Steam app
+    must not replace the parent's sign-in."""
+    fake.approver_is_parent = False
+    client.post("/admin/login/start")
+    client.post("/admin/login/poll")  # pending
+    body = client.post("/admin/login/poll").json()
+    assert body["status"] == "refused" and "adult" in body["detail"]
+    assert not (tmp_path / "credentials.json").exists()
