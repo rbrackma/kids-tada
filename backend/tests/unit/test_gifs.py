@@ -21,7 +21,7 @@ def _children(monkeypatch, *, keywords: dict):
         ChildConfig(cid, cid, "", "#000000", "c.json", "t.json", giphy_keywords=kws)
         for cid, kws in keywords.items()
     ]
-    monkeypatch.setattr(settings, "_children", children)
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", children)
 
 
 def _fake_gif(giphy_id: str) -> dict:

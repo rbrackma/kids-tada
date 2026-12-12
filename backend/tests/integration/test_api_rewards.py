@@ -19,7 +19,7 @@ class RewardTestChildren:
 @pytest.fixture
 def reward_children(monkeypatch):
     """Two children, neither pooled by default — override coin_pool per test
-    via monkeypatch.setattr(settings, "_children", ...) if a test needs it."""
+    via monkeypatch.setitem(settings.__pydantic_private__, "_children", ...) if a test needs it."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
     from sqlalchemy.pool import StaticPool
@@ -44,7 +44,7 @@ def reward_children(monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
 
-    monkeypatch.setattr(settings, "_children", [
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
         ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json"),
         ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json"),
     ])
@@ -234,7 +234,7 @@ class TestCommonBucketRewards:
 
     def test_created_when_pool_configured(self, client, reward_children, monkeypatch):
         from app.core.config import ChildConfig, settings
-        monkeypatch.setattr(settings, "_children", [
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json", coin_pool=True),
             ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json", coin_pool=True),
         ])

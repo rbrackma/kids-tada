@@ -13,7 +13,7 @@ import pytest
 
 def _children(monkeypatch):
     from app.core.config import ChildConfig, settings
-    monkeypatch.setattr(settings, "_children", [
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
         ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", coin_pool=False),
         ChildConfig("child2", "child2", "", "#000000", "c.json", "t.json", coin_pool=False),
     ])

@@ -13,7 +13,7 @@ import pytest
 
 def _children(monkeypatch, coin_pool=False):
     from app.core.config import ChildConfig, settings
-    monkeypatch.setattr(settings, "_children", [
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
         ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", coin_pool=coin_pool),
         ChildConfig("child2", "child2", "", "#000000", "c.json", "t.json", coin_pool=coin_pool),
     ])
@@ -325,7 +325,12 @@ class TestUndoRedeemReward:
 
     def test_undo_restores_original_position(self, db, monkeypatch):
         _children(monkeypatch)
-        from app.services.rewards import create_reward, list_rewards, redeem_reward, undo_redeem_reward
+        from app.services.rewards import (
+            create_reward,
+            list_rewards,
+            redeem_reward,
+            undo_redeem_reward,
+        )
 
         first = create_reward(db, "child1", title="A", coin_cost=1)
         second = create_reward(db, "child1", title="B", coin_cost=2)

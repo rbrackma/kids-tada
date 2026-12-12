@@ -18,7 +18,7 @@ DUE = date(2026, 9, 14)
 
 def naive(*args) -> datetime:
     """A lesson start/end, naive like Pronote's own and the DB column both are."""
-    return datetime(*args)  # noqa: DTZ001 - deliberately naive, matches app.core.clock's convention
+    return datetime(*args)
 
 
 @pytest.fixture

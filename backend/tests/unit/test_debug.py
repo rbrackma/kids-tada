@@ -46,7 +46,7 @@ class TestResetCoins:
 
         # Explicit, non-pooled children — independent of whatever COIN_MODE the
         # real .env happens to have (ADR-0013), so this test is deterministic.
-        monkeypatch.setattr(settings, "_children", [
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", coin_pool=False),
             ChildConfig("child2", "child2", "", "#000000", "c.json", "t.json", coin_pool=False),
         ])

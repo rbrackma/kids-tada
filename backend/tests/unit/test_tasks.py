@@ -83,7 +83,7 @@ def child1(monkeypatch) -> ChildConfig:
     """One configured child. The Google-specific fields are filled in but never read —
     FakeTaskProvider ignores them, which is the whole point of the seam."""
     child = ChildConfig("child1", "Child 1", "unused-prefix", "#f6bf26", "unused.json", "unused.json")
-    monkeypatch.setattr(settings, "_children", [child])
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [child])
     return child
 
 
@@ -107,7 +107,7 @@ class TestCompleteTask:
 
         child1 = ChildConfig("child1", "Child 1", "p", "#fff", "c.json", "t.json")
         child2 = ChildConfig("child2", "Child 2", "p", "#000", "c.json", "t.json")
-        monkeypatch.setattr(settings, "_children", [child1, child2])
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [child1, child2])
         fake_provider.add_task("child1", "evt_a", "Ranger sa chambre")
 
         with pytest.raises(TaskNotFoundError):
@@ -269,7 +269,7 @@ class TestUndoTask:
 
         db.add(TaskOccurrence(
             id=occurrence_id, child_id=child_id, google_task_id=google_task_id,
-            occurrence_date=date.today(), title="Test task", completed_at=datetime.now(UTC),  # noqa: DTZ011 - local day boundary, matches production
+            occurrence_date=date.today(), title="Test task", completed_at=datetime.now(UTC),
         ))
         db.add(CoinTransaction(
             child_id=child_id, task_occurrence_id=occurrence_id, amount=amount, reason="task_completion",
@@ -339,7 +339,6 @@ class TestReviveUndone:
 
     def _seed_undone(self, db):
         from app.services.tasks import undo_task
-        from tests.unit.test_tasks import TestUndoTask
 
         TestUndoTask._seed_completed_occurrence(db, "child1", self.OCCURRENCE, "evt_a", amount=1)
         undo_task(db, "child1", self.OCCURRENCE)

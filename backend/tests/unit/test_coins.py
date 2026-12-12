@@ -79,7 +79,7 @@ class TestSharedCoinMode:
         from app.core.config import settings
         from app.services.coins import award_coin, get_balance
 
-        monkeypatch.setattr(settings, "_children", [
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             self._child("child1", coin_pool=True),
             self._child("child2", coin_pool=True),
         ])
@@ -95,7 +95,7 @@ class TestSharedCoinMode:
         from app.core.config import settings
         from app.services.coins import award_coin, get_balance
 
-        monkeypatch.setattr(settings, "_children", [
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             self._child("child1", coin_pool=True),
             self._child("child2", coin_pool=True),
             self._child("child3", coin_pool=False),
@@ -114,7 +114,7 @@ class TestSharedCoinMode:
         from app.core.config import settings
         from app.services.coins import award_coin, get_balance
 
-        monkeypatch.setattr(settings, "_children", [
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             self._child("child1", coin_pool=False),
             self._child("child2", coin_pool=False),
         ])
@@ -142,7 +142,7 @@ class TestTodaysEarned:
         from app.models import CoinTransaction
         from app.services.coins import get_todays_earned
 
-        monkeypatch.setattr(settings, "_children", [self._child("child1", coin_pool=False)])
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [self._child("child1", coin_pool=False)])
 
         yesterday = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
         db.add(CoinTransaction(
@@ -165,7 +165,7 @@ class TestTodaysEarned:
         from app.models import CoinTransaction
         from app.services.coins import award_coin, get_todays_earned
 
-        monkeypatch.setattr(settings, "_children", [self._child("child1", coin_pool=False)])
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [self._child("child1", coin_pool=False)])
 
         award_coin(db, "child1", "evt_a", coin_value=5)
         db.add(CoinTransaction(
@@ -179,7 +179,7 @@ class TestTodaysEarned:
         from app.core.config import settings
         from app.services.coins import award_coin, get_todays_earned
 
-        monkeypatch.setattr(settings, "_children", [
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             self._child("child1", coin_pool=True),
             self._child("child2", coin_pool=True),
         ])

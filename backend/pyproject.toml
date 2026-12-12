@@ -21,7 +21,9 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
-    "ruff>=0.8",
+    "ruff==0.17.7",  # pinned: the same lint locally and in CI (scripts/check.py)
+    # Without it the compose / status-panel consistency tests silently skip (importorskip).
+    "pyyaml>=6.0",
 ]
 
 [build-system]

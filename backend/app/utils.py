@@ -161,8 +161,10 @@ class ListTitleIssue(NamedTuple):
 def _day_code_problems(code: str) -> list[str]:
     if len(code) != 7:
         return [
-            f"le code des jours doit compter exactement 7 lettres, une par jour de "
-            f"Lundi à Dimanche : « {code} » en compte {len(code)}"
+            (
+                f"le code des jours doit compter exactement 7 lettres, une par jour de "
+                f"Lundi à Dimanche : « {code} » en compte {len(code)}"
+            )
         ]
     problems = []
     for i, char in enumerate(code):

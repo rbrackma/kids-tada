@@ -36,8 +36,8 @@ _empty_env = Path(tempfile.mkdtemp(prefix="kids-tada-test-env-")) / ".env"
 _empty_env.write_text("", encoding="utf-8")
 os.environ["KIDS_TADA_ENV_FILE"] = str(_empty_env)
 
-import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+import pytest
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture(scope="module")

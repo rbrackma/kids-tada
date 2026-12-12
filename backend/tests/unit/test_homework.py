@@ -28,8 +28,8 @@ TODAY = date(2026, 9, 11)
 
 @pytest.fixture(autouse=True)
 def child(monkeypatch):
-    monkeypatch.setattr(
-        settings,
+    monkeypatch.setitem(
+        settings.__pydantic_private__,
         "_children",
         [
             ChildConfig(

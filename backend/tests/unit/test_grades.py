@@ -5,7 +5,6 @@ policy (what clears the admin's threshold, what a tap is worth), not about
 Pronote. Unlike homework there is no upstream push and no undo to cover.
 """
 
-from datetime import date
 
 import pytest
 

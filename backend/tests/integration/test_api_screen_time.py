@@ -40,7 +40,7 @@ def setup(monkeypatch):
             session.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    monkeypatch.setattr(settings, "_children", [
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
         ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json"),
         ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json"),
     ])

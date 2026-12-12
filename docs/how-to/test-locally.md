@@ -166,6 +166,23 @@ pnpm --filter admin dev
 
 ## 6. Run the Test Suite
 
+**One command runs every check — the same one GitHub runs on each pull request**
+(`.github/workflows/tests.yml`):
+
+```bash
+python scripts/check.py --install   # first time, or after a dependency changed: creates each .venv
+python scripts/check.py             # everything: ruff + pytest for the backend and every module,
+                                    # tsc + vite build for the kiosk and Admin
+python scripts/check.py backend modules/steam   # only some targets (see --list)
+```
+
+It ends with a PASS/FAIL line per check. Every test is hermetic: no Google, Pronote, Family
+Link or Steam account, and no test reads your `.env` (each `conftest.py` points
+`KIDS_TADA_ENV_FILE` at an empty file). The live checks against real accounts are the spikes in
+`docs/spikes/`, run by hand.
+
+The backend alone, by hand:
+
 ```bash
 cd backend
 source .venv/bin/activate

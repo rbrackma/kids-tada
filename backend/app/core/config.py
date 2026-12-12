@@ -103,7 +103,7 @@ class Settings(BaseSettings):
 
     _children: list[ChildConfig] = PrivateAttr(default_factory=list)
 
-    def model_post_init(self, __context: Any) -> None:
+    def model_post_init(self, context: Any, /) -> None:
         extra = self.model_extra or {}
         i = 1
         while child_id := extra.get(f"child_{i}_id"):

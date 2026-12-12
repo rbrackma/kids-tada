@@ -58,7 +58,7 @@ def provider(monkeypatch) -> FakeProviderWithGroups:
 
 @pytest.fixture
 def children(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "_children", [
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
         ChildConfig("child1", "Child 1", "p", "#fff", "c.json", "t.json"),
         ChildConfig("child2", "Child 2", "p", "#000", "c.json", "t.json"),
     ])

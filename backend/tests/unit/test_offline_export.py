@@ -36,7 +36,7 @@ from app.services.offline_export import (
 )
 from app.services.task_provider import ProviderTask
 
-TODAY = date.today()  # noqa: DTZ011 - settings.timezone defaults to Europe/Paris; close enough for a fixed date's own arithmetic
+TODAY = date.today()
 
 
 class FakeProvider:
@@ -67,7 +67,7 @@ def two_children(monkeypatch):
         ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "creds-secret.json", "token-secret.json"),
         ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "creds-secret.json", "token-secret.json"),
     ]
-    monkeypatch.setattr(settings, "_children", children)
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", children)
     return children
 
 
@@ -177,7 +177,7 @@ class TestBuildValidatesInput:
             build_offline_export(db, days=1, gif_count=-1)
 
     def test_no_children_configured_is_refused(self, db, monkeypatch):
-        monkeypatch.setattr(settings, "_children", [])
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [])
 
         with pytest.raises(NoChildrenConfiguredError):
             build_offline_export(db, days=1, gif_count=0)
@@ -503,7 +503,7 @@ def client(monkeypatch, gif_storage, export_dir):
         "lina": {0: [ProviderTask("t1", "Ranger", "Le matin", "list-1")]},
         "jade": {0: [ProviderTask("j1", "Ranger ses jouets", "Journée", "list-j")]},
     })
-    monkeypatch.setattr(settings, "_children", [
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
         ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "c.json", "t.json"),
         ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "c.json", "t.json"),
     ])
@@ -540,7 +540,7 @@ class TestTheEndpoints:
         assert response.status_code == 422
 
     def test_no_children_configured_is_409(self, client, monkeypatch):
-        monkeypatch.setattr(settings, "_children", [])
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [])
 
         response = client.post("/admin/offline-export", json={"days": 1, "gif_count": 0})
 

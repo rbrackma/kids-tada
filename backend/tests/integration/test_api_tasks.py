@@ -67,7 +67,7 @@ def mocked_children(monkeypatch):
         ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "creds.json", "token1.json"),
         ChildConfig("child2", "Child 2", "Child 2 - ", "#4285f4", "creds.json", "token2.json"),
     ]
-    monkeypatch.setattr(settings, "_children", children)
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", children)
 
     service = Mock()
     service.tasklists.return_value.list.return_value.execute.return_value = {

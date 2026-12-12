@@ -1,7 +1,7 @@
 # How-To: Set Up CI on GitHub
 
 How [`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
-builds the eight images (one per container, each named exactly like its container —
+builds the nine images (one per container, each named exactly like its container —
 [ADR-0042](../adr/0042-image-names-follow-container-names.md)) and publishes them to GitHub Container
 Registry (GHCR), and the one-time repository configuration it needs to actually work.
 
@@ -10,13 +10,31 @@ so every image this workflow produces starts out reachable only by the GitHub us
 pushed here (or anyone else explicitly given access to this repo) — nobody else can pull
 them until a package's visibility is deliberately changed (see [Package visibility](#3-package-visibility-public-vs-private) below).
 
-## What the workflow does
+## Two workflows
+
+| Workflow | When | What |
+|---|---|---|
+| [`tests.yml`](../../.github/workflows/tests.yml) — **Tests** | every pull request, every push to `main` | Every automated check: `python scripts/check.py <target>`, one job per Python project (ruff + pytest, Python 3.11 like the images) and one for the frontends (tsc + vite build). **No secrets**: every test is hermetic. |
+| [`build-and-publish.yml`](../../.github/workflows/build-and-publish.yml) — **Build and publish images** | every push to `main` touching the app | Builds and publishes the images (below). |
+
+`tests.yml` runs **exactly the command you run locally** ([Test locally](test-locally.md#6-run-the-test-suite)),
+so the two can't drift: a new check goes into `scripts/check.py`, never into the workflow. A new
+`modules/<name>` with a `pyproject.toml` is picked up automatically (the job list comes from
+`scripts/check.py --list`).
+
+### Make the tests required before merging (recommended, one-time)
+
+Repository **Settings → Branches → Add branch ruleset** (or *branch protection rule*) for `main`:
+**Require status checks to pass** → add **All tests passed** (the summary job of `tests.yml`).
+From then on GitHub refuses to merge a pull request whose tests failed, or haven't run yet.
+
+## What the build workflow does
 
 - **Triggers:** every push to `main` that touches `backend/**`, `modules/**`, `frontend/**`,
   `doc-as-code-architecture/**`, `doc-as-code-specifications/**`, `docs/**`, `compose.yml`, or the workflow file
   itself — plus a manual `workflow_dispatch` (Actions tab → the workflow → **Run workflow**
   button, or `gh workflow run build-and-publish.yml`).
-- **Builds eight images** (a matrix job, one per container), `linux/amd64` only. The image is named
+- **Builds nine images** (a matrix job, one per container), `linux/amd64` only. The image is named
   exactly like the container that runs it:
 
   | Image = container | Build context | Dockerfile |
@@ -29,6 +47,7 @@ them until a package's visibility is deliberately changed (see [Package visibili
   | `kids-tada-scanner-classifier` | `./modules/classify` | `modules/classify/Dockerfile` |
   | `kids-tada-storage` | `./modules/storage` | `modules/storage/Dockerfile` |
   | `kids-tada-familylink` | `./modules/familylink` | `modules/familylink/Dockerfile` |
+  | `kids-tada-steam` | `./modules/steam` | `modules/steam/Dockerfile` |
 
   `containrrr/watchtower` and `driveone/onedrive` are third-party images and are not built here.
 
@@ -107,7 +126,7 @@ To change it, **after the first push has actually created the package** (an unpu
 package has no settings page yet): open the package from this repo's **Packages**
 sidebar (or `https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2F<container name>`,
 one per container — this link 404s until the first push completes) → **Package settings**
-→ **Change visibility** → **Public**. Repeat for each of the eight images separately; visibility is per-package, not repo-wide.
+→ **Change visibility** → **Public**. Repeat for each of the nine images separately; visibility is per-package, not repo-wide.
 
 ## Downloading the images
 
@@ -192,7 +211,7 @@ git describe --tags --abbrev=0   # latest version tag reachable from the current
 gh run list --workflow=build-and-publish.yml
 gh run watch          # follow the most recent run live
 ```
-Or the **Actions** tab in the GitHub UI. A green run means all eight images were pushed;
+Or the **Actions** tab in the GitHub UI. A green run means all nine images were pushed;
 click into it to see per-service build logs if one failed.
 
 ## Where this feeds into deployment

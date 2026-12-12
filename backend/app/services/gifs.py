@@ -120,7 +120,7 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
 
         try:
             results = search_giphy(settings.giphy_api_key, keyword, offset=offsets[keyword])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one keyword's failure (network, quota, bad JSON) must never stop the others
             logger.warning("Giphy search failed for %r (child %s): %s", keyword, child.id, e)
             continue
         offsets[keyword] += SEARCH_LIMIT
