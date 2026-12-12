@@ -141,3 +141,10 @@ def test_a_parent_override_opens_today_only(db, monkeypatch):
     assert (p.temporary.minutes, p.temporary.windows) == (150, ALL_DAY_MASK)
     assert p.days[MONDAY].windows == 0 and p.days[MONDAY].minutes == 120  # weekly untouched
     assert (result.method, result.new_minutes) == ("temporary", 150)
+
+
+def test_on_a_zero_day_a_reward_is_exactly_the_minutes_earned(db):
+    steam = FakeSteam(daily=0)
+    result = grant(db, steam, minutes=30)
+    assert (result.base_minutes, result.new_minutes) == (0, 30)
+    assert steam.get_playtime(CHILD).temporary.minutes == 30

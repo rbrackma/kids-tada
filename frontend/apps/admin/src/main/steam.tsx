@@ -43,7 +43,9 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 const DAY_NAMES = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]  // shown Monday first; stored Sunday first, like Steam
 const TIMES = Array.from({ length: 49 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
-const LIMIT_OPTIONS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 480, 600, 720]
+// 0 = no play time of its own: the child plays only what they earn with their lists
+// (each Steam reward adds to today's limit, ADR-0048).
+const LIMIT_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 480, 600, 720]
 const STEAM_FAMILY_URL = 'https://store.steampowered.com/account/familymanagement'
 // The module's own sign-in page, on the same machine as this Admin.
 const STEAM_LOGIN_URL = `${window.location.protocol}//${window.location.hostname}:8005/admin/login`
@@ -216,6 +218,10 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
           onChange={e => setDraft({ ...draft, limits_on: e.target.checked })}
         />
       </label>
+      <p className="text-xs text-gray-500 -mt-2">
+        Avec une limite de <b>0 min</b>, {child.name} ne joue que le temps gagné en finissant ses listes : chaque
+        récompense Steam s'ajoute à la limite du jour, pendant les heures autorisées.
+      </p>
 
       <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40 pointer-events-none'}`}>
         {WEEK_ORDER.map(i => {
@@ -262,7 +268,7 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
               >
                 <option value="none">Pas de limite</option>
                 {[...new Set([...LIMIT_OPTIONS, ...(d.minutes === null ? [] : [d.minutes])])].sort((a, b) => a - b)
-                  .map(m => <option key={m} value={m}>{minutesText(m)}</option>)}
+                  .map(m => <option key={m} value={m}>{m === 0 ? '0 min (seulement le temps gagné)' : minutesText(m)}</option>)}
               </select>
             </div>
           )

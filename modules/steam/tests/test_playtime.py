@@ -117,3 +117,10 @@ def test_a_day_with_no_allowed_hours_is_not_playable(api):
     days[1] = {"minutes": 120, "hours": {"mode": "none"}}
     api.put("/people/child1/schedule", json={"limits_on": True, "days": days})
     assert api.get("/people/child1/schedule").json()["today"]["playable"] is False
+
+
+def test_a_zero_limit_is_zero_not_unlimited(api):
+    """0 min = the child plays only what they earn (the household's default)."""
+    body = api.put("/people/child1/schedule", json={"limits_on": True, "days": week(minutes=0)}).json()
+    assert [d["minutes"] for d in body["days"]] == [0] * 7
+    assert body["today"]["minutes"] == 0 and body["today"]["playable"] is True
