@@ -2,16 +2,57 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd backend && .venv\\Scripts\\python -m uvicorn app.main:app --port 8000"
+      ],
+      "port": 8000
+    },
+    {
       "name": "admin",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "admin", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "admin",
+        "dev"
+      ],
       "port": 9999
     },
     {
       "name": "screen",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "screen", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "screen",
+        "dev"
+      ],
       "port": 12345
+    },
+    {
+      "name": "steam",
+      "runtimeExecutable": "modules/steam/.venv/Scripts/python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "modules/steam",
+        "--port",
+        "8005",
+        "--env-file",
+        "modules/steam/dev.env"
+      ],
+      "port": 8005
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "scripts/serve-docs.py"
+      ],
+      "port": 9998
     }
   ]
 }

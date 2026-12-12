@@ -66,7 +66,7 @@ def test_full_flow(client, setup):
     assert client.get("/children/child1/task-groups").json() == [
         {"id": "soir", "label": "soir", "title": "soir"}
     ]
-    assert [p["id"] for p in client.get("/screen-time/providers").json()] == ["family_link"]
+    assert [p["id"] for p in client.get("/screen-time/providers").json()] == ["family_link", "steam"]
     rule = _create_rule(client).json()
     assert rule["task_list_label"] == "soir" and rule["active"] is True
     assert rule["provider"] == "family_link"
@@ -103,7 +103,7 @@ def test_rule_on_a_list_that_is_not_the_childs_is_refused(client, setup):
 
 
 def test_rule_validation(client, setup):
-    assert _create_rule(client, provider="steam").status_code == 400  # not offered yet
+    assert _create_rule(client, provider="xbox").status_code == 400  # not offered
     body = {"task_list_ids": ["soir"], "device": "Tablette", "minutes": 20}
     assert client.post("/children/child1/screen-time/rules", json=body).status_code == 422  # provider is required
     assert _create_rule(client, minutes=0).status_code == 400

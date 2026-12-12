@@ -4,6 +4,7 @@ import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywords
 import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, SuperStopOption, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, fetchSuperStopOptions, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
 import { ScreenTimeManager } from './screen_time'
+import { SteamPlaytimeManager } from './steam'
 import { DebugSection, SchemaSection, SettingsSection } from './system'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
@@ -375,6 +376,9 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
 
           {/* Screen-time rewards earned by finishing a whole Google Tasks list (ADR-0046) */}
           <ScreenTimeManager children={childrenWithCoins} pollMs={TASKS_POLL_INTERVAL_MS} />
+
+          {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
+          <SteamPlaytimeManager children={childrenWithCoins} />
 
           {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
           <RewardsManager

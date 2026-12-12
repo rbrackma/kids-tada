@@ -25,8 +25,19 @@ DB fixture (enable once SQLAlchemy models exist)
 Uncomment the `db` fixture below and replace `app.db.base.Base` with your
 declarative base import. Every test using `db` gets a fresh, rolled-back session.
 """
-import pytest
-from fastapi.testclient import TestClient
+import os
+import tempfile
+from pathlib import Path
+
+# Never the household's real .env: its values (passwords, tokens, children's names) would
+# otherwise end up in a failing test's output -- pydantic's settings repr prints them all.
+# Set before anything imports app.core.config, which reads KIDS_TADA_ENV_FILE once.
+_empty_env = Path(tempfile.mkdtemp(prefix="kids-tada-test-env-")) / ".env"
+_empty_env.write_text("", encoding="utf-8")
+os.environ["KIDS_TADA_ENV_FILE"] = str(_empty_env)
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 
 @pytest.fixture(scope="module")

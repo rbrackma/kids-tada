@@ -298,7 +298,12 @@ type ScreenTimeReward = {
   id: number; taskListId: string; taskLists: ScreenTimeTaskListRef[]
   device: string; app: string | null; minutes: number
   appChoices: ScreenTimeAppChoice[]; offerWholeDevice: boolean
-  status: 'pending' | 'claimed' | 'granted' | 'revoked'
+  // on_hold: a parent must decide (Steam: no allowed hours today); declined: a parent said no.
+  // A kiosk cache from before these existed simply never holds them (ADR-0048).
+  status: 'pending' | 'claimed' | 'on_hold' | 'granted' | 'declined' | 'revoked'
+  // Where the time is granted ('family_link' | 'steam', ADR-0048). Optional: a kiosk's
+  // cached rewards predate it -- see screenTimeFromCache.
+  provider?: string
 }
 
 type BackendScreenTimeReward = {
@@ -306,6 +311,33 @@ type BackendScreenTimeReward = {
   device: string; app: string | null; minutes: number
   app_choices: ScreenTimeAppChoice[]; offer_whole_device: boolean
   status: ScreenTimeReward['status']
+  provider?: string
+}
+
+// Same reason as documentsFromCache/homeworkFromCache: rewards cached by a kiosk version
+// from before `provider` existed must still render (as the 📱 Family Link card they were).
+function screenTimeFromCache(cached: ScreenTimeReward[] | undefined): ScreenTimeReward[] {
+  return (cached ?? []).map(r => ({
+    ...r,
+    taskLists: r.taskLists ?? [],
+    appChoices: r.appChoices ?? [],
+    offerWholeDevice: r.offerWholeDevice ?? false,
+    provider: r.provider ?? 'family_link',
+  }))
+}
+
+// 🎮 for a game platform, 📱 for a device's screen time.
+function screenTimeIcon(provider: string | undefined): string {
+  return provider === 'steam' ? '🎮' : '📱'
+}
+
+// Steam's minutes go to the whole account (ADR-0048): the game is only a hint, so the
+// card says "de jeu Steam" rather than pretending the minutes are tied to that game.
+function describeScreenTime(reward: ScreenTimeReward): string {
+  if (reward.provider === 'steam') {
+    return `${reward.minutes} min de jeu Steam${reward.app ? ` (${reward.app})` : ''}`
+  }
+  return `${reward.minutes} min${reward.app ? ` sur ${reward.app}` : ''} (${reward.device})`
 }
 
 async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward[]> {
@@ -316,6 +348,7 @@ async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward
     id: r.id, taskListId: r.task_list_id, taskLists: r.task_lists,
     device: r.device, app: r.app, minutes: r.minutes,
     appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device, status: r.status,
+    provider: r.provider ?? 'family_link',
   }))
 }
 
@@ -336,13 +369,36 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
   reward: ScreenTimeReward; sectionIndex: Map<string, number>
   onClaim: (id: number, choice?: ScreenTimeClaimChoice) => void
 }) {
-  const what = `${reward.minutes} min${reward.app ? ` sur ${reward.app}` : ''} (${reward.device})`
+  const what = describeScreenTime(reward)
+  const icon = screenTimeIcon(reward.provider)
   if (reward.status === 'granted') {
     return (
       <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-500">
         <div className="flex items-center gap-2">
-          <span className="text-xl shrink-0">📱</span>
+          <span className="text-xl shrink-0">{icon}</span>
           <span className="flex-1 text-base text-gray-700">C'est activé : {what} — amuse-toi bien !</span>
+        </div>
+      </div>
+    )
+  }
+  if (reward.status === 'on_hold') {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-amber-400">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">🤔</span>
+          <span className="flex-1 text-base text-gray-700">
+            Pas de jeu prévu aujourd'hui : Papa ou Maman décide pour tes {what}
+          </span>
+        </div>
+      </div>
+    )
+  }
+  if (reward.status === 'declined') {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/60 border-2 border-dashed border-gray-400">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">{icon}</span>
+          <span className="flex-1 text-base text-gray-600">Papa ou Maman a dit non pour aujourd'hui : {what}. Bravo quand même !</span>
         </div>
       </div>
     )
@@ -367,7 +423,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
           border-2 border-sky-500 shadow-lg animate-pulse"
       >
         <div className="flex items-center gap-2 mb-2">
-          <span className="text-2xl shrink-0">📱</span>
+          <span className="text-2xl shrink-0">{icon}</span>
           <span className="flex-1 text-base">Bravo, tu as fini {describeEarnedLists(reward, sectionIndex)} ! Choisis où ajouter {reward.minutes} min :</span>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -400,7 +456,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
         border-2 border-sky-500 shadow-lg hover:scale-[1.02] active:scale-95 animate-pulse"
     >
       <div className="flex items-center gap-2">
-        <span className="text-2xl shrink-0">📱</span>
+        <span className="text-2xl shrink-0">{icon}</span>
         <span className="flex-1 text-base">Bravo, tu as fini {describeEarnedLists(reward, sectionIndex)} ! Tu as gagné {what} — clique ici</span>
       </div>
     </button>
@@ -1583,7 +1639,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
   const [tasks, setTasks] = useState<Task[]>(initialCache?.data.tasks ?? [])
   const [bonuses, setBonuses] = useState<Bonus[]>(initialCache?.data.bonuses ?? [])
   const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
-  const [screenTime, setScreenTime] = useState<ScreenTimeReward[]>(initialCache?.data.screenTime ?? [])
+  const [screenTime, setScreenTime] = useState<ScreenTimeReward[]>(() => screenTimeFromCache(initialCache?.data.screenTime))
   const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
   const [homework, setHomework] = useState<HomeworkView>(
     () => homeworkFromCache(initialCache?.data.homework)

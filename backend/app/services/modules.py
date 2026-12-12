@@ -37,6 +37,8 @@ logger = logging.getLogger("uvicorn.error")
 # Long enough for a busy container, short enough that one dead module does not make the
 # Admin page wait. The probes run in parallel, so the slowest one bounds the whole answer.
 _TIMEOUT_SECONDS = 2.0
+# Admin starts warning this many days before the Steam sign-in expires (ADR-0048).
+STEAM_TOKEN_WARN_DAYS = 14
 
 UP = "up"  # switched on and answering
 DOWN = "down"  # switched on and not answering
@@ -159,6 +161,14 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         probe="http://kids-tada-familylink:8004/health",
         docs="docs/how-to/enable-familylink.md",
     ),
+    ModuleSpec(
+        container="kids-tada-steam",
+        title="Temps de jeu (Steam)",
+        description="Accorde automatiquement les récompenses de temps de jeu dans Steam Famille",
+        optional=True, profile="steam", enabled=_profile_on("steam"),
+        probe="http://kids-tada-steam:8005/health",
+        docs="docs/how-to/enable-steam.md",
+    ),
 )
 
 
@@ -212,6 +222,14 @@ def _warning(spec: ModuleSpec, payload: dict) -> str:
         return "Le dossier synchronisé est introuvable depuis ce conteneur."
     if spec.container == "kids-tada-familylink" and payload.get("cookie_valid") is False:
         return "Connexion Family Link expirée : collez de nouveaux cookies."
+    if spec.container == "kids-tada-steam":
+        if payload.get("sign_in_valid") is False:
+            return "Connexion Steam expirée : reconnecte-toi (QR code) sur la page /admin/login du module."
+        days_left = payload.get("sign_in_days_left")
+        if isinstance(days_left, int) and days_left <= STEAM_TOKEN_WARN_DAYS:
+            return f"La connexion Steam expire dans {days_left} jour(s) : reconnecte-toi bientôt (QR code)."
+        if not settings.steam_provider_url:
+            return "Le conteneur tourne, mais STEAM_PROVIDER_URL est vide dans .env : rien n'est accordé automatiquement."
     return ""
 
 

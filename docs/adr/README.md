@@ -46,6 +46,8 @@
 | [0045](0045-offline-kiosk-export.md) | Offline kiosk export — a single self-contained page for a holiday with no internet | Accepted | 2026-09-22 |
 | [0046](0046-screen-time-rewards-and-family-link.md) | Screen-time rewards — a rule engine first, Family Link behind a provider seam | Accepted (step 1 implemented) | 2026-10-28 |
 | [0047](0047-super-stop-and-super-listen.md) | Super stop & Super j'écoute — superhero countdowns started from the kiosk, several at once | Accepted | 2026-11-11 |
+| [0048](0048-steam-playtime-rewards.md) | Steam as a second screen-time provider — account-wide playtime, QR sign-in, its own module | Accepted (verified on a real family) | 2026-12-12 |
+| [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Proposed** (future improvement) | 2026-12-12 |
 
 ## Format
 

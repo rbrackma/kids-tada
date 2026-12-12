@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # is never denied a reward because Google changed something").
     familylink_provider_url: str = ""
 
+    # Steam automatic-grant module (ADR-0048), base URL of kids-tada-steam. Same
+    # switch and same guarantees as familylink_provider_url just above.
+    steam_provider_url: str = ""
+
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
     giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set

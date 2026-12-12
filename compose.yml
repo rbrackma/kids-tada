@@ -44,6 +44,8 @@ services:
       # automatic granting. Leave it empty (the default) and a claimed reward
       # behaves exactly as step 1 always did -- Admin's manual "to grant" list.
       FAMILYLINK_PROVIDER_URL: ${FAMILYLINK_PROVIDER_URL:+http://kids-tada-familylink:8004}
+      # Same switch for the Steam module (ADR-0048).
+      STEAM_PROVIDER_URL: ${STEAM_PROVIDER_URL:+http://kids-tada-steam:8005}
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped
@@ -221,6 +223,30 @@ services:
       timeout: 5s
       retries: 3
 
+  # Steam provider module (ADR-0048). Same shape and same reasons as Family Link
+  # just above: an undocumented Steam API, so its own container, off by default.
+  # The Steam token lives on this module's own volume, pasted through its own
+  # admin endpoint -- never in .env, never held by the kiosk backend.
+  kids-tada-steam:
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-steam:latest
+    container_name: kids-tada-steam
+    profiles: ["steam"]
+    build:
+      context: ./modules/steam
+    ports:
+      - "8005:8005"
+    volumes:
+      - kids-tada-steam-data:/app/data
+      # pydantic-settings only reads the dynamic STEAM_CHILD_N_* fields from a real file.
+      - ./.env:/app/.env:ro
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   kids-tada-kiosk-ui:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest
     container_name: kids-tada-kiosk-ui
@@ -270,6 +296,7 @@ services:
       - kids-tada-scanner-classifier
       - kids-tada-storage
       - kids-tada-familylink
+      - kids-tada-steam
     restart: unless-stopped
 
 # Named explicitly (`name:`) so each volume's real name is exactly this, whatever
@@ -286,3 +313,5 @@ volumes:
     name: kids-tada-storage-data
   kids-tada-familylink-data:
     name: kids-tada-familylink-data
+  kids-tada-steam-data:
+    name: kids-tada-steam-data

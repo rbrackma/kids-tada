@@ -29,7 +29,11 @@ flowchart TD
 %%   kids-tada-familylink module (node 24): claiming a reward attempts a real, automatic
 %%   grant through it, falling back to the original by-hand "à accorder" list in Admin on
 %%   any failure (module off, cookie expired, Google rejects the call) — never the other
-%%   way around.
+%%   way around. Steam (node 25, ADR-0048) is the second provider, the same way: its own
+%%   optional kids-tada-steam module (node 26), signed in once by a QR code the parent
+%%   approves in the Steam mobile app; it raises the child's whole-account playtime for
+%%   today, and Steam drops it at midnight. See the "Screen-Time Rewards & the Steam
+%%   Connection" section for the sign-in and grant flow.
 %%
 %% Subgraphs:
 %%   A: External Systems  — Google Tasks API and OAuth 2.0 tokens
@@ -37,7 +41,7 @@ flowchart TD
 %%   C: Data Layer        — SQLite (4 tables), GIF Store, no migration tool wired up
 %%   D: Frontend          — Screen kiosk (real data), Admin panel (mostly real, GIF review real)
 %%   E: Infrastructure    — Dockerfiles (all 3 app services), compose.yml, pytest suite
-%%   F: Modules           — optional containers: homework, scan, classify, storage, familylink
+%%   F: Modules           — optional containers: homework, scan, classify, storage, familylink, steam
 %%
 %% Source:
 %%   backend/pyproject.toml, backend/app/main.py, backend/app/models/,
@@ -53,6 +57,7 @@ flowchart TD
     GTASKS([1. Google Tasks API])
     GAUTH([2. Google OAuth 2.0\ngoogle-api-token-account1.json])
     FAMILYLINK(["23. Google Family Link\nunofficial API — optional module"])
+    STEAM(["25. Steam Families\nundocumented API — optional module"])
   end
 
   subgraph B["B: Backend — Python / FastAPI"]
@@ -94,6 +99,8 @@ optional · profile classify}}
 optional · profile storage}}
     FAMILYLINKMOD{{24. familylink provider module
 optional · profile familylink · see ADR-0046}}
+    STEAMMOD{{26. steam provider module
+optional · profile steam · see ADR-0048}}
   end
 
   GTASKS -->|live task-list and task read| SYNC
@@ -108,6 +115,8 @@ optional · profile familylink · see ADR-0046}}
   SCREENTIME -.->|"automatic grant attempt, only if FAMILYLINK_PROVIDER_URL is set"| FAMILYLINKMOD
   FAMILYLINKMOD -.->|"unofficial API, cookie auth"| FAMILYLINK
   SCREENTIME -.->|"fallback: not configured, or the attempt failed — parent grants by hand"| FAMILYLINK
+  SCREENTIME -.->|"automatic grant attempt, only if STEAM_PROVIDER_URL is set"| STEAMMOD
+  STEAMMOD -.->|"undocumented API, QR sign-in from the Steam app"| STEAM
   API -.->|"provider contract, only if configured"| HWMOD
   API -.->|"documents contract, only if configured"| CLSMOD
   SCANMOD -.->|"PDFs into the scans share"| CLSMOD
@@ -151,6 +160,8 @@ optional · profile familylink · see ADR-0046}}
   click SCREENTIME href "#arch-step22" "app/services/screen_time.py + app/api/screen_time.py — a reward when every task of one (optionally several) Google Tasks list(s) is done today; INCENTIVE_PROVIDERS lists where time can be granted (ADR-0046)"
   click FAMILYLINK href "#arch-step23" "No public API; the familylink module (node 24) uses its unofficial, reverse-engineered endpoints, authenticated by a pasted browser session cookie, not OAuth"
   click FAMILYLINKMOD href "#arch-step24" "Optional container kids-tada-familylink, its own Google session cookie, never held by the backend — raises an app's own daily limit (read, add, restore at midnight) or grants Family Link's device-wide bonus time; a live catalog dropdown and a child-picks-the-app choice are built on top (ADR-0046 and its follow-ups)"
+  click STEAM href "#arch-step25" "No public API; Steam's own family-management UI calls the undocumented IParentalService, which the steam module (node 26) uses — approach proven by the ha-steam-parental project (ADR-0048)"
+  click STEAMMOD href "#arch-step26" "Optional container kids-tada-steam, signed in once by a QR code approved in the parent's Steam mobile app (about 7 months, renewable) — raises today's whole-account playtime with Steam's own one-day override, reads it back, Steam drops it at midnight (ADR-0048)"
   click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once GIPHY_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f

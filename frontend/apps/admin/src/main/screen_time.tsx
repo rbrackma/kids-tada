@@ -3,7 +3,7 @@ import { API, ChildSummary } from '../shared'
 
 // Screen-time rewards (ADR-0046, step 1). A rule says: when every task of one Google
 // Tasks list (one kiosk section) is done today, the child earns N minutes in a provider
-// (Google Family Link today, Steam later) on a device, optionally on one app. The child
+// (Google Family Link or Steam) on a device, optionally on one app. The child
 // claims it on the kiosk; a parent then gives the time by hand in that provider's app
 // and ticks it here as granted.
 
@@ -12,7 +12,9 @@ import { API, ChildSummary } from '../shared'
 type TaskGroup = { id: string; label: string; title: string }
 
 // GET /screen-time/providers — the systems time can be granted in (INCENTIVE_PROVIDERS).
-type Provider = { id: string; label: string; target_label: string; item_label: string; automatic: boolean }
+// `catalog`: Admin can list the child's real devices/apps (Family Link only — a Steam
+// reward is account-wide, ADR-0048, so there is nothing to pick).
+type Provider = { id: string; label: string; target_label: string; item_label: string; automatic: boolean; catalog?: boolean }
 
 // GET /children/{id}/screen-time/familylink-catalog — this child's real devices/apps,
 // straight from Family Link, for the rule form's dropdowns (ADR-0046 follow-up).
@@ -38,20 +40,21 @@ type BackendRule = {
   minutes: number; active: boolean
 }
 
-type RewardStatus = 'pending' | 'claimed' | 'granted' | 'revoked'
+// on_hold: the provider's module asked a parent to decide (Steam: no allowed hours today, ADR-0048).
+type RewardStatus = 'pending' | 'claimed' | 'on_hold' | 'granted' | 'declined' | 'revoked'
 
 type Reward = {
   id: number; childId: string; rewardDate: string; provider: string; taskListLabel: string
   taskLists: TaskListRef[]
   device: string; app: string | null; minutes: number; status: RewardStatus
-  claimedAt: string | null
+  claimedAt: string | null; heldReason: string | null
 }
 
 type BackendReward = {
   id: number; child_id: string; reward_date: string; provider: string; task_list_label: string
   task_lists: TaskListRef[]
   device: string; app: string | null; minutes: number; status: RewardStatus
-  claimed_at: string | null
+  claimed_at: string | null; held_reason?: string | null
 }
 
 function fromBackendRule(r: BackendRule): Rule {
@@ -82,6 +85,7 @@ function fromBackendReward(r: BackendReward): Reward {
     id: r.id, childId: r.child_id, rewardDate: r.reward_date, provider: r.provider, taskListLabel: r.task_list_label,
     taskLists: r.task_lists,
     device: r.device, app: r.app, minutes: r.minutes, status: r.status, claimedAt: r.claimed_at,
+    heldReason: r.held_reason ?? null,
   }
 }
 
@@ -132,19 +136,27 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
     return () => clearInterval(id)
   }, [refresh, pollMs])
 
-  const toGrant = rewards.filter(r => r.status === 'claimed')
-  const others = rewards.filter(r => r.status !== 'claimed' && r.status !== 'revoked')
+  const toGrant = rewards.filter(r => r.status === 'claimed' || r.status === 'on_hold')
+  const others = rewards.filter(r => r.status !== 'claimed' && r.status !== 'on_hold' && r.status !== 'revoked')
+  const [decisionError, setDecisionError] = useState('')
   const childOf = (id: string) => children.find(c => c.id === id)
 
   const grant = (id: number) => { sendJson(`/screen-time/rewards/${id}/grant`, 'POST').then(refresh).catch(() => {}) }
+  // A held reward (ADR-0048): grant anyway -- the module opens today's hours too -- or refuse.
+  const decide = (id: number, action: 'override' | 'decline') => {
+    setDecisionError('')
+    sendJson(`/screen-time/rewards/${id}/${action}`, 'POST').then(refresh).catch(e => setDecisionError(e.message))
+  }
 
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">📱 Temps d'écran</h2>
       <p className="text-xs text-white/50 mb-3">
         Quand toutes les tâches d'une liste Google Tasks sont faites dans la journée, l'enfant gagne du
-        temps d'écran chez un fournisseur (Google Family Link pour l'instant). Il le réclame sur l'écran ;
-        tu l'accordes ensuite toi-même dans l'application du fournisseur, puis tu coches « Accordé » ici.
+        temps d'écran chez un fournisseur (Google Family Link ou Steam). Il le réclame sur l'écran ; si le
+        module du fournisseur est activé, c'est accordé tout seul, sinon tu l'accordes toi-même dans
+        l'application du fournisseur, puis tu coches « Accordé » ici. Avec Steam, les minutes valent pour
+        tout le compte, quel que soit le jeu indiqué.
       </p>
 
       {/* To grant — the parent's to-do, shown first */}
@@ -156,8 +168,44 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
           <p className="text-xs text-gray-400 italic">Rien à accorder pour l'instant.</p>
         ) : (
           <div className="flex flex-col gap-2">
+            {decisionError && <p className="text-red-500 text-xs">{decisionError}</p>}
             {toGrant.map(r => {
               const child = childOf(r.childId)
+              if (r.status === 'on_hold') {
+                return (
+                  <div key={r.id} className="flex flex-col gap-1 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="text-xs px-2 rounded-full bg-amber-500 text-white font-semibold">Décision requise</span>
+                      <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>
+                      <span className="flex-1 text-sm text-gray-700">
+                        +{whatText(r)} <span className="font-semibold">dans {providerLabel(r.provider)}</span>
+                        <span className="text-gray-400"> — {describeTaskLists(r.taskLists, r.taskListLabel)}, {r.rewardDate}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-800">
+                      {r.heldReason === 'not_playable_today'
+                        ? `Pas d'heures de jeu prévues aujourd'hui dans ${providerLabel(r.provider)} : sans ton accord, ces minutes ne serviraient à rien.`
+                        : "Le module demande ta décision avant d'accorder."}
+                      {' '}L'enfant voit sur l'écran que tu décides.
+                    </p>
+                    <div className="flex gap-2 flex-wrap">
+                      <button
+                        onClick={() => decide(r.id, 'override')}
+                        className="text-xs px-3 py-1 rounded-lg bg-green-500 text-white hover:bg-green-600 font-semibold"
+                        title="Ajoute les minutes et ouvre les heures de jeu pour aujourd'hui seulement (jusqu'à minuit)"
+                      >
+                        ✓ Autoriser quand même aujourd'hui
+                      </button>
+                      <button
+                        onClick={() => decide(r.id, 'decline')}
+                        className="text-xs px-3 py-1 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold"
+                      >
+                        ✗ Refuser
+                      </button>
+                    </div>
+                  </div>
+                )
+              }
               return (
                 <div key={r.id} className="flex items-center gap-3 flex-wrap">
                   <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>
@@ -201,7 +249,7 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
                 <span className="w-24 shrink-0">{r.rewardDate}</span>
                 <span className="w-20 shrink-0">{childOf(r.childId)?.name ?? r.childId}</span>
                 <span className="flex-1">{whatText(r)} · {providerLabel(r.provider)} — {describeTaskLists(r.taskLists, r.taskListLabel)}</span>
-                <span className="italic">{r.status === 'granted' ? 'accordé ✓' : 'pas encore réclamé'}</span>
+                <span className="italic">{r.status === 'granted' ? 'accordé ✓' : r.status === 'declined' ? 'refusé ✗' : 'pas encore réclamé'}</span>
               </div>
             ))}
           </div>
@@ -263,12 +311,12 @@ function RuleForm({ children, providers, onCreated }: {
 
   // This child's real devices/apps, straight from Family Link, so a parent picks from
   // what's really on the account instead of typing a label that has to separately match
-  // an .env entry (ADR-0046 follow-up). Only worth asking for a provider that can use the
-  // real ids at all; any failure (module not configured/reachable) just falls back to the
+  // an .env entry (ADR-0046 follow-up). Only worth asking for a provider that has a
+  // catalog at all (Family Link); any failure (module not configured/reachable) just falls back to the
   // free-text inputs below, same as before this existed.
   useEffect(() => {
     setDevices(null); setApps(null); setDeviceId(''); setSelectedApps(new Map()); setOfferWholeDevice(false)
-    if (!childId || !provider?.automatic) return
+    if (!childId || !provider?.catalog) return
     getJson<{ devices: FamilyLinkDevice[]; apps: FamilyLinkApp[] }>(`/children/${childId}/screen-time/familylink-catalog`)
       .then(c => {
         setDevices(c.devices)
@@ -276,7 +324,7 @@ function RuleForm({ children, providers, onCreated }: {
         if (c.devices[0]) { setDevice(c.devices[0].label); setDeviceId(c.devices[0].id) }
       })
       .catch(() => { setDevices([]); setApps([]) })
-  }, [childId, provider?.automatic])
+  }, [childId, provider?.catalog])
 
   const toggleApp = (a: FamilyLinkApp) => {
     setSelectedApps(prev => {

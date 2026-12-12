@@ -1,0 +1,176 @@
+"""A child's Steam playtime settings, for Admin (ADR-0048 follow-up).
+
+Mirrors Steam's own "Playtime Limits" page so a parent never has to open Steam:
+limits on/off, and for each day the allowed hours ("All day", "None", or a
+range) and the time limit -- plus today's extra time (Steam's one-day
+override). Parents only: the backend exposes these to Admin, never to the kiosk.
+
+Every write is read back, like a grant: if Steam doesn't show what was sent,
+the call fails (502) and nothing is reported as saved.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from app.api.deps import get_client, read_pin
+from app.core.config import settings
+from app.services.grants import _grant_lock
+from app.services.steam_client import (
+    UNLIMITED_MINUTES,
+    PlaytimeDay,
+    SteamClient,
+    SteamError,
+    hours_from_mask,
+    mask_from_hours,
+    next_midnight,
+    steam_weekday,
+    today_limit,
+    with_temporary,
+    with_weekly,
+    without_temporary,
+)
+
+router = APIRouter(prefix="/people/{child}", tags=["playtime"])
+
+
+class Day(BaseModel):
+    day: int  # 0 = Sunday ... 6 = Saturday (Steam's order)
+    minutes: int | None  # None = no time limit
+    hours: dict
+
+
+class Today(BaseModel):
+    day: int
+    minutes: int | None  # what applies right now (override included); None = no limit
+    playable: bool  # False when today's allowed hours are "None": minutes can't be used
+    extra: dict | None  # running one-day override: {minutes, until}
+
+
+class Schedule(BaseModel):
+    child: str
+    limits_on: bool
+    days: list[Day]
+    today: Today
+
+
+class DayIn(BaseModel):
+    minutes: int | None  # None = no time limit
+    # {"mode": "all" | "none" | "range", "from": "HH:MM", "to": "HH:MM"}, or
+    # {"mode": "keep"} to leave a day's hours exactly as Steam has them.
+    hours: dict
+
+
+class ScheduleIn(BaseModel):
+    limits_on: bool
+    days: list[DayIn]  # 7, Sunday first
+
+
+class TodayIn(BaseModel):
+    minutes: int | None  # today's total; None removes today's extra time
+
+
+def _steamid(child: str) -> str:
+    cfg = settings.child(child)
+    if cfg is None:
+        raise HTTPException(status_code=422, detail=f"No STEAM_CHILD_N_* block configured for kiosk child {child!r}")
+    return cfg.steamid
+
+
+def _now_local() -> datetime:
+    return datetime.now(UTC).astimezone(ZoneInfo(settings.steam_timezone))
+
+
+def _schedule(child: str, client: SteamClient) -> Schedule:
+    p = client.get_playtime(_steamid(child))
+    now = _now_local()
+    index = steam_weekday(now)
+    limit = today_limit(p, now)
+    extra = None
+    if limit.temporary:
+        until = datetime.fromtimestamp(p.temporary_expires or 0, ZoneInfo(settings.steam_timezone))
+        extra = {"minutes": limit.minutes, "until": until.isoformat()}
+    windows = limit.windows if limit.windows is not None else p.days[index].windows
+    return Schedule(
+        child=child,
+        limits_on=p.apply,
+        days=[
+            Day(day=i, minutes=None if (d.minutes is None or d.minutes >= UNLIMITED_MINUTES) else d.minutes,
+                hours=hours_from_mask(d.windows))
+            for i, d in enumerate(p.days)
+        ],
+        today=Today(day=index, minutes=limit.minutes, playable=not p.apply or windows != 0, extra=extra),
+    )
+
+
+def _http_error(exc: SteamError) -> HTTPException:
+    return HTTPException(status_code=502, detail=str(exc))
+
+
+@router.get("/schedule", response_model=Schedule)
+def get_schedule(child: str, client: SteamClient = Depends(get_client)) -> Schedule:  # noqa: B008 - FastAPI DI idiom
+    try:
+        return _schedule(child, client)
+    except SteamError as exc:
+        raise _http_error(exc) from exc
+
+
+@router.put("/schedule", response_model=Schedule)
+def put_schedule(
+    child: str, payload: ScheduleIn, client: SteamClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+) -> Schedule:
+    steamid = _steamid(child)
+    if len(payload.days) != 7:
+        raise HTTPException(status_code=422, detail="days must list the 7 days, Sunday first")
+    with _grant_lock:  # never interleave with a reward's read-modify-write
+        try:
+            current = client.get_playtime(steamid)
+            days = []
+            for incoming, existing in zip(payload.days, current.days, strict=True):
+                if incoming.minutes is not None and not 0 <= incoming.minutes < UNLIMITED_MINUTES:
+                    raise ValueError("minutes must be between 0 and 1439, or null for no limit")
+                windows = existing.windows if incoming.hours.get("mode") == "keep" else mask_from_hours(incoming.hours)
+                minutes = UNLIMITED_MINUTES if incoming.minutes is None else incoming.minutes
+                days.append(PlaytimeDay(windows, minutes))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        try:
+            client.set_settings(steamid, with_weekly(current, payload.limits_on, days), read_pin())
+            after = client.get_playtime(steamid)
+        except SteamError as exc:
+            raise _http_error(exc) from exc
+        if after.apply != payload.limits_on or list(after.days) != days:
+            raise HTTPException(status_code=502, detail="Steam accepted the change but doesn't show it.")
+    return _schedule(child, client)
+
+
+@router.put("/today", response_model=Schedule)
+def put_today(
+    child: str, payload: TodayIn, client: SteamClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+) -> Schedule:
+    """Sets today's total until midnight (Steam's one-day override, the same thing a
+    reward writes) -- or, with null, ends today's extra time now."""
+    steamid = _steamid(child)
+    if payload.minutes is not None and not 0 <= payload.minutes <= UNLIMITED_MINUTES:
+        raise HTTPException(status_code=422, detail="minutes must be between 0 and 1440, or null")
+    with _grant_lock:
+        try:
+            current = client.get_playtime(steamid)
+            now = _now_local()
+            if payload.minutes is None:
+                fields = without_temporary(current, now)
+            else:
+                windows = current.days[steam_weekday(now)].windows
+                fields = with_temporary(current, payload.minutes, windows, next_midnight(settings.steam_timezone, now))
+            client.set_settings(steamid, fields, read_pin())
+            after = today_limit(client.get_playtime(steamid), now)
+        except SteamError as exc:
+            raise _http_error(exc) from exc
+        expected = None if payload.minutes is not None and payload.minutes >= UNLIMITED_MINUTES else payload.minutes
+        if payload.minutes is None and after.temporary or payload.minutes is not None and after.minutes != expected:
+            raise HTTPException(status_code=502, detail="Steam accepted the change but doesn't show it.")
+    return _schedule(child, client)

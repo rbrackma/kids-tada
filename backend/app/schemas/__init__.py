@@ -252,13 +252,15 @@ class TaskGroupOut(BaseModel):
 
 
 class IncentiveProviderOut(BaseModel):
-    """A system screen time is granted in (Family Link today, Steam later)."""
+    """A system screen time is granted in (Family Link, Steam)."""
 
     id: str
     label: str
     target_label: str
     item_label: str
     automatic: bool
+    # Whether Admin's rule form can fetch a live catalog of devices/apps (Family Link only).
+    catalog: bool = False
 
 
 class ScreenTimeAppChoice(BaseModel):
@@ -336,7 +338,9 @@ class ScreenTimeRewardOut(BaseModel):
     app_choices: list[ScreenTimeAppChoice] = []
     offer_whole_device: bool = False
     minutes: int
-    # pending | claimed | granted | revoked — see ScreenTimeReward's own docstring.
+    # pending | claimed | on_hold | granted | declined | revoked — see ScreenTimeReward's docstring.
     status: str
+    # Why it's on hold for a parent (e.g. "not_playable_today"), else None.
+    held_reason: str | None = None
     claimed_at: str | None
     granted_at: str | None

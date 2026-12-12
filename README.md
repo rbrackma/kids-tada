@@ -11,6 +11,7 @@ flowchart TD
         onedrive["OneDrive<br/>each child's personal account"]
         giphy["Giphy<br/>celebration GIFs"]
         familylink["🎮 Google API - Family Link API"]
+        steam["🎮 Steam Web API - Steam Families"]
     end
 
     subgraph server["🖥️ FastAPI backend · :8000"]
@@ -31,6 +32,7 @@ flowchart TD
         engine["OneDrive sync<br/>one engine per child"]
         storage["Storage · :8003<br/>what changed in a folder,<br/>read-only"]
         familylink_module["FamilyLink · :8004<br/>automatic screen-time grants<br/>(off by default)"]
+        steam_module["Steam · :8005<br/>automatic playtime grants<br/>(off by default)"]
     end
 
     nas[("🗄️ NAS scans share<br/>one folder per child,<br/>a sub-folder per course")]
@@ -48,6 +50,8 @@ flowchart TD
     classify -->|"files on accept"| nas
     admin -.->|"parent grants screen time<br/>(manual fallback)"| familylink
     familylink_module -.->|"writes to"| familylink
+    api -.->|"POST /grant on claim,<br/>if STEAM_PROVIDER_URL set"| steam_module
+    steam_module -.->|"writes to"| steam
     nas <-->|"two-way sync"| engine
     engine <-->|"OAuth"| onedrive
     storage -.->|"reads, read-only"| nas
@@ -101,6 +105,7 @@ the implementation changes nothing else.
 | **Sorting scans** | Optional, off by default (`COMPOSE_PROFILES=scan,classify`) | Proposes which child and subject each scan belongs to, from its text and with no language model, and files it into `<child>/<subject>/` when a child accepts. **The kiosk shows each child their own documents with a one-tap accept or a correction**; parents tune the rules and review recent scans in Admin (**🗂️ Classement des scans**). A bad scan can be deleted — from the kiosk (two taps, own waiting scans only) or from Admin — into a restorable trash that is only erased after 30 days | [`modules/classify`](modules/classify/) — keyword rules over the OCR text; children's names come from the backend |
 | **OneDrive sync** | Optional, off by default (`COMPOSE_PROFILES=storage`) | Each child's school folder on the NAS is kept in step with their OneDrive **in both directions** — a file the child saves on their PC appears on the NAS, one filed from the kiosk (a scan a child accepts) reaches OneDrive. **Admin shows which files were added, changed or removed** (**☁️ Fichiers récents**). Like scanning it has **no link to the kiosk** | [`modules/storage`](modules/storage/) — a read-only folder observer, plus the off-the-shelf [`abraunegg/onedrive`](https://github.com/abraunegg/onedrive) client per child ([`compose.storage.yml`](compose.storage.yml)) |
 | **Screen-time rewards (Family Link)** | Optional, off by default (`COMPOSE_PROFILES=familylink` + `FAMILYLINK_PROVIDER_URL` on the backend) | A parent rewards a child finishing a whole Google Tasks list with screen time (a device, or one app): Admin → Principal → Incitations → **📱 Temps d'écran** sets the rule (provider, child, list, minutes, device, optional app); a 📱 card appears on the kiosk when the list is finished, the child taps to claim it. With this module enabled, claiming grants it for real in Family Link immediately; **any failure (not configured, module down, Google rejects it) falls back to Admin's `À accorder` list** for a parent to grant by hand, exactly as step 1 always worked | [`modules/familylink`](modules/familylink/) — talks to Google's unofficial, reverse-engineered Family Link API; the Google cookie lives only on its own volume, never in `.env` or the backend |
+| **Screen-time rewards (Steam)** | Optional, off by default (`COMPOSE_PROFILES=steam` + `STEAM_PROVIDER_URL` on the backend) | The same rules, with the provider **Steam**: claiming adds the rule's minutes to the child's **whole Steam account for today** (Steam Families limits playtime per account, never per game — the rule's game is a label). Steam drops it at midnight by itself. Same fallback to `À accorder` on any failure. Admin → Incitations → **🎮 Temps de jeu Steam** also manages the child's Steam playtime limits (allowed hours and time limit per day, today's extra time) without opening Steam | [`modules/steam`](modules/steam/) — Steam's undocumented `IParentalService` (approach proven by [ha-steam-parental](https://github.com/nathanloehlein/ha-steam-parental)); the parent signs in by scanning a QR code with the Steam mobile app, and that sign-in lives only on the module's own volume |
 
 - **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
 - **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
@@ -111,6 +116,7 @@ the implementation changes nothing else.
 - **Turn it on:** [Enable OneDrive sync](docs/how-to/enable-storage.md) · **Why it is built this way:** [ADR-0038](docs/adr/0038-external-storage-module.md)
 
 - **Turn it on:** [Enable the Family Link module](docs/how-to/enable-familylink.md) · **Why it is built this way, and what's still open:** [ADR-0046](docs/adr/0046-screen-time-rewards-and-family-link.md)
+- **Steam:** [Set up a Steam Family](docs/how-to/set-up-steam-family.md) (parent + supervised child accounts) · [How the Steam connection works](docs/how-to/steam-connection-explained.md) (for parents, with screenshots) · [Enable the Steam module](docs/how-to/enable-steam.md) · [ADR-0048](docs/adr/0048-steam-playtime-rewards.md) · [Spike runbook](docs/spikes/steam-playtime-spike.md)
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
@@ -235,8 +241,12 @@ kids-tada/
 │   │   ├── app/                         # walker.py (read a tree without touching it), service.py (settle, baseline, removals), api.py, main.py
 │   │   ├── tests/
 │   │   └── pyproject.toml
-│   └── familylink/                      # Automatic screen-time grants in Google Family Link — off by default (ADR-0046 step 3)
-│       ├── app/                         # familylink_client.py (the Google API), grants.py (grant/restore), api/ (the grant contract + admin cookie paste)
+│   ├── familylink/                      # Automatic screen-time grants in Google Family Link — off by default (ADR-0046 step 3)
+│   │   ├── app/                         # familylink_client.py (the Google API), grants.py (grant/restore), api/ (the grant contract + admin cookie paste)
+│   │   ├── tests/
+│   │   └── pyproject.toml
+│   └── steam/                           # Automatic playtime grants in Steam Families — off by default (ADR-0048)
+│       ├── app/                         # steam_client.py (Steam Web API, QR sign-in), protobuf_lite.py, grants.py (grant + read-back + weekly restore), api/ (grant contract, QR sign-in page)
 │       ├── tests/
 │       └── pyproject.toml
 ├── compose.yml                          # The always-on stack, plus the optional modules behind compose profiles
@@ -321,6 +331,7 @@ download table are documented in
 | `kids-tada-scanner-classifier` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` — optional, see [Modules](#modules) |
 | `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
 | `kids-tada-familylink` | [ghcr.io/rbrackma/kids-tada/kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` — optional, see [Modules](#modules) |
+| `kids-tada-steam` | [ghcr.io/rbrackma/kids-tada/kids-tada-steam](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-steam) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-steam:latest` — optional, see [Modules](#modules) |
 
 (`compose.yml`'s other service, `kids-tada-watchtower`, and the per-child OneDrive sync engine are
 third-party images, not something this repo builds or publishes. Every image above is named exactly

@@ -32,11 +32,12 @@ flowchart TD
 %%   child's OneDrive while a read-only observer tells parents what changed
 %%   (ADR-0038). It touches neither chores nor coins.
 %%   Flow 10 is screen time earned by finishing a whole Google Tasks list (ADR-0046) --
-%%   several, optionally, a follow-up: a rule names a provider (Google Family Link today,
-%%   Steam later), one or more lists and the minutes; the reward is earned once every one
-%%   of them is done today. Claiming on the kiosk tries an automatic grant through the
-%%   optional familylink module first; only when that is not configured or fails does it
-%%   land in Admin's original by-hand "à accorder" list. No coins move.
+%%   several, optionally, a follow-up: a rule names a provider (Google Family Link, or
+%%   Steam -- ADR-0048), one or more lists and the minutes; the reward is earned once every
+%%   one of them is done today. Claiming on the kiosk tries an automatic grant through that
+%%   provider's optional module (familylink or steam) first; only when that is not
+%%   configured or fails does it land in Admin's original by-hand "à accorder" list. No
+%%   coins move.
 %%   LAYOUT: the flows are independent of each other, and the ELK layout packs unconnected
 %%   subgraphs side by side (about 4,700 px wide, in reverse order). The invisible links
 %%   (~~~) at the end of the body chain the last node of each flow to the first node of the
@@ -211,15 +212,15 @@ flowchart TD
   end
 
   subgraph J["J: Flow 10 — Screen-Time Rewards"]
-    ST_RULE([57. Parent — Admin\nprovider + child + list(s) + minutes + device + app choice(s)])
+    ST_RULE(["57. Parent — Admin\nprovider + child + list(s) + minutes + device + app choice(s)"])
     ST_RULE_ROW[(58. screen_time_rules row\none or more Google Tasks lists, one provider)]
     ST_LAST_TICK(["59. Child ticks the last task of every targeted list"])
     ST_SYNC{{60. sync_rewards\nafter a tick, an undo, and every poll}}
     ST_REWARD_ROW[(61. screen_time_rewards row\none per rule per day)]
-    ST_CARD([62. 📱 numbered card under the section\nchild taps to claim, picks an app if several])
-    ST_AUTOGRANT{{65. Automatic grant attempt\nfamilylink module, only if configured}}
+    ST_CARD([62. 📱 / 🎮 numbered card under the section\nchild taps to claim, picks an app if several])
+    ST_AUTOGRANT{{65. Automatic grant attempt\nfamilylink or steam module, only if configured}}
     ST_TO_GRANT([63. Admin — À accorder\nlists provider, device, app])
-    ST_GRANT([64. Parent grants it by hand in Family Link\nfallback only — taps ✓ Accordé])
+    ST_GRANT([64. Parent grants it by hand in Family Link or Steam\nfallback only — taps ✓ Accordé])
     ST_RULE -->|J.1 POST /children/id/screen-time/rules| ST_RULE_ROW
     ST_LAST_TICK -->|J.2 completion| ST_SYNC
     ST_RULE_ROW --> ST_SYNC
@@ -298,13 +299,13 @@ flowchart TD
   click OBSERVER href "#flow-step53" "Read-only mount; reports a file only once it has held still for two scans (ADR-0038)"
   click ADMIN_FILES href "#flow-step54" "Hidden when the storage container is not running"
   click ADMIN_SORT href "#flow-step55" "A document with no child is on no kiosk until a parent assigns one (ADR-0037); the Dossiers par matiere card appears when course folders are on (ADR-0039)"
-  click ST_RULE href "#flow-step57" "Admin → Incitations → 📱 Temps d'écran. The provider comes first: Google Family Link today, others such as Steam later (ADR-0046). Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
+  click ST_RULE href "#flow-step57" "Admin → Incitations → 📱 Temps d'écran. The provider comes first: Google Family Link or Steam (ADR-0046, ADR-0048). Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
   click ST_RULE_ROW href "#flow-step58" "Keyed by the primary list's own Google id; any extra lists are stored alongside it, so renaming a list does not break the rule"
   click ST_LAST_TICK href "#flow-step59" "Finished = every targeted list that has at least one task today has every one of them ticked today — a list with nothing scheduled today never blocks it (a rule whose every list is inactive today never earns)"
   click ST_SYNC href "#flow-step60" "app/services/screen_time.py::sync_rewards — idempotent, never fails the tick or the poll it runs in"
   click ST_REWARD_ROW href "#flow-step61" "UNIQUE(rule_id, reward_date); status from timestamps: claimed_at, granted_at, revoked_at"
   click ST_CARD href "#flow-step62" "Shown right under the section that earned it, prefixed Liste N (its time-ordered position among today's sections); 2+ app choices show buttons instead of one tap, and the claim message names every list number finished (e.g. 'tu as fini liste 1 et 2')"
-  click ST_AUTOGRANT href "#flow-step65" "attempt_automatic_grant — never allowed to block or fail the claim itself; any failure (module off, cookie expired, Google rejects the call) simply leaves the reward in the manual list, exactly as if this didn't exist"
+  click ST_AUTOGRANT href "#flow-step65" "attempt_automatic_grant — never allowed to block or fail the claim itself; any failure (module off, sign-in expired, Google or Steam rejects the call) simply leaves the reward in the manual list, exactly as if this didn't exist"
   click ST_TO_GRANT href "#flow-step63" "A claimed reward stays here until granted, however old — only reached when the automatic attempt (node 65) didn't happen or didn't work"
   click ST_GRANT href "#flow-step64" "The original, always-available path (ADR-0046 step 1) — now only needed when the automatic attempt wasn't configured or failed"
   click SCAN_TRASH href "#flow-step56" "Hidden .trash at the top of the share, outside every child folder so never synced; a scan is erased only after CLASSIFY_TRASH_DAYS (ADR-0040)"

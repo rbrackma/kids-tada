@@ -49,3 +49,11 @@ familylink-cookies*
 *cookies*.txt
 familylink-raw*.json
 scripts/familylink_write_spike.log
+
+# Steam tokens (scripts/export_steam_token.py, modules/steam's own data volume) —
+# they sign in to the whole parent Steam account, wallet included
+scripts/steam_credentials.json
+scripts/steam_qr.svg
+*steam-token*
+modules/steam/data/
+scripts/steam_spike.log

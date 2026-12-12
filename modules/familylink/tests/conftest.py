@@ -6,6 +6,12 @@ from pathlib import Path
 # repo's .env, and tests must never touch the real database named in it.
 _db_path = Path(tempfile.mkdtemp(prefix="familylink-tests-")) / "test.db"
 os.environ["FAMILYLINK_DATABASE_URL"] = f"sqlite:///{_db_path.as_posix()}"
+# Never the household's real .env: its values (passwords, tokens, children's names) would
+# otherwise end up in a failing test's output -- pydantic's settings repr prints them all.
+# Set before anything imports app.core.config, which reads KIDS_TADA_ENV_FILE once.
+_empty_env = Path(tempfile.mkdtemp(prefix="kids-tada-test-env-")) / ".env"
+_empty_env.write_text("", encoding="utf-8")
+os.environ["KIDS_TADA_ENV_FILE"] = str(_empty_env)
 
 import pytest
 

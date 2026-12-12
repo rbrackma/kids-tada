@@ -469,6 +469,9 @@ class ScreenTimeReward(Base):
       (a task was undone or added) or its rule was switched off. It comes back to
       pending if the list is complete again the same day. A claimed reward is never
       revoked automatically.
+    * on_hold   — claimed, and `held_reason` set: the provider's module refused to grant
+      it on its own and a parent must decide (Steam: no allowed hours today, ADR-0048).
+    * declined  — `declined_at`: a parent decided not to grant it. Final.
     """
 
     __tablename__ = "screen_time_rewards"
@@ -504,6 +507,10 @@ class ScreenTimeReward(Base):
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     granted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Why the automatic grant was held for a parent (e.g. "not_playable_today"); None
+    # otherwise. Added later: nullable, so ADR-0025's additive repair adds it on start-up.
+    held_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    declined_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("rule_id", "reward_date", name="uq_screen_time_reward_per_rule_per_day"),

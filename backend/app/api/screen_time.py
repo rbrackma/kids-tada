@@ -65,7 +65,7 @@ def _reward_out(r: ScreenTimeReward) -> ScreenTimeRewardOut:
         device=r.device, app=r.app,
         app_choices=_app_choices_out(r.family_link_app_choices),
         offer_whole_device=r.family_link_offer_whole_device,
-        minutes=r.minutes, status=screen_time.reward_status(r),
+        minutes=r.minutes, status=screen_time.reward_status(r), held_reason=r.held_reason,
         claimed_at=_iso(r.claimed_at), granted_at=_iso(r.granted_at),
     )
 
@@ -86,7 +86,7 @@ def list_providers() -> list[IncentiveProviderOut]:
     return [
         IncentiveProviderOut(
             id=p.id, label=p.label, target_label=p.target_label, item_label=p.item_label,
-            automatic=p.automatic,
+            automatic=p.automatic, catalog=p.catalog,
         )
         for p in screen_time.INCENTIVE_PROVIDERS.values()
     ]
@@ -179,6 +179,32 @@ def admin_grant_reward(reward_id: int, db: Session = Depends(get_db)) -> ScreenT
         raise HTTPException(status_code=404, detail="Unknown reward")
     except screen_time.ScreenTimeRewardUnavailableError:
         raise HTTPException(status_code=409, detail="Not claimed yet, or already granted")
+    return _reward_out(reward)
+
+
+@router.post("/screen-time/rewards/{reward_id}/override", response_model=ScreenTimeRewardOut)
+def admin_override_reward(reward_id: int, db: Session = Depends(get_db)) -> ScreenTimeRewardOut:  # noqa: B008 - FastAPI DI idiom
+    """A parent grants a held reward anyway (Steam: opens today's hours too, until midnight)."""
+    try:
+        reward = screen_time.override_reward(db, reward_id)
+    except screen_time.ScreenTimeRewardNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown reward")
+    except screen_time.ScreenTimeRewardUnavailableError:
+        raise HTTPException(status_code=409, detail="This reward isn't waiting for a decision")
+    except screen_time.ScreenTimeProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    return _reward_out(reward)
+
+
+@router.post("/screen-time/rewards/{reward_id}/decline", response_model=ScreenTimeRewardOut)
+def admin_decline_reward(reward_id: int, db: Session = Depends(get_db)) -> ScreenTimeRewardOut:  # noqa: B008 - FastAPI DI idiom
+    """A parent decides not to grant a claimed or held reward; the kiosk shows it."""
+    try:
+        reward = screen_time.decline_reward(db, reward_id)
+    except screen_time.ScreenTimeRewardNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown reward")
+    except screen_time.ScreenTimeRewardUnavailableError:
+        raise HTTPException(status_code=409, detail="Not claimed, or already decided")
     return _reward_out(reward)
 
 

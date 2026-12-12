@@ -359,7 +359,7 @@ class TestAutomaticGrant:
         assert payload == {
             "reward_id": str(reward.id), "child": "child1",
             "device": "Tablette", "app": "Minecraft", "minutes": 20,
-            "device_id": None, "app_package": None,
+            "device_id": None, "app_package": None, "allow_outside_hours": False,
         }
 
     def test_a_rule_created_from_the_catalog_passes_its_real_ids_to_the_grant_call(
@@ -414,6 +414,113 @@ class TestAutomaticGrant:
 
         assert reward_status(result) == "claimed"
 
+    def test_a_steam_reward_is_granted_through_the_steam_module(self, db, provider, children, monkeypatch):
+        """ADR-0048: same contract, its own module and its own switch."""
+        from app.services.screen_time import claim_reward, create_rule, reward_status
+        from app.services.tasks import complete_task
+
+        monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
+        calls = []
+        monkeypatch.setattr(
+            httpx, "post",
+            lambda url, json, timeout: (calls.append((url, json)), _grant_response(200))[1],
+        )
+        _setup_evening_list(provider)
+        create_rule(
+            db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
+            ["soir"], "PC", "Minecraft", 20, provider="steam",
+        )
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+        result = claim_reward(db, "child1", _rewards(db)[0].id)
+
+        assert reward_status(result) == "granted"
+        [(url, payload)] = calls
+        assert url == "http://kids-tada-steam:8005/grant"
+        assert (payload["child"], payload["minutes"]) == ("child1", 20)
+
+    def test_the_family_link_switch_does_not_turn_steam_on(self, db, provider, children, configured, monkeypatch):
+        """Each provider has its own switch: FAMILYLINK_PROVIDER_URL set and
+        STEAM_PROVIDER_URL empty leaves a Steam reward in the manual list."""
+        from app.services.screen_time import claim_reward, create_rule, reward_status
+        from app.services.tasks import complete_task
+
+        monkeypatch.setattr(httpx, "post", lambda *a, **k: pytest.fail("no module should be called"))
+        _setup_evening_list(provider)
+        create_rule(
+            db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
+            ["soir"], "PC", None, 20, provider="steam",
+        )
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+        assert reward_status(claim_reward(db, "child1", _rewards(db)[0].id)) == "claimed"
+
+    def _steam_reward(self, db, provider, monkeypatch, responses):
+        """A claimed Steam reward, with the Steam module answering `responses` in order."""
+        from app.services.screen_time import claim_reward, create_rule
+        from app.services.tasks import complete_task
+
+        monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
+        calls = []
+        monkeypatch.setattr(
+            httpx, "post", lambda url, json, timeout: (calls.append(json), responses.pop(0))[1],
+        )
+        _setup_evening_list(provider)
+        create_rule(
+            db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
+            ["soir"], "PC", None, 20, provider="steam",
+        )
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+        return claim_reward(db, "child1", _rewards(db)[0].id), calls
+
+    def test_a_day_with_no_steam_hours_puts_the_reward_on_hold(self, db, provider, children, monkeypatch):
+        """ADR-0048: the module refuses with a code; the reward waits for a parent's decision."""
+        from app.services.screen_time import reward_status
+
+        held = _grant_response(409, {"detail": {"code": "not_playable_today", "message": "no hours"}})
+        reward, _ = self._steam_reward(db, provider, monkeypatch, [held])
+        assert reward_status(reward) == "on_hold" and reward.held_reason == "not_playable_today"
+
+    def test_a_parent_override_grants_it_with_hours_opened(self, db, provider, children, monkeypatch):
+        from app.services.screen_time import list_recent_rewards, override_reward, reward_status
+
+        held = _grant_response(409, {"detail": {"code": "not_playable_today", "message": "no hours"}})
+        reward, calls = self._steam_reward(db, provider, monkeypatch, [held, _grant_response(200)])
+        assert [r.id for r in list_recent_rewards(db) if reward_status(r) == "on_hold"] == [reward.id]
+
+        result = override_reward(db, reward.id)
+
+        assert reward_status(result) == "granted"
+        assert [c["allow_outside_hours"] for c in calls] == [False, True]
+
+    def test_a_parent_declines_it_and_it_leaves_the_to_grant_list(self, db, provider, children, monkeypatch):
+        from app.services.screen_time import (
+            ScreenTimeRewardUnavailableError,
+            decline_reward,
+            grant_reward,
+            list_recent_rewards,
+            list_todays_rewards,
+            reward_status,
+        )
+
+        held = _grant_response(409, {"detail": {"code": "not_playable_today", "message": "no hours"}})
+        reward, _ = self._steam_reward(db, provider, monkeypatch, [held])
+
+        assert reward_status(decline_reward(db, reward.id)) == "declined"
+        assert [reward_status(r) for r in list_todays_rewards(db, "child1")] == ["declined"]  # the kiosk sees it
+        with pytest.raises(ScreenTimeRewardUnavailableError):
+            grant_reward(db, reward.id)
+        assert all(reward_status(r) == "declined" for r in list_recent_rewards(db))
+
+    def test_any_other_409_is_still_a_plain_failure(self, db, provider, children, monkeypatch):
+        from app.services.screen_time import reward_status
+
+        reward, _ = self._steam_reward(db, provider, monkeypatch, [_grant_response(409, {"detail": "nope"})])
+        assert reward_status(reward) == "claimed" and reward.held_reason is None
+
     def test_attempt_automatic_grant_is_what_admins_manual_grant_would_also_set(
         self, db, provider, children, configured, monkeypatch,
     ):
@@ -464,7 +571,7 @@ class TestRules:
         _setup_evening_list(provider)
         groups = provider.list_groups(settings.children[0])
         with pytest.raises(UnknownProviderError):
-            create_rule(db, "child1", groups, ["soir"], "Tablette", None, 20, provider="steam")
+            create_rule(db, "child1", groups, ["soir"], "Tablette", None, 20, provider="xbox")
 
         assert create_rule(db, "child1", groups, ["soir"], "Tablette", None, 20, provider="family_link").provider == "family_link"
         complete_task(db, "child1", _occ("devoirs"), coin_value=1)

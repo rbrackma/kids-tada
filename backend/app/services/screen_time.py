@@ -7,8 +7,8 @@ kiosk draws as one section: it is shown on the weekdays its DAYCODE title says
 exactly the same rule as the kiosk's `sectionAllDone`: the list has at least one task
 today, and each of them has a local completion for today (ADR-0003).
 
-Each rule names the **provider** the time is granted in — Google Family Link today, others
-such as Steam later (`INCENTIVE_PROVIDERS` below). Claiming a reward always lands it in
+Each rule names the **provider** the time is granted in — Google Family Link or Steam
+(ADR-0048) (`INCENTIVE_PROVIDERS` below). Claiming a reward always lands it in
 Admin's "to grant" list first (step 1); for a provider with `automatic=True` and its module
 reachable, `attempt_automatic_grant` then tries to grant it for real (step 3) and, only on
 success, marks it granted immediately. Unlike the homework provider call, nothing here is
@@ -46,11 +46,12 @@ MAX_TEXT_LENGTH = 80
 # How far back Admin's reward history goes. Long enough to catch a reward claimed on
 # Friday evening and granted on Monday.
 ADMIN_HISTORY_DAYS = 14
-# Longer than homework's provider calls (8s): a grant can mean two sequential real
-# Google API calls inside the familylink module (read the app's current limit, then
-# write the new one), each of which can itself take a few seconds. Still bounded,
-# because the child is waiting on the kiosk for this to finish either way.
+# Longer than homework's provider calls (8s): a grant means several sequential real
+# upstream calls inside the provider module (Family Link: read the app's limit, then
+# write it; Steam: read, write, read back), each of which can take a few seconds.
+# Still bounded, because the child is waiting on the kiosk for this to finish either way.
 FAMILYLINK_TIMEOUT_SECONDS = 15.0
+PROVIDER_TIMEOUT_SECONDS = FAMILYLINK_TIMEOUT_SECONDS
 
 
 @dataclass(frozen=True)
@@ -66,18 +67,31 @@ class IncentiveProvider:
     # Whether an automatic-grant attempt is even worth making for this provider
     # (ADR-0046 step 3) — the actual attempt still no-ops gracefully if the
     # provider's own module isn't configured or reachable; this flag just says
-    # "this provider has a module at all" (Steam, when it arrives, won't).
+    # "this provider has a module at all".
     automatic: bool = False
+    # The Settings field holding this provider's module URL; empty there = the
+    # automatic attempt is off, same two-switch pattern for every provider.
+    url_setting: str | None = None
+    # Whether Admin can fetch a live catalog of real devices/apps for the rule
+    # form (only Family Link: a Steam reward is account-wide, nothing to pick).
+    catalog: bool = False
 
 
-# Adding a provider here (Steam next) is all it takes for Admin to offer it.
+# Adding a provider here is all it takes for Admin to offer it.
 INCENTIVE_PROVIDERS: dict[str, IncentiveProvider] = {
     p.id: p
     for p in (
         IncentiveProvider(
             id="family_link", label="Google Family Link",
             target_label="Appareil", item_label="Application",
-            automatic=True,
+            automatic=True, url_setting="familylink_provider_url", catalog=True,
+        ),
+        # Steam Families limits playtime per account, never per game (ADR-0048): the
+        # "Jeu" a rule names is a label on the kiosk card, the minutes go to the account.
+        IncentiveProvider(
+            id="steam", label="Steam",
+            target_label="Compte", item_label="Jeu",
+            automatic=True, url_setting="steam_provider_url",
         ),
     )
 }
@@ -107,6 +121,10 @@ class ScreenTimeRewardNotOwnedError(Exception):
 class ScreenTimeRewardUnavailableError(Exception):
     """Already claimed, revoked, from another day — or, for a grant, not claimed yet or
     already granted."""
+
+
+class ScreenTimeProviderError(Exception):
+    """A parent's override could not be granted by the provider's module."""
 
 
 class InvalidScreenTimeChoiceError(Exception):
@@ -532,35 +550,64 @@ def claim_reward(
     return reward
 
 
+# The provider module's way of saying "don't grant this on your own, ask a parent"
+# (Steam: today has no allowed hours, so extra minutes couldn't be used -- ADR-0048).
+HOLD_CODES = {"not_playable_today"}
+
+
+def _hold_code(response: httpx.Response) -> str | None:
+    if response.status_code != 409:
+        return None
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        return None
+    code = detail.get("code") if isinstance(detail, dict) else None
+    return code if code in HOLD_CODES else None
+
+
+def _call_grant(reward: ScreenTimeReward, url: str, allow_outside_hours: bool = False) -> httpx.Response:
+    return httpx.post(
+        f"{url.rstrip('/')}/grant",
+        json={
+            "reward_id": str(reward.id),
+            "child": reward.child_id,
+            "device": reward.device,
+            "app": reward.app,
+            "minutes": reward.minutes,
+            "device_id": reward.family_link_device_id,
+            "app_package": reward.family_link_app_package,
+            "allow_outside_hours": allow_outside_hours,
+        },
+        timeout=PROVIDER_TIMEOUT_SECONDS,
+    )
+
+
 def attempt_automatic_grant(db: Session, reward: ScreenTimeReward) -> bool:
     """Best-effort automatic grant through the reward's provider module (ADR-0046
-    step 3) — right now, only Family Link has one. Returns whether it actually
+    step 3; Steam: ADR-0048). Returns whether it actually
     happened. Never raises: not configured, unreachable, or a rejected grant all
     just mean "stay claimed, not granted" -- the same state step 1 already left a
     claimed reward in, so a household that never sets up the module sees no
     difference at all.
     """
     provider = INCENTIVE_PROVIDERS.get(reward.provider)
-    if provider is None or not provider.automatic:
+    if provider is None or not provider.automatic or not provider.url_setting:
         return False
-    url = settings.familylink_provider_url
+    url = getattr(settings, provider.url_setting, "")
     if not url:
         return False
 
     try:
-        response = httpx.post(
-            f"{url.rstrip('/')}/grant",
-            json={
-                "reward_id": str(reward.id),
-                "child": reward.child_id,
-                "device": reward.device,
-                "app": reward.app,
-                "minutes": reward.minutes,
-                "device_id": reward.family_link_device_id,
-                "app_package": reward.family_link_app_package,
-            },
-            timeout=FAMILYLINK_TIMEOUT_SECONDS,
-        )
+        response = _call_grant(reward, url)
+        hold = _hold_code(response)
+        if hold:
+            # Not a failure: the module wants a parent to decide. The reward stays claimed,
+            # marked on hold, so Admin and the kiosk can say so.
+            reward.held_reason = hold
+            db.commit()
+            logger.info("Reward %s held for a parent's decision: %s", reward.id, hold)
+            return False
         response.raise_for_status()
     except httpx.HTTPError as exc:
         logger.warning("Automatic grant failed for reward %s: %s", reward.id, exc)
@@ -590,7 +637,11 @@ def list_recent_rewards(db: Session) -> list[ScreenTimeReward]:
         db.query(ScreenTimeReward)
         .filter(
             (ScreenTimeReward.reward_date >= since)
-            | (ScreenTimeReward.claimed_at.is_not(None) & ScreenTimeReward.granted_at.is_(None))
+            | (
+                ScreenTimeReward.claimed_at.is_not(None)
+                & ScreenTimeReward.granted_at.is_(None)
+                & ScreenTimeReward.declined_at.is_(None)
+            )
         )
         .order_by(ScreenTimeReward.reward_date.desc(), ScreenTimeReward.id.desc())
         .all()
@@ -608,6 +659,7 @@ def grant_reward(db: Session, reward_id: int) -> ScreenTimeReward:
             ScreenTimeReward.id == reward_id,
             ScreenTimeReward.claimed_at.is_not(None),
             ScreenTimeReward.granted_at.is_(None),
+            ScreenTimeReward.declined_at.is_(None),
         )
         .update({"granted_at": datetime.now(UTC)}, synchronize_session=False)
     )
@@ -619,11 +671,46 @@ def grant_reward(db: Session, reward_id: int) -> ScreenTimeReward:
     return reward
 
 
+def override_reward(db: Session, reward_id: int) -> ScreenTimeReward:
+    """A parent grants a held reward anyway (Steam: opens today's hours too, in the one-day
+    override only). Fails loudly -- the parent is right there to see why."""
+    reward = db.get(ScreenTimeReward, reward_id)
+    if reward is None:
+        raise ScreenTimeRewardNotFoundError(reward_id)
+    if reward_status(reward) != "on_hold":
+        raise ScreenTimeRewardUnavailableError(reward_id)
+    provider = INCENTIVE_PROVIDERS.get(reward.provider)
+    url = getattr(settings, provider.url_setting, "") if provider and provider.url_setting else ""
+    if not url:
+        raise ScreenTimeProviderError("Le module du fournisseur n'est pas configuré.")
+    try:
+        response = _call_grant(reward, url, allow_outside_hours=True)
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise ScreenTimeProviderError(f"Le module n'a pas pu l'accorder : {exc}") from exc
+    return grant_reward(db, reward_id)
+
+
+def decline_reward(db: Session, reward_id: int) -> ScreenTimeReward:
+    """A parent decides not to grant a claimed reward. Final; the kiosk says so."""
+    reward = db.get(ScreenTimeReward, reward_id)
+    if reward is None:
+        raise ScreenTimeRewardNotFoundError(reward_id)
+    if reward_status(reward) not in ("claimed", "on_hold"):
+        raise ScreenTimeRewardUnavailableError(reward_id)
+    reward.declined_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(reward)
+    return reward
+
+
 def reward_status(reward: ScreenTimeReward) -> str:
     if reward.granted_at is not None:
         return "granted"
+    if reward.declined_at is not None:
+        return "declined"
     if reward.claimed_at is not None:
-        return "claimed"
+        return "on_hold" if reward.held_reason else "claimed"
     if reward.revoked_at is not None:
         return "revoked"
     return "pending"

@@ -12,7 +12,8 @@ for the child to pick from, and a rule requiring several task lists — see "Imp
 **See also:** [ADR-0005](0005-coin-reward-idempotency.md) (idempotent rewards) ·
 [ADR-0014](0014-task-undo.md) (undo) · [ADR-0022](0022-pluggable-homework-provider-module.md) (the
 provider-module pattern) · [ADR-0043](0043-admin-modules-panel-and-tabs.md) (module status panel) ·
-[ADR-0044](0044-task-provider-seam.md) (seam first, container when it earns one)
+[ADR-0044](0044-task-provider-seam.md) (seam first, container when it earns one) ·
+[ADR-0048](0048-steam-playtime-rewards.md) (Steam, the second provider)
 
 ## Context
 

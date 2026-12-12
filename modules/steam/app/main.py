@@ -1,0 +1,142 @@
+"""Steam provider module (ADR-0048).
+
+Runs as its own container so the Steam sign-in never has to live in the kiosk
+backend, and so a Steam-side breakage degrades automatic screen-time grants
+only, never the kiosk's tasks and coins -- the same reasons as the Family
+Link module (ADR-0046), whose shape this mirrors.
+"""
+
+import logging
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.admin import router as admin_router
+from app.api.admin import sign_in_days_left
+from app.api.deps import get_client, read_pin
+from app.api.grants import router as grants_router
+from app.api.playtime import router as playtime_router
+from app.core.config import ENV_FILE, settings
+from app.db.session import init_db
+from app.services.steam_client import SteamAuthError, SteamClient, SteamError
+
+logger = logging.getLogger("uvicorn.error")
+
+scheduler = AsyncIOScheduler()
+
+
+def _token_health_transition(previous: bool | None, current: bool) -> str | None:
+    """The log line for this valid/invalid transition, or None if nothing changed."""
+    if current == previous:
+        return None
+    if current:
+        return "Steam sign-in is valid again."
+    return "Steam sign-in just stopped working -- sign in again at /admin/login."
+
+
+_last_token_valid: bool | None = None
+
+
+def _restore_job() -> None:
+    from app.db.session import SessionLocal
+    from app.services.grants import restore_due_grants
+
+    db = SessionLocal()
+    try:
+        restore_due_grants(db, get_client(), pin=read_pin())
+    except Exception:
+        logger.exception("Steam restore check failed")
+    finally:
+        db.close()
+
+
+def _token_health_job() -> None:
+    """Logs only the moment the sign-in's validity changes, so the container's
+    logs answer "how long did the sign-in really last" (ADR-0048 spike Q4)."""
+    global _last_token_valid
+    credentials = Path(settings.steam_module_credentials_file)
+    if not credentials.exists():
+        return
+    try:
+        try:
+            SteamClient(credentials).health_check()
+            current = True
+        except SteamAuthError:
+            current = False
+        except SteamError:
+            return  # transient, not a verdict on the token
+        message = _token_health_transition(_last_token_valid, current)
+        if message:
+            (logger.info if current else logger.warning)(message)
+        _last_token_valid = current
+    except Exception:
+        logger.exception("Steam token health check failed")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    if not settings.children:
+        logger.warning(
+            "No Steam children configured. Populate %s with STEAM_CHILD_1_ID and STEAM_CHILD_1_STEAMID.",
+            ENV_FILE,
+        )
+    else:
+        logger.info("Steam module configured for %d child(ren)", len(settings.children))
+    scheduler.add_job(
+        _token_health_job,
+        IntervalTrigger(seconds=settings.steam_health_check_seconds),
+        id="steam-token-health",
+        next_run_time=datetime.now(UTC) + timedelta(seconds=10),
+    )
+    # Only "weekly" grants need putting back; harmless otherwise. Also shortly after
+    # boot, so a crash between grant and midnight never leaves a day raised.
+    scheduler.add_job(
+        _restore_job,
+        IntervalTrigger(seconds=settings.steam_restore_check_seconds),
+        id="steam-restore",
+        next_run_time=datetime.now(UTC) + timedelta(seconds=15),
+    )
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+
+app = FastAPI(title="kids-tada-steam", version="0.1.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https?://[^/]+:(12345|9999)$",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(grants_router)
+app.include_router(admin_router)
+app.include_router(playtime_router)
+
+
+@app.get("/health")
+def health(client: SteamClient = Depends(get_client)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    """Reachability for the generic status probe (ADR-0043), plus `sign_in_valid`
+    and `sign_in_days_left`, which backend/app/services/modules.py turns into a
+    warning in Admin's module panel."""
+    sign_in_valid: bool | None = None
+    if Path(settings.steam_module_credentials_file).exists():
+        try:
+            client.health_check()
+            sign_in_valid = True
+        except SteamError:
+            sign_in_valid = False
+    return {
+        "status": "ok",
+        "provider": "steam",
+        "children": len(settings.children),
+        "sign_in_valid": sign_in_valid,
+        "sign_in_days_left": sign_in_days_left(client),
+    }

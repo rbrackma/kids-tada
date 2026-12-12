@@ -27,6 +27,7 @@ HEALTH = {
     "kids-tada-scanner-classifier": {"status": "ok", "scan_dir_exists": True, "children": 2, "pending": 0},
     "kids-tada-storage": {"status": "ok", "root_exists": True, "children": 2},
     "kids-tada-familylink": {"status": "ok", "provider": "familylink", "children": 1, "cookie_valid": True},
+    "kids-tada-steam": {"status": "ok", "provider": "steam", "children": 1, "sign_in_valid": True, "sign_in_days_left": 150},
     "kids-tada-kiosk-ui": VERSION_JSON,
     "kids-tada-admin-ui": VERSION_JSON,
 }
@@ -35,8 +36,9 @@ HEALTH = {
 @pytest.fixture
 def world(monkeypatch):
     """Everything switched on and answering; tests then break one thing at a time."""
-    monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink")
+    monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam")
     monkeypatch.setattr(settings, "homework_provider_url", "http://kids-tada-school-pronote:8001")
+    monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
     monkeypatch.setattr(settings, "documents_provider_url", "http://kids-tada-scanner-classifier:8002")
 
     world = SimpleNamespace(answers=dict(HEALTH), asked=[])
@@ -74,7 +76,7 @@ class TestWhatIsKnown:
     def test_every_module_that_can_be_asked_and_is_on_reports_up(self, world):
         for name in (
             "kids-tada-school-pronote", "kids-tada-scanner-classifier", "kids-tada-storage",
-            "kids-tada-familylink",
+            "kids-tada-familylink", "kids-tada-steam",
         ):
             assert status(name).state == UP, name
 
@@ -182,6 +184,24 @@ class TestRunningButNotDoingItsJob:
 
         assert result.state == UP  # reachable, just not signed in -- not a fake DOWN
         assert "expirée" in result.warning
+
+    def test_a_steam_module_with_an_expired_token_says_so(self, world):
+        world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": False, "sign_in_days_left": None}
+
+        result = status("kids-tada-steam")
+
+        assert result.state == UP
+        assert "Steam expirée" in result.warning
+
+    def test_a_steam_token_about_to_expire_is_flagged_ahead_of_time(self, world):
+        world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": True, "sign_in_days_left": 3}
+
+        assert "expire dans 3 jour" in status("kids-tada-steam").warning
+
+    def test_a_running_steam_module_the_backend_never_calls_says_so(self, world, monkeypatch):
+        monkeypatch.setattr(settings, "steam_provider_url", "")
+
+        assert "STEAM_PROVIDER_URL" in status("kids-tada-steam").warning
 
     def test_a_healthy_module_has_no_warning(self, world):
         assert all(s.warning == "" for s in module_statuses())
