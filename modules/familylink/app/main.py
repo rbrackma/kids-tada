@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.admin import router as admin_router
 from app.api.deps import get_client
 from app.api.grants import router as grants_router
+from app.api.schedule import router as schedule_router
 from app.core.config import ENV_FILE, settings
 from app.db.session import init_db
 from app.services.familylink_client import (
@@ -138,6 +139,7 @@ app.add_middleware(
 
 app.include_router(grants_router)
 app.include_router(admin_router)
+app.include_router(schedule_router)
 
 
 @app.get("/health")

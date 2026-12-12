@@ -5,6 +5,7 @@ import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Rew
 import OfflineExportSection from './offline_export'
 import { ScreenTimeManager } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
+import { FamilyLinkScheduleManager } from './familylink'
 import { DebugSection, SchemaSection, SettingsSection } from './system'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
@@ -379,6 +380,9 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
 
           {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
           <SteamPlaytimeManager children={childrenWithCoins} />
+
+          {/* Family Link daily limits per weekday, managed here (ADR-0046 follow-up) */}
+          <FamilyLinkScheduleManager children={childrenWithCoins} />
 
           {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
           <RewardsManager

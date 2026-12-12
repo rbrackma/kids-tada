@@ -48,6 +48,8 @@ Thumbs.db
 familylink-cookies*
 *cookies*.txt
 familylink-raw*.json
+# The Family Link module's local data (dev database, cookie file)
+modules/familylink/data/
 scripts/familylink_write_spike.log
 
 # Steam tokens (scripts/export_steam_token.py, modules/steam's own data volume) —

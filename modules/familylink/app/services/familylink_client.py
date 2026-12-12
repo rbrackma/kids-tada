@@ -260,6 +260,39 @@ class FamilyLinkClient:
             raise FamilyLinkError(f"Cancelling override {override_id} failed (HTTP {status})")
 
 
+    # ── weekly schedule (see the module-level notes on parse_time_limits) ──
+
+    def _time_limits_call(self, person_id: str) -> dict:
+        status, data = self._call(
+            "GET", f"people/{person_id}/timeLimit",
+            params=[("capabilities", "TIME_LIMIT_CLIENT_CAPABILITY_SCHOOLTIME"),
+                    ("timeLimitKey.type", "SUPERVISED_DEVICES")],
+        )
+        if status != 200 or not isinstance(data, dict):
+            raise FamilyLinkError(f"Could not read the time limits (HTTP {status})")
+        return data
+
+
+    def get_time_limits(self, person_id: str) -> dict:
+        return parse_time_limits(self._time_limits_call(person_id))
+
+
+    def set_daily_limit(self, person_id: str, slot: str, minutes: int, limits_on: bool = True) -> None:
+        """One weekday's quota (`slot` is that day's live id, e.g. "CAEQAQ"); Google merges it
+        into the week. Sends the global state with it, as the web app does."""
+        body = [None, person_id, [None, [[LIMIT_ON if limits_on else LIMIT_OFF, None, None, [[slot, int(minutes)]]]]], None, [1]]
+        status, _ = self._call("PUT", f"people/{person_id}/timeLimit:update", body=body, http_method_override="PUT")
+        if status != 200:
+            raise FamilyLinkError(f"Setting the daily limit failed (HTTP {status})")
+
+
+    def set_daily_limits_enabled(self, person_id: str, on: bool) -> None:
+        body = [None, person_id, [None, [[LIMIT_ON if on else LIMIT_OFF, None, None, None]]], None, [1]]
+        status, _ = self._call("PUT", f"people/{person_id}/timeLimit:update", body=body, http_method_override="PUT")
+        if status != 200:
+            raise FamilyLinkError(f"Turning the daily limit {'on' if on else 'off'} failed (HTTP {status})")
+
+
 def next_midnight(tz_name: str) -> datetime:
     """The end of today, local to `tz_name` -- i.e. tomorrow's 00:00, exactly
     the "valid until the end of the day" reward semantics ADR-0046 step 1
@@ -273,3 +306,57 @@ def next_midnight(tz_name: str) -> datetime:
         hour=0, minute=0, second=0, microsecond=0
     )
     return midnight_local.astimezone(UTC).replace(tzinfo=None)
+
+
+# ─── Weekly schedule (daily limit per weekday, bedtime) ───────────────────────
+#
+# Read with GET people/{id}/timeLimit, which answers named JSON (checked against a real
+# account, December 2026):
+#   timeLimit.timeUsageLimits[0] = {state, resetsAt, entries: [{id, effectiveDay, state,
+#                                   usageQuotaMins}, ...7]}  -- the daily limit, per CHILD
+#   timeLimit.timeWindowLimit    = {state, entries: [{effectiveDay, state, startsAt, endsAt}]}
+#                                   -- bedtime (the device is locked from startsAt to endsAt)
+# Written with PUT people/{id}/timeLimit:update?$httpMethod=PUT in JSPB, the shapes the
+# HAFamilyLink project (MIT) captured from the web app. Google answers 200 even for a write
+# that did nothing (e.g. an account-specific day id), so a write only counts once a re-read
+# shows it -- see app/api/schedule.py.
+
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+LIMIT_ON, LIMIT_OFF = 2, 1  # JSPB state values
+
+
+def _hm(value: dict | None) -> str | None:
+    if not value:
+        return None
+    return f"{int(value.get('hour', 0)):02d}:{int(value.get('minute', 0)):02d}"
+
+
+def parse_time_limits(data: dict) -> dict:
+    """The parts Admin shows, from GET timeLimit's JSON. Unknown/missing pieces become
+    None rather than an exception, so a Google-side change degrades the view, not the call."""
+    tl = (data or {}).get("timeLimit") or {}
+    usage = (tl.get("timeUsageLimits") or [{}])[0]
+    entries = {e.get("effectiveDay", "").lower(): e for e in usage.get("entries") or []}
+    window = tl.get("timeWindowLimit") or {}
+    bedtimes = {e.get("effectiveDay", "").lower(): e for e in window.get("entries") or []}
+    days = []
+    for day in WEEKDAYS:
+        e = entries.get(day) or {}
+        b = bedtimes.get(day) or {}
+        days.append({
+            "day": day,
+            "slot": e.get("id"),
+            "limited": e.get("state") == "timeLimitOn" if e else None,
+            "minutes": int(e["usageQuotaMins"]) if e.get("usageQuotaMins") is not None else None,
+            "bedtime": (
+                {"on": b.get("state") == "timeLimitOn", "from": _hm(b.get("startsAt")), "to": _hm(b.get("endsAt"))}
+                if b else None
+            ),
+        })
+    return {
+        "limits_on": usage.get("state") == "timeLimitOn",
+        "resets_at": _hm(usage.get("resetsAt")),
+        "bedtime_on": window.get("state") == "timeLimitOn" if window else None,
+        "days": days,
+    }
+

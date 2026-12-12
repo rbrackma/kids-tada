@@ -53,6 +53,22 @@
         "scripts/serve-docs.py"
       ],
       "port": 9998
+    },
+    {
+      "name": "familylink",
+      "runtimeExecutable": "modules/familylink/.venv/Scripts/python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "modules/familylink",
+        "--port",
+        "8004",
+        "--env-file",
+        "modules/familylink/dev.env"
+      ],
+      "port": 8004
     }
   ]
 }

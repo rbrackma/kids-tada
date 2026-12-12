@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useState } from 'react'
+import { API, ChildSummary } from '../shared'
+import { minutesText } from './steam'
+
+// Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
+// the daily limit for each weekday, plus the bedtime hours (shown only -- still changed
+// in the Family Link app). The module keeps the last schedule it synced, so when Google
+// can't be reached (an expired cookie...) this still shows the latest known settings,
+// with their date, read-only. Admin only: the kiosk never sees this.
+
+type Bedtime = { on: boolean; from: string | null; to: string | null } | null
+type Day = { day: string; slot: string | null; limited: boolean | null; minutes: number | null; bedtime: Bedtime }
+type Schedule = {
+  child: string; source: 'live' | 'cache'; error: string | null; synced_at: string
+  limits_on: boolean; resets_at: string | null; bedtime_on: boolean | null; days: Day[]
+}
+type Status = { configured_children: string[]; cookie_valid: boolean | null; detail: string }
+
+class HttpError extends Error { constructor(public status: number, message: string) { super(message) } }
+
+async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const detail = await res.json().then(d => d.detail).catch(() => null)
+    throw new HttpError(res.status, typeof detail === 'string' ? detail : `${method} ${path}: ${res.status}`)
+  }
+  return res.json()
+}
+
+const DAY_NAMES: Record<string, string> = {
+  monday: 'Lundi', tuesday: 'Mardi', wednesday: 'Mercredi', thursday: 'Jeudi',
+  friday: 'Vendredi', saturday: 'Samedi', sunday: 'Dimanche',
+}
+const LIMIT_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 130, 150, 180, 210, 240, 300, 360, 480, 600, 720]
+const FAMILY_LINK_URL = 'https://familylink.google.com'
+
+function syncedText(iso: string): string {
+  return new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+}
+
+export function FamilyLinkScheduleManager({ children }: { children: ChildSummary[] }) {
+  const [status, setStatus] = useState<Status | null>(null)
+  const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
+
+  useEffect(() => {
+    call<Status>('/familylink/status')
+      .then(s => { setStatus(s); setState('ready') })
+      .catch(e => setState(e instanceof HttpError && e.status === 404 ? 'off' : 'down'))
+  }, [])
+
+  if (state === 'off') return null  // module not set up
+  const flChildren = children.filter(c => status?.configured_children.includes(c.id))
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">📱 Temps d'écran Family Link</h2>
+      <p className="text-xs text-white/50 mb-3">
+        La limite quotidienne de chaque jour, comme dans l'application Family Link, et les heures du coucher (à
+        changer dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
+        affichés, avec leur date.
+      </p>
+      <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 items-center">
+        {state === 'loading' && <span>Chargement…</span>}
+        {state === 'down' && <span className="text-amber-300">Module Family Link injoignable pour l'instant.</span>}
+        {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ Connecté à Family Link</span>}
+        {state === 'ready' && !status?.cookie_valid && (
+          <span className="text-amber-300">⚠️ Connexion Family Link expirée : renouvelle le cookie (docs/how-to/enable-familylink.md, étape 3).</span>
+        )}
+        <a className="underline" href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">Ouvrir Family Link ↗</a>
+      </div>
+      {state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
+    </section>
+  )
+}
+
+function ChildSchedule({ child }: { child: ChildSummary }) {
+  const [saved, setSaved] = useState<Schedule | null>(null)
+  const [draft, setDraft] = useState<Schedule | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const load = useCallback(() => {
+    call<Schedule>(`/children/${child.id}/familylink/schedule`)
+      .then(s => { setSaved(s); setDraft(s) })
+      .catch(e => setMessage({ ok: false, text: e.message }))
+  }, [child.id])
+  useEffect(load, [load])
+
+  if (!draft || !saved) {
+    return (
+      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 text-sm text-gray-500">
+        {child.name} — {message ? <span className="text-red-500">{message.text}</span> : 'Chargement…'}
+      </div>
+    )
+  }
+
+  const live = saved.source === 'live'
+  const changedDays = draft.days.filter((d, i) => d.minutes !== saved.days[i].minutes && d.minutes !== null)
+  const dirty = changedDays.length > 0 || draft.limits_on !== saved.limits_on
+  const setMinutes = (day: string, minutes: number) =>
+    setDraft({ ...draft, days: draft.days.map(d => (d.day === day ? { ...d, minutes } : d)) })
+
+  const save = () => {
+    setBusy(true); setMessage(null)
+    call<Schedule>(`/children/${child.id}/familylink/schedule`, 'PUT', {
+      limits_on: draft.limits_on,
+      days: changedDays.map(d => ({ day: d.day, minutes: d.minutes })),
+    })
+      .then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: 'Enregistré dans Family Link.' }) })
+      .catch(e => setMessage({ ok: false, text: e.message }))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 flex flex-col gap-3 text-sm">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold text-gray-800">{child.name}</h3>
+        <button className="text-xs text-gray-400 hover:text-gray-600" onClick={load} disabled={busy}>↻ Rafraîchir</button>
+      </div>
+
+      <div className={`rounded-xl px-3 py-2 text-xs ${live ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-amber-50 text-amber-800 border border-amber-300'}`}>
+        {live
+          ? `Synchronisé avec Family Link (${syncedText(saved.synced_at)}).`
+          : `${saved.error ?? 'Family Link ne répond pas.'} Derniers réglages connus, du ${syncedText(saved.synced_at)} : lecture seule.`}
+      </div>
+
+      <label className="flex items-center justify-between">
+        <span className="font-medium text-gray-700">Limite quotidienne</span>
+        <input
+          type="checkbox" className="w-5 h-5 accent-sky-500" checked={draft.limits_on} disabled={!live}
+          onChange={e => setDraft({ ...draft, limits_on: e.target.checked })}
+        />
+      </label>
+
+      <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40'}`}>
+        {draft.days.map(d => (
+          <div key={d.day} className="py-2 flex flex-wrap items-center gap-2">
+            <span className="w-24 font-medium text-gray-700">{DAY_NAMES[d.day] ?? d.day}</span>
+            <span className="text-xs text-gray-500">
+              {d.bedtime?.on && d.bedtime.from && d.bedtime.to ? `🌙 coucher ${d.bedtime.from} → ${d.bedtime.to}` : '🌙 pas de coucher'}
+            </span>
+            <span className="text-gray-400 ml-auto">Limite</span>
+            {d.minutes === null ? (
+              <span className="text-xs text-gray-500">non lue</span>
+            ) : (
+              <select
+                className="border rounded-lg px-2 py-1" value={d.minutes} disabled={!live || !draft.limits_on}
+                onChange={e => setMinutes(d.day, Number(e.target.value))}
+              >
+                {[...new Set([...LIMIT_OPTIONS, d.minutes])].sort((a, b) => a - b)
+                  .map(m => <option key={m} value={m}>{m === 0 ? '0 min (seulement le temps gagné)' : minutesText(m)}</option>)}
+              </select>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {saved.resets_at && <p className="text-xs text-gray-400">La journée Family Link recommence à {saved.resets_at}.</p>}
+
+      <div className="flex items-center gap-2">
+        <button
+          onClick={save} disabled={!dirty || busy || !live}
+          className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 disabled:opacity-40"
+        >
+          {busy ? 'Envoi à Family Link…' : 'Enregistrer dans Family Link'}
+        </button>
+        {dirty && !busy && <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">Annuler</button>}
+        {message && <span className={`text-xs ${message.ok ? 'text-green-600' : 'text-red-500'}`}>{message.text}</span>}
+      </div>
+    </div>
+  )
+}

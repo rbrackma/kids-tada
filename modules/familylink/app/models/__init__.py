@@ -56,3 +56,15 @@ class Grant(Base):
     granted_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
+
+
+class ScheduleSnapshot(Base):
+    """The last weekly schedule read from (or written to) Family Link for a child, so
+    Admin can still show it when Google can't be reached -- an expired cookie included.
+    One row per child, replaced on every successful sync."""
+
+    __tablename__ = "schedule_snapshots"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    data: Mapped[str] = mapped_column(String, nullable=False)  # JSON, parse_time_limits' shape
+    synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)  # UTC, naive

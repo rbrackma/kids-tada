@@ -270,6 +270,25 @@ attempt on at all.
   documented in the how-to). Question 3 (writes from a second, non-managing parent account) is
   also still open — see "Spike results (step 2)" above.
 
+## Follow-up: the weekly daily limit, managed from Admin (December 2026)
+
+Admin → Incitations → **📱 Temps d'écran Family Link** mirrors the Family Link app's weekly
+schedule, like the Steam screen does (ADR-0048).
+
+- **Read:** `GET people/{id}/timeLimit` answers **named JSON** (checked against the household's
+  account): `timeUsageLimits[0]` = the daily limit per weekday (`entries[].effectiveDay`, `id`,
+  `usageQuotaMins`, `state`) and `timeWindowLimit` = bedtime (`startsAt` / `endsAt` per day). The
+  weekly limit is **per child**, not per device.
+- **Write:** `PUT people/{id}/timeLimit:update?$httpMethod=PUT` (JSPB) with the day's **live** id,
+  the shape captured by [HAFamilyLink](https://github.com/noiwid/HAFamilyLink) (MIT). Google
+  answers 200 even to a write that did nothing (for example an account-specific day id), so a
+  write is re-read at 0 s, 3 s and 5 s, and only a change that shows counts. Verified live: one
+  day 20 → 21 min, read back, then restored.
+- **Last-known schedule:** the module stores every successful sync (`ScheduleSnapshot`). When
+  Google can't be reached, Admin shows that copy with its date, read-only, and the reason.
+- **Bedtime is shown, not written:** its write uses account-specific ids
+  (`timeWindowLimit.entries[].id`), the case HAFamilyLink reports as fragile.
+
 ## Implementation notes (follow-ups: catalog dropdown, app choice, multi-list)
 
 Built after step 3, same module, same `/grant` contract — these change how a rule is *created*

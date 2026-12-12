@@ -265,6 +265,29 @@ calls in step 4 above, before trusting it with a real claim.
 
 ---
 
+## 6. Manage the daily limits from Admin
+
+Admin → Principal → Incitations → **📱 Temps d'écran Family Link** shows, for each child with a
+`FAMILYLINK_CHILD_N_*` block, the same weekly schedule as the Family Link app:
+
+- **Limite quotidienne**: the daily limit on/off switch.
+- **One line per weekday**, Monday first:
+  - the minutes allowed that day, editable; **0 min** means the child only uses the time they earn;
+  - the bedtime hours, shown only (change them in the Family Link app).
+
+**Enregistrer dans Family Link** writes only the days you changed. It then re-reads the schedule
+(at once, then 3 and 5 seconds later), because Google can answer "OK" to a write that did
+nothing. Only a change that shows in that re-read is reported as saved.
+
+**If the connection to Google is broken** (for example an expired cookie), the screen shows the
+**last schedule it synced, with its date**, read-only, and says why. It updates again once
+the cookie is renewed (step 3).
+
+Family Link's weekly limit applies to the **child**, on all their supervised devices: there is
+no device to pick.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Cause |
