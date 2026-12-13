@@ -147,3 +147,19 @@ def test_bad_input(api):
     assert api.put("/people/child1/schedule", json={"limits_on": True, "days": [{"day": "monday", "minutes": 2000}]}).status_code == 422
     assert api.put("/people/child1/schedule", json={"limits_on": True, "days": [{"day": "funday", "minutes": 5}]}).status_code == 422
     assert api.get("/people/nobody/schedule").status_code == 422
+
+
+# ─── today (the kiosk card) ──────────────────────────────────────────────────
+
+
+def test_parses_todays_applied_limits():
+    from app.services.familylink_client import parse_applied_time_limits
+
+    today = parse_applied_time_limits({"appliedTimeLimits": [{
+        "currentUsageLimitEntry": {"state": "timeLimitOn", "usageQuotaMins": 130},
+        "currentWindowLimitEntry": {"state": "timeLimitOn", "startsAt": {"hour": 21, "minute": 40}, "endsAt": {"hour": 6, "minute": 30}},
+        "currentUsageUsedMillis": "7796363", "currentUsageRemainingMillis": "3637", "isLocked": True,
+    }]})
+    assert today == {"limited": True, "limit_minutes": 130, "used_minutes": 129, "remaining_minutes": 0,
+                     "locked": True, "bedtime": {"from": "21:40", "to": "06:30"}}
+    assert parse_applied_time_limits({})["limit_minutes"] is None

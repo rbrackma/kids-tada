@@ -56,11 +56,14 @@ def steam():
 
 
 @pytest.fixture
-def api(steam, monkeypatch):
+def api(db, steam, monkeypatch):
     use_children(monkeypatch, SteamChildConfig(id="child1", steamid=CHILD))
     monkeypatch.setattr(playtime_module.settings, "steam_timezone", "Europe/Paris")
     monkeypatch.setattr(playtime_module, "datetime", Clock)
+    from app.db.session import get_db
+
     app.dependency_overrides[get_client] = lambda: steam
+    app.dependency_overrides[get_db] = lambda: db
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -124,3 +127,20 @@ def test_a_zero_limit_is_zero_not_unlimited(api):
     body = api.put("/people/child1/schedule", json={"limits_on": True, "days": week(minutes=0)}).json()
     assert [d["minutes"] for d in body["days"]] == [0] * 7
     assert body["today"]["minutes"] == 0 and body["today"]["playable"] is True
+
+
+
+def test_today_estimates_played_minutes_from_the_first_total_of_the_day(api, steam):
+    steam.totals = {CHILD: 10_000}
+    first = api.get("/people/child1/today").json()
+    assert first["played_minutes"] == 0 and first["limit_minutes"] == 120 and first["remaining_minutes"] == 120
+    assert first["hours"] == {"mode": "all"} and first["played_is_estimate"] is True
+    steam.totals = {CHILD: 10_000 + 25 * 60}
+    later = api.get("/people/child1/today").json()
+    assert (later["played_minutes"], later["remaining_minutes"]) == (25, 95)
+
+
+def test_today_still_shows_the_limit_when_the_summary_fails(api, steam):
+    steam.totals = None
+    body = api.get("/people/child1/today").json()
+    assert body["limit_minutes"] == 120 and body["played_minutes"] is None and body["remaining_minutes"] is None

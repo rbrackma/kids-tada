@@ -86,6 +86,20 @@ def get_schedule(
     return _out(child, schedule, _save(db, child, schedule), "live")
 
 
+@router.get("/today")
+def get_today(
+    child: str,
+    client: FamilyLinkClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """What the kiosk's 🎮 card shows: today's limit, minutes used and left (exact, from
+    Google), whether the device is locked now, tonight's bedtime. Read-only."""
+    person = _person(child)
+    try:
+        return {"child": child, **client.get_today(person)}
+    except FamilyLinkError as exc:
+        raise HTTPException(status_code=502, detail=_error_text(exc)) from exc
+
+
 @router.put("/schedule")
 def put_schedule(
     child: str,

@@ -179,6 +179,25 @@ renew it. This takes two pieces of ADR-0049, without its parent lock:
 - Not cached by the kiosk (fetched live, absent offline). The dialog is portalled to `<body>`,
   because the top bar clips any overlay positioned inside it.
 
+## Follow-up: the child's 🎮 card on the kiosk
+
+A small **🎮** next to each child's name opens *Mon temps de jeu aujourd'hui*. It shows
+nothing until tapped, on purpose. For each provider the child is linked to, it gives the
+allowed hours, today's limit, the time already played and the time left. Then *Tu peux
+gagner* lists each active reward rule: *+N min … en finissant la liste X* (today's numbered
+sections), or where today's reward stands.
+
+- **Data:** `GET /kiosk/children/{id}/playtime` (backend) asks each configured module for
+  `/people/{child}/today` and adds the rules. It is read-only, holds no token or account name,
+  is fetched live and never cached by the kiosk.
+- **Family Link is exact:** `GET people/{id}/appliedTimeLimits` gives today's quota, minutes
+  used and left, `isLocked` and tonight's bedtime (checked against the household's account).
+- **Steam is an estimate:** Steam has no "played today", only running totals per game
+  (`IFamilyGroupsService/GetPlaytimeSummary`, a **POST**; a GET answers 405). The module
+  records the total the first time it sees each local day (`DailyBaseline`) and subtracts it.
+  Play before that first look isn't counted, and Steam may report play with a delay. The card
+  says *environ*.
+
 ## Consequences
 
 - One more automatic incentive with no new concept for the parent: same rules, same kiosk card

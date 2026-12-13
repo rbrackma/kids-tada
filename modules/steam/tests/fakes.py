@@ -22,6 +22,14 @@ class FakeSteam:
         self.fields = settings_fields(**kw)
         self.ignore_writes = ignore_writes
         self.writes = []
+        self.totals = {}  # steamid -> seconds played, all games (GetPlaytimeSummary)
+
+    def get_playtime_totals(self):
+        if self.totals is None:
+            from app.services.steam_client import SteamError
+
+            raise SteamError("summary unavailable")
+        return dict(self.totals)
 
     def get_playtime(self, steamid):
         return parse_playtime(self.fields)

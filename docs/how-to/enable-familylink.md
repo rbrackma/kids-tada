@@ -288,6 +288,32 @@ no device to pick.
 
 ---
 
+## Renew the cookie (when it expires)
+
+The kiosk's **⚙️** turns orange with **📱⚠️**, and Admin says *Connexion Family Link expirée*.
+Renewing takes about 2 minutes, **on the Windows PC**, in PowerShell, from the repo folder:
+
+1. Close every Edge window, then start one for the export:
+   ```powershell
+   & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9222 --user-data-dir="$env:TEMP\edge-familylink-debug"
+   ```
+2. In that window, sign in at <https://familylink.google.com> with the parent account.
+3. Export the cookie (writes `scripts\live_cookies.txt`):
+   ```powershell
+   python scripts/export_live_cookies.py
+   ```
+4. Send it to the NAS (replace `<nas-ip>`); it prints `{"status":"saved"}`:
+   ```powershell
+   python -c "import json,pathlib,urllib.request; c=pathlib.Path('scripts/live_cookies.txt').read_text(encoding='utf-8'); r=urllib.request.Request('http://<nas-ip>:8004/admin/cookie', data=json.dumps({'cookie': c}).encode(), headers={'Content-Type': 'application/json'}, method='POST'); print(urllib.request.urlopen(r).read().decode())"
+   ```
+5. Delete the file, which opens the whole Google account:
+   ```powershell
+   Remove-Item scripts\live_cookies.txt
+   ```
+
+The kiosk's ⚙️ goes back to normal within a few minutes. It can't be done from a phone:
+Google's cookies can only be exported from a desktop browser. The kiosk only points here.
+
 ## Troubleshooting
 
 | Symptom | Cause |

@@ -138,6 +138,17 @@ one tap.
 The minutes count for **everything** the child plays on Steam: Steam has no per-game limit. The
 game a rule names is just a word on the card.
 
+## What your child sees
+
+Next to their name on the kiosk there's a small **🎮**. Tapping it shows *Mon temps de jeu
+aujourd'hui*:
+- their allowed hours today and today's limit;
+- about how long they've already played, and how long is left. It's an estimate for Steam,
+  which doesn't report play per day;
+- what they can still earn, for example *+30 min de jeu Steam en finissant la liste 2*.
+
+It shows only their own numbers: no account, nothing to change.
+
 ## Taking it back
 
 Any of these ends the connection at once:

@@ -260,6 +260,15 @@ class FamilyLinkClient:
             raise FamilyLinkError(f"Cancelling override {override_id} failed (HTTP {status})")
 
 
+    def get_today(self, person_id: str) -> dict:
+        status, data = self._call(
+            "GET", f"people/{person_id}/appliedTimeLimits",
+            params=[("capabilities", "TIME_LIMIT_CLIENT_CAPABILITY_SCHOOLTIME")],
+        )
+        if status != 200 or not isinstance(data, dict):
+            raise FamilyLinkError(f"Could not read today's applied limits (HTTP {status})")
+        return parse_applied_time_limits(data)
+
     # ── weekly schedule (see the module-level notes on parse_time_limits) ──
 
     def _time_limits_call(self, person_id: str) -> dict:
@@ -360,3 +369,26 @@ def parse_time_limits(data: dict) -> dict:
         "days": days,
     }
 
+
+
+def parse_applied_time_limits(data: dict) -> dict:
+    """Today, as Google applies it right now (GET people/{id}/appliedTimeLimits, checked
+    against a real account): today's quota, minutes used and left, whether the device is
+    locked now, and tonight's bedtime. Missing pieces become None."""
+    applied = ((data or {}).get("appliedTimeLimits") or [{}])[0]
+    usage = applied.get("currentUsageLimitEntry") or {}
+    window = applied.get("currentWindowLimitEntry") or {}
+    limited = usage.get("state") == "timeLimitOn"
+    used_ms = applied.get("currentUsageUsedMillis")
+    left_ms = applied.get("currentUsageRemainingMillis")
+    return {
+        "limited": limited,
+        "limit_minutes": int(usage["usageQuotaMins"]) if limited and usage.get("usageQuotaMins") is not None else None,
+        "used_minutes": int(used_ms) // 60000 if used_ms is not None else None,
+        "remaining_minutes": int(left_ms) // 60000 if limited and left_ms is not None else None,
+        "locked": bool(applied.get("isLocked")),
+        "bedtime": (
+            {"from": _hm(window.get("startsAt")), "to": _hm(window.get("endsAt"))}
+            if window.get("state") == "timeLimitOn" else None
+        ),
+    }

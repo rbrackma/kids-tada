@@ -56,3 +56,16 @@ class Grant(Base):
     restored_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     granted_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class DailyBaseline(Base):
+    """A child's total Steam playtime (seconds, all games) the first time the module saw
+    it on a given local day -- "played today" is the current total minus this. Steam has
+    no per-day figure, so this is an estimate: if the module first looks mid-day, play
+    before that moment isn't counted."""
+
+    __tablename__ = "daily_baselines"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    day: Mapped[str] = mapped_column(String, primary_key=True)  # local date, YYYY-MM-DD
+    total_seconds: Mapped[int] = mapped_column(Integer, nullable=False)

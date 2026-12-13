@@ -289,6 +289,17 @@ schedule, like the Steam screen does (ADR-0048).
 - **Bedtime is shown, not written:** its write uses account-specific ids
   (`timeWindowLimit.entries[].id`), the case HAFamilyLink reports as fragile.
 
+## Follow-up: the kiosk's ⚙️ and 🎮 (December 2026)
+
+- **⚙️ Connexions:** the kiosk's top-bar ⚙️ also shows the Family Link cookie's state
+  (`GET /kiosk/familylink/status`: ok / expired / unreachable, nothing else) and turns orange
+  with **📱⚠️** when it expired. Renewing can't happen on the kiosk or a phone (the cookie
+  is exported from a desktop browser), so the dialog lists the four steps and a QR code to
+  the guide's *Renew the cookie* section, to read on a phone while working at the PC.
+- **🎮 card:** next to each child's name, today's Family Link limit, minutes used and left,
+  whether the device is locked now and tonight's bedtime (`GET people/{id}/appliedTimeLimits`,
+  exact), plus what can still be earned. See ADR-0048's "child's 🎮 card" follow-up.
+
 ## Implementation notes (follow-ups: catalog dropdown, app choice, multi-list)
 
 Built after step 3, same module, same `/grant` contract — these change how a rule is *created*

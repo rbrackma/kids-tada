@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { SteamRenewalButton } from './SteamRenewal'
+import { ConnectionsButton } from './SteamRenewal'
+import { PlaytimeButton } from './PlaytimeCard'
 import {
   Countdown, SuperHeroBanner, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
   normalizeSuperHeroImages, superHeroImageUrl,
@@ -2026,6 +2027,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
       <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
         <div className="flex items-center gap-2">
           <h1 className="text-3xl font-extrabold text-white">{name}</h1>
+          {/* Today's play time and what's left to earn, on tap (Steam / Family Link). */}
+          <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
           {/* What's on screen came from cache or an old poll, not a confirmed
               current one — shown instead of silently passing off stale data
               as live, and stays visible (not just a transient toast) for as
@@ -2404,8 +2407,8 @@ export default function App() {
             onStarted={() => loadCountdownsRef.current()}
           />
         )}
-        {/* Steam sign-in status and, for a parent, its renewal QR code (ADR-0048). */}
-        <SteamRenewalButton api={API} />
+        {/* Steam / Family Link connection status and, for a parent, how to renew them (ADR-0048). */}
+        <ConnectionsButton api={API} />
         <button
           onClick={() => window.location.reload()}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"

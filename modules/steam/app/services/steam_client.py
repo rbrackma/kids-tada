@@ -444,6 +444,24 @@ class SteamClient:
             raise SteamError(f"No parental settings for {steamid} -- is it a child of this Steam Family?")
         return parse_playtime(settings)
 
+    def get_playtime_totals(self) -> dict[str, int]:
+        """Seconds played per member of the signed-in account's Steam Family, summed over
+        every game -- a running total since each game was first played. Steam has no
+        "played today" figure: the module records this total at the start of each day
+        and subtracts (an estimate; Steam may report play with a delay)."""
+        group = self.get_family().get("family_groupid")
+        if not group:
+            raise SteamError("This account has no Steam Family.")
+        # POST: Steam answers a GET to GetPlaytimeSummary with HTTP 405 (seen live).
+        raw = self._call("POST", "IFamilyGroupsService", "GetPlaytimeSummary", [pb.fixed64(1, int(group))])
+        totals: dict[str, int] = {}
+        for f in pb.decode(raw):
+            if f.number == 1:  # entries: steamid (1), appid (2), first (3), latest (4), seconds (5)
+                entry = pb.decode(bytes(f.value))
+                steamid = str(pb.get_int(entry, 1))
+                totals[steamid] = totals.get(steamid, 0) + (pb.get_int(entry, 5, 0) or 0)
+        return totals
+
     # ── writes ──
 
     def set_settings(self, steamid: str, settings: list[pb.Field], pin: str | None = None) -> None:

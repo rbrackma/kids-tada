@@ -16,9 +16,12 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_client, read_pin
 from app.core.config import settings
+from app.db.session import get_db
+from app.models import DailyBaseline
 from app.services.grants import _grant_lock
 from app.services.steam_client import (
     UNLIMITED_MINUTES,
@@ -146,6 +149,48 @@ def put_schedule(
         if after.apply != payload.limits_on or list(after.days) != days:
             raise HTTPException(status_code=502, detail="Steam accepted the change but doesn't show it.")
     return _schedule(child, client)
+
+
+@router.get("/today")
+def get_today(
+    child: str,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+    client: SteamClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """What the kiosk's 🎮 card shows for today: allowed hours, today's limit, and an
+    estimate of the minutes played and left. Read-only; nothing here is a credential."""
+    steamid = _steamid(child)
+    try:
+        p = client.get_playtime(steamid)
+    except SteamError as exc:
+        raise _http_error(exc) from exc
+    now = _now_local()
+    limit = today_limit(p, now)
+    windows = limit.windows if limit.windows is not None else p.days[steam_weekday(now)].windows
+    played = None
+    try:
+        total = client.get_playtime_totals().get(steamid)
+    except SteamError:
+        total = None  # the limit and hours still show; only the estimate is missing
+    if total is not None:
+        day = now.date().isoformat()
+        baseline = db.get(DailyBaseline, (child, day))
+        if baseline is None:
+            baseline = DailyBaseline(child_id=child, day=day, total_seconds=total)
+            db.add(baseline)
+            db.commit()
+        played = max(0, total - baseline.total_seconds) // 60
+    limited = p.apply and limit.minutes is not None
+    return {
+        "child": child,
+        "limited": limited,
+        "limit_minutes": limit.minutes if limited else None,
+        "hours": hours_from_mask(windows) if p.apply else {"mode": "all"},
+        "playable": not p.apply or windows != 0,
+        "played_minutes": played,
+        "played_is_estimate": True,
+        "remaining_minutes": max(0, limit.minutes - played) if limited and played is not None else None,
+    }
 
 
 @router.put("/today", response_model=Schedule)
