@@ -261,8 +261,8 @@ export function countdownStatusLabel(c: Countdown): { text: string; className: s
 
 const MODE_BADGE: Record<string, string> = { stop: '✋ Super stop', listen: '👂 Super j’écoute' }
 
-// Which children the kiosk's « Appeler un super-héros » picker offers. A child
-// switched off here simply isn't on the kiosk's « Pour qui ? » list (and the
+// Which children get a 🦸 in their kiosk header. A child switched off here
+// has no 🦸 and can't be targeted from the kiosk (and the
 // backend refuses a kiosk request for them); this page can still start one.
 function SuperHeroChildrenEditor({ children, onToggle }: {
   children: ChildSummary[]
@@ -271,7 +271,7 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
   if (children.length === 0) return null
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
-      <h3 className="text-sm font-semibold text-gray-800">🦸 Qui peut être choisi sur le kiosque ?</h3>
+      <h3 className="text-sm font-semibold text-gray-800">🦸 Qui a son bouton 🦸 sur le kiosque ?</h3>
       <div className="flex flex-wrap gap-2">
         {children.map(c => (
           <label
@@ -462,7 +462,7 @@ export function CountdownManager({
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">🦸 Super stop &amp; Super j’écoute</h2>
       <p className="text-xs text-white/50 mb-3">
-        Les super-héros se lancent surtout depuis le kiosque (bouton « Appeler un super-héros »). Ici tu peux
+        Les super-héros se lancent surtout depuis le kiosque (le 🦸 à côté du nom de chaque enfant). Ici tu peux
         ajuster ceux en cours, les annuler, forcer la pénalité, ou appliquer la pénalité de triche (×2) si
         l’enfant a dit « oui, j’ai arrêté » sans vraiment arrêter. Plusieurs peuvent tourner en même temps.
       </p>

@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { ConnectionsButton } from './SteamRenewal'
 import { PlaytimeButton } from './PlaytimeCard'
 import {
-  Countdown, SuperHeroBanner, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
+  Countdown, SuperHeroBanner, SuperHeroChild, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
   normalizeSuperHeroImages, superHeroImageUrl,
 } from './SuperHero'
 import Celebration from './Celebration'
@@ -1629,10 +1629,14 @@ type ChildPanelCache = {
   documents?: DocumentsView
 }
 
-function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean
   onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
+  // This child and every child the parent left on the superhero picker (Admin → Super stop);
+  // undefined when this child isn't on it, so no 🦸.
+  superHero?: { child: SuperHeroChild; children: SuperHeroChild[] }
+  onSuperHeroStarted: () => void
 }) {
   const icon = useRewardUnitIcon()
   // Read once at mount — the cache this panel was hydrated from, if any.
@@ -2029,6 +2033,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange }: {
           <h1 className="text-3xl font-extrabold text-white">{name}</h1>
           {/* Today's play time and what's left to earn, on tap (Steam / Family Link). */}
           <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
+          {/* Super stop / Super j'écoute, already aimed at this child. */}
+          {superHero && (
+            <SuperHeroLauncher
+              api={API} child={superHero.child} children={superHero.children} icon={icon}
+              onStarted={onSuperHeroStarted}
+            />
+          )}
           {/* What's on screen came from cache or an old poll, not a confirmed
               current one — shown instead of silently passing off stale data
               as live, and stays visible (not just a transient toast) for as
@@ -2216,6 +2227,10 @@ export default function App() {
     () => children.filter(c => c.superHeroEnabled !== false).map(c => ({ ...c, images: c.superHeroImages })),
     [children]
   )
+  const superHeroByChild = useMemo(
+    () => new Map(superHeroChildren.map(c => [c.id, { child: c, children: superHeroChildren }])),
+    [superHeroChildren]
+  )
   const [rewardUnitIcon, setRewardUnitIcon] = useState<string>(
     () => unitIcon(loadCache<string>('rewardUnit')?.data)
   )
@@ -2345,6 +2360,7 @@ export default function App() {
   // every pooled child and must only render as a single banner.
   const [countdownsById, setCountdownsById] = useState<Record<number, Countdown>>({})
   const loadCountdownsRef = useRef<() => void>(() => {})
+  const onSuperHeroStarted = useCallback(() => loadCountdownsRef.current(), [])
   useEffect(() => {
     if (children.length === 0) return
     const load = () => {
@@ -2398,14 +2414,6 @@ export default function App() {
               (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> aujourd'hui)
             </span>
           </>
-        )}
-        {/* Only the children a parent left on the superhero picker (Admin →
-            Super stop) — none left, no button at all. */}
-        {superHeroChildren.length > 0 && (
-          <SuperHeroLauncher
-            api={API} children={superHeroChildren} icon={rewardUnitIcon}
-            onStarted={() => loadCountdownsRef.current()}
-          />
         )}
         {/* Steam / Family Link connection status and, for a parent, how to renew them (ADR-0048). */}
         <ConnectionsButton api={API} />
@@ -2470,6 +2478,8 @@ export default function App() {
                 accent={child.color}
                 coinPool={child.coinPool}
                 onCoinsChange={handleCoinsChange}
+                superHero={superHeroByChild.get(child.id)}
+                onSuperHeroStarted={onSuperHeroStarted}
               />
             </div>
           </React.Fragment>

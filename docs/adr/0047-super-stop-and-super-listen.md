@@ -38,8 +38,9 @@ Every countdown gets a `mode`:
 - `None` — a classic countdown from before this ADR, unchanged (acknowledge any time). It stays
   the API default so a kiosk that hasn't reloaded yet keeps working.
 
-The kiosk's top bar gets an « Appeler un super-héros » button: who (each child, showing which
-cagnotte pays, or the whole pool), penalty −1…−10 (default −3), time limit (default 15 min),
+Each child's header on the kiosk gets a 🦸 button (it was one « Appeler un super-héros »
+button in the top bar until 2026-12-13): the dialog opens already aimed at that child, and only a
+pooled child's dialog offers « Toute la fratrie » instead. Then penalty −1…−10 (default −3), time limit (default 15 min),
 mindset, then the Stop choice (admin-curated per-child list, `super_stop_options`, plus free text)
 or the Listen tasks. Only penalties can be set from the kiosk — nothing a child could use in its
 own favour. There is no PIN: a child starting one only challenges itself.

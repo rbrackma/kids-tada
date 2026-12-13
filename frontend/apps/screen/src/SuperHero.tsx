@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 // ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
 //
-// A parent taps « Appeler un super-héros », picks who, the penalty, the time
+// A parent taps the 🦸 in a child's header, picks the penalty, the time
 // limit and the mindset, then starts it — all clicks, a free text only when
 // the proposed choices aren't enough. A child could tap the button too, but
 // all it can do is start a challenge, never anything in its own favour.
@@ -338,8 +338,12 @@ type PendingTask = { childId: string; taskId: string; summary: string }
 
 const POOL = '__pool__'
 
-export function SuperHeroLauncher({ api, children, icon, onStarted }: {
+// One 🦸 per child, in that child's header: the dialog opens already aimed at them, so the
+// parent doesn't pick "for whom" first. A pooled child's dialog can still widen it to all
+// the siblings sharing the cagnotte.
+export function SuperHeroLauncher({ api, child, children, icon, onStarted }: {
   api: string
+  child: SuperHeroChild
   children: SuperHeroChild[]
   icon: string
   onStarted: () => void
@@ -349,14 +353,15 @@ export function SuperHeroLauncher({ api, children, icon, onStarted }: {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="shrink-0 text-sm font-bold px-3 py-1 rounded-full bg-gradient-to-r from-red-500 to-yellow-400 text-white shadow hover:brightness-110 active:scale-95 transition-all"
-        title="Lancer un Super stop ou un Super j’écoute"
+        className="text-xl leading-none px-2 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
+        title={`Super stop ou Super j’écoute pour ${child.name}`}
+        aria-label={`Appeler un super-héros pour ${child.name}`}
       >
-        🦸 Appeler un super-héros
+        🦸
       </button>
       {open && (
         <SuperHeroDialog
-          api={api} children={children} icon={icon}
+          api={api} child={child} children={children} icon={icon}
           onClose={() => setOpen(false)}
           onStarted={() => { setOpen(false); onStarted() }}
         />
@@ -365,15 +370,17 @@ export function SuperHeroLauncher({ api, children, icon, onStarted }: {
   )
 }
 
-function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
+function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
   api: string
+  child: SuperHeroChild
   children: SuperHeroChild[]
   icon: string
   onClose: () => void
   onStarted: () => void
 }) {
-  const hasPool = children.some(c => c.coinPool)
-  const [target, setTarget] = useState<string>(children[0]?.id ?? '')
+  // Only a pooled child can be widened to "all the siblings": their coins are shared anyway.
+  const canWiden = child.coinPool && children.filter(c => c.coinPool).length > 1
+  const [target, setTarget] = useState<string>(child.id)
   const [penalty, setPenalty] = useState(DEFAULT_PENALTY)
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES)
   const [mode, setMode] = useState<CountdownMode | null>(null)
@@ -479,30 +486,28 @@ function SuperHeroDialog({ api, children, icon, onClose, onStarted }: {
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-black text-gray-800">🦸 Appeler un super-héros</h2>
+          <h2 className="text-2xl font-black text-gray-800">
+            🦸 Super-héros pour {target === POOL ? 'toute la fratrie' : child.name}
+          </h2>
           <button onClick={onClose} className="text-2xl text-gray-400 hover:text-gray-700 px-2" aria-label="Fermer">✕</button>
         </div>
 
-        {/* Who / which cagnotte */}
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Pour qui ?</span>
-          <div className="flex flex-wrap gap-2">
-            {children.map(c => (
-              <button key={c.id} onClick={() => setTarget(c.id)} className={chip(target === c.id)}>
-                <span style={target === c.id ? {} : { color: c.color }}>{c.name}</span>
-                <span className="block text-xs font-normal opacity-75">
-                  {c.coinPool ? 'cagnotte familiale' : `cagnotte de ${c.name}`}
-                </span>
+        {/* Who: the child whose 🦸 was tapped, or, for a pooled child, all the siblings */}
+        {canWiden && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Pour qui ?</span>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setTarget(child.id)} className={chip(target === child.id)}>
+                <span style={target === child.id ? {} : { color: child.color }}>{child.name}</span>
+                <span className="block text-xs font-normal opacity-75">cagnotte familiale</span>
               </button>
-            ))}
-            {hasPool && (
               <button onClick={() => setTarget(POOL)} className={chip(target === POOL)}>
                 👨‍👩‍👧‍👦 Toute la fratrie
                 <span className="block text-xs font-normal opacity-75">cagnotte familiale</span>
               </button>
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Penalty + time limit */}
         <div className="flex flex-wrap gap-6">
