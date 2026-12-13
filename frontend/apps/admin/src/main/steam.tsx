@@ -57,6 +57,43 @@ export function minutesText(m: number | null): string {
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
 }
 
+// "+15 min / +30 min / +1 h aujourd'hui", plus a box for any number of minutes. Shared by
+// Steam and Family Link.
+export function AddMinutes({ onAdd, disabled, colour = 'bg-sky-500 hover:bg-sky-600' }: {
+  onAdd: (minutes: number) => void; disabled?: boolean; colour?: string
+}) {
+  const [own, setOwn] = useState('')
+  const value = Number(own)
+  const valid = Number.isInteger(value) && value >= 1 && value <= 720
+  const add = () => { if (valid) { onAdd(value); setOwn('') } }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {[15, 30, 60].map(n => (
+        <button
+          key={n} disabled={disabled} onClick={() => onAdd(n)}
+          className={`px-3 py-1 rounded-lg text-white font-semibold disabled:opacity-50 ${colour}`}
+        >
+          +{minutesText(n)}
+        </button>
+      ))}
+      <span className="flex items-center gap-1">
+        <input
+          type="number" inputMode="numeric" min={1} max={720} step={1} placeholder="min"
+          value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }}
+          className="w-20 border rounded-lg px-2 py-1" aria-label="Nombre de minutes à ajouter" disabled={disabled}
+        />
+        <button
+          disabled={disabled || !valid} onClick={add}
+          className={`px-3 py-1 rounded-lg text-white font-semibold disabled:opacity-50 ${colour}`}
+        >
+          +{valid ? minutesText(value) : '…'}
+        </button>
+      </span>
+      <span className="text-xs text-gray-500">aujourd'hui</span>
+    </div>
+  )
+}
+
 function hoursText(h: Hours): string {
   if (h.mode === 'all') return 'toute la journée'
   if (h.mode === 'none') return 'aucune heure autorisée'
@@ -189,15 +226,10 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
         )}
         {saved.limits_on && today.minutes !== null && (
           <div className="flex flex-wrap gap-2">
-            {[15, 30, 60].map(n => (
-              <button
-                key={n} disabled={busy}
-                onClick={() => setToday(Math.min((today.minutes ?? 0) + n, 1440), `+${minutesText(n)} pour aujourd'hui.`)}
-                className="px-3 py-1 rounded-lg bg-sky-500 text-white font-semibold hover:bg-sky-600 disabled:opacity-50"
-              >
-                +{minutesText(n)} aujourd'hui
-              </button>
-            ))}
+            <AddMinutes
+              disabled={busy}
+              onAdd={n => setToday(Math.min((today.minutes ?? 0) + n, 1440), `+${minutesText(n)} pour aujourd'hui.`)}
+            />
             {today.extra && (
               <button
                 disabled={busy} onClick={() => setToday(null, 'Temps en plus retiré pour aujourd\'hui.')}

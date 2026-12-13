@@ -10,9 +10,11 @@ be reached; the module's own 422/502 are passed through with their message.
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Body, HTTPException
+from pydantic import BaseModel, Field
 
 from app.core.config import settings
 
@@ -56,3 +58,26 @@ def get_schedule(child_id: str) -> dict:
 @router.put("/children/{child_id}/familylink/schedule")
 def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/schedule", body)
+
+
+class BonusIn(BaseModel):
+    """Extra screen time for today on one of the child's devices, given from Admin (like
+    Steam's "+15 min today"). Any number of minutes, 1 to 12 hours."""
+
+    minutes: int = Field(ge=1, le=720)
+    device_id: str = Field(min_length=1)
+    # Shown in the module's log; the id above is what Family Link gets.
+    device_label: str = ""
+
+
+@router.post("/children/{child_id}/familylink/bonus")
+def give_bonus(child_id: str, body: BonusIn) -> dict:
+    """Family Link's bonus time, through the module's /grant — the same call a screen-time
+    reward makes. Each press is its own grant (a fresh id), so pressing twice gives twice."""
+    return _call("POST", "/grant", {
+        "reward_id": f"admin-bonus-{uuid4().hex}",
+        "child": child_id,
+        "device": body.device_label or body.device_id,
+        "device_id": body.device_id,
+        "minutes": body.minutes,
+    })

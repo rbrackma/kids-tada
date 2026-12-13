@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
-import { minutesText } from './steam'
+import { AddMinutes, minutesText } from './steam'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
 // the daily limit for each weekday, plus the bedtime hours (shown only -- still changed
@@ -49,11 +49,18 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
 
-  useEffect(() => {
+  const [checking, setChecking] = useState(false)
+
+  // Asks the module again whether Google still accepts the cookie — after pasting a new one,
+  // say, without reloading the page.
+  const check = useCallback(() => {
+    setChecking(true)
     call<Status>('/familylink/status')
       .then(s => { setStatus(s); setState('ready') })
       .catch(e => setState(e instanceof HttpError && e.status === 404 ? 'off' : 'down'))
+      .finally(() => setChecking(false))
   }, [])
+  useEffect(check, [check])
 
   if (state === 'off') return null  // module not set up
   const flChildren = children.filter(c => status?.configured_children.includes(c.id))
@@ -74,6 +81,13 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
           <span className="text-amber-300">⚠️ Connexion Family Link expirée : renouvelle le cookie (docs/how-to/enable-familylink.md, étape 3).</span>
         )}
         <a className="underline" href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">Ouvrir Family Link ↗</a>
+        <button
+          onClick={check} disabled={checking}
+          className="ml-auto px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 disabled:opacity-60"
+          title="Vérifier à nouveau la connexion à Family Link"
+        >
+          {checking ? '…' : '↻ Vérifier'}
+        </button>
       </div>
       {state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
     </section>
@@ -135,6 +149,8 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
         <h3 className="font-semibold text-gray-800">{child.name}</h3>
         <button className="text-xs text-gray-400 hover:text-gray-600" onClick={load} disabled={busy}>↻ Rafraîchir</button>
       </div>
+
+      <TodayBonus child={child} live={live} />
 
       <div className={`rounded-xl px-3 py-2 text-xs ${live ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-amber-50 text-amber-800 border border-amber-300'}`}>
         {live
@@ -201,6 +217,53 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
         {dirty && !busy && <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">Annuler</button>}
         {message && <span className={`text-xs ${message.ok ? 'text-green-600' : 'text-red-500'}`}>{message.text}</span>}
       </div>
+    </div>
+  )
+}
+
+type Device = { id: string; label: string }
+
+// Extra time today on one device — Family Link's "bonus time", like Steam's "+15 min today".
+// Each press is a grant of its own, kept in the module's log.
+function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
+  const [devices, setDevices] = useState<Device[] | null>(null)
+  const [device, setDevice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  useEffect(() => {
+    if (!live) return
+    call<{ devices: Device[] }>(`/children/${child.id}/screen-time/familylink-catalog`)
+      .then(c => { setDevices(c.devices); setDevice(d => d || c.devices[0]?.id || '') })
+      .catch(() => setDevices([]))
+  }, [child.id, live])
+
+  const add = (minutes: number) => {
+    const chosen = devices?.find(d => d.id === device)
+    if (!chosen) return
+    setBusy(true); setMessage(null)
+    call('/children/' + child.id + '/familylink/bonus', 'POST', { minutes, device_id: chosen.id, device_label: chosen.label })
+      .then(() => setMessage({ ok: true, text: `+${minutesText(minutes)} sur ${chosen.label} pour aujourd'hui.` }))
+      .catch(e => setMessage({ ok: false, text: e.message }))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-gray-700">
+        <span className="font-semibold">Temps en plus aujourd'hui</span>
+        {devices && devices.length > 1 && (
+          <select className="border rounded-lg px-2 py-1 text-xs" value={device} onChange={e => setDevice(e.target.value)}>
+            {devices.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
+        )}
+        {devices && devices.length === 1 && <span className="text-xs text-gray-500">sur {devices[0].label}</span>}
+      </div>
+      {!live && <p className="text-xs text-amber-700">Indisponible tant que la connexion à Family Link est expirée.</p>}
+      {live && devices === null && <p className="text-xs text-gray-500">Chargement des appareils…</p>}
+      {live && devices?.length === 0 && <p className="text-xs text-amber-700">Aucun appareil trouvé pour {child.name} dans Family Link.</p>}
+      {live && !!devices?.length && <AddMinutes disabled={busy || !device} onAdd={add} />}
+      {message && <p className={`text-xs ${message.ok ? 'text-green-700' : 'text-red-600'}`}>{message.text}</p>}
     </div>
   )
 }

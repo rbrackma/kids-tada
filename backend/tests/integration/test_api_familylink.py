@@ -54,3 +54,24 @@ def test_a_write_passes_the_body_and_the_modules_errors_through(client, module):
     response = client.put("/children/child2/familylink/schedule", json=body)
     assert response.status_code == 502 and "rien n'a changé" in response.json()["detail"]
     assert calls[0] == ("PUT", "http://kids-tada-familylink:8004/people/child2/schedule", body)
+
+
+def test_bonus_minutes_go_through_the_modules_grant(client, module):
+    calls, responses = module
+    responses += [FakeResponse(200, {"granted": True}), FakeResponse(200, {"granted": True})]
+    body = {"minutes": 25, "device_id": "dev-1", "device_label": "Tablette"}
+
+    assert client.post("/children/child2/familylink/bonus", json=body).status_code == 200
+    assert client.post("/children/child2/familylink/bonus", json=body).status_code == 200
+
+    (m1, url, sent), (_, _, sent2) = calls
+    assert (m1, url) == ("POST", "http://kids-tada-familylink:8004/grant")
+    assert sent["minutes"] == 25 and sent["device_id"] == "dev-1" and sent["child"] == "child2"
+    assert sent["reward_id"] != sent2["reward_id"]  # pressing twice gives twice
+
+
+@pytest.mark.parametrize("minutes", [0, -5, 721])
+def test_bonus_minutes_out_of_range_are_refused(client, module, minutes):
+    response = client.post("/children/child2/familylink/bonus", json={"minutes": minutes, "device_id": "d"})
+    assert response.status_code == 422
+    assert module[0] == []
