@@ -79,7 +79,7 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
         {state === 'down' && <span className="text-amber-300">Module Family Link injoignable pour l'instant.</span>}
         {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ Connecté à Family Link</span>}
         {state === 'ready' && !status?.cookie_valid && (
-          <span className="text-amber-300">⚠️ Connexion Family Link expirée : renouvelle le cookie (docs/how-to/enable-familylink.md, étape 3).</span>
+          <span className="text-amber-300">⚠️ Connexion Family Link expirée : renouvelle le cookie depuis Firefox (docs/how-to/enable-familylink.md, « Renew with Firefox instead »).</span>
         )}
         <a className="underline" href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">Ouvrir Family Link ↗</a>
         <button

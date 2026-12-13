@@ -31,7 +31,7 @@ const POLL_MS = 3_000
 // The guide's "Renew the cookie" section -- a link carrying no secret; the repository is
 // private, so it opens for a parent signed in to GitHub, and shows nothing to anyone else.
 const FAMILYLINK_GUIDE_URL =
-  'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/enable-familylink.md#renew-the-cookie-when-it-expires'
+  'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/enable-familylink.md#renew-with-firefox-instead-try-this-first'
 
 function dateText(iso: string | null, locale: string): string {
   return iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : ''
@@ -207,7 +207,7 @@ function FamilyLinkSection({ state }: { state: FamilyLinkState }) {
           <ol className="text-sm list-decimal pl-5 flex flex-col gap-1">
             <li>{t('connections.familyLink.step1')}</li>
             <li>{t('connections.familyLink.step2')}</li>
-            <li>{t('connections.familyLink.step3')} <code className="text-xs bg-gray-100 px-1 rounded">python scripts/export_live_cookies.py</code></li>
+            <li>{t('connections.familyLink.step3')} <code className="text-xs bg-gray-100 px-1 rounded break-all">Get-Clipboard | Set-Content -Encoding utf8 scripts\live_cookies.txt</code></li>
             <li>{t('connections.familyLink.step4')}</li>
           </ol>
           <div className="flex flex-col items-center gap-1 pt-1">
