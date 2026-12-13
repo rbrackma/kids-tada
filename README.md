@@ -26,8 +26,8 @@ flowchart TD
     end
 
     subgraph modules["🧩 Optional modules — each its own container, off by default"]
-        pronote["Pronote · :8001<br/>homework, timetable, grades"]
-        schulmanager["Schulmanager · :8006<br/>the same, for German schools<br/>(instead of Pronote)"]
+        pronote["homework, timetable, grades in<br/>Pronote - French School manager · :8001"]
+        schulmanager["homework, timetable, grades in<br/>Schulmanager - German School manager · :8006"]
         scan["Scan<br/>ScanSnap button to searchable PDF"]
         classify["Classify · :8002<br/>proposes child + folder,<br/>files on a child's accept"]
         engine["OneDrive sync<br/>one engine per child"]
@@ -353,24 +353,25 @@ The links above go live after the first successful workflow run.
 What each container needs to download and to run, measured on the author's Synology DS925+
 (4 GB of RAM, no GPU). RAM and CPU were re-measured on **2026-12-13**, with every module switched
 on, about 30 minutes after the containers had last restarted; downloads are from 2026-09-20. All
-sizes are in MiB.
+sizes are in MiB. **Port** is the one the container publishes on the NAS; — means it has
+no network interface.
 
-| Container = image | Needed when | Download | RAM idle | RAM peak so far | CPU idle |
-|---|---|---:|---:|---:|---|
-| `kids-tada-backend` | Always | 92 | 181 † | 191 | 0.2–3 % |
-| `kids-tada-kiosk-ui` | Always | 19 | 7 | 8 | 0 % |
-| `kids-tada-admin-ui` | Always | 20 | 8 | 8 | 0 % |
-| `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | 5 | 18 | 25 | ~0 % (1 % when checking) |
-| `kids-tada-school-pronote` | Homework, timetable and grades | 70 | 73 | 83 | ~0.15 % |
-| `kids-tada-school-schulmanager` | Homework, timetable and grades (Schulmanager, instead of Pronote) | *not measured* | — | — | — |
-| `kids-tada-scanner-scansnap` | Scanning | 185 | 20 | 23 \* | 0–2 % |
-| `kids-tada-scanner-classifier` | Sorting scans | 67 | 69 | 79 | ~0.15 % |
-| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 60 | 70 | ~0.15 % |
-| `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | 39 | 23 | 32 | ~0 % |
-| `kids-tada-familylink` | Family Link screen-time rewards | *not measured* | 62 | 72 | ~0.15 % |
-| `kids-tada-steam` | Steam playtime rewards | *not measured* | 63 | 73 | 0.1–0.5 % |
-| **Everything, one OneDrive engine** |  |  | **583** |  | **≈ 2–5 % of one core** |
-| **Without the optional modules** (first four rows) |  | **136** | **214** |  |  |
+| Container = image | Needed when | Port | Download | RAM idle | RAM peak so far | CPU idle |
+|---|---|---:|---:|---:|---:|---|
+| `kids-tada-backend` | Always | 8000 | 92 | 181 † | 191 | 0.2–3 % |
+| `kids-tada-kiosk-ui` | Always | 12345 | 19 | 7 | 8 | 0 % |
+| `kids-tada-admin-ui` | Always | 9999 | 20 | 8 | 8 | 0 % |
+| `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | — | 5 | 18 | 25 | ~0 % (1 % when checking) |
+| `kids-tada-school-pronote` | Homework, timetable and grades | 8001 | 70 | 73 | 83 | ~0.15 % |
+| `kids-tada-school-schulmanager` | Homework, timetable and grades (Schulmanager, instead of Pronote) | 8006 | *not measured* | — | — | — |
+| `kids-tada-scanner-scansnap` | Scanning | — | 185 | 20 | 23 \* | 0–2 % |
+| `kids-tada-scanner-classifier` | Sorting scans | 8002 | 67 | 69 | 79 | ~0.15 % |
+| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 8003 | 66 | 60 | 70 | ~0.15 % |
+| `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | — | 39 | 23 | 32 | ~0 % |
+| `kids-tada-familylink` | Family Link screen-time rewards | 8004 | *not measured* | 62 | 72 | ~0.15 % |
+| `kids-tada-steam` | Steam playtime rewards | 8005 | *not measured* | 63 | 73 | 0.1–0.5 % |
+| **Everything, one OneDrive engine** |  |  |  | **583** |  | **≈ 2–5 % of one core** |
+| **Without the optional modules** (first four rows) |  |  | **136** | **214** |  |  |
 
 **CPU is not a concern:** the whole stack idles at a few percent of one core. The NAS's load
 average (about 1.2) was disk wait from other things, not these containers.
@@ -465,4 +466,6 @@ Watchtower, backups, troubleshooting):
 
 ## Hardware
 
-Raspberry Pi 4 + 10–13" touchscreen + PIR sensor. See [hardware/README.md](hardware/README.md).
+What works well: a local Wi-Fi network with internet access, a Synology NAS with at least
+4 GB of RAM (here a DS925+), and a 14-inch Android tablet (about 250 €) as the screen. A Chromebook or a
+Raspberry Pi with a touchscreen also works. See [hardware/README.md](hardware/README.md).
