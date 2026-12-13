@@ -221,7 +221,11 @@ def _warning(spec: ModuleSpec, payload: dict) -> str:
     if spec.container == "kids-tada-storage" and payload.get("root_exists") is False:
         return "Le dossier synchronisé est introuvable depuis ce conteneur."
     if spec.container == "kids-tada-familylink" and payload.get("cookie_valid") is False:
-        return "Connexion Family Link expirée : collez de nouveaux cookies."
+        return (
+            "Connexion Family Link expirée : les récompenses Family Link attendent dans « À accorder ». "
+            "Pour la renouveler (≈ 2 min, sur le PC) : sur le kiosque, touche ⚙️ (en haut) → Family Link → "
+            "« Comment la renouveler ? » — les étapes et un QR code vers le guide pas à pas."
+        )
     if spec.container == "kids-tada-steam":
         if payload.get("sign_in_valid") is False:
             return "Connexion Steam expirée : reconnecte-toi (QR code) sur la page /admin/login du module."
