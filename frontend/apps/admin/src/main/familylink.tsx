@@ -90,6 +90,7 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
           {checking ? '…' : '↻ Vérifier'}
         </button>
       </div>
+      {state === 'ready' && <SessionJournal reloadKey={status} />}
       {state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
     </section>
   )
@@ -292,5 +293,113 @@ function PlayHours({ days, index, live, onChange }: {
       à
       {tonightOk ? select(tonight!.from!, v => onChange(today.day, 'from', v), 'Fin du jeu') : <span>minuit</span>}
     </span>
+  )
+}
+
+// ─── How long each Google session lived (ADR-0052) ───────────────────────────────
+//
+// The module writes down every pasted session: its checks, its refreshes and how it ended.
+// Shown here so "why does it keep expiring?" has an answer, and the right fix can be picked.
+
+type JournalEvent = { at: string; kind: string; detail: string }
+type CookieSessionInfo = {
+  id: number; started_at: string; source: string; ended_at: string | null; end_reason: string | null
+  lasted_minutes: number; last_ok_at: string | null; refreshable: boolean; cookie_count: number
+  rotated: number; psidts_renewed?: number; unchanged: number; refused: number; failed: number; events: JournalEvent[]
+}
+type Journal = { check_seconds: number; rotate_seconds: number; sessions: CookieSessionInfo[] }
+
+const EVENT_TEXT: Record<string, string> = {
+  'pasted': '📋 collée',
+  'check-ok': '✓ vérifiée, OK',
+  'check-failed': '✗ refusée par Google à la vérification',
+  'check-error': '… vérification impossible (réseau ?)',
+  'rotated': '🔄 réponse de Google',
+  'unchanged': '· rien à renouveler',
+  'refused': '✗ Google a refusé de la renouveler',
+  'rotate-failed': '… renouvellement impossible (réseau ?)',
+}
+const END_TEXT: Record<string, string> = {
+  'check-failed': 'Google ne l’accepte plus',
+  'rotation-refused': 'Google a refusé de la renouveler',
+  'replaced': 'remplacée par un nouveau collage',
+}
+const SOURCE_TEXT: Record<string, string> = { paste: 'collée', env: 'depuis .env', found: 'déjà là au démarrage' }
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+function duration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60), m = minutes % 60
+  if (h < 48) return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+  return `${Math.floor(h / 24)} j ${h % 24} h`
+}
+
+// What the history says about the cause — the hint a parent can act on.
+function diagnosis(s: CookieSessionInfo): string | null {
+  if (!s.refreshable) return "Cet export n'a pas les cookies __Secure-1PSIDTS / 3PSIDTS : le module ne peut pas le renouveler. Exporte depuis Firefox, avec tous les cookies de google.com."
+  // Seen on the NAS: Google answers every refresh with SIDCC cookies only, never a new
+  // __Secure-1PSIDTS — the copy can't be extended and dies ~2 h after the paste.
+  if (s.rotated > 0 && (s.psidts_renewed ?? 0) === 0 && (s.ended_at || s.lasted_minutes >= 30)) return 'Google ne renouvelle jamais __Secure-1PSIDTS pour cette copie (seulement SIDCC) : la session est liée au navigateur du PC d’où elle vient (Edge/Chrome récents sous Windows) et s’arrête quand ce cookie expire, ≈ 2 h après le collage. Exporte depuis Firefox, qui ne lie pas la session au PC.'
+  if (s.end_reason === 'rotation-refused' && s.rotated === 0) return 'Google a refusé dès le premier renouvellement : la session est sans doute liée au PC d’où elle vient (Chrome/Edge récents). Exporte depuis Firefox.'
+  if (s.end_reason === 'check-failed' && s.rotated > 0) return 'Les renouvellements marchaient, puis Google a coupé : souvent une déconnexion du même compte Google sur le PC (ou le navigateur qui reprend la session). Après l’export, ferme ce navigateur sans te déconnecter.'
+  if (s.end_reason === 'check-failed' && s.rotated === 0 && s.unchanged === 0) return 'Aucun renouvellement n’a eu lieu avant la fin : le module tournait-il une version avec le renouvellement (ADR-0052) ?'
+  return null
+}
+
+function SessionJournal({ reloadKey }: { reloadKey: unknown }) {
+  const [journal, setJournal] = useState<Journal | null>(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    call<Journal>('/familylink/sessions').then(setJournal).catch(() => setJournal(null))
+  }, [reloadKey])
+
+  if (!journal || journal.sessions.length === 0) return null
+  const [now, ...past] = journal.sessions
+  const ended = past.filter(s => s.end_reason && s.end_reason !== 'replaced')
+  const typical = ended.length ? [...ended].sort((a, b) => a.lasted_minutes - b.lasted_minutes)[Math.floor(ended.length / 2)].lasted_minutes : null
+
+  return (
+    <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-semibold text-white">🕘 Session Google</span>
+        {now.ended_at
+          ? <span className="text-amber-300">terminée après {duration(now.lasted_minutes)} — {END_TEXT[now.end_reason ?? ''] ?? now.end_reason}</span>
+          : <span className="text-green-300">active depuis {duration(now.lasted_minutes)}{now.last_ok_at && <> · dernière vérification OK {when(now.last_ok_at)}</>}</span>}
+        <span>vraiment renouvelée {now.psidts_renewed ?? 0} fois (sur {now.rotated} réponses de Google){now.refused ? `, refusée ${now.refused}` : ''}</span>
+        {typical !== null && <span className="text-white/60">· les précédentes ont duré ≈ {duration(typical)}</span>}
+        <button onClick={() => setOpen(o => !o)} className="ml-auto underline" aria-expanded={open}>
+          {open ? 'Masquer l’historique' : `Historique (${journal.sessions.length})`}
+        </button>
+      </div>
+      {diagnosis(now) && <p className="text-amber-200">💡 {diagnosis(now)}</p>}
+      {open && (
+        <div className="flex flex-col gap-2">
+          <p className="text-white/60">
+            Vérifiée toutes les {Math.round(journal.check_seconds / 60)} min, renouvelée toutes les {Math.round(journal.rotate_seconds / 60)} min.
+            Noms des cookies seulement, jamais leurs valeurs.
+          </p>
+          {journal.sessions.map(s => (
+            <div key={s.id} className="bg-black/20 rounded-lg px-2 py-1.5">
+              <div className="flex flex-wrap gap-x-2">
+                <span className="font-semibold text-white">{when(s.started_at)}</span>
+                <span>({SOURCE_TEXT[s.source] ?? s.source}, {s.cookie_count} cookies)</span>
+                <span>— {s.ended_at ? `a duré ${duration(s.lasted_minutes)} : ${END_TEXT[s.end_reason ?? ''] ?? s.end_reason}` : `active depuis ${duration(s.lasted_minutes)}`}</span>
+                <span className="text-white/60">· 🔄 {s.psidts_renewed ?? 0}/{s.rotated} · refusée {s.refused} · erreurs {s.failed}</span>
+              </div>
+              <ul className="mt-1 text-white/70">
+                {s.events.map((e, i) => (
+                  <li key={i}>{when(e.at)} — {EVENT_TEXT[e.kind] ?? e.kind}{e.detail ? ` (${e.detail})` : ''}</li>
+                ))}
+              </ul>
+              {s !== now && diagnosis(s) && <p className="text-amber-200 mt-1">💡 {diagnosis(s)}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

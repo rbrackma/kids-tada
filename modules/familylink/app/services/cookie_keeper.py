@@ -115,6 +115,15 @@ def mark_pasted(cookie_file: Path, now: datetime | None = None) -> None:
     pasted_at_file(cookie_file).write_text((now or datetime.now(UTC)).isoformat(), encoding="utf-8")
 
 
+def pasted_at(cookie_file: Path) -> datetime | None:
+    """When the cookie was pasted (UTC, naive), if known."""
+    try:
+        value = datetime.fromisoformat(pasted_at_file(cookie_file).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+
+
 def age_text(cookie_file: Path, now: datetime | None = None) -> str:
     """" (pasted 2 h 05 min ago)" for the log, or "" when the paste time isn't known."""
     try:

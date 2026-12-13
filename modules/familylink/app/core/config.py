@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     # How often the module refreshes the Google session the way a browser does (ADR-0052);
     # 0 turns it off. Google's own pages do it about every ten minutes.
     familylink_cookie_rotate_seconds: int = 600
+    # How often the module asks Google whether the session still works, and writes it in
+    # the session journal (ADR-0052): the lower, the more precisely we know when it died.
+    familylink_cookie_check_seconds: int = 300
 
     _children: list[FamilyLinkChildConfig] = PrivateAttr(default_factory=list)
 

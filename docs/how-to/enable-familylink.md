@@ -315,9 +315,33 @@ Renewing takes about 2 minutes, **on the Windows PC**, in PowerShell, from the r
    session itself every 10 minutes ([ADR-0052](../adr/0052-familylink-session-kept-alive.md));
    a browser still open on the same session would compete with it.
 
-To see how long a cookie lasts, read the module's log on the NAS
-(`docker logs kids-tada-familylink`): every refresh says *Google session refreshed … (pasted N
-min ago)*, and the end of a session says *Google refused to refresh the session (pasted …)*.
+To see how long a cookie lasts: Admin → Incitations → Family Link → **🕘 Session Google**
+(the session journal, [ADR-0052](../adr/0052-familylink-session-kept-alive.md)) — each
+session's age, how many times Google *really* renewed it (a new `__Secure-1PSIDTS`), and
+what happened before it ended.
+
+### Renew with Firefox instead (try this first)
+
+A session exported from Edge died about 2 hours after the paste on the NAS (December 2026):
+Google answered every refresh with `SIDCC` cookies only and never a new `__Secure-1PSIDTS`,
+which is what a session tied to the PC's browser looks like. Firefox doesn't tie Google's
+session to the PC, so its export should be refreshable. The journal will say whether it is.
+
+1. In Firefox, open a **private window** (Ctrl+Shift+P) and sign in at
+   <https://familylink.google.com> with the parent account.
+2. Press F12 → **Network** tab, then reload the page (F5). Click the first request to
+   `familylink.google.com` → **Headers** → **Request Headers** → right-click **Cookie** →
+   **Copy Value**.
+3. In PowerShell, from the repo folder, save it and send it (step 4 above):
+   ```powershell
+   Get-Clipboard | Set-Content -Encoding utf8 scripts\live_cookies.txt
+   ```
+   then the `python -c …` command of step 4, then delete the file (step 5).
+4. **Close the private window** without signing out: Firefox forgets the session, Google
+   keeps it, and only the module uses it from then on.
+
+In Admin, the next day: if the journal shows *vraiment renouvelée* above 0 and the
+session still alive, Firefox is the way; if not, its 💡 hint says what it saw.
 
 The kiosk's ⚙️ goes back to normal within a few minutes. It can't be done from a phone:
 Google's cookies can only be exported from a desktop browser. The kiosk only points here.

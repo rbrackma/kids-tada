@@ -75,3 +75,10 @@ def test_bonus_minutes_out_of_range_are_refused(client, module, minutes):
     response = client.post("/children/child2/familylink/bonus", json={"minutes": minutes, "device_id": "d"})
     assert response.status_code == 422
     assert module[0] == []
+
+
+def test_session_journal_is_proxied(client, module):
+    calls, responses = module
+    responses.append(FakeResponse(200, {"check_seconds": 300, "rotate_seconds": 600, "sessions": []}))
+    assert client.get("/familylink/sessions").json()["check_seconds"] == 300
+    assert calls == [("GET", "http://kids-tada-familylink:8004/admin/sessions", None)]

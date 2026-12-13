@@ -13,9 +13,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_client
 from app.core.config import settings
+from app.db.session import get_db
+from app.services import cookie_journal
 from app.services.cookie_keeper import mark_pasted
 from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
 
@@ -39,7 +42,7 @@ def _cookie_path() -> Path:
 
 
 @router.post("/cookie")
-def paste_cookie(payload: CookiePaste) -> dict:
+def paste_cookie(payload: CookiePaste, db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     """Overwrites the module's cookie file. Takes effect on the very next
     call -- FamilyLinkClient re-reads the file every time, never caches it."""
     path = _cookie_path()
@@ -47,7 +50,20 @@ def paste_cookie(payload: CookiePaste) -> dict:
     path.write_text(payload.cookie, encoding="utf-8")
     # Remembered so the log can say how long this cookie lived (ADR-0052).
     mark_pasted(path)
+    # And a new entry in the session journal: its life is followed from here.
+    cookie_journal.start(db, path, "paste")
     return {"status": "saved"}
+
+
+@router.get("/sessions")
+def sessions(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    """The session journal (ADR-0052): the latest pasted sessions, how long each lasted,
+    its refreshes and the events just before it ended. Cookie names only, never values."""
+    return {
+        "check_seconds": settings.familylink_cookie_check_seconds,
+        "rotate_seconds": settings.familylink_cookie_rotate_seconds,
+        "sessions": cookie_journal.report(db),
+    }
 
 
 @router.get("/status", response_model=AdminStatusOut)

@@ -215,3 +215,13 @@ def test_memory_is_cheap_and_reports_its_own_figure(api):
     body = api.get("/memory").json()
     assert set(body) == {"memory_mib"}
     assert body["memory_mib"] is None or body["memory_mib"] > 0
+
+
+def test_a_paste_opens_a_session_in_the_journal(api, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.admin.settings.familylink_module_cookie_file", str(tmp_path / "pasted.txt"))
+    api.post("/admin/cookie", json={"cookie": "SID=abc; __Secure-1PSIDTS=x; __Secure-3PSIDTS=y"})
+
+    body = api.get("/admin/sessions").json()
+    (session,) = body["sessions"]
+    assert session["source"] == "paste" and session["ended_at"] is None and session["refreshable"] is True
+    assert "abc" not in str(body)  # never a cookie value

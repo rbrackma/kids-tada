@@ -68,3 +68,46 @@ class ScheduleSnapshot(Base):
     child_id: Mapped[str] = mapped_column(String, primary_key=True)
     data: Mapped[str] = mapped_column(String, nullable=False)  # JSON, parse_time_limits' shape
     synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)  # UTC, naive
+
+
+class CookieSession(Base):
+    """One pasted Google session, from paste to death (ADR-0052, "How long a session lives").
+
+    Kept so the question "why does the cookie keep dying?" has an answer: how long each one
+    lasted, how many refreshes Google accepted, and what happened just before the end.
+    Cookie *names* only, never values."""
+
+    __tablename__ = "cookie_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)  # UTC, naive
+    # "paste" (POST /admin/cookie), "env" (FAMILYLINK_INITIAL_COOKIE) or "found" (a cookie
+    # file already there when the module started, e.g. from before this journal existed).
+    source: Mapped[str] = mapped_column(String, nullable=False)
+    cookie_names: Mapped[str] = mapped_column(String, nullable=False, default="")  # comma-separated
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # "check-failed" (Google stopped accepting it), "rotation-refused", "replaced" (a new paste).
+    end_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    rotated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Refreshes that renewed __Secure-1PSIDTS / 3PSIDTS, the cookie that keeps the session
+    # alive. Google answering with only SIDCC cookies doesn't count: the session still ends
+    # when its PSIDTS runs out (seen on the NAS, December 2026: ~2 h, PSIDTS never renewed).
+    psidts_renewed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unchanged: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    refused: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class CookieEvent(Base):
+    """What happened to a session, in order: checks, refreshes and their outcome (names of
+    the cookies Google renewed, never values). Kept 90 days."""
+
+    __tablename__ = "cookie_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    # pasted | check-ok | check-failed | check-error | rotated | unchanged | refused | rotate-failed
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    detail: Mapped[str] = mapped_column(String, nullable=False, default="")

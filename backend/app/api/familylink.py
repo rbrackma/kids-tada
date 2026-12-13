@@ -50,6 +50,13 @@ def familylink_status() -> dict:
     return _call("GET", "/admin/status")
 
 
+@router.get("/familylink/sessions")
+def familylink_sessions() -> dict:
+    """The module's session journal (ADR-0052): how long each pasted Google session lived,
+    and the events just before it ended. Names of cookies only, never values."""
+    return _call("GET", "/admin/sessions")
+
+
 @router.get("/children/{child_id}/familylink/schedule")
 def get_schedule(child_id: str) -> dict:
     return _call("GET", f"/people/{child_id}/schedule")

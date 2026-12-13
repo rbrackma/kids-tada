@@ -24,7 +24,8 @@ from app.api.grants import router as grants_router
 from app.api.schedule import router as schedule_router
 from app.core.config import ENV_FILE, settings
 from app.db.session import init_db
-from app.services.cookie_keeper import age_text, rotate
+from app.services import cookie_journal
+from app.services.cookie_keeper import age_text, pasted_at, rotate
 from app.services.familylink_client import (
     FamilyLinkAuthError,
     FamilyLinkClient,
@@ -71,8 +72,12 @@ def _cookie_rotate_job() -> None:
     except Exception:
         logger.exception("Cookie rotation failed")
         return
+    _journal(lambda db: cookie_journal.rotation(db, result.outcome, result.renewed))
     age = age_text(cookie_file)
-    if result.outcome == "rotated":
+    if result.outcome == "rotated" and not any(n.endswith("PSIDTS") for n in result.renewed):
+        # Not a real refresh: the session still ends when its __Secure-1PSIDTS runs out.
+        logger.info("Google answered the refresh without a new __Secure-1PSIDTS (%s)%s", ", ".join(result.renewed), age)
+    elif result.outcome == "rotated":
         logger.info("Google session refreshed (%s)%s", ", ".join(result.renewed), age)
     elif result.outcome == "unchanged":
         logger.info("Google session checked, nothing to refresh yet%s", age)
@@ -81,6 +86,19 @@ def _cookie_rotate_job() -> None:
 
 
 _last_cookie_valid: bool | None = None
+
+
+def _journal(write) -> None:
+    """Runs one session-journal write with its own database session; never raises."""
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        write(db)
+    except Exception:
+        logger.exception("Cookie journal: write failed")
+    finally:
+        db.close()
 
 
 def _cookie_health_job() -> None:
@@ -97,10 +115,16 @@ def _cookie_health_job() -> None:
         try:
             client.health_check()
             current = True
-        except FamilyLinkAuthError:
+        except FamilyLinkAuthError as exc:
             current = False
-        except FamilyLinkError:
+            refused = str(exc)
+            _journal(lambda db: cookie_journal.checked(db, False, refused))
+        except FamilyLinkError as exc:
+            error = str(exc)
+            _journal(lambda db: cookie_journal.checked(db, None, error))
             return  # some other transient failure, not a verdict on the cookie itself
+        if current:
+            _journal(lambda db: cookie_journal.checked(db, True))
         message = _cookie_health_transition(_last_cookie_valid, current)
         if message:
             (logger.info if current else logger.warning)(message + age_text(cookie_file))
@@ -112,14 +136,16 @@ def _cookie_health_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    if bootstrap_cookie_from_env(
-        Path(settings.familylink_module_cookie_file), settings.familylink_initial_cookie
-    ):
+    cookie_file = Path(settings.familylink_module_cookie_file)
+    if bootstrap_cookie_from_env(cookie_file, settings.familylink_initial_cookie):
+        _journal(lambda db: cookie_journal.start(db, cookie_file, "env"))
         logger.warning(
             "Cookie file seeded from FAMILYLINK_INITIAL_COOKIE -- a real session cookie "
             "sitting in .env is a security trade-off accepted for easier first setup "
             "(see app/core/config.py's docstring); flagged for review by end of 2026."
         )
+    # A cookie already there with no open session: follow its life from now on.
+    _journal(lambda db: cookie_journal.ensure_started(db, cookie_file, pasted_at(cookie_file)))
     if not settings.children:
         logger.warning(
             "No Family Link children configured. Populate %s with FAMILYLINK_CHILD_1_ID, "
@@ -139,7 +165,7 @@ async def lifespan(app: FastAPI):
     )
     scheduler.add_job(
         _cookie_health_job,
-        IntervalTrigger(seconds=settings.familylink_restore_check_seconds),
+        IntervalTrigger(seconds=settings.familylink_cookie_check_seconds),
         id="familylink-cookie-health",
         next_run_time=datetime.now(ZoneInfo(settings.familylink_timezone)) + timedelta(seconds=10),
     )

@@ -43,6 +43,36 @@ Two causes, likely both at play:
 - **The renewal guide adds one step:** close the export browser window after sending the cookie,
   without signing out, so the module is the only one rotating that session.
 
+### How long a session lives — the journal (built)
+
+Part 1 did not end the expiries, and the log lines alone weren't enough to say why. The
+module now keeps a **journal of every session** (`cookie_sessions`, `cookie_events`, 90 days):
+when it was pasted and from where, which cookies it had (names only, never values), a
+validity check every `FAMILYLINK_COOKIE_CHECK_SECONDS` (300, was 900), every refresh with
+Google's answer, and how it ended — Google refusing a check, refusing a refresh, or a new
+paste. Admin's Family Link section shows it: the current session's age and refreshes, how
+long the earlier ones lasted, their last events, and a hint read from the pattern:
+
+- **refused from the first refresh** → the session is bound to the PC it came from;
+- **refreshes worked, then a check failed** → something ended it from outside: the same
+  Google account signing out (or the browser taking the session back) on the PC, a
+  password change, or the same session used from a second place;
+- **no `__Secure-1PSIDTS` in the export** → that export can never be refreshed.
+
+**What the NAS showed first (December 2026), before the journal:** a session exported from
+Edge lived about 2 hours (valid at 1 h 54, dead at 1 h 59). Every refresh in between was
+answered with `SIDCC` / `__Secure-1PSIDCC` / `__Secure-3PSIDCC` only — **never a new
+`__Secure-1PSIDTS`** — and Google kept answering the same way for hours after the session was
+dead. So part 1's refresh did nothing useful for that copy: the session ran until its PSIDTS
+expired. That is what a session tied to the PC's browser looks like (recent Edge/Chrome on
+Windows). The journal now counts only refreshes that renew a PSIDTS, the log says when
+Google answered without one, and the how-to proposes a Firefox export to test next.
+
+The next fix is chosen from what it shows after a few sessions. Until then, two things
+are known to shorten a session and are avoided: running a second copy of the module (a
+developer PC) with the same cookie, and signing out of Google in the browser the cookie
+was exported from.
+
 ### Part 2 — renew from the phone (proposed)
 
 If part 1 isn't enough, or the PC route stays too heavy, the renewal moves to the phone, with no
