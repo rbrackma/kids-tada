@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -42,8 +44,15 @@ def admin_create_bonus(
 
 
 @router.get("/bonuses", response_model=list[BonusOut])
-def admin_list_bonuses(db: Session = Depends(get_db)) -> list[BonusOut]:  # noqa: B008 - FastAPI DI idiom
-    return [_to_out(b) for b in list_bonuses(db)]
+def admin_list_bonuses(
+    scope: Literal["current", "history"] | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    before_id: int | None = None,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> list[BonusOut]:
+    """Admin's list (ADR-0053): `scope=current` is today's bonuses, `scope=history` older ones,
+    paged with `limit` / `before_id`. No parameters: everything, as before."""
+    return [_to_out(b) for b in list_bonuses(db, scope, limit, before_id)]
 
 
 @router.post("/bonuses/{bonus_id}/revoke", response_model=BonusOut)

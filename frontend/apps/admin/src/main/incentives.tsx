@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
+import { HistoryList } from '../ui'
 
 // Incentives: coin bonuses, Super stop / Super j'écoute countdowns and the rewards catalogue.
 
@@ -32,9 +33,19 @@ export function fromBackendBonus(b: BackendBonus): Bonus {
   }
 }
 
+// Today's bonuses (ADR-0053); older ones come page by page through fetchBonusHistory.
 export async function fetchBonuses(): Promise<Bonus[]> {
-  const res = await fetch(`${API}/bonuses`)
+  const res = await fetch(`${API}/bonuses?scope=current`)
   if (!res.ok) throw new Error(`GET bonuses failed: ${res.status}`)
+  const data: BackendBonus[] = await res.json()
+  return data.map(fromBackendBonus)
+}
+
+export async function fetchBonusHistory(beforeId: number | null, limit: number): Promise<Bonus[]> {
+  const params = new URLSearchParams({ scope: 'history', limit: String(limit) })
+  if (beforeId !== null) params.set('before_id', String(beforeId))
+  const res = await fetch(`${API}/bonuses?${params}`)
+  if (!res.ok) throw new Error(`GET bonuses history failed: ${res.status}`)
   const data: BackendBonus[] = await res.json()
   return data.map(fromBackendBonus)
 }
@@ -43,9 +54,12 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   children: ChildSummary[]
   bonuses: Bonus[]
   onCreate: (childId: string, amount: number, timeBand: string, message: string) => void
-  onRevoke: (bonusId: number) => void
+  onRevoke: (bonusId: number) => void | Promise<unknown>
 }) {
   const icon = useRewardUnitIcon()
+  // Bumped after a change, so the folded history shows it (ADR-0053).
+  const [historyVersion, setHistoryVersion] = useState(0)
+  const revoke = (id: number) => Promise.resolve(onRevoke(id)).then(() => setHistoryVersion(v => v + 1))
   const [childId, setChildId] = useState(children[0]?.id ?? '')
   const [amount, setAmount] = useState('')
   const [timeBand, setTimeBand] = useState(BONUS_TIME_OPTIONS[0])
@@ -69,6 +83,34 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   }
 
   const sorted = [...bonuses].sort((a, b) => b.id - a.id)
+
+  const bonusRow = (b: Bonus) => {
+    const child = children.find(c => c.id === b.childId)
+    return (
+      <div
+        key={b.id}
+        className={`flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow ${b.revoked ? 'opacity-50' : ''}`}
+      >
+        <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? b.childId}</span>
+        <span className={`flex-1 text-sm ${b.revoked ? 'line-through text-gray-400' : 'text-gray-700'}`}>
+          {icon} {b.amount} · {b.timeBand}
+          {b.message && <span className="text-gray-400 italic"> — {b.message}</span>}
+        </span>
+        <span className="text-xs text-gray-400 italic">
+          {b.revoked ? 'révoqué' : b.claimed ? 'réclamé ✓' : 'en attente'}
+        </span>
+        {!b.revoked && (
+          <button
+            onClick={() => revoke(b.id)}
+            className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
+            title="Annuler ce bonus — si déjà réclamé, les pièces seront retirées"
+          >
+            ✕ Révoquer
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <section className="mb-8">
@@ -124,35 +166,15 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
       {sorted.length > 0 && (
         <div className="flex flex-col gap-2">
-          {sorted.map(b => {
-            const child = children.find(c => c.id === b.childId)
-            return (
-              <div
-                key={b.id}
-                className={`flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow ${b.revoked ? 'opacity-50' : ''}`}
-              >
-                <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? b.childId}</span>
-                <span className={`flex-1 text-sm ${b.revoked ? 'line-through text-gray-400' : 'text-gray-700'}`}>
-                  {icon} {b.amount} · {b.timeBand}
-                  {b.message && <span className="text-gray-400 italic"> — {b.message}</span>}
-                </span>
-                <span className="text-xs text-gray-400 italic">
-                  {b.revoked ? 'révoqué' : b.claimed ? 'réclamé ✓' : 'en attente'}
-                </span>
-                {!b.revoked && (
-                  <button
-                    onClick={() => onRevoke(b.id)}
-                    className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
-                    title="Annuler ce bonus — si déjà réclamé, les pièces seront retirées"
-                  >
-                    ✕ Révoquer
-                  </button>
-                )}
-              </div>
-            )
-          })}
+          {sorted.map(b => <div key={b.id}>{bonusRow(b)}</div>)}
         </div>
       )}
+
+      {/* Before today: folded, 10 then 100 at a time (ADR-0053) */}
+      <HistoryList<Bonus>
+        fetchPage={fetchBonusHistory} getId={b => b.id} renderItem={bonusRow}
+        reloadKey={historyVersion}
+      />
     </section>
   )
 }
@@ -217,9 +239,20 @@ export function fromBackendCountdown(c: BackendCountdown): Countdown {
   }
 }
 
+// Running or started today (ADR-0053); older ones come page by page through
+// fetchCountdownHistory.
 export async function fetchCountdowns(): Promise<Countdown[]> {
-  const res = await fetch(`${API}/countdowns`)
+  const res = await fetch(`${API}/countdowns?scope=current`)
   if (!res.ok) throw new Error(`GET countdowns failed: ${res.status}`)
+  const data: BackendCountdown[] = await res.json()
+  return data.map(fromBackendCountdown)
+}
+
+export async function fetchCountdownHistory(beforeId: number | null, limit: number): Promise<Countdown[]> {
+  const params = new URLSearchParams({ scope: 'history', limit: String(limit) })
+  if (beforeId !== null) params.set('before_id', String(beforeId))
+  const res = await fetch(`${API}/countdowns?${params}`)
+  if (!res.ok) throw new Error(`GET countdowns history failed: ${res.status}`)
   const data: BackendCountdown[] = await res.json()
   return data.map(fromBackendCountdown)
 }
@@ -418,9 +451,9 @@ export function CountdownManager({
   countdowns: Countdown[]
   stopOptions: SuperStopOption[]
   onStart: (target: string, label: string, minutes: number, penaltyCoins: number) => void
-  onCancel: (id: number) => void
-  onEnforce: (id: number, cheat: boolean) => void
-  onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void
+  onCancel: (id: number) => void | Promise<unknown>
+  onEnforce: (id: number, cheat: boolean) => void | Promise<unknown>
+  onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void | Promise<unknown>
   onAddOption: (childId: string, label: string) => void
   onDeleteOption: (id: number) => void
   onToggleSuperHero: (childId: string, enabled: boolean) => void
@@ -457,6 +490,105 @@ export function CountdownManager({
 
   const findChild = (childId: string | null) => children.find(c => c.id === childId)
   const sorted = [...countdowns].sort((a, b) => b.id - a.id)
+  // The folded history reloads after a change made here, and when a countdown leaves (or
+  // joins) today's list (ADR-0053). Not on every poll.
+  const [historyVersion, setHistoryVersion] = useState(0)
+  const historyKey = `${historyVersion}|${sorted.map(c => c.id).join(',')}`
+  const then = (result: void | Promise<unknown>) => Promise.resolve(result).then(() => setHistoryVersion(v => v + 1))
+  const cancel = (id: number) => then(onCancel(id))
+  const enforce = (id: number, cheat: boolean) => then(onEnforce(id, cheat))
+  const update = (id: number, changes: { minutes?: number; penaltyCoins?: number }) => then(onUpdate(id, changes))
+
+  const countdownRow = (c: Countdown) => {
+    const child = findChild(c.childId)
+    const status = countdownStatusLabel(c)
+    const running = !c.acknowledged && !c.penaltyApplied && !c.cancelled && !c.superseded
+    const canEnforce = !c.penaltyApplied && !c.cancelled && !c.superseded
+    const currentMinutes = Math.round(c.durationSeconds / 60)
+    const minuteChoices = [...new Set([...COUNTDOWN_MINUTE_OPTIONS, currentMinutes])].sort((a, b) => a - b)
+    const penaltyChoices = [...new Set([...PENALTY_OPTIONS, c.penaltyCoins])].sort((a, b) => a - b)
+    return (
+      <div key={c.id} className="flex flex-col gap-2 bg-white rounded-2xl px-4 py-3 shadow">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-sm font-semibold" style={{ color: c.pool ? '#a855f7' : child?.color }}>
+            {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
+          </span>
+          {c.mode && (
+            <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
+              {MODE_BADGE[c.mode]}
+            </span>
+          )}
+          {c.source === 'kiosk' && (
+            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">depuis le kiosque</span>
+          )}
+          <span className="flex-1 text-sm text-gray-700 min-w-[10rem]">
+            {c.label}
+            {!running && <> · {currentMinutes} min · −{icon}{c.penaltyCoins}</>}
+          </span>
+          <span className={`text-xs px-2 py-1 rounded-full font-semibold ${status.className}`}>{status.text}</span>
+        </div>
+
+        {(c.listenTasks.length > 0 || c.extraTasks.length > 0) && (
+          <ul className="flex flex-wrap gap-2">
+            {[...c.listenTasks.map(t => ({ label: t.summary, done: t.done })), ...c.extraTasks].map((t, i) => (
+              <li key={i} className={`text-xs px-2 py-1 rounded-full ${t.done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                {t.done ? '✅' : '⬜'} {t.label}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {(running || canEnforce) && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {running && (
+              <>
+                <label className="text-xs text-gray-500">Durée</label>
+                <select
+                  className="border rounded-lg px-2 py-1 text-xs"
+                  value={currentMinutes}
+                  onChange={e => update(c.id, { minutes: Number(e.target.value) })}
+                >
+                  {minuteChoices.map(m => <option key={m} value={m}>{m} min</option>)}
+                </select>
+                <label className="text-xs text-gray-500">Pénalité</label>
+                <select
+                  className="border rounded-lg px-2 py-1 text-xs"
+                  value={c.penaltyCoins}
+                  onChange={e => update(c.id, { penaltyCoins: Number(e.target.value) })}
+                >
+                  {penaltyChoices.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
+                </select>
+                <button
+                  onClick={() => cancel(c.id)}
+                  className="text-xs px-3 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
+                >
+                  ✕ Annuler
+                </button>
+              </>
+            )}
+            {canEnforce && (
+              <button
+                onClick={() => enforce(c.id, false)}
+                className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
+                title="Applique la perte de pièces maintenant, même si déjà acquitté"
+              >
+                ⚡ Forcer la pénalité (−{c.penaltyCoins})
+              </button>
+            )}
+            {canEnforce && c.mode && (
+              <button
+                onClick={() => enforce(c.id, true)}
+                className="text-xs px-3 py-1 rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold transition-colors"
+                title="L’enfant a triché : pénalité doublée"
+              >
+                🚨 Triche ! (−{c.penaltyCoins * 2})
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <section className="mb-8">
@@ -509,98 +641,15 @@ export function CountdownManager({
 
       {sorted.length > 0 && (
         <div className="flex flex-col gap-2">
-          {sorted.map(c => {
-            const child = findChild(c.childId)
-            const status = countdownStatusLabel(c)
-            const running = !c.acknowledged && !c.penaltyApplied && !c.cancelled && !c.superseded
-            const canEnforce = !c.penaltyApplied && !c.cancelled && !c.superseded
-            const currentMinutes = Math.round(c.durationSeconds / 60)
-            const minuteChoices = [...new Set([...COUNTDOWN_MINUTE_OPTIONS, currentMinutes])].sort((a, b) => a - b)
-            const penaltyChoices = [...new Set([...PENALTY_OPTIONS, c.penaltyCoins])].sort((a, b) => a - b)
-            return (
-              <div key={c.id} className="flex flex-col gap-2 bg-white rounded-2xl px-4 py-3 shadow">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="text-sm font-semibold" style={{ color: c.pool ? '#a855f7' : child?.color }}>
-                    {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
-                  </span>
-                  {c.mode && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
-                      {MODE_BADGE[c.mode]}
-                    </span>
-                  )}
-                  {c.source === 'kiosk' && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">depuis le kiosque</span>
-                  )}
-                  <span className="flex-1 text-sm text-gray-700 min-w-[10rem]">
-                    {c.label}
-                    {!running && <> · {currentMinutes} min · −{icon}{c.penaltyCoins}</>}
-                  </span>
-                  <span className={`text-xs px-2 py-1 rounded-full font-semibold ${status.className}`}>{status.text}</span>
-                </div>
-
-                {(c.listenTasks.length > 0 || c.extraTasks.length > 0) && (
-                  <ul className="flex flex-wrap gap-2">
-                    {[...c.listenTasks.map(t => ({ label: t.summary, done: t.done })), ...c.extraTasks].map((t, i) => (
-                      <li key={i} className={`text-xs px-2 py-1 rounded-full ${t.done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                        {t.done ? '✅' : '⬜'} {t.label}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {(running || canEnforce) && (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {running && (
-                      <>
-                        <label className="text-xs text-gray-500">Durée</label>
-                        <select
-                          className="border rounded-lg px-2 py-1 text-xs"
-                          value={currentMinutes}
-                          onChange={e => onUpdate(c.id, { minutes: Number(e.target.value) })}
-                        >
-                          {minuteChoices.map(m => <option key={m} value={m}>{m} min</option>)}
-                        </select>
-                        <label className="text-xs text-gray-500">Pénalité</label>
-                        <select
-                          className="border rounded-lg px-2 py-1 text-xs"
-                          value={c.penaltyCoins}
-                          onChange={e => onUpdate(c.id, { penaltyCoins: Number(e.target.value) })}
-                        >
-                          {penaltyChoices.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
-                        </select>
-                        <button
-                          onClick={() => onCancel(c.id)}
-                          className="text-xs px-3 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
-                        >
-                          ✕ Annuler
-                        </button>
-                      </>
-                    )}
-                    {canEnforce && (
-                      <button
-                        onClick={() => onEnforce(c.id, false)}
-                        className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
-                        title="Applique la perte de pièces maintenant, même si déjà acquitté"
-                      >
-                        ⚡ Forcer la pénalité (−{c.penaltyCoins})
-                      </button>
-                    )}
-                    {canEnforce && c.mode && (
-                      <button
-                        onClick={() => onEnforce(c.id, true)}
-                        className="text-xs px-3 py-1 rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold transition-colors"
-                        title="L’enfant a triché : pénalité doublée"
-                      >
-                        🚨 Triche ! (−{c.penaltyCoins * 2})
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          {sorted.map(c => <div key={c.id}>{countdownRow(c)}</div>)}
         </div>
       )}
+
+      {/* Finished before today: folded, 10 then 100 at a time (ADR-0053) */}
+      <HistoryList<Countdown>
+        fetchPage={fetchCountdownHistory} getId={c => c.id} renderItem={countdownRow}
+        reloadKey={historyKey}
+      />
     </section>
   )
 }

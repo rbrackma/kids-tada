@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 // Tabs, and the address bar that remembers which one is open.
 
@@ -93,4 +93,89 @@ export function useHashRoute<T extends string, S extends string>(
   }, [read, tabs])
 
   return { ...route, go }
+}
+
+// ─── History lists (ADR-0053) ───────────────────────────────────────────────────
+//
+// A list that grows with time shows today's items on the page and folds the rest here:
+// closed by default, the 10 most recent on opening, then 100 more per tap. It asks the
+// backend for one more than it shows, to know whether there is more.
+
+const FIRST_PAGE = 10
+const NEXT_PAGE = 100
+
+export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label = '🕘 Historique' }: {
+  // Newest first, ids below `beforeId` when given, at most `limit`.
+  fetchPage: (beforeId: number | null, limit: number) => Promise<T[]>
+  getId: (item: T) => number
+  renderItem: (item: T) => ReactNode
+  // Change it after an edit on the page: the history reloads from the top.
+  reloadKey?: unknown
+  label?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [items, setItems] = useState<T[] | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const fetchRef = useRef(fetchPage)
+  fetchRef.current = fetchPage
+
+  const load = useCallback(async (beforeId: number | null, size: number, append: boolean) => {
+    setLoading(true)
+    setFailed(false)
+    try {
+      const page = await fetchRef.current(beforeId, size + 1)
+      setHasMore(page.length > size)
+      const shown = page.slice(0, size)
+      setItems(prev => (append && prev ? [...prev, ...shown] : shown))
+    } catch {
+      setFailed(true)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Something changed on the page: forget what was loaded; reload now if it's open.
+  useEffect(() => {
+    setItems(null)
+    if (open) load(null, FIRST_PAGE, false)
+  }, [reloadKey])
+
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    if (next && items === null) load(null, FIRST_PAGE, false)
+  }
+
+  return (
+    <div className="mt-3">
+      <button
+        onClick={toggle}
+        className="text-sm text-white/80 hover:text-white flex items-center gap-1"
+        aria-expanded={open}
+      >
+        <span className="inline-block w-3">{open ? '▾' : '▸'}</span> {label}
+        {items !== null && <span className="ml-1 text-white/50">({items.length}{hasMore ? '+' : ''})</span>}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 mt-2">
+          {items?.map(item => <div key={getId(item)}>{renderItem(item)}</div>)}
+          {items !== null && items.length === 0 && !loading && (
+            <p className="text-xs text-white/50">Rien d'autre.</p>
+          )}
+          {failed && <p className="text-xs text-red-300">L'historique n'a pas pu être chargé — réessaie.</p>}
+          {loading && <p className="text-xs text-white/50">Chargement…</p>}
+          {hasMore && !loading && items && items.length > 0 && (
+            <button
+              onClick={() => load(getId(items[items.length - 1]), NEXT_PAGE, true)}
+              className="self-start text-sm px-3 py-1 rounded-lg bg-white/15 text-white hover:bg-white/25"
+            >
+              Afficher {NEXT_PAGE} de plus
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }

@@ -28,6 +28,7 @@ one never replaces an older one.
 import json
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -39,7 +40,7 @@ from app.models import (
     SuperStopOption,
     TaskOccurrence,
 )
-from app.services.coins import pooled_child_ids
+from app.services.coins import pooled_child_ids, start_of_today_utc_naive
 from app.services.tasks import UnknownChildError
 
 GRACE_SECONDS = 60
@@ -249,9 +250,31 @@ def update_countdown(
     return countdown
 
 
-def list_countdowns(db: Session) -> list[Countdown]:
-    """Every countdown ever started, newest first — the admin history view."""
-    return db.query(Countdown).order_by(Countdown.started_at.desc(), Countdown.id.desc()).all()
+def _is_current():
+    """Still running, or started today: what Admin keeps open (ADR-0053)."""
+    running = and_(
+        Countdown.acknowledged_at.is_(None), Countdown.penalty_applied_at.is_(None),
+        Countdown.cancelled_at.is_(None), Countdown.superseded_at.is_(None),
+    )
+    return or_(running, Countdown.started_at >= start_of_today_utc_naive())
+
+
+def list_countdowns(
+    db: Session, scope: str | None = None, limit: int | None = None, before_id: int | None = None,
+) -> list[Countdown]:
+    """Newest first. `scope` "current" (running or started today) or "history" (the rest);
+    None, every countdown ever. `limit` / `before_id` page through it (ADR-0053)."""
+    query = db.query(Countdown)
+    if scope == "current":
+        query = query.filter(_is_current())
+    elif scope == "history":
+        query = query.filter(~_is_current())
+    if before_id is not None:
+        query = query.filter(Countdown.id < before_id)
+    query = query.order_by(Countdown.id.desc()) if limit else query.order_by(
+        Countdown.started_at.desc(), Countdown.id.desc()
+    )
+    return query.limit(limit).all() if limit else query.all()
 
 
 def _recent_rows_for_child(db: Session, child_id: str, limit: int) -> list[Countdown]:

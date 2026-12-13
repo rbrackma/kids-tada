@@ -1,6 +1,7 @@
 from datetime import UTC
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -128,8 +129,16 @@ def admin_start_countdown(
 
 
 @router.get("/countdowns", response_model=list[CountdownOut])
-def admin_list_countdowns(db: Session = Depends(get_db)) -> list[CountdownOut]:  # noqa: B008 - FastAPI DI idiom
-    return [_to_out(db, c) for c in list_countdowns(db)]
+def admin_list_countdowns(
+    scope: Literal["current", "history"] | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    before_id: int | None = None,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> list[CountdownOut]:
+    """Admin's list (ADR-0053): `scope=current` is what's running or from today,
+    `scope=history` the rest, paged with `limit` / `before_id`. No parameters: everything,
+    as before."""
+    return [_to_out(db, c) for c in list_countdowns(db, scope, limit, before_id)]
 
 
 @router.patch("/countdowns/{countdown_id}", response_model=CountdownOut)

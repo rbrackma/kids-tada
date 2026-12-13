@@ -165,7 +165,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
   }
 
   const handleRevokeBonus = (bonusId: number) => {
-    fetch(`${API}/bonuses/${bonusId}/revoke`, { method: 'POST' })
+    return fetch(`${API}/bonuses/${bonusId}/revoke`, { method: 'POST' })
       .then(() => { refreshBonuses(); refreshTasksAndCoins() })
       .catch(() => {})
   }
@@ -184,19 +184,19 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
   }
 
   const handleCancelCountdown = (countdownId: number) => {
-    fetch(`${API}/countdowns/${countdownId}/cancel`, { method: 'POST' }).then(refreshCountdowns).catch(() => {})
+    return fetch(`${API}/countdowns/${countdownId}/cancel`, { method: 'POST' }).then(refreshCountdowns).catch(() => {})
   }
 
   // Applies the penalty immediately, regardless of whether the child already
   // acknowledged — also moves coins, so the balance display needs refreshing too.
   const handleEnforceCountdown = (countdownId: number, cheat: boolean) => {
-    fetch(`${API}/countdowns/${countdownId}/enforce${cheat ? '?cheat=true' : ''}`, { method: 'POST' })
+    return fetch(`${API}/countdowns/${countdownId}/enforce${cheat ? '?cheat=true' : ''}`, { method: 'POST' })
       .then(() => { refreshCountdowns(); refreshTasksAndCoins() })
       .catch(() => {})
   }
 
   const handleUpdateCountdown = (countdownId: number, changes: { minutes?: number; penaltyCoins?: number }) => {
-    fetch(`${API}/countdowns/${countdownId}`, {
+    return fetch(`${API}/countdowns/${countdownId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -47,9 +47,21 @@ def create_bonus(
     return bonus
 
 
-def list_bonuses(db: Session) -> list[CoinBonus]:
-    """Every bonus ever created, newest first — the admin view (includes revoked)."""
-    return db.query(CoinBonus).order_by(CoinBonus.created_at.desc()).all()
+def list_bonuses(
+    db: Session, scope: str | None = None, limit: int | None = None, before_id: int | None = None,
+) -> list[CoinBonus]:
+    """Newest first, revoked included — the admin view. `scope` "current" (given today) or
+    "history" (before today); None, every bonus ever. `limit` / `before_id` page (ADR-0053)."""
+    query = db.query(CoinBonus)
+    if scope == "current":
+        query = query.filter(CoinBonus.created_at >= start_of_today_utc_naive())
+    elif scope == "history":
+        query = query.filter(CoinBonus.created_at < start_of_today_utc_naive())
+    if before_id is not None:
+        query = query.filter(CoinBonus.id < before_id)
+    if limit:
+        return query.order_by(CoinBonus.id.desc()).limit(limit).all()
+    return query.order_by(CoinBonus.created_at.desc()).all()
 
 
 def list_bonuses_for_child(db: Session, child_id: str) -> list[CoinBonus]:
