@@ -269,6 +269,16 @@ class FamilyLinkClient:
             raise FamilyLinkError(f"Could not read today's applied limits (HTTP {status})")
         return parse_applied_time_limits(data)
 
+    def set_bedtime(self, person_id: str, slot: str, start: str, end: str) -> None:
+        """One weekday's bedtime ("HH:MM" -> "HH:MM", may cross midnight); `slot` is that
+        day's live bedtime id. Verified live: applied at once, Google merges the day into
+        the week."""
+        (sh, sm), (eh, em) = (tuple(int(x) for x in t.split(":")) for t in (start, end))
+        body = [None, person_id, [[None, None, None, [[slot, [sh, sm], [eh, em]]]], None, None, None, []], None, [1]]
+        status, _ = self._call("PUT", f"people/{person_id}/timeLimit:update", body=body, http_method_override="PUT")
+        if status != 200:
+            raise FamilyLinkError(f"Setting the bedtime failed (HTTP {status})")
+
     # ── weekly schedule (see the module-level notes on parse_time_limits) ──
 
     def _time_limits_call(self, person_id: str) -> dict:
@@ -356,7 +366,10 @@ def _window_kind(entry: dict, modes: dict[str, str]) -> str:
 def _window(entry: dict | None) -> dict | None:
     if not entry:
         return None
-    return {"on": entry.get("state") == "timeLimitOn", "from": _hm(entry.get("startsAt")), "to": _hm(entry.get("endsAt"))}
+    return {
+        "on": entry.get("state") == "timeLimitOn", "from": _hm(entry.get("startsAt")), "to": _hm(entry.get("endsAt")),
+        "slot": entry.get("id"),  # this day's live id -- what a write must name
+    }
 
 
 def parse_time_limits(data: dict) -> dict:

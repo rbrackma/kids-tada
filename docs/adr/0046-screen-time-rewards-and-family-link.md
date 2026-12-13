@@ -286,8 +286,15 @@ schedule, like the Steam screen does (ADR-0048).
   day 20 → 21 min, read back, then restored.
 - **Last-known schedule:** the module stores every successful sync (`ScheduleSnapshot`). When
   Google can't be reached, Admin shows that copy with its date, read-only, and the reason.
-- **Bedtime is shown, not written:** its write uses account-specific ids
-  (`timeWindowLimit.entries[].id`), the case HAFamilyLink reports as fragile.
+- **Bedtime and school time share one list** (`timeWindowLimit.entries`), told apart by each
+  entry's supervision mode (`downtimeMode` = bedtime, `schooltimeMode` = school time) or,
+  failing that, its id's prefix (`CAEQ…` / `CAMQ…`).
+- **Bedtime is editable** (from → to, per day), with the same `timeLimit:update` call and that
+  day's **live** entry id:
+  `[null, childId, [[null, null, null, [[id, [h, m], [h, m]]]], null, null, null, []], null, [1]]`.
+  It is re-read like the limits. Verified live: one day 19:30 → 19:31, read back, then restored.
+- **School time is shown, not written:** at most two slots per day, the fragile case HAFamilyLink
+  reports.
 
 ## Follow-up: the kiosk's ⚙️ and 🎮 (December 2026)
 

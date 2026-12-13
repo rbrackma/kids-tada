@@ -8,7 +8,7 @@ import { minutesText } from './steam'
 // can't be reached (an expired cookie...) this still shows the latest known settings,
 // with their date, read-only. Admin only: the kiosk never sees this.
 
-type Bedtime = { on: boolean; from: string | null; to: string | null } | null
+type Bedtime = { on: boolean; from: string | null; to: string | null; slot?: string | null } | null
 // school: Family Link's school time (same list as bedtime, told apart by the module).
 type Day = { day: string; slot: string | null; limited: boolean | null; minutes: number | null; bedtime: Bedtime; school?: Bedtime }
 type Schedule = {
@@ -36,6 +36,8 @@ const DAY_NAMES: Record<string, string> = {
   monday: 'Lundi', tuesday: 'Mardi', wednesday: 'Mercredi', thursday: 'Jeudi',
   friday: 'Vendredi', saturday: 'Samedi', sunday: 'Dimanche',
 }
+// Bedtime times, every 15 minutes (the current value is always kept in the list).
+const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 const LIMIT_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 130, 150, 180, 210, 240, 300, 360, 480, 600, 720]
 const FAMILY_LINK_URL = 'https://familylink.google.com'
 
@@ -60,8 +62,8 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">📱 Temps d'écran Family Link</h2>
       <p className="text-xs text-white/50 mb-3">
-        La limite quotidienne de chaque jour, comme dans l'application Family Link, et les heures du coucher et
-        du temps scolaire (à changer dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
+        Comme dans l'application Family Link : la limite quotidienne et l'heure du coucher de chaque jour
+        (modifiables ici), et le temps scolaire (à changer dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
         affichés, avec leur date.
       </p>
       <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 items-center">
@@ -100,16 +102,27 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
   }
 
   const live = saved.source === 'live'
-  const changedDays = draft.days.filter((d, i) => d.minutes !== saved.days[i].minutes && d.minutes !== null)
-  const dirty = changedDays.length > 0 || draft.limits_on !== saved.limits_on
+  // Only what changed is sent: a day's limit and/or its bedtime.
+  const changes = draft.days.flatMap((d, i) => {
+    const s = saved.days[i]
+    const change: { day: string; minutes?: number; bedtime?: { from: string; to: string } } = { day: d.day }
+    if (d.minutes !== null && d.minutes !== s.minutes) change.minutes = d.minutes
+    if (d.bedtime?.from && d.bedtime.to && (d.bedtime.from !== s.bedtime?.from || d.bedtime.to !== s.bedtime?.to)) {
+      change.bedtime = { from: d.bedtime.from, to: d.bedtime.to }
+    }
+    return change.minutes !== undefined || change.bedtime ? [change] : []
+  })
+  const dirty = changes.length > 0 || draft.limits_on !== saved.limits_on
   const setMinutes = (day: string, minutes: number) =>
     setDraft({ ...draft, days: draft.days.map(d => (d.day === day ? { ...d, minutes } : d)) })
+  const setBedtime = (day: string, field: 'from' | 'to', value: string) =>
+    setDraft({ ...draft, days: draft.days.map(d => (d.day === day && d.bedtime ? { ...d, bedtime: { ...d.bedtime, [field]: value } } : d)) })
 
   const save = () => {
     setBusy(true); setMessage(null)
     call<Schedule>(`/children/${child.id}/familylink/schedule`, 'PUT', {
       limits_on: draft.limits_on,
-      days: changedDays.map(d => ({ day: d.day, minutes: d.minutes })),
+      days: changes,
     })
       .then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: 'Enregistré dans Family Link.' }) })
       .catch(e => setMessage({ ok: false, text: e.message }))
@@ -141,10 +154,25 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
         {draft.days.map(d => (
           <div key={d.day} className="py-2 flex flex-wrap items-center gap-2">
             <span className="w-24 font-medium text-gray-700">{DAY_NAMES[d.day] ?? d.day}</span>
-            <span className="text-xs text-gray-500">
-              {d.bedtime?.on && d.bedtime.from && d.bedtime.to ? `🌙 coucher ${d.bedtime.from} → ${d.bedtime.to}` : '🌙 pas de coucher'}
-              {d.school?.on && d.school.from && d.school.to ? ` · 🏫 école ${d.school.from} → ${d.school.to}` : ''}
-            </span>
+            {d.bedtime?.on && d.bedtime.from && d.bedtime.to && d.bedtime.slot ? (
+              <span className="flex items-center gap-1 text-xs text-gray-500">
+                🌙 coucher
+                <select className="border rounded px-1 py-0.5" value={d.bedtime.from} disabled={!live}
+                  onChange={e => setBedtime(d.day, 'from', e.target.value)}>
+                  {[...new Set([...TIMES, d.bedtime.from])].sort().map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+                →
+                <select className="border rounded px-1 py-0.5" value={d.bedtime.to} disabled={!live}
+                  onChange={e => setBedtime(d.day, 'to', e.target.value)}>
+                  {[...new Set([...TIMES, d.bedtime.to])].sort().map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </span>
+            ) : (
+              <span className="text-xs text-gray-500">🌙 pas de coucher</span>
+            )}
+            {d.school?.on && d.school.from && d.school.to && (
+              <span className="text-xs text-gray-500">🏫 école {d.school.from} → {d.school.to}</span>
+            )}
             <span className="text-gray-400 ml-auto">Limite</span>
             {d.minutes === null ? (
               <span className="text-xs text-gray-500">non lue</span>

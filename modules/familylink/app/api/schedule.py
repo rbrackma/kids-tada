@@ -9,11 +9,12 @@ once a re-read shows it: Google answers 200 even for a write that did nothing.
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client
@@ -28,9 +29,15 @@ router = APIRouter(prefix="/people/{child}", tags=["schedule"])
 READ_BACK_DELAYS = (0.0, 3.0, 5.0)
 
 
+class Window(BaseModel):
+    from_: str = Field(alias="from")  # "HH:MM"
+    to: str
+
+
 class DayIn(BaseModel):
     day: str  # monday ... sunday
-    minutes: int
+    minutes: int | None = None  # None: leave the daily limit as it is
+    bedtime: Window | None = None  # None: leave the bedtime as it is
 
 
 class ScheduleIn(BaseModel):
@@ -109,19 +116,31 @@ def put_schedule(
 ) -> dict:
     person = _person(child)
     for d in payload.days:
-        if not 0 <= d.minutes <= 1440:
+        if d.minutes is not None and not 0 <= d.minutes <= 1440:
             raise HTTPException(status_code=422, detail="minutes must be between 0 and 1440")
+        if d.bedtime is not None:
+            for t in (d.bedtime.from_, d.bedtime.to):
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
+                    raise HTTPException(status_code=422, detail=f"Not a time: {t!r} (HH:MM)")
     try:
         current = client.get_time_limits(person)
         by_day = {d["day"]: d for d in current["days"]}
-        wanted = {}
+        wanted, wanted_bed = {}, {}
         for d in payload.days:
             day = by_day.get(d.day.lower())
-            if day is None or not day.get("slot"):
+            if day is None:
                 raise HTTPException(status_code=422, detail=f"Unknown day {d.day!r} in this account's schedule")
-            if day["minutes"] != d.minutes:
+            if d.minutes is not None and day["minutes"] != d.minutes:
+                if not day.get("slot"):
+                    raise HTTPException(status_code=422, detail=f"No daily-limit id for {d.day!r} in this account")
                 wanted[day["day"]] = d.minutes
                 client.set_daily_limit(person, day["slot"], d.minutes, payload.limits_on)
+            bed = day.get("bedtime") or {}
+            if d.bedtime is not None and (bed.get("from"), bed.get("to")) != (d.bedtime.from_, d.bedtime.to):
+                if not bed.get("slot"):
+                    raise HTTPException(status_code=422, detail=f"No bedtime id for {d.day!r} in this account")
+                wanted_bed[day["day"]] = (d.bedtime.from_, d.bedtime.to)
+                client.set_bedtime(person, bed["slot"], d.bedtime.from_, d.bedtime.to)
         if current["limits_on"] != payload.limits_on:
             client.set_daily_limits_enabled(person, payload.limits_on)
 
@@ -130,7 +149,9 @@ def put_schedule(
             time.sleep(delay)
             after = client.get_time_limits(person)
             got = {d["day"]: d["minutes"] for d in after["days"]}
-            if after["limits_on"] == payload.limits_on and all(got.get(k) == v for k, v in wanted.items()):
+            got_bed = {d["day"]: ((d.get("bedtime") or {}).get("from"), (d.get("bedtime") or {}).get("to")) for d in after["days"]}
+            if (after["limits_on"] == payload.limits_on and all(got.get(k) == v for k, v in wanted.items())
+                    and all(got_bed.get(k) == v for k, v in wanted_bed.items())):
                 break
         else:
             raise HTTPException(

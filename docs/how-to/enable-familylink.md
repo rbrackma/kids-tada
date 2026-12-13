@@ -273,7 +273,8 @@ Admin → Principal → Incitations → **📱 Temps d'écran Family Link** show
 - **Limite quotidienne**: the daily limit on/off switch.
 - **One line per weekday**, Monday first:
   - the minutes allowed that day, editable; **0 min** means the child only uses the time they earn;
-  - the bedtime hours, shown only (change them in the Family Link app).
+  - the **bedtime** (🌙 coucher, from → to), editable in 15-minute steps;
+  - the **school time** (🏫 école), shown only: change it in the Family Link app.
 
 **Enregistrer dans Family Link** writes only the days you changed. It then re-reads the schedule
 (at once, then 3 and 5 seconds later), because Google can answer "OK" to a write that did

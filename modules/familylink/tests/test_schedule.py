@@ -17,7 +17,7 @@ from app.services.familylink_client import (
 CHILD = FamilyLinkChildConfig(id="child1", person_id="person-1")
 
 
-def google_time_limits(minutes=20, limits_on=True):
+def google_time_limits(minutes=20, limits_on=True, bed=None):
     """The shape GET timeLimit returns (checked against a real account), ids made up."""
     return {
         "apiHeader": {"serverTimestampMillis": "1"},
@@ -26,7 +26,8 @@ def google_time_limits(minutes=20, limits_on=True):
                 "state": "timeLimitOn",
                 "entries": [
                     {"id": f"bed-{d}", "effectiveDay": d, "state": "timeLimitOn",
-                     "startsAt": {"hour": 21, "minute": 40}, "endsAt": {"hour": 6, "minute": 30}}
+                     "startsAt": _hm_obj((bed or {}).get(d, ("21:40", "06:30"))[0]),
+                     "endsAt": _hm_obj((bed or {}).get(d, ("21:40", "06:30"))[1])}
                     for d in WEEKDAYS
                 ],
                 "timeWindowType": "bedtime",
@@ -44,12 +45,18 @@ def google_time_limits(minutes=20, limits_on=True):
     }
 
 
+def _hm_obj(text):
+    h, m = text.split(":")
+    return {"hour": int(h), "minute": int(m)}
+
+
 class FakeGoogle:
     """Applies writes to its own state, like Google -- unless told to ignore them, as
     Google does for a write with a wrong day id (HTTP 200, no effect)."""
 
     def __init__(self, minutes=20, limits_on=True, ignore_writes=False, down=False):
         self.minutes = [minutes] * 7
+        self.bed = {}  # day -> ("HH:MM", "HH:MM")
         self.limits_on = limits_on
         self.ignore_writes = ignore_writes
         self.down = down
@@ -58,12 +65,17 @@ class FakeGoogle:
     def get_time_limits(self, person_id):
         if self.down:
             raise FamilyLinkAuthError("expired")
-        return parse_time_limits(google_time_limits(list(self.minutes), self.limits_on))
+        return parse_time_limits(google_time_limits(list(self.minutes), self.limits_on, dict(self.bed)))
 
     def set_daily_limit(self, person_id, slot, minutes, limits_on=True):
         self.writes.append(("day", slot, minutes, limits_on))
         if not self.ignore_writes:
             self.minutes[int(slot.removeprefix("CAEQ"))] = minutes
+
+    def set_bedtime(self, person_id, slot, start, end):
+        self.writes.append(("bedtime", slot, start, end))
+        if not self.ignore_writes:
+            self.bed[slot.removeprefix("bed-")] = (start, end)
 
     def set_daily_limits_enabled(self, person_id, on):
         self.writes.append(("enabled", on))
@@ -78,7 +90,7 @@ def test_parses_the_week_monday_first_with_slots_and_bedtime():
     s = parse_time_limits(google_time_limits(minutes=[10, 20, 30, 40, 50, 60, 70]))
     assert s["limits_on"] is True and s["resets_at"] == "06:00"
     assert [(d["day"], d["minutes"], d["slot"]) for d in s["days"]][:2] == [("monday", 10, "CAEQ0"), ("tuesday", 20, "CAEQ1")]
-    assert s["days"][0]["bedtime"] == {"on": True, "from": "21:40", "to": "06:30"}
+    assert s["days"][0]["bedtime"] == {"on": True, "from": "21:40", "to": "06:30", "slot": "bed-monday"}
 
 
 def test_a_missing_part_degrades_to_none_instead_of_failing():
@@ -181,8 +193,8 @@ def test_bedtime_and_school_time_in_the_same_list_are_told_apart():
         + [entry(i, d, "school", (8, 0), (15, 0), "timeLimitOn" if i < 5 else "timeLimitOff") for i, d in enumerate(WEEKDAYS)]
     )
     s = parse_time_limits(data)
-    assert s["days"][0]["bedtime"] == {"on": True, "from": "19:30", "to": "08:30"}
-    assert s["days"][0]["school"] == {"on": True, "from": "08:00", "to": "15:00"}
+    assert s["days"][0]["bedtime"] == {"on": True, "from": "19:30", "to": "08:30", "slot": "CAEQ0"}
+    assert s["days"][0]["school"] == {"on": True, "from": "08:00", "to": "15:00", "slot": "CAMQ0"}
     assert s["days"][6]["school"]["on"] is False  # sunday: no school time
 
 
@@ -194,3 +206,27 @@ def test_today_during_school_hours_is_school_not_bedtime():
         "currentWindowLimitEntry": {"id": "CAMQAS", "state": "timeLimitOn", "startsAt": {"hour": 8}, "endsAt": {"hour": 15}},
     }]})
     assert today["bedtime"] is None and today["school"] == {"from": "08:00", "to": "15:00"}
+
+
+
+# ─── bedtime editing ─────────────────────────────────────────────────────────
+
+
+def test_put_changes_one_days_bedtime_and_reads_it_back(api, google):
+    body = api.put("/people/child1/schedule", json={"limits_on": True, "days": [
+        {"day": "friday", "bedtime": {"from": "22:30", "to": "07:00"}},
+        {"day": "monday", "bedtime": {"from": "21:40", "to": "06:30"}},  # unchanged: not written
+    ]}).json()
+    assert google.writes == [("bedtime", "bed-friday", "22:30", "07:00")]
+    assert body["days"][4]["bedtime"]["from"] == "22:30" and body["days"][0]["minutes"] == 20  # limits untouched
+
+
+def test_a_bedtime_google_ignores_is_a_502(api, google):
+    google.ignore_writes = True
+    r = api.put("/people/child1/schedule", json={"limits_on": True, "days": [{"day": "friday", "bedtime": {"from": "22:30", "to": "07:00"}}]})
+    assert r.status_code == 502
+
+
+def test_bad_bedtime_is_refused(api):
+    r = api.put("/people/child1/schedule", json={"limits_on": True, "days": [{"day": "friday", "bedtime": {"from": "25:00", "to": "07:00"}}]})
+    assert r.status_code == 422
