@@ -48,6 +48,8 @@
 | [0047](0047-super-stop-and-super-listen.md) | Super stop & Super j'écoute — superhero countdowns started from the kiosk, several at once | Accepted | 2026-11-11 |
 | [0048](0048-steam-playtime-rewards.md) | Steam as a second screen-time provider — account-wide playtime, QR sign-in, its own module | Accepted (verified on a real family) | 2026-12-12 |
 | [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Proposed** (future improvement) | 2026-12-12 |
+| [0050](0050-help-and-assistance-on-the-kiosk.md) | Help and assistance on the kiosk — modules, documentation, "ask an AI" from a phone | **Accepted** | 2026-12-13 |
+| [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** | 2026-12-13 |
 
 ## Format
 
