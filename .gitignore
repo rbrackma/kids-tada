@@ -64,3 +64,6 @@ scripts/steam_spike.log
 *.swp
 *.swo
 *~
+
+# The Schulmanager module's local dev database
+modules/schulmanager/data/

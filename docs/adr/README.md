@@ -53,6 +53,7 @@
 | [0052](0052-familylink-session-kept-alive.md) | Keeping the Family Link session alive, and renewing it from a phone | **Accepted** (part 1) | 2026-12-13 |
 | [0053](0053-admin-history-lists-paged.md) | History lists in Admin — today open, the rest folded, 10 then 100 at a time | **Accepted** | 2026-12-13 |
 | [0054](0054-memory-measured-before-alerts.md) | Memory — measured first (Admin), alerts on the kiosk's ⚙️ later | **Accepted** (step 1) | 2026-12-13 |
+| [0055](0055-schulmanager-online-school-module.md) | Schulmanager Online as a second school module, the German sibling of Pronote | **Accepted** (sample data only) | 2026-12-13 |
 
 ## Format
 

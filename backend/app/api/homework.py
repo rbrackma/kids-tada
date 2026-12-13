@@ -24,6 +24,7 @@ from app.services.homework import (
     list_completions,
     provider_covers_child,
     provider_enabled,
+    provider_location,
     undo_homework,
 )
 
@@ -196,6 +197,24 @@ def complete(
     return CompleteHomeworkResponse(
         coins_awarded=coins_awarded, balance=balance,
         coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
+    )
+
+
+class HomeworkProviderOut(BaseModel):
+    enabled: bool
+    # The module's container and the port it answers on, from the NAS too.
+    container: str | None
+    port: int | None
+
+
+@router.get("/homework/provider", response_model=HomeworkProviderOut)
+def homework_provider() -> HomeworkProviderOut:
+    """Which school module Admin should open (Pronote or Schulmanager, ADR-0055)."""
+    location = provider_location()
+    return HomeworkProviderOut(
+        enabled=provider_enabled(),
+        container=location[0] if location else None,
+        port=location[1] if location else None,
     )
 
 

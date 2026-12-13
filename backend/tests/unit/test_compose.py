@@ -48,6 +48,7 @@ def test_the_container_names_are_the_agreed_ones(services):
         "kids-tada-kiosk-ui",
         "kids-tada-admin-ui",
         "kids-tada-school-pronote",
+        "kids-tada-school-schulmanager",
         "kids-tada-scanner-scansnap",
         "kids-tada-scanner-classifier",
         "kids-tada-storage",

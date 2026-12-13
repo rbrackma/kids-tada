@@ -72,6 +72,11 @@ jobs:
           - service: kids-tada-school-pronote
             context: ./modules/pronote
             dockerfile: ./modules/pronote/Dockerfile
+          # Its German sibling (ADR-0055). Same reasoning: compose.yml names this image
+          # and Watchtower watches it, even for households on Pronote.
+          - service: kids-tada-school-schulmanager
+            context: ./modules/schulmanager
+            dockerfile: ./modules/schulmanager/Dockerfile
           # Optional scanner module (ADR-0030). Same reasoning as pronote above: compose.yml
           # names this image and Watchtower watches it, so it has to exist on GHCR even
           # for households that never switch the `scan` profile on.
@@ -165,9 +170,10 @@ jobs:
             echo
             echo "| Image (= container) | Needed when | This version | Package page |"
             echo "|---|---|---|---|"
-            for service in kids-tada-backend kids-tada-school-pronote kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-familylink kids-tada-steam kids-tada-kiosk-ui kids-tada-admin-ui; do
+            for service in kids-tada-backend kids-tada-school-pronote kids-tada-school-schulmanager kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-familylink kids-tada-steam kids-tada-kiosk-ui kids-tada-admin-ui; do
               case "$service" in
                 kids-tada-school-pronote) needed="Homework, timetable and grades" ;;
+                kids-tada-school-schulmanager) needed="Homework, timetable and grades (Schulmanager Online)" ;;
                 kids-tada-scanner-scansnap) needed="Scanning" ;;
                 kids-tada-scanner-classifier) needed="Sorting scans" ;;
                 kids-tada-storage) needed="OneDrive sync (Admin's Fichiers récents)" ;;

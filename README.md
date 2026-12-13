@@ -27,6 +27,7 @@ flowchart TD
 
     subgraph modules["🧩 Optional modules — each its own container, off by default"]
         pronote["Pronote · :8001<br/>homework, timetable, grades"]
+        schulmanager["Schulmanager · :8006<br/>the same, for German schools<br/>(instead of Pronote)"]
         scan["Scan<br/>ScanSnap button to searchable PDF"]
         classify["Classify · :8002<br/>proposes child + folder,<br/>files on a child's accept"]
         engine["OneDrive sync<br/>one engine per child"]
@@ -42,6 +43,7 @@ flowchart TD
     screen -->|"GET tasks/coins/rewards every 60s;<br/>POST on tap: tick a task, claim a reward"| api
     admin -->|"GET the same data every 60s;<br/>POST: adjust coins, undo a tick, grant a reward"| api
     api -.->|"provider contract"| pronote
+    api -.->|"same contract,<br/>if SCHOOL_MODULE_URL set"| schulmanager
     api -.->|"documents strip"| classify
     api -.->|"POST /grant on claim,<br/>if FAMILYLINK_PROVIDER_URL set"| familylink_module
     admin -.->|"direct"| classify
@@ -101,6 +103,7 @@ the implementation changes nothing else.
 | **Homework** | Optional, off by default | School homework on the kiosk — a strip in the timeline (tap to read an item large, then **Terminé** to tick it), a detail panel, coins on completion, and a bonus for working ahead | [`modules/pronote`](modules/pronote/) — Pronote via the Atrium Sud ENT and EduConnect (France) |
 | **Timetable** | Optional, off by default (same module) | Today's and the next school day's class periods, side by side above the homework strip, colour-coded by subject so a child can see which books to pack at a glance | Same [`modules/pronote`](modules/pronote/) — a second, read-only endpoint on the same login |
 | **Grades** | Optional, off by default (same module) | New grades from "Mes notes" that fall inside an admin-configured range (a grading scale plus a coin-eligible slider, default 16–20 on 0–20) surface at the very top of the kiosk — tap to acknowledge for a coin, and the strip disappears once nothing new/good remains | Same [`modules/pronote`](modules/pronote/) — a third, read-only endpoint on the same login; filtering, coins and settings live on the backend |
+| **Homework, timetable & grades (Germany)** | Optional, off by default (`COMPOSE_PROFILES=schulmanager` + `SCHOOL_MODULE_URL`) | The same three strips, for a school that uses **Schulmanager Online** instead of Pronote. Ticks stay in kids-tada (Schulmanager has no "done" box); German grades show on the 15-point scale. **Built on sample data only, not yet checked against a real account** | [`modules/schulmanager`](modules/schulmanager/) — Schulmanager's unofficial JSON API, as documented by two Home Assistant integrations ([ADR-0055](docs/adr/0055-schulmanager-online-school-module.md), [how to enable](docs/how-to/enable-schulmanager.md)) |
 | **Scanning** | Optional, off by default (`COMPOSE_PROFILES=scan`) | Press a ScanSnap iX500's button and a searchable PDF appears in a NAS folder. Unlike the rows above it has **no link to the kiosk** and does not use the provider contract — it shares only the NAS and the deployment | [`modules/scan`](modules/scan/) — SANE (`scanimage`) driving the scanner over USB, `img2pdf` + `ocrmypdf` |
 | **Sorting scans** | Optional, off by default (`COMPOSE_PROFILES=scan,classify`) | Proposes which child and subject each scan belongs to, from its text and with no language model, and files it into `<child>/<subject>/` when a child accepts. **The kiosk shows each child their own documents with a one-tap accept or a correction**; parents tune the rules and review recent scans in Admin (**🗂️ Classement des scans**). A bad scan can be deleted — from the kiosk (two taps, own waiting scans only) or from Admin — into a restorable trash that is only erased after 30 days | [`modules/classify`](modules/classify/) — keyword rules over the OCR text; children's names come from the backend |
 | **OneDrive sync** | Optional, off by default (`COMPOSE_PROFILES=storage`) | Each child's school folder on the NAS is kept in step with their OneDrive **in both directions** — a file the child saves on their PC appears on the NAS, one filed from the kiosk (a scan a child accepts) reaches OneDrive. **Admin shows which files were added, changed or removed** (**☁️ Fichiers récents**). Like scanning it has **no link to the kiosk** | [`modules/storage`](modules/storage/) — a read-only folder observer, plus the off-the-shelf [`abraunegg/onedrive`](https://github.com/abraunegg/onedrive) client per child ([`compose.storage.yml`](compose.storage.yml)) |
@@ -228,6 +231,9 @@ kids-tada/
 │   │   ├── tests/
 │   │   ├── Dockerfile                   # python:3.11-slim, own image and kids-tada-school-pronote-data volume
 │   │   └── pyproject.toml
+│   ├── schulmanager/                    # The same provider contract for Schulmanager Online (Germany) — off by default (ADR-0055)
+│   │   ├── app/services/                # schulmanager_client.py (login, /api/calls batch), sync.py (homework, lessons, grades → points)
+│   │   └── tests/                       # samples.py: sample answers until a real account is available
 │   ├── scan/                            # ScanSnap iX500 button → searchable PDF on the NAS (no link to the kiosk)
 │   │   ├── app/                         # scanner.py (SANE via scanimage), pdf.py (blank skip, img2pdf, OCR), watcher.py (poll loop)
 │   │   ├── tests/
@@ -327,6 +333,7 @@ download table are documented in
 | `kids-tada-kiosk-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` |
 | `kids-tada-admin-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` |
 | `kids-tada-school-pronote` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` — optional, see [Modules](#modules) |
+| `kids-tada-school-schulmanager` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-schulmanager) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager:latest` — optional, see [Modules](#modules) |
 | `kids-tada-scanner-scansnap` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` — optional, see [Modules](#modules) |
 | `kids-tada-scanner-classifier` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` — optional, see [Modules](#modules) |
 | `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
@@ -355,6 +362,7 @@ sizes are in MiB.
 | `kids-tada-admin-ui` | Always | 20 | 8 | 8 | 0 % |
 | `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | 5 | 18 | 25 | ~0 % (1 % when checking) |
 | `kids-tada-school-pronote` | Homework, timetable and grades | 70 | 73 | 83 | ~0.15 % |
+| `kids-tada-school-schulmanager` | Homework, timetable and grades (Schulmanager, instead of Pronote) | *not measured* | — | — | — |
 | `kids-tada-scanner-scansnap` | Scanning | 185 | 20 | 23 \* | 0–2 % |
 | `kids-tada-scanner-classifier` | Sorting scans | 67 | 69 | 79 | ~0.15 % |
 | `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 60 | 70 | ~0.15 % |

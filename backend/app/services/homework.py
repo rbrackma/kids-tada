@@ -24,6 +24,7 @@ Display policy, in one place:
 import logging
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -104,6 +105,22 @@ class HomeworkView:
 
 def provider_enabled() -> bool:
     return bool(settings.homework_provider_url)
+
+
+def provider_location() -> tuple[str, int] | None:
+    """Which school module serves homework, as (container, port), for the Admin.
+
+    Admin talks to the module's own admin surface directly (ADR-0022), so it
+    must know which module that is: Pronote on 8001, or Schulmanager on 8006
+    (ADR-0055). Each module publishes the same port on the NAS as inside the
+    compose network, so the port of `HOMEWORK_PROVIDER_URL` is the one to use.
+    """
+    if not settings.homework_provider_url:
+        return None
+    parsed = urlparse(settings.homework_provider_url)
+    if parsed.port is None or not parsed.hostname:
+        return None
+    return parsed.hostname, parsed.port
 
 
 def _today_local() -> date:

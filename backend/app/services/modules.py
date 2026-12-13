@@ -117,9 +117,17 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         title="Devoirs (Pronote)",
         description="Devoirs, emploi du temps et notes de l'école",
         optional=True, profile=None,
-        enabled=lambda: bool(settings.homework_provider_url),
+        enabled=lambda: "kids-tada-school-pronote" in settings.homework_provider_url,
         probe="http://kids-tada-school-pronote:8001/health",
         docs="docs/how-to/enable-homework.md",
+    ),
+    ModuleSpec(
+        container="kids-tada-school-schulmanager",
+        title="Devoirs (Schulmanager)",
+        description="Devoirs, emploi du temps et notes d'une école allemande (Schulmanager Online)",
+        optional=True, profile="schulmanager", enabled=_profile_on("schulmanager"),
+        probe="http://kids-tada-school-schulmanager:8006/health",
+        docs="docs/how-to/enable-schulmanager.md",
     ),
     ModuleSpec(
         container="kids-tada-scanner-scansnap",
@@ -234,6 +242,14 @@ def _warning(spec: ModuleSpec, payload: dict) -> str:
             return f"La connexion Steam expire dans {days_left} jour(s) : reconnecte-toi bientôt (QR code)."
         if not settings.steam_provider_url:
             return "Le conteneur tourne, mais STEAM_PROVIDER_URL est vide dans .env : rien n'est accordé automatiquement."
+    if (
+        spec.container == "kids-tada-school-schulmanager"
+        and spec.container not in settings.homework_provider_url
+    ):
+        return (
+            "Le conteneur tourne, mais le kiosque lit encore Pronote : mets "
+            "SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006 dans .env."
+        )
     return ""
 
 

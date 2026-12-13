@@ -24,6 +24,7 @@ COMPOSE = Path(__file__).resolve().parents[3] / "compose.yml"
 VERSION_JSON = {"version": "1.58.0", "git_sha": "c92a458aaaa", "started_at": "2026-09-21T21:00:00+00:00"}
 HEALTH = {
     "kids-tada-school-pronote": {"status": "ok"},
+    "kids-tada-school-schulmanager": {"status": "ok", "provider": "schulmanager", "children": 1},
     "kids-tada-scanner-classifier": {"status": "ok", "scan_dir_exists": True, "children": 2, "pending": 0},
     "kids-tada-storage": {"status": "ok", "root_exists": True, "children": 2},
     "kids-tada-familylink": {"status": "ok", "provider": "familylink", "children": 1, "cookie_valid": True},
@@ -184,6 +185,22 @@ class TestRunningButNotDoingItsJob:
 
         assert result.state == UP  # reachable, just not signed in -- not a fake DOWN
         assert "expirée" in result.warning
+
+    def test_a_running_schulmanager_module_the_backend_does_not_read_says_so(
+        self, world, monkeypatch
+    ):
+        # The world is a Pronote household; this one also starts Schulmanager's container.
+        monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,schulmanager")
+        assert status("kids-tada-school-schulmanager").state == UP
+        assert "SCHOOL_MODULE_URL" in status("kids-tada-school-schulmanager").warning
+
+    def test_schulmanager_in_use_means_pronote_is_off_and_no_warning(self, world, monkeypatch):
+        monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,schulmanager")
+        monkeypatch.setattr(
+            settings, "homework_provider_url", "http://kids-tada-school-schulmanager:8006"
+        )
+        assert status("kids-tada-school-schulmanager").warning == ""
+        assert status("kids-tada-school-pronote").state == OFF
 
     def test_a_steam_module_with_an_expired_token_says_so(self, world):
         world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": False, "sign_in_days_left": None}

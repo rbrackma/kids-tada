@@ -32,7 +32,10 @@ services:
     environment:
       # Overrides the local-dev value in .env: inside the compose network the
       # module is reachable by its container name, not on the host's loopback.
-      HOMEWORK_PROVIDER_URL: http://kids-tada-school-pronote:8001
+      # Pronote unless the household's school uses Schulmanager Online (ADR-0055):
+      # then .env sets SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006
+      # and COMPOSE_PROFILES includes `schulmanager`.
+      HOMEWORK_PROVIDER_URL: ${SCHOOL_MODULE_URL:-http://kids-tada-school-pronote:8001}
       # The switch for the documents feature (ADR-0033): set DOCUMENTS_PROVIDER_URL to
       # ANYTHING in .env and this substitutes the address of the classify container;
       # leave it empty and the feature stays off. So a value written before the container
@@ -76,6 +79,31 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # The German sibling of the Pronote module (ADR-0055): Schulmanager Online's
+  # homework, timetable and grades, speaking the same provider contract. Off by
+  # default, behind its own profile; SCHOOL_MODULE_URL (above) points the
+  # backend at it instead of Pronote. Same port inside and on the NAS, so Admin
+  # can reach its admin surface the way it reaches Pronote's on 8001.
+  kids-tada-school-schulmanager:
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager:latest
+    container_name: kids-tada-school-schulmanager
+    profiles: ["schulmanager"]
+    build:
+      context: ./modules/schulmanager
+    ports:
+      - "8006:8006"
+    volumes:
+      - kids-tada-school-schulmanager-data:/app/data
+      # pydantic-settings only reads the dynamic SCHULMANAGER_CHILD_N_* fields from a real file.
+      - ./.env:/app/.env:ro
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8006/health')"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -292,6 +320,7 @@ services:
       - kids-tada-kiosk-ui
       - kids-tada-admin-ui
       - kids-tada-school-pronote
+      - kids-tada-school-schulmanager
       - kids-tada-scanner-scansnap
       - kids-tada-scanner-classifier
       - kids-tada-storage
@@ -307,6 +336,8 @@ volumes:
     name: kids-tada-backend-data
   kids-tada-school-pronote-data:
     name: kids-tada-school-pronote-data
+  kids-tada-school-schulmanager-data:
+    name: kids-tada-school-schulmanager-data
   kids-tada-scanner-classifier-data:
     name: kids-tada-scanner-classifier-data
   kids-tada-storage-data:

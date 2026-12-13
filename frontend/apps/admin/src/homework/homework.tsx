@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API, formatRelativeTime, useRewardUnitIcon } from '../shared'
 
-// Homework: the Pronote module's own admin surface, and the grade rules the main module hosts for it.
+// Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
 
 // ─── Homework provider module (ADR-0022) ────────────────────────────────────
 //
@@ -10,7 +10,23 @@ import { API, formatRelativeTime, useRewardUnitIcon } from '../shared'
 // different one), and the backend only ever speaks the country-agnostic
 // provider contract. The module allows this origin in its CORS config.
 
-export const HOMEWORK_API = `${window.location.protocol}//${window.location.hostname}:8001`
+// Which school module that is (Pronote on 8001, Schulmanager on 8006, ADR-0055)
+// is the backend's to say. Asked once; Pronote's port when the backend cannot answer.
+const moduleUrl = (port: number) => `${window.location.protocol}//${window.location.hostname}:${port}`
+export let HOMEWORK_API = moduleUrl(8001)
+export let HOMEWORK_CONTAINER = 'kids-tada-school-pronote'
+let located: Promise<void> | null = null
+
+export function locateHomeworkModule(): Promise<void> {
+  located ??= fetch(`${API}/homework/provider`)
+    .then(res => (res.ok ? res.json() : null))
+    .then((p: { port: number | null; container: string | null } | null) => {
+      if (p?.port) HOMEWORK_API = moduleUrl(p.port)
+      if (p?.container) HOMEWORK_CONTAINER = p.container
+    })
+    .catch(() => undefined)
+  return located
+}
 
 export type SyncStatus = {
   childId: string; name: string; schoolClass: string; status: string; detail: string
@@ -131,7 +147,7 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo }: {
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
       <h3 className="text-sm font-semibold text-gray-700 mb-1">Devoirs cochés</h3>
       <p className="text-xs text-gray-400 mb-2">
-        Annuler rend les pièces et décoche aussi le devoir dans Pronote. Le devoir
+        Annuler rend les pièces et décoche aussi le devoir dans le module école. Le devoir
         redevient à faire sur le kiosque.
       </p>
       {completions.length === 0 && (
@@ -191,7 +207,8 @@ export function HomeworkModuleManager() {
     // module is unreachable — undo is exactly what a parent reaches for when
     // something has gone wrong.
     fetchHomeworkCompletions().then(setCompletions).catch(() => setCompletions([]))
-    Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears()])
+    locateHomeworkModule()
+      .then(() => Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears()]))
       .then(([s, subj, y]) => {
         setStatus(s); setSubjects(subj); setYears(y); setReachable('ok')
         if (yearFilter === null) {
@@ -261,7 +278,7 @@ export function HomeworkModuleManager() {
         <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
         <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500 mb-4">
           Module injoignable sur <code className="font-mono">{HOMEWORK_API}</code>. C'est normal
-          s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">kids-tada-school-pronote</code>.
+          s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">{HOMEWORK_CONTAINER}</code>.
         </div>
         {/* Still listed while the module is down: a parent looking for undo is
             usually here *because* something went wrong. The undo itself needs
@@ -458,7 +475,7 @@ export function GradeSettingsManager() {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🌟 Notes (Pronote)</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🌟 Notes</h2>
       <p className="text-xs text-white/50 mb-3">
         Une nouvelle note dans cette plage apparaît tout en haut de l'écran du kiosque ; l'enfant
         la coche pour gagner une pièce. En dehors de la plage, la note n'est simplement pas

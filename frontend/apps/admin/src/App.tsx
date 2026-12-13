@@ -24,7 +24,7 @@ const SUBS = MAIN_SUBS.map(s => s.id)
 // Which containers make up each tab — the dot on the tab is the worst state among them.
 const CONTAINERS: Record<TabId, string[]> = {
   principal: ['kids-tada-backend'],
-  devoirs: ['kids-tada-school-pronote'],
+  devoirs: ['kids-tada-school-pronote', 'kids-tada-school-schulmanager'],
   scans: ['kids-tada-scanner-scansnap', 'kids-tada-scanner-classifier'],
   stockage: ['kids-tada-storage', 'kids-tada-storage-onedrive-<id>'],
 }
@@ -67,7 +67,7 @@ export default function App() {
 
   const tabs: TabDef<TabId>[] = ([
     { id: 'principal', label: 'Principal', icon: '🏠', hint: 'pièces · incitations · GIFs · tâches' },
-    { id: 'devoirs', label: 'Devoirs', icon: '📚', hint: 'kids-tada-school-pronote' },
+    { id: 'devoirs', label: 'Devoirs', icon: '📚', hint: 'Pronote · Schulmanager' },
     { id: 'scans', label: 'Scans', icon: '🖨️', hint: 'scanner + classement' },
     { id: 'stockage', label: 'Stockage', icon: '☁️', hint: 'OneDrive · fichiers récents' },
   ] as const).map(tab => ({ ...tab, dot: healthColour(modules.modules, CONTAINERS[tab.id]) }))
@@ -140,7 +140,7 @@ export default function App() {
       <div className={visible('devoirs')}>
         <ModuleIntro
           title="Devoirs"
-          description="Les devoirs, l'emploi du temps et les notes viennent de Pronote, par le module école. Les règles des notes sont gardées par le module principal."
+          description="Les devoirs, l'emploi du temps et les notes viennent de Pronote ou de Schulmanager, par le module école. Les règles des notes sont gardées par le module principal."
           containers={CONTAINERS.devoirs} modules={modules.modules}
         />
         {/* Homework provider module — its own container, its own admin surface */}
