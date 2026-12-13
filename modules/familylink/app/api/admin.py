@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.api.deps import get_client
 from app.core.config import settings
+from app.services.cookie_keeper import mark_pasted
 from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -44,6 +45,8 @@ def paste_cookie(payload: CookiePaste) -> dict:
     path = _cookie_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(payload.cookie, encoding="utf-8")
+    # Remembered so the log can say how long this cookie lived (ADR-0052).
+    mark_pasted(path)
     return {"status": "saved"}
 
 

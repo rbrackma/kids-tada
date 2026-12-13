@@ -50,6 +50,7 @@
 | [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Proposed** (future improvement) | 2026-12-12 |
 | [0050](0050-help-and-assistance-on-the-kiosk.md) | Help and assistance on the kiosk — modules, documentation, "ask an AI" from a phone | **Accepted** | 2026-12-13 |
 | [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** | 2026-12-13 |
+| [0052](0052-familylink-session-kept-alive.md) | Keeping the Family Link session alive, and renewing it from a phone | **Accepted** (part 1) | 2026-12-13 |
 
 ## Format
 

@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     # Restores are also attempted once at start-up, so a late check here
     # only matters for a grant made while the module was already running.
     familylink_restore_check_seconds: int = 900
+    # How often the module refreshes the Google session the way a browser does (ADR-0052);
+    # 0 turns it off. Google's own pages do it about every ten minutes.
+    familylink_cookie_rotate_seconds: int = 600
 
     _children: list[FamilyLinkChildConfig] = PrivateAttr(default_factory=list)
 

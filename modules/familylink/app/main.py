@@ -24,6 +24,7 @@ from app.api.grants import router as grants_router
 from app.api.schedule import router as schedule_router
 from app.core.config import ENV_FILE, settings
 from app.db.session import init_db
+from app.services.cookie_keeper import age_text, rotate
 from app.services.familylink_client import (
     FamilyLinkAuthError,
     FamilyLinkClient,
@@ -60,6 +61,25 @@ def _cookie_health_transition(previous: bool | None, current: bool) -> str | Non
     return "Family Link cookie just stopped working -- paste a fresh one via POST /admin/cookie."
 
 
+def _cookie_rotate_job() -> None:
+    """Refreshes the Google session the way a browser does (ADR-0052), so the pasted
+    cookie doesn't go stale. Logs the outcome with the cookie's age: the container's logs
+    then show how long a paste really lasts."""
+    cookie_file = Path(settings.familylink_module_cookie_file)
+    try:
+        result = rotate(cookie_file)
+    except Exception:
+        logger.exception("Cookie rotation failed")
+        return
+    age = age_text(cookie_file)
+    if result.outcome == "rotated":
+        logger.info("Google session refreshed (%s)%s", ", ".join(result.renewed), age)
+    elif result.outcome == "unchanged":
+        logger.info("Google session checked, nothing to refresh yet%s", age)
+    elif result.outcome == "refused":
+        logger.warning("Google refused to refresh the session%s -- it has ended; paste a fresh cookie.", age)
+
+
 _last_cookie_valid: bool | None = None
 
 
@@ -83,7 +103,7 @@ def _cookie_health_job() -> None:
             return  # some other transient failure, not a verdict on the cookie itself
         message = _cookie_health_transition(_last_cookie_valid, current)
         if message:
-            (logger.info if current else logger.warning)(message)
+            (logger.info if current else logger.warning)(message + age_text(cookie_file))
         _last_cookie_valid = current
     except Exception:
         logger.exception("Cookie health check failed")
@@ -123,6 +143,13 @@ async def lifespan(app: FastAPI):
         id="familylink-cookie-health",
         next_run_time=datetime.now(ZoneInfo(settings.familylink_timezone)) + timedelta(seconds=10),
     )
+    if settings.familylink_cookie_rotate_seconds > 0:
+        scheduler.add_job(
+            _cookie_rotate_job,
+            IntervalTrigger(seconds=settings.familylink_cookie_rotate_seconds),
+            id="familylink-cookie-rotate",
+            next_run_time=datetime.now(ZoneInfo(settings.familylink_timezone)) + timedelta(seconds=20),
+        )
     scheduler.start()
     yield
     scheduler.shutdown()

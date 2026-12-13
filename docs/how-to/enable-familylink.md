@@ -311,6 +311,13 @@ Renewing takes about 2 minutes, **on the Windows PC**, in PowerShell, from the r
    ```powershell
    Remove-Item scripts\live_cookies.txt
    ```
+6. **Close that Edge window** (don't sign out). From now on the module refreshes the Google
+   session itself every 10 minutes ([ADR-0052](../adr/0052-familylink-session-kept-alive.md));
+   a browser still open on the same session would compete with it.
+
+To see how long a cookie lasts, read the module's log on the NAS
+(`docker logs kids-tada-familylink`): every refresh says *Google session refreshed … (pasted N
+min ago)*, and the end of a session says *Google refused to refresh the session (pasted …)*.
 
 The kiosk's ⚙️ goes back to normal within a few minutes. It can't be done from a phone:
 Google's cookies can only be exported from a desktop browser. The kiosk only points here.
