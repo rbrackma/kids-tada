@@ -1,7 +1,8 @@
 // The kiosk's French texts — the reference catalog (ADR-0051). `en.ts` and `de.ts` must have
 // exactly these keys, or `tsc` fails. Keys name a meaning, not a sentence.
 //
-// Migrated so far: the top bar, the ⚙️ Connexions dialog and the database-update pop-up. The rest of the kiosk is still
+// Migrated so far: the top bar, the ⚙️ Connexions dialog, the database-update pop-up and the
+// 🎮 play-time card. The rest of the kiosk is still
 // written in French in the components (ADR-0051, step 2).
 
 export const fr = {
@@ -71,5 +72,38 @@ export const fr = {
     later: 'Plus tard',
     laterHint: 'Le ⚙️ reste orange tant que ce n’est pas fait.',
     gearBadge: 'Base de données à mettre à jour',
+  },
+  playtime: {
+    button: 'Mon temps de jeu',
+    buttonHint: "Mon temps de jeu aujourd'hui",
+    title: "Mon temps de jeu aujourd'hui",
+    close: 'Fermer',
+    offline: "Pas de nouvelles pour l'instant.",
+    hoursAll: 'Tu peux jouer toute la journée',
+    hoursNone: "Pas de jeu prévu aujourd'hui",
+    hoursRange: 'Plage horaire : de {from} à {to}',
+    hoursRanges: 'Plage horaire : {ranges}',
+    midnight: 'minuit',
+    noLimit: 'Pas de limite de temps',
+    dayTime: 'Temps du jour : {time}',
+    playedAbout: 'Déjà joué : environ {time}',
+    leftAbout: 'Il te reste environ {time}',
+    used: 'Déjà utilisé : {time}',
+    left: 'Il te reste {time}',
+    locked: '🔒 Bloqué en ce moment',
+    school: '🏫 École : {from} → {to}',
+    bedtime: '🌙 Coucher : {from} → {to}',
+    canEarn: 'Tu peux gagner :',
+    earnSteam: '+{time} de jeu Steam en finissant {lists}',
+    earnScreen: "+{time} d'écran en finissant {lists}",
+    oneList: 'la liste {n}',
+    someLists: 'les listes {list} et {last}',
+    earned: {
+      pending: 'gagné : va le réclamer sous ta liste',
+      claimed: 'demandé',
+      on_hold: 'Papa ou Maman décide',
+      granted: 'gagné ✓',
+      declined: "pas aujourd'hui",
+    },
   },
 }

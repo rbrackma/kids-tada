@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from './i18n'
 
 // A small 🎮 next to the child's name: tapping it shows today's play time in each place the
 // child plays (Steam, Family Link) -- allowed hours, today's limit, played, left -- and what
@@ -32,28 +33,27 @@ function mins(m: number): string {
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
 }
 
-function hoursLine(h: Hours | null | undefined): string {
-  if (!h || h.mode === 'all') return 'Tu peux jouer toute la journée'
-  if (h.mode === 'none') return "Pas de jeu prévu aujourd'hui"
-  if (h.mode === 'range') return `Heures de jeu : de ${h.from} à ${h.to.replace('24:00', 'minuit')}`
-  return `Heures de jeu : ${h.ranges.map(([a, b]) => `${a}–${b}`).join(', ')}`
+type T = ReturnType<typeof useT>
+
+function hoursLine(h: Hours | null | undefined, t: T): string {
+  if (!h || h.mode === 'all') return t('playtime.hoursAll')
+  if (h.mode === 'none') return t('playtime.hoursNone')
+  if (h.mode === 'range') return t('playtime.hoursRange', { from: h.from, to: h.to === '24:00' ? t('playtime.midnight') : h.to })
+  return t('playtime.hoursRanges', { ranges: h.ranges.map(([a, b]) => `${a}–${b}`).join(', ') })
 }
 
 // "la liste 2", "les listes 1 et 3" -- today's numbered sections (Liste N), like the
 // reward cards; a rule whose lists aren't on screen today can't be earned today.
-function listsLine(lists: { id: string }[], sectionIndex: Map<string, number>): string | null {
+function listsLine(lists: { id: string }[], sectionIndex: Map<string, number>, t: T): string | null {
   const numbers = lists.map(l => sectionIndex.get(l.id)).filter((n): n is number => n != null).sort((a, b) => a - b)
   if (numbers.length === 0) return null
-  if (numbers.length === 1) return `la liste ${numbers[0]}`
-  return `les listes ${numbers.slice(0, -1).join(', ')} et ${numbers[numbers.length - 1]}`
+  if (numbers.length === 1) return t('playtime.oneList', { n: numbers[0] })
+  return t('playtime.someLists', { list: numbers.slice(0, -1).join(', '), last: numbers[numbers.length - 1] })
 }
 
-const EARNED_TEXT: Record<string, string> = {
-  pending: 'gagné : va le réclamer sous ta liste',
-  claimed: 'demandé',
-  on_hold: 'Papa ou Maman décide',
-  granted: 'gagné ✓',
-  declined: "pas aujourd'hui",
+const EARNED = ['pending', 'claimed', 'on_hold', 'granted', 'declined'] as const
+function earnedText(status: string, t: T): string {
+  return (EARNED as readonly string[]).includes(status) ? t(`playtime.earned.${status as typeof EARNED[number]}`) : status
 }
 
 export function PlaytimeButton({ api, childId, sectionIndex }: {
@@ -61,6 +61,7 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
 }) {
   const [data, setData] = useState<Playtime | null>(null)
   const [open, setOpen] = useState(false)
+  const t = useT()
 
   const load = useCallback(() => {
     fetch(`${api}/kiosk/children/${childId}/playtime`)
@@ -82,7 +83,7 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
       <button
         onClick={() => { load(); setOpen(true) }}
         className="w-12 h-12 shrink-0 flex items-center justify-center text-2xl leading-none rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
-        title="Mon temps de jeu" aria-label="Mon temps de jeu aujourd'hui"
+        title={t('playtime.button')} aria-label={t('playtime.buttonHint')}
       >
         🎮
       </button>
@@ -94,43 +95,44 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
 function PlaytimeDialog({ data, sectionIndex, onClose }: {
   data: Playtime; sectionIndex: Map<string, number>; onClose: () => void
 }) {
+  const t = useT()
   const earnLines = data.earn
-    .map(e => ({ ...e, lists: listsLine(e.task_lists, sectionIndex) }))
+    .map(e => ({ ...e, lists: listsLine(e.task_lists, sectionIndex, t) }))
     .filter(e => e.lists !== null)
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-md w-full p-6 flex flex-col gap-4" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between items-center">
-          <h2 className="text-xl font-bold">🎮 Mon temps de jeu aujourd'hui</h2>
-          <button onClick={onClose} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label="Fermer">✕</button>
+          <h2 className="text-xl font-bold">🎮 {t('playtime.title')}</h2>
+          <button onClick={onClose} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('playtime.close')}>✕</button>
         </div>
 
         {data.providers.map(p => (
           <div key={p.provider} className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-col gap-1 text-base">
             <div className="font-bold">{p.provider === 'steam' ? '🎮' : '📱'} {p.label}</div>
             {p.state === 'offline' ? (
-              <div className="text-gray-500">Pas de nouvelles pour l'instant.</div>
+              <div className="text-gray-500">{t('playtime.offline')}</div>
             ) : p.provider === 'steam' ? (
               <>
-                <div>{hoursLine(p.hours)}</div>
+                <div>{hoursLine(p.hours, t)}</div>
                 {p.playable !== false && (
                   <>
-                    <div>{p.limit_minutes == null ? 'Pas de limite de temps' : `Temps du jour : ${mins(p.limit_minutes)}`}</div>
-                    {p.played_minutes != null && <div>Déjà joué : environ {mins(p.played_minutes)}</div>}
-                    {p.remaining_minutes != null && <div className="font-semibold">Il te reste environ {mins(p.remaining_minutes)}</div>}
+                    <div>{p.limit_minutes == null ? t('playtime.noLimit') : t('playtime.dayTime', { time: mins(p.limit_minutes) })}</div>
+                    {p.played_minutes != null && <div>{t('playtime.playedAbout', { time: mins(p.played_minutes) })}</div>}
+                    {p.remaining_minutes != null && <div className="font-semibold">{t('playtime.leftAbout', { time: mins(p.remaining_minutes) })}</div>}
                   </>
                 )}
               </>
             ) : (
               <>
-                {p.hours && <div>{hoursLine(p.hours)}</div>}
-                <div>{p.limit_minutes == null ? 'Pas de limite de temps' : `Temps du jour : ${mins(p.limit_minutes)}`}</div>
-                {p.used_minutes != null && <div>Déjà utilisé : {mins(p.used_minutes)}</div>}
-                {p.remaining_minutes != null && <div className="font-semibold">Il te reste {mins(p.remaining_minutes)}</div>}
-                {p.locked && <div>🔒 Bloqué en ce moment</div>}
-                {!p.hours && p.school?.from && p.school.to && <div className="text-gray-500">🏫 École : {p.school.from} → {p.school.to}</div>}
-                {!p.hours && p.bedtime?.from && p.bedtime.to && <div className="text-gray-500">🌙 Coucher : {p.bedtime.from} → {p.bedtime.to}</div>}
+                {p.hours && <div>{hoursLine(p.hours, t)}</div>}
+                <div>{p.limit_minutes == null ? t('playtime.noLimit') : t('playtime.dayTime', { time: mins(p.limit_minutes) })}</div>
+                {p.used_minutes != null && <div>{t('playtime.used', { time: mins(p.used_minutes) })}</div>}
+                {p.remaining_minutes != null && <div className="font-semibold">{t('playtime.left', { time: mins(p.remaining_minutes) })}</div>}
+                {p.locked && <div>{t('playtime.locked')}</div>}
+                {!p.hours && p.school?.from && p.school.to && <div className="text-gray-500">{t('playtime.school', { from: p.school.from, to: p.school.to })}</div>}
+                {!p.hours && p.bedtime?.from && p.bedtime.to && <div className="text-gray-500">{t('playtime.bedtime', { from: p.bedtime.from, to: p.bedtime.to })}</div>}
               </>
             )}
           </div>
@@ -138,11 +140,12 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
 
         {earnLines.length > 0 && (
           <div className="flex flex-col gap-1">
-            <div className="font-bold">Tu peux gagner :</div>
+            <div className="font-bold">{t('playtime.canEarn')}</div>
             {earnLines.map((e, i) => (
               <div key={i} className={e.status === 'to_earn' ? 'text-base' : 'text-base text-gray-500'}>
-                {e.status === 'to_earn' ? '⭐' : '✔️'} +{mins(e.minutes)} {e.provider === 'steam' ? 'de jeu Steam' : "d'écran"} en finissant {e.lists}
-                {e.status !== 'to_earn' && <span> — {EARNED_TEXT[e.status] ?? e.status}</span>}
+                {e.status === 'to_earn' ? '⭐' : '✔️'}{' '}
+                {t(e.provider === 'steam' ? 'playtime.earnSteam' : 'playtime.earnScreen', { time: mins(e.minutes), lists: e.lists ?? '' })}
+                {e.status !== 'to_earn' && <span> — {earnedText(e.status, t)}</span>}
               </div>
             ))}
           </div>
