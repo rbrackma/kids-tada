@@ -20,3 +20,9 @@ body { background: #0a0e17; }
   50% { background-color: #7f1d1d; }
 }
 .countdown-flash { animation: countdown-flash 1s ease-in-out infinite; }
+
+/* The "tap anywhere to come back" hint on the black sleep screen: readable, then gone. */
+@keyframes fadeout {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}

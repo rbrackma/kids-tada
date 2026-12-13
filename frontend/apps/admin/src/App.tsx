@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
 import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
   fetchVersion, unitIcon,
@@ -30,6 +31,7 @@ const CONTAINERS: Record<TabId, string[]> = {
 export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [rewardUnit, setRewardUnit] = useState('coin')
+  const [language, setLanguage] = useState<Language>('fr')
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
   const [adminVersion, setAdminVersion] = useState<VersionInfo | null>(null)
   const modules = useModules()
@@ -55,6 +57,7 @@ export default function App() {
         }))
         setChildren(loaded)
         setRewardUnit(data.reward_unit ?? 'coin')
+        setLanguage(toLanguage(data.language))
       })
       .catch(() => {})
   }, [])
@@ -73,6 +76,7 @@ export default function App() {
   const visible = (id: TabId) => (route.tab === id ? '' : 'hidden')
 
   return (
+    <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={rewardUnitIcon}>
     <div className="min-h-screen p-6 font-sans">
       <div className="flex items-center justify-between mb-2">
@@ -125,6 +129,7 @@ export default function App() {
           sub={route.sub}
           onSubChange={sub => route.go('principal', sub)}
           onRewardUnitSaved={setRewardUnit}
+          onLanguageSaved={setLanguage}
         />
       </div>
 
@@ -167,5 +172,6 @@ export default function App() {
       </footer>
     </div>
     </RewardUnitContext.Provider>
+    </LanguageContext.Provider>
   )
 }

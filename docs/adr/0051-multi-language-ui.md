@@ -94,6 +94,14 @@ This touches every screen and every future change, so the design is mostly about
 Each step is a PR on its own, with the checks green. Until step 3 ends, Admin is a mix of
 languages, but never in a broken state: an untranslated screen stays in French.
 
+### Progress
+
+- **Step 1, part one (2026-12-13):** the `@kids-tada/i18n` package (`frontend/packages/i18n`),
+  the household language (`language_settings` table, `GET`/`PUT /admin/language`, `language` in
+  `/config`), Admin → Système → 🌐 Langue, and the kiosk's top bar and ⚙️ Connexions dialog in
+  three languages. The checklist for new texts is the `translated-texts` skill
+  (`.claude/skills/translated-texts/SKILL.md`). Still to come in step 1: ADR-0050's help.
+
 ## Consequences
 
 - Three languages for everything a person reads on the screens; documentation and household data

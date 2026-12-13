@@ -6,7 +6,8 @@ import OfflineExportSection from './offline_export'
 import { ScreenTimeManager } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
 import { FamilyLinkScheduleManager } from './familylink'
-import { DebugSection, SchemaSection, SettingsSection } from './system'
+import { DebugSection, LanguageSection, SchemaSection, SettingsSection } from './system'
+import type { Language } from '@kids-tada/i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
 import { TabBar } from '../ui'
@@ -23,11 +24,12 @@ export const MAIN_SUBS = [
 
 export type MainSub = (typeof MAIN_SUBS)[number]['id']
 
-export default function MainModule({ children, sub, onSubChange, onRewardUnitSaved }: {
+export default function MainModule({ children, sub, onSubChange, onRewardUnitSaved, onLanguageSaved }: {
   children: ChildSummary[]
   sub: MainSub
   onSubChange: (sub: MainSub) => void
   onRewardUnitSaved: (unit: string) => void
+  onLanguageSaved: (language: Language) => void
 }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
@@ -461,6 +463,9 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
         <>
           {/* Settings */}
           <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+
+          {/* Household language for the kiosk and Admin (ADR-0051) */}
+          <LanguageSection onSaved={onLanguageSaved} />
 
           {/* Offline kiosk export (ADR-0045) — a holiday-without-internet package */}
           <OfflineExportSection children={children} />

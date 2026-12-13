@@ -1,0 +1,52 @@
+import type { Same } from '@kids-tada/i18n'
+import type { fr } from './fr'
+
+export const en: Same<typeof fr> = {
+  topbar: {
+    familyPot: 'Family pot',
+    today: 'today',
+    refresh: 'Refresh',
+    refreshHint: 'Reload the page — useful after an update',
+    sleep: 'Sleep',
+    sleepHint: 'Black screen — tap anywhere on the screen to bring the kiosk back',
+    sleepHintFully: 'Turns the screen off — the power button (or motion detection) turns it back on',
+    sleepWake: 'Tap anywhere to bring the kiosk back',
+    networkIssue: 'Network problem',
+  },
+  connections: {
+    button: 'Connections (parents)',
+    title: 'Connections',
+    parentsOnly: 'Parents only',
+    close: 'Close',
+    steam: {
+      asking: 'Asking Steam…',
+      scan: "Scan with the parent's Steam app, then approve.",
+      connected: 'Connected! Valid until {date}.',
+      refused: "Refused: only a parent account of the Steam family can connect Kids-TaDa. Nothing changed.",
+      qrExpired: 'The QR code has expired. Start again.',
+      steamSilent: "Steam isn't answering. Try again later.",
+      moduleSilent: "The Steam module isn't answering. Try again later.",
+      ok: '✅ Steam is connected until {date}.',
+      expiring: '⚠️ The Steam connection ends on {date}: renew it soon.',
+      expired: '⚠️ The Steam connection has expired: Steam rewards wait for a parent to grant them.',
+      unreachable: "⚠️ The Steam module isn't answering.",
+      qrAlt: 'Steam sign-in QR code',
+      reconnect: 'Reconnect (QR code)',
+      showQr: 'Show the QR code',
+      howTo: "In the phone's Steam app (parent account): Steam Guard tab (the shield) → scan a QR code → Sign in.",
+    },
+    familyLink: {
+      ok: '✅ Family Link is connected.',
+      expired: '⚠️ The Family Link connection has expired: Family Link rewards wait for a parent to grant them.',
+      unreachable: "⚠️ The Family Link module isn't answering.",
+      howToRenew: 'How do I renew it?',
+      stepsTitle: 'To do on the computer (Windows, about 2 minutes):',
+      step1: 'Close Edge, then restart it in export mode (command in the guide).',
+      step2: 'Sign in to familylink.google.com with the parent account.',
+      step3: 'Export the cookie:',
+      step4: 'Send it to the NAS (command in the guide), then delete the file.',
+      guideQr: "Scan to open the step-by-step guide on your phone (Kids-TaDa's GitHub repository).",
+      desktopOnly: "This can't be done from a phone: Google only gives this cookie to a desktop browser.",
+    },
+  },
+}

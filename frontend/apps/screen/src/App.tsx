@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { LOCALES, LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
 import { ConnectionsButton } from './SteamRenewal'
+import { translatorFor, useT } from './i18n'
 import { PlaytimeButton } from './PlaytimeCard'
 import {
   Countdown, SuperHeroBanner, SuperHeroChild, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
@@ -41,14 +43,19 @@ declare global {
   }
 }
 
+// A touchscreen never shows a hover tooltip, so the way back is also written on the black
+// screen itself for a few seconds, then fades out.
 function SleepOverlay({ onWake }: { onWake: () => void }) {
+  const t = useT()
   return (
     <div
-      className="fixed inset-0 z-[1000] bg-black cursor-none"
+      className="fixed inset-0 z-[1000] bg-black cursor-none flex items-center justify-center"
       onClick={onWake}
       role="button"
-      aria-label="Réveiller l'écran"
-    />
+      aria-label={t('topbar.sleepWake')}
+    >
+      <p className="text-white/50 text-xl animate-[fadeout_6s_forwards]">{t('topbar.sleepWake')}</p>
+    </div>
   )
 }
 function useRewardUnitIcon(): string {
@@ -2227,6 +2234,10 @@ export default function App() {
     () => children.filter(c => c.superHeroEnabled !== false).map(c => ({ ...c, images: c.superHeroImages })),
     [children]
   )
+  // The household language (ADR-0051), from /config. Its own cache entry: a kiosk cached by a
+  // version before this has none, and reads as French — what it showed anyway.
+  const [language, setLanguage] = useState<Language>(() => toLanguage(loadCache<string>('language')?.data))
+  const t = useMemo(() => translatorFor(language), [language])
   const superHeroByChild = useMemo(
     () => new Map(superHeroChildren.map(c => [c.id, { child: c, children: superHeroChildren }])),
     [superHeroChildren]
@@ -2269,6 +2280,9 @@ export default function App() {
           const unit: string = data.reward_unit ?? 'coin'
           setRewardUnitIcon(unitIcon(unit))
           saveCache('rewardUnit', unit)
+          const lang = toLanguage(data.language)
+          setLanguage(lang)
+          saveCache('language', lang)
         })
         .catch(() => {})
     }
@@ -2399,19 +2413,20 @@ export default function App() {
   }, [children])
 
   return (
+    <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={rewardUnitIcon}>
     {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
     <div className="flex flex-col h-full w-full">
       <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
         <span className="tabular-nums shrink-0">
-          {clock.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+          {clock.toLocaleTimeString(LOCALES[language], { hour: '2-digit', minute: '2-digit' })}
         </span>
         {hasPool && (
           <>
-            <span className="shrink-0">👨‍👩‍👧‍👦 Cagnotte familiale</span>
+            <span className="shrink-0">👨‍👩‍👧‍👦 {t('topbar.familyPot')}</span>
             <span className="shrink-0">{rewardUnitIcon} {familyCoins}</span>
             <span className="text-sm font-normal text-white/75 shrink-0">
-              (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> aujourd'hui)
+              (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> {t('topbar.today')})
             </span>
           </>
         )}
@@ -2420,20 +2435,20 @@ export default function App() {
         <button
           onClick={() => window.location.reload()}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
-          title="Rafraîchir la page — utile après une mise à jour"
+          title={t('topbar.refreshHint')}
         >
-          🔄 Rafraîchir
+          🔄 {t('topbar.refresh')}
         </button>
         <button
           onClick={goToSleep}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
-          title="Éteindre l'écran"
+          title={window.fully ? t('topbar.sleepHintFully') : t('topbar.sleepHint')}
         >
-          🌙 Dodo
+          🌙 {t('topbar.sleep')}
         </button>
         {networkIssue && (
           <span className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse">
-            ⚠️ Problème réseau
+            ⚠️ {t('topbar.networkIssue')}
           </span>
         )}
       </div>
@@ -2493,5 +2508,6 @@ export default function App() {
       </div>
     </div>
     </RewardUnitContext.Provider>
+    </LanguageContext.Provider>
   )
 }

@@ -386,6 +386,19 @@ class RewardUnitSettings(Base):
     unit: Mapped[str] = mapped_column(String, nullable=False, default="coin")
 
 
+class LanguageSettings(Base):
+    """The one household-wide interface language (ADR-0051): fr, en or de.
+    The kiosk and Admin read it from GET /config. Household data (task titles,
+    homework, names) is never translated. A single row, same pattern as
+    RewardUnitSettings above.
+    """
+
+    __tablename__ = "language_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    language: Mapped[str] = mapped_column(String, nullable=False, default="fr")
+
+
 class GradeSettings(Base):
     """The one household-wide grade-display policy (ADR-0028): the grading
     scale (e.g. France's 0-20) and the range within it that is "good enough"

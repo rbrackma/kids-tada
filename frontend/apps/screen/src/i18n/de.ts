@@ -1,0 +1,52 @@
+import type { Same } from '@kids-tada/i18n'
+import type { fr } from './fr'
+
+export const de: Same<typeof fr> = {
+  topbar: {
+    familyPot: 'Familienkasse',
+    today: 'heute',
+    refresh: 'Aktualisieren',
+    refreshHint: 'Seite neu laden — nützlich nach einem Update',
+    sleep: 'Schlafen',
+    sleepHint: 'Schwarzer Bildschirm — irgendwo auf den Bildschirm tippen, um zum Kiosk zurückzukehren',
+    sleepHintFully: 'Schaltet den Bildschirm aus — der Ein-/Aus-Knopf (oder die Bewegungserkennung) schaltet ihn wieder ein',
+    sleepWake: 'Irgendwo tippen, um zum Kiosk zurückzukehren',
+    networkIssue: 'Netzwerkproblem',
+  },
+  connections: {
+    button: 'Verbindungen (Eltern)',
+    title: 'Verbindungen',
+    parentsOnly: 'Nur für Eltern',
+    close: 'Schließen',
+    steam: {
+      asking: 'Frage bei Steam an…',
+      scan: 'Mit der Steam-App eines Elternteils scannen und bestätigen.',
+      connected: 'Verbunden! Gültig bis {date}.',
+      refused: 'Abgelehnt: Nur ein Elternkonto der Steam-Familie kann Kids-TaDa verbinden. Nichts wurde geändert.',
+      qrExpired: 'Der QR-Code ist abgelaufen. Bitte neu starten.',
+      steamSilent: 'Steam antwortet nicht. Später erneut versuchen.',
+      moduleSilent: 'Das Steam-Modul antwortet nicht. Später erneut versuchen.',
+      ok: '✅ Steam ist verbunden bis {date}.',
+      expiring: '⚠️ Die Steam-Verbindung endet am {date}: bald erneuern.',
+      expired: '⚠️ Die Steam-Verbindung ist abgelaufen: Steam-Belohnungen warten, bis ein Elternteil sie gewährt.',
+      unreachable: '⚠️ Das Steam-Modul antwortet nicht.',
+      qrAlt: 'QR-Code für die Steam-Anmeldung',
+      reconnect: 'Neu verbinden (QR-Code)',
+      showQr: 'QR-Code anzeigen',
+      howTo: 'In der Steam-App auf dem Handy (Elternkonto): Tab Steam Guard (das Schild) → QR-Code scannen → Anmelden.',
+    },
+    familyLink: {
+      ok: '✅ Family Link ist verbunden.',
+      expired: '⚠️ Die Family-Link-Verbindung ist abgelaufen: Family-Link-Belohnungen warten, bis ein Elternteil sie gewährt.',
+      unreachable: '⚠️ Das Family-Link-Modul antwortet nicht.',
+      howToRenew: 'Wie erneuere ich sie?',
+      stepsTitle: 'Am Computer zu erledigen (Windows, etwa 2 Minuten):',
+      step1: 'Edge schließen und im Exportmodus neu starten (Befehl in der Anleitung).',
+      step2: 'Bei familylink.google.com mit dem Elternkonto anmelden.',
+      step3: 'Das Cookie exportieren:',
+      step4: 'Es an das NAS senden (Befehl in der Anleitung) und dann die Datei löschen.',
+      guideQr: 'Scannen, um die Schritt-für-Schritt-Anleitung auf dem Handy zu öffnen (GitHub-Repository von Kids-TaDa).',
+      desktopOnly: 'Das geht nicht vom Handy aus: Google gibt dieses Cookie nur an einen Desktop-Browser.',
+    },
+  },
+}

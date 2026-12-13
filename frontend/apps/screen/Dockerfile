@@ -6,6 +6,7 @@ WORKDIR /workspace
 RUN corepack enable && corepack prepare pnpm@12.3.4 --activate
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/i18n/package.json packages/i18n/package.json
 COPY packages/types/package.json packages/types/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY apps/screen/package.json apps/screen/package.json

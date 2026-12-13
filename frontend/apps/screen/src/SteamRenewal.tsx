@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocale } from '@kids-tada/i18n'
 import { LinkQrCode } from './HomeworkLinks'
+import { useT } from './i18n'
 
 // ⚙️ in the kiosk's top bar: "Connexions · Réservé aux parents". It shows whether the
 // Steam sign-in and the Family Link cookie still work, and turns orange (🎮⚠️ / 📱⚠️)
@@ -30,8 +32,8 @@ const POLL_MS = 3_000
 const FAMILYLINK_GUIDE_URL =
   'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/enable-familylink.md#renew-the-cookie-when-it-expires'
 
-function dateText(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+function dateText(iso: string | null, locale: string): string {
+  return iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 }
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -47,6 +49,7 @@ export function ConnectionsButton({ api }: { api: string }) {
   const [steam, setSteam] = useState<SteamStatus | null>(null)
   const [familyLink, setFamilyLink] = useState<FamilyLinkState | null>(null)
   const [open, setOpen] = useState(false)
+  const t = useT()
 
   const loadStatus = useCallback(() => {
     getJson<SteamStatus>(`${api}/kiosk/steam/status`).then(setSteam)
@@ -73,8 +76,8 @@ export function ConnectionsButton({ api }: { api: string }) {
         className={`shrink-0 text-sm font-normal px-3 py-1 rounded-full active:scale-95 transition-all ${
           needsAttention ? 'bg-amber-500 hover:bg-amber-400 animate-pulse' : 'bg-white/15 hover:bg-white/25'
         }`}
-        title="Connexions (parents)"
-        aria-label="Connexions (parents)"
+        title={t('connections.button')}
+        aria-label={t('connections.button')}
       >
         ⚙️{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}
       </button>
@@ -87,10 +90,10 @@ export function ConnectionsButton({ api }: { api: string }) {
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-bold">⚙️ Connexions</h2>
-              <button onClick={() => { setOpen(false); loadStatus() }} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label="Fermer">✕</button>
+              <h2 className="text-xl font-bold">⚙️ {t('connections.title')}</h2>
+              <button onClick={() => { setOpen(false); loadStatus() }} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('connections.close')}>✕</button>
             </div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 -mt-3">Réservé aux parents</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 -mt-3">{t('connections.parentsOnly')}</p>
             {steamOn && <SteamSection api={api} status={steam} highlight={steamAlert} />}
             {familyLinkOn && <FamilyLinkSection state={familyLink} />}
           </div>
@@ -105,46 +108,48 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
   const [qr, setQr] = useState<string | null>(null)
   const [message, setMessage] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const t = useT()
+  const locale = useLocale()
 
   const stop = () => { if (timer.current) clearInterval(timer.current); timer.current = null }
   useEffect(() => stop, [])
 
   const start = async () => {
     stop()
-    setMessage({ tone: 'info', text: 'Demande à Steam…' })
+    setMessage({ tone: 'info', text: t('connections.steam.asking') })
     try {
       const r = await fetch(`${api}/kiosk/steam/login/start`, { method: 'POST' })
       if (!r.ok) throw new Error(String(r.status))
       setQr((await r.json()).qr_svg)
-      setMessage({ tone: 'info', text: "Scanne avec l'application Steam du parent, puis valide." })
+      setMessage({ tone: 'info', text: t('connections.steam.scan') })
       timer.current = setInterval(async () => {
         try {
           const p: Poll = await fetch(`${api}/kiosk/steam/login/poll`, { method: 'POST' }).then(res => res.json())
           if (p.qr_svg) setQr(p.qr_svg)
           if (p.status === 'done') {
             stop(); setQr(null)
-            setMessage({ tone: 'ok', text: `Connecté ! Valable jusqu'au ${dateText(p.until)}.` })
+            setMessage({ tone: 'ok', text: t('connections.steam.connected', { date: dateText(p.until, locale) }) })
           } else if (p.status === 'refused') {
             stop(); setQr(null)
-            setMessage({ tone: 'err', text: "Refusé : seul un compte parent de la famille Steam peut connecter Kids-TaDa. Rien n'a changé." })
+            setMessage({ tone: 'err', text: t('connections.steam.refused') })
           } else if (p.status === 'expired' || p.status === 'idle') {
             stop(); setQr(null)
-            setMessage({ tone: 'err', text: 'Le QR code a expiré. Recommence.' })
+            setMessage({ tone: 'err', text: t('connections.steam.qrExpired') })
           }
         } catch {
-          stop(); setMessage({ tone: 'err', text: 'Steam ne répond pas. Réessaie plus tard.' })
+          stop(); setMessage({ tone: 'err', text: t('connections.steam.steamSilent') })
         }
       }, POLL_MS)
     } catch {
-      setMessage({ tone: 'err', text: 'Le module Steam ne répond pas. Réessaie plus tard.' })
+      setMessage({ tone: 'err', text: t('connections.steam.moduleSilent') })
     }
   }
 
   const statusText = {
-    ok: `✅ Steam est connecté jusqu'au ${dateText(status.until)}.`,
-    expiring: `⚠️ La connexion Steam se termine le ${dateText(status.until)} : renouvelle-la bientôt.`,
-    expired: '⚠️ La connexion Steam a expiré : les récompenses Steam attendent qu\'un parent les accorde.',
-    unreachable: '⚠️ Le module Steam ne répond pas.',
+    ok: t('connections.steam.ok', { date: dateText(status.until, locale) }),
+    expiring: t('connections.steam.expiring', { date: dateText(status.until, locale) }),
+    expired: t('connections.steam.expired'),
+    unreachable: t('connections.steam.unreachable'),
     off: '',
   }[status.state]
 
@@ -153,10 +158,10 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
       <h3 className="font-bold self-start">🎮 Steam</h3>
       <p className="text-sm">{statusText}</p>
       {qr ? (
-        <img src={qr} alt="QR code de connexion Steam" className="w-60 h-60 rounded-xl border" />
+        <img src={qr} alt={t('connections.steam.qrAlt')} className="w-60 h-60 rounded-xl border" />
       ) : (
         <button onClick={start} className="px-5 py-3 rounded-2xl bg-sky-500 text-white font-bold hover:bg-sky-600 active:scale-95">
-          {status.state === 'ok' ? 'Se reconnecter (QR code)' : 'Afficher le QR code'}
+          {status.state === 'ok' ? t('connections.steam.reconnect') : t('connections.steam.showQr')}
         </button>
       )}
       {message && (
@@ -164,10 +169,7 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
           {message.text}
         </p>
       )}
-      <p className="text-xs text-gray-500">
-        Dans l'application <b>Steam</b> du téléphone (compte parent) : onglet <b>Steam Guard</b> (le bouclier) →
-        scanner un QR code → <b>Se connecter</b>.
-      </p>
+      <p className="text-xs text-gray-500">{t('connections.steam.howTo')}</p>
     </section>
   )
 }
@@ -175,31 +177,31 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
 function FamilyLinkSection({ state }: { state: FamilyLinkState }) {
   const expired = state === 'expired'
   const [showSteps, setShowSteps] = useState(expired)
+  const t = useT()
 
   return (
     <section className={`rounded-2xl px-4 py-3 flex flex-col gap-2 border ${expired ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`}>
       <h3 className="font-bold">📱 Family Link</h3>
       <p className="text-sm">
-        {state === 'ok' && '✅ Family Link est connecté.'}
-        {expired && "⚠️ La connexion Family Link a expiré : les récompenses Family Link attendent qu'un parent les accorde."}
-        {state === 'unreachable' && '⚠️ Le module Family Link ne répond pas.'}
+        {state === 'ok' && t('connections.familyLink.ok')}
+        {expired && t('connections.familyLink.expired')}
+        {state === 'unreachable' && t('connections.familyLink.unreachable')}
       </p>
       {!showSteps ? (
-        <button onClick={() => setShowSteps(true)} className="self-start text-sm text-sky-600 underline">Comment la renouveler ?</button>
+        <button onClick={() => setShowSteps(true)} className="self-start text-sm text-sky-600 underline">{t('connections.familyLink.howToRenew')}</button>
       ) : (
         <>
-          <p className="text-sm font-semibold">À faire sur l'ordinateur (Windows, environ 2 minutes) :</p>
+          <p className="text-sm font-semibold">{t('connections.familyLink.stepsTitle')}</p>
           <ol className="text-sm list-decimal pl-5 flex flex-col gap-1">
-            <li>Fermer Edge, puis le relancer en mode export (commande dans le guide).</li>
-            <li>Se connecter à <b>familylink.google.com</b> avec le compte parent.</li>
-            <li>Exporter le cookie : <code className="text-xs bg-gray-100 px-1 rounded">python scripts/export_live_cookies.py</code></li>
-            <li>L'envoyer au NAS (commande dans le guide), puis supprimer le fichier.</li>
+            <li>{t('connections.familyLink.step1')}</li>
+            <li>{t('connections.familyLink.step2')}</li>
+            <li>{t('connections.familyLink.step3')} <code className="text-xs bg-gray-100 px-1 rounded">python scripts/export_live_cookies.py</code></li>
+            <li>{t('connections.familyLink.step4')}</li>
           </ol>
           <div className="flex flex-col items-center gap-1 pt-1">
             <LinkQrCode url={FAMILYLINK_GUIDE_URL} size={180} />
             <p className="text-xs text-gray-500 text-center">
-              Scanne pour ouvrir le guide pas à pas sur ton téléphone (dépôt GitHub de Kids-TaDa).
-              Ça ne peut pas se faire depuis un téléphone : Google ne donne ce cookie qu'à un navigateur d'ordinateur.
+              {t('connections.familyLink.guideQr')} {t('connections.familyLink.desktopOnly')}
             </p>
           </div>
         </>

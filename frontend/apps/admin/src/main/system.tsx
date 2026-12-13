@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { LANGUAGES, LANGUAGE_NAMES, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import { API } from '../shared'
+import { useT } from '../i18n'
 
 // System: kiosk behaviour settings, the database schema check and the debug resets.
 
@@ -186,6 +188,61 @@ export function DebugSection({ onResetTasks, onResetCoins }: {
           </button>
         </div>
       </div>
+    </section>
+  )
+}
+
+// ─── Language (ADR-0051) ──────────────────────────────────────────────────────
+
+// One language for the whole household. Saving it changes Admin at once (onSaved) and the
+// kiosk at its next /config poll, within a minute.
+export function LanguageSection({ onSaved }: { onSaved: (language: Language) => void }) {
+  const current = useLanguage()
+  const t = useT()
+  const [choice, setChoice] = useState<Language>(current)
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+  useEffect(() => { setChoice(current) }, [current])
+
+  const save = async () => {
+    setState('saving')
+    try {
+      const res = await fetch(`${API}/admin/language`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: choice }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      onSaved(toLanguage((await res.json()).language))
+      setState('saved')
+    } catch {
+      setState('failed')
+    }
+  }
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-3">🌐 {t('language.title')}</h2>
+      <p className="text-xs text-white/50 mb-3">{t('language.help')}</p>
+      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-wrap items-center gap-3">
+        <select
+          className="border rounded-lg px-2 py-2 text-sm"
+          value={choice}
+          onChange={e => { setChoice(toLanguage(e.target.value)); setState('idle') }}
+          aria-label={t('language.title')}
+        >
+          {LANGUAGES.map(l => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+        </select>
+        <button
+          onClick={save}
+          disabled={choice === current || state === 'saving'}
+          className="px-4 py-2 rounded-lg bg-blue-500 text-white text-sm font-semibold disabled:opacity-40"
+        >
+          {state === 'saving' ? t('language.saving') : t('language.save')}
+        </button>
+        {state === 'saved' && <span className="text-sm text-green-600">{t('language.saved')}</span>}
+        {state === 'failed' && <span className="text-sm text-red-600">{t('language.failed')}</span>}
+      </div>
+      <p className="text-xs text-white/50 mt-2 ml-1">{t('language.partial')}</p>
     </section>
   )
 }

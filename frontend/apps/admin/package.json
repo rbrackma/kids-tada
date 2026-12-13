@@ -10,6 +10,7 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "@kids-tada/i18n": "workspace:*",
     "@kids-tada/types": "workspace:*",
     "@kids-tada/ui": "workspace:*",
     "react": "^19.0",

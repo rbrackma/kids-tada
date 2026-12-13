@@ -21,6 +21,7 @@ from app.api.gifs import router as gifs_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
 from app.api.kiosk_playtime import router as kiosk_playtime_router
+from app.api.language import router as language_router
 from app.api.modules import router as modules_router
 from app.api.offline_export import router as offline_export_router
 from app.api.reward_unit import router as reward_unit_router
@@ -180,6 +181,7 @@ app.include_router(gifs_router)
 app.include_router(grades_router)
 app.include_router(homework_router)
 app.include_router(kiosk_playtime_router)
+app.include_router(language_router)
 app.include_router(modules_router)
 app.include_router(offline_export_router)
 app.include_router(reward_unit_router)
@@ -210,6 +212,7 @@ def get_version() -> dict:
 def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
     from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
+    from app.services.language import get_language
     from app.services.reward_unit import get_reward_unit
 
     hero_off = super_hero_disabled_child_ids(db)
@@ -224,4 +227,5 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
             for c in settings.children
         ],
         "reward_unit": get_reward_unit(db),
+        "language": get_language(db),
     }
