@@ -18,6 +18,7 @@ type Provider = {
   hours?: Hours; playable?: boolean; played_minutes?: number | null; played_is_estimate?: boolean
   // Family Link
   used_minutes?: number | null; locked?: boolean; bedtime?: { from: string | null; to: string | null } | null
+  school?: { from: string | null; to: string | null } | null
 }
 type Earn = { provider: string; minutes: number; task_lists: { id: string; label: string }[]; status: string }
 type Playtime = { child: string; providers: Provider[]; earn: Earn[] }
@@ -126,6 +127,7 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
                 {p.used_minutes != null && <div>Déjà utilisé : {mins(p.used_minutes)}</div>}
                 {p.remaining_minutes != null && <div className="font-semibold">Il te reste {mins(p.remaining_minutes)}</div>}
                 {p.locked && <div>🔒 Bloqué en ce moment</div>}
+                {p.school?.from && p.school.to && <div className="text-gray-500">🏫 École : {p.school.from} → {p.school.to}</div>}
                 {p.bedtime?.from && p.bedtime.to && <div className="text-gray-500">🌙 Coucher : {p.bedtime.from} → {p.bedtime.to}</div>}
               </>
             )}

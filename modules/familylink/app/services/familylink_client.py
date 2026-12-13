@@ -340,6 +340,25 @@ def _hm(value: dict | None) -> str | None:
     return f"{int(value.get('hour', 0)):02d}:{int(value.get('minute', 0)):02d}"
 
 
+_MODE_KINDS = {"downtimeMode": "bedtime", "schooltimeMode": "school"}
+
+
+def _window_kind(entry: dict, modes: dict[str, str]) -> str:
+    """Bedtime or school time: one list holds both (a real account had both, December
+    2026). Told apart by the entry's supervision mode (downtimeMode / schooltimeMode), else
+    by its id's prefix (CAEQ... = bedtime, CAMQ... = school time, as HAFamilyLink found)."""
+    kind = _MODE_KINDS.get(modes.get(entry.get("supervisionModeId", ""), ""))
+    if kind:
+        return kind
+    return "school" if str(entry.get("id", "")).startswith("CAMQ") else "bedtime"
+
+
+def _window(entry: dict | None) -> dict | None:
+    if not entry:
+        return None
+    return {"on": entry.get("state") == "timeLimitOn", "from": _hm(entry.get("startsAt")), "to": _hm(entry.get("endsAt"))}
+
+
 def parse_time_limits(data: dict) -> dict:
     """The parts Admin shows, from GET timeLimit's JSON. Unknown/missing pieces become
     None rather than an exception, so a Google-side change degrades the view, not the call."""
@@ -347,20 +366,20 @@ def parse_time_limits(data: dict) -> dict:
     usage = (tl.get("timeUsageLimits") or [{}])[0]
     entries = {e.get("effectiveDay", "").lower(): e for e in usage.get("entries") or []}
     window = tl.get("timeWindowLimit") or {}
-    bedtimes = {e.get("effectiveDay", "").lower(): e for e in window.get("entries") or []}
+    modes = {m.get("id"): m.get("type") for m in tl.get("supervisionModes") or []}
+    windows: dict[str, dict[str, dict]] = {"bedtime": {}, "school": {}}
+    for w in window.get("entries") or []:
+        windows[_window_kind(w, modes)][w.get("effectiveDay", "").lower()] = w
     days = []
     for day in WEEKDAYS:
         e = entries.get(day) or {}
-        b = bedtimes.get(day) or {}
         days.append({
             "day": day,
             "slot": e.get("id"),
             "limited": e.get("state") == "timeLimitOn" if e else None,
             "minutes": int(e["usageQuotaMins"]) if e.get("usageQuotaMins") is not None else None,
-            "bedtime": (
-                {"on": b.get("state") == "timeLimitOn", "from": _hm(b.get("startsAt")), "to": _hm(b.get("endsAt"))}
-                if b else None
-            ),
+            "bedtime": _window(windows["bedtime"].get(day)),
+            "school": _window(windows["school"].get(day)),
         })
     return {
         "limits_on": usage.get("state") == "timeLimitOn",
@@ -378,6 +397,8 @@ def parse_applied_time_limits(data: dict) -> dict:
     applied = ((data or {}).get("appliedTimeLimits") or [{}])[0]
     usage = applied.get("currentUsageLimitEntry") or {}
     window = applied.get("currentWindowLimitEntry") or {}
+    # The applied view has no supervision-mode list: the id's prefix tells school time apart.
+    window_kind = _window_kind(window, {}) if window else None
     limited = usage.get("state") == "timeLimitOn"
     used_ms = applied.get("currentUsageUsedMillis")
     left_ms = applied.get("currentUsageRemainingMillis")
@@ -389,6 +410,10 @@ def parse_applied_time_limits(data: dict) -> dict:
         "locked": bool(applied.get("isLocked")),
         "bedtime": (
             {"from": _hm(window.get("startsAt")), "to": _hm(window.get("endsAt"))}
-            if window.get("state") == "timeLimitOn" else None
+            if window.get("state") == "timeLimitOn" and window_kind == "bedtime" else None
+        ),
+        "school": (
+            {"from": _hm(window.get("startsAt")), "to": _hm(window.get("endsAt"))}
+            if window.get("state") == "timeLimitOn" and window_kind == "school" else None
         ),
     }

@@ -9,7 +9,8 @@ import { minutesText } from './steam'
 // with their date, read-only. Admin only: the kiosk never sees this.
 
 type Bedtime = { on: boolean; from: string | null; to: string | null } | null
-type Day = { day: string; slot: string | null; limited: boolean | null; minutes: number | null; bedtime: Bedtime }
+// school: Family Link's school time (same list as bedtime, told apart by the module).
+type Day = { day: string; slot: string | null; limited: boolean | null; minutes: number | null; bedtime: Bedtime; school?: Bedtime }
 type Schedule = {
   child: string; source: 'live' | 'cache'; error: string | null; synced_at: string
   limits_on: boolean; resets_at: string | null; bedtime_on: boolean | null; days: Day[]
@@ -59,8 +60,8 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">📱 Temps d'écran Family Link</h2>
       <p className="text-xs text-white/50 mb-3">
-        La limite quotidienne de chaque jour, comme dans l'application Family Link, et les heures du coucher (à
-        changer dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
+        La limite quotidienne de chaque jour, comme dans l'application Family Link, et les heures du coucher et
+        du temps scolaire (à changer dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
         affichés, avec leur date.
       </p>
       <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 items-center">
@@ -142,6 +143,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
             <span className="w-24 font-medium text-gray-700">{DAY_NAMES[d.day] ?? d.day}</span>
             <span className="text-xs text-gray-500">
               {d.bedtime?.on && d.bedtime.from && d.bedtime.to ? `🌙 coucher ${d.bedtime.from} → ${d.bedtime.to}` : '🌙 pas de coucher'}
+              {d.school?.on && d.school.from && d.school.to ? ` · 🏫 école ${d.school.from} → ${d.school.to}` : ''}
             </span>
             <span className="text-gray-400 ml-auto">Limite</span>
             {d.minutes === null ? (

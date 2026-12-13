@@ -83,7 +83,7 @@ def test_parses_the_week_monday_first_with_slots_and_bedtime():
 
 def test_a_missing_part_degrades_to_none_instead_of_failing():
     s = parse_time_limits({"timeLimit": {}})
-    assert s["days"][0] == {"day": "monday", "slot": None, "limited": None, "minutes": None, "bedtime": None}
+    assert s["days"][0] == {"day": "monday", "slot": None, "limited": None, "minutes": None, "bedtime": None, "school": None}
 
 
 # ─── API ─────────────────────────────────────────────────────────────────────
@@ -161,5 +161,36 @@ def test_parses_todays_applied_limits():
         "currentUsageUsedMillis": "7796363", "currentUsageRemainingMillis": "3637", "isLocked": True,
     }]})
     assert today == {"limited": True, "limit_minutes": 130, "used_minutes": 129, "remaining_minutes": 0,
-                     "locked": True, "bedtime": {"from": "21:40", "to": "06:30"}}
+                     "locked": True, "bedtime": {"from": "21:40", "to": "06:30"}, "school": None}
     assert parse_applied_time_limits({})["limit_minutes"] is None
+
+
+
+def test_bedtime_and_school_time_in_the_same_list_are_told_apart():
+    """A real account had both: bedtime (downtimeMode, CAEQ ids) and school time
+    (schooltimeMode, CAMQ ids) in timeWindowLimit -- the school entry used to overwrite
+    the bedtime, showing "coucher 08:00 -> 15:00"."""
+    def entry(i, day, mode, start, end, state="timeLimitOn"):
+        return {"id": f"{'CAEQ' if mode == 'bed' else 'CAMQ'}{i}", "effectiveDay": day, "state": state,
+                "supervisionModeId": mode, "startsAt": {"hour": start[0], "minute": start[1]},
+                "endsAt": {"hour": end[0], "minute": end[1]}}
+    data = google_time_limits()
+    data["timeLimit"]["supervisionModes"] = [{"id": "bed", "type": "downtimeMode"}, {"id": "school", "type": "schooltimeMode"}]
+    data["timeLimit"]["timeWindowLimit"]["entries"] = (
+        [entry(i, d, "bed", (19, 30), (8, 30)) for i, d in enumerate(WEEKDAYS)]
+        + [entry(i, d, "school", (8, 0), (15, 0), "timeLimitOn" if i < 5 else "timeLimitOff") for i, d in enumerate(WEEKDAYS)]
+    )
+    s = parse_time_limits(data)
+    assert s["days"][0]["bedtime"] == {"on": True, "from": "19:30", "to": "08:30"}
+    assert s["days"][0]["school"] == {"on": True, "from": "08:00", "to": "15:00"}
+    assert s["days"][6]["school"]["on"] is False  # sunday: no school time
+
+
+def test_today_during_school_hours_is_school_not_bedtime():
+    from app.services.familylink_client import parse_applied_time_limits
+
+    today = parse_applied_time_limits({"appliedTimeLimits": [{
+        "currentUsageLimitEntry": {"state": "timeLimitOn", "usageQuotaMins": 0},
+        "currentWindowLimitEntry": {"id": "CAMQAS", "state": "timeLimitOn", "startsAt": {"hour": 8}, "endsAt": {"hour": 15}},
+    }]})
+    assert today["bedtime"] is None and today["school"] == {"from": "08:00", "to": "15:00"}
