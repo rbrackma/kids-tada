@@ -12,6 +12,13 @@ RUN pip install --no-cache-dir .
 # process environment alone.
 ENV KIDS_TADA_ENV_FILE=/app/.env
 
+# glibc gives each busy thread its own memory pool ("arena"), and with a dozen threads
+# (scheduler + FastAPI workers) Python's resident memory grows far past what it uses: the
+# backend sat at ~185 MiB of real memory with a 1.5 MB database. Two pools is the usual cure
+# for threaded Python services; behaviour doesn't change. Only the backend gets it, so the
+# other Python modules stay an unchanged baseline to compare against.
+ENV MALLOC_ARENA_MAX=2
+
 # Baked in at build time by CI (ADR-0015) — surfaced via GET /version so every
 # dashboard can show which image + version is actually running.
 ARG VERSION=dev

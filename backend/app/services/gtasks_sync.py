@@ -4,6 +4,7 @@ The Google-specific machinery behind `GoogleTasksProvider` (`task_provider.py`, 
 nothing above that class talks to this module directly any more.
 """
 import logging
+import threading
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
@@ -135,12 +136,40 @@ def fetch_tasks_for_children(
     return result
 
 
+# One Tasks client per token file and per thread, reused across polls instead of rebuilt on
+# every one (building parses Google's whole description of the Tasks API, then throws it away).
+# Per thread, because the client (httplib2) isn't thread-safe and the backend calls it from
+# FastAPI's worker threads and the scheduler. Keyed on the token file's modification time too,
+# so a re-authorised token is picked up on the next poll. A thread id the OS reuses after a
+# thread ends simply inherits a client no live thread is using any more.
+_clients: dict[tuple[int, str], tuple[int | None, object]] = {}
+_clients_lock = threading.Lock()
+
+
+def clear_service_cache() -> None:
+    """Forget every thread's clients (tests; never needed in production)."""
+    with _clients_lock:
+        _clients.clear()
+
+
 def _build_service(token_file: str):
     path = Path(token_file)
     if not path.exists():
         path = Path("..") / path
+    try:
+        changed = path.stat().st_mtime_ns
+    except OSError:
+        changed = None
+    key = (threading.get_ident(), str(path))
+    with _clients_lock:
+        cached = _clients.get(key)
+    if cached is not None and cached[0] == changed:
+        return cached[1]
     credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
-    return build("tasks", "v1", credentials=credentials, cache_discovery=False)
+    service = build("tasks", "v1", credentials=credentials, cache_discovery=False)
+    with _clients_lock:
+        _clients[key] = (changed, service)
+    return service
 
 
 def build_service_for_token(token_file: str):

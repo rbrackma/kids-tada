@@ -238,3 +238,44 @@ def test_build_service_for_token_builds_from_the_stored_oauth_token():
 
     credentials.assert_called_once()
     build_fn.assert_called_once_with("tasks", "v1", credentials=credentials.return_value, cache_discovery=False)
+
+def test_the_tasks_client_is_reused_until_the_token_file_changes(tmp_path):
+    import os
+    from unittest.mock import MagicMock
+
+    from app.services.gtasks_sync import build_service_for_token
+
+    token = tmp_path / "token.json"
+    token.write_text("{}", encoding="utf-8")
+    first, second = MagicMock(), MagicMock()
+    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        "app.services.gtasks_sync.build", side_effect=[first, second]
+    ) as build:
+        assert build_service_for_token(str(token)) is first
+        assert build_service_for_token(str(token)) is first
+        assert build.call_count == 1
+
+        stat = token.stat()
+        os.utime(token, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))  # re-authorised
+        assert build_service_for_token(str(token)) is second
+        assert build.call_count == 2
+
+
+def test_each_thread_gets_its_own_tasks_client(tmp_path):
+    import threading
+    from unittest.mock import MagicMock
+
+    from app.services.gtasks_sync import build_service_for_token
+
+    token = tmp_path / "token.json"
+    token.write_text("{}", encoding="utf-8")
+    services = [MagicMock(), MagicMock()]
+    seen = []
+    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        "app.services.gtasks_sync.build", side_effect=services
+    ):
+        seen.append(build_service_for_token(str(token)))
+        other = threading.Thread(target=lambda: seen.append(build_service_for_token(str(token))))
+        other.start()
+        other.join()
+    assert seen == services

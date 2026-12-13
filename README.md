@@ -344,40 +344,41 @@ The links above go live after the first successful workflow run.
 ### What it costs to run
 
 What each container needs to download and to run, measured on the author's Synology DS925+
-(4 GB of RAM, no GPU) on 2026-09-20 with images built from `main`. All figures are in MiB.
+(4 GB of RAM, no GPU). RAM and CPU were re-measured on **2026-12-13**, with every module switched
+on, about 30 minutes after the containers had last restarted; downloads are from 2026-09-20. All
+sizes are in MiB.
 
-| Container = image | Needed when | Download | RAM idle | RAM peak so far |
-|---|---|---:|---:|---:|
-| `kids-tada-backend` | Always | 92 | 77 | 89 |
-| `kids-tada-kiosk-ui` | Always | 19 | 10 | 11 |
-| `kids-tada-admin-ui` | Always | 20 | 10 | 10 |
-| `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | 5 | 11 | 17 |
-| `kids-tada-school-pronote` | Homework, timetable and grades | 70 | 73 | 94 |
-| `kids-tada-scanner-scansnap` | Scanning | 185 | 37 | 43 \* |
-| `kids-tada-scanner-classifier` | Sorting scans | 67 | 91 | 109 |
-| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 59 | 69 |
-| `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | 39 | *not measured* | *not measured* |
-| `kids-tada-familylink` | Screen-time rewards, automatic grant | *not measured* | *not measured* | *not measured* |
-| **Everything except the sync engine and familylink** (not measured yet) |  | **525** | **368** | **443** |
-| **Without the optional modules** (first four rows) |  | **136** | **108** | **127** |
+| Container = image | Needed when | Download | RAM idle | RAM peak so far | CPU idle |
+|---|---|---:|---:|---:|---|
+| `kids-tada-backend` | Always | 92 | 181 † | 191 | 0.2–3 % |
+| `kids-tada-kiosk-ui` | Always | 19 | 7 | 8 | 0 % |
+| `kids-tada-admin-ui` | Always | 20 | 8 | 8 | 0 % |
+| `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | 5 | 18 | 25 | ~0 % (1 % when checking) |
+| `kids-tada-school-pronote` | Homework, timetable and grades | 70 | 73 | 83 | ~0.15 % |
+| `kids-tada-scanner-scansnap` | Scanning | 185 | 20 | 23 \* | 0–2 % |
+| `kids-tada-scanner-classifier` | Sorting scans | 67 | 69 | 79 | ~0.15 % |
+| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 66 | 60 | 70 | ~0.15 % |
+| `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | 39 | 23 | 32 | ~0 % |
+| `kids-tada-familylink` | Family Link screen-time rewards | *not measured* | 62 | 72 | ~0.15 % |
+| `kids-tada-steam` | Steam playtime rewards | *not measured* | 63 | 73 | 0.1–0.5 % |
+| **Everything, one OneDrive engine** |  |  | **583** |  | **≈ 2–5 % of one core** |
+| **Without the optional modules** (first four rows) |  | **136** | **214** |  |  |
 
-The two OneDrive rows were measured a day later (2026-09-21), on the same NAS. `kids-tada-storage`
-is a small read-only Python service (like `classify` without its OCR and PDF libraries). The sync
-engine is a third-party image and there is **one per child**, so its cost is multiplied by the number
-of children; its download is measured, but its **RAM is not yet** — a first reading was taken while it
-was still settling, so it is left out rather than guessed. See
-[Measuring your own NAS](#measuring-your-own-nas) to get real numbers — **measure the engine once
-it has finished its first sync and been idle for a while**, because a sync in progress uses far
-more memory than a resting one.
+**CPU is not a concern:** the whole stack idles at a few percent of one core. The NAS's load
+average (about 1.2) was disk wait from other things, not these containers.
+
+† **The backend more than doubled since September** (77 → 181 MiB), with the same single process
+and dependencies, and a 1.5 MB database. It is real program memory, not file cache. Two fixes
+went out on 2026-12-13: the Google Tasks client is reused instead of rebuilt on every poll, and
+the image sets `MALLOC_ARENA_MAX=2` (threaded Python on glibc otherwise holds on to memory it no
+longer uses). Its row will be re-measured after a day.
 
 \* **Not a real peak for the scanner.** It was read before any document had been scanned, so it
 does not include OCR (Ghostscript and Tesseract), which is when this container uses the most
-memory. Treat 43 MiB as a floor, not a ceiling, until it is measured under load.
+memory. Treat 23 MiB as a floor, not a ceiling, until it is measured under load.
 
-**`kids-tada-familylink` is new (ADR-0046 step 3) and not yet measured.** It's a small FastAPI +
-SQLite service with no heavy dependencies (closer to `storage` than to `pronote`'s ENT login
-stack), so expect a similar footprint, but that's a guess, not a measurement — real numbers
-welcome.
+**Peaks are short-lived figures here:** the containers had restarted half an hour before (an
+update), so "peak so far" covers only that half hour. The September peaks covered longer.
 
 How these were measured, so you can compare against your own machine:
 
@@ -394,7 +395,7 @@ How these were measured, so you can compare against your own machine:
 - **Disk space used** by the images once unpacked is larger than the download and is not listed
   here; it has not been measured.
 
-The whole stack sits at roughly a third of a GB of RAM, which matters on a small NAS.
+The whole stack sits at roughly 0.6 GB of RAM, which matters on a small NAS.
 
 #### Measuring your own NAS
 

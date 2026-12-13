@@ -66,3 +66,14 @@ def db():
     finally:
         session.close()
         Base.metadata.drop_all(engine)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_google_tasks_clients():
+    """Tests patch `build` with a different fake each time; the reused-client cache in
+    gtasks_sync must not hand one test's fake to the next."""
+    from app.services.gtasks_sync import clear_service_cache
+
+    clear_service_cache()
+    yield
+    clear_service_cache()
