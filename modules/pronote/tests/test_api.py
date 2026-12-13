@@ -244,3 +244,10 @@ def test_homework_exposes_links_defaulting_to_empty(client, seeded, db):
     body = {h["id"]: h for h in client.get("/homework", params={"include_done": True}).json()}
     assert body["hw-french"]["links"] == ["https://www.youtube.com/watch?v=abc"]
     assert body["hw-maths"]["links"] == []
+
+
+def test_memory_is_cheap_and_reports_its_own_figure(client):
+    # An int in the container (Linux /proc), None elsewhere — ADR-0054.
+    body = client.get("/memory").json()
+    assert set(body) == {"memory_mib"}
+    assert body["memory_mib"] is None or body["memory_mib"] > 0

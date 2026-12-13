@@ -121,6 +121,24 @@ app.include_router(admin_router)
 app.include_router(playtime_router)
 
 
+def _memory_mib() -> int | None:
+    """This container's own memory in MiB, read from inside (/proc/self/status, no Docker
+    access). The backend writes it down every few minutes (ADR-0054). None off Linux."""
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+@app.get("/memory")
+def memory() -> dict:
+    """Cheap, unlike /health (no outside call): what the backend polls (ADR-0054)."""
+    return {"memory_mib": _memory_mib()}
+
+
 @app.get("/health")
 def health(client: SteamClient = Depends(get_client)) -> dict:  # noqa: B008 - FastAPI DI idiom
     """Reachability for the generic status probe (ADR-0043), plus `sign_in_valid`
@@ -135,6 +153,7 @@ def health(client: SteamClient = Depends(get_client)) -> dict:  # noqa: B008 - F
             sign_in_valid = False
     return {
         "status": "ok",
+        "memory_mib": _memory_mib(),
         "provider": "steam",
         "children": len(settings.children),
         "sign_in_valid": sign_in_valid,

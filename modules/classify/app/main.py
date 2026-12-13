@@ -8,6 +8,7 @@ holds no secrets (see settings.py).
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,6 +21,18 @@ from .service import DocumentService
 from .settings import Settings
 
 logger = logging.getLogger("uvicorn.error")
+
+
+def _memory_mib() -> int | None:
+    """This container's own memory in MiB, read from inside (/proc/self/status, no Docker
+    access). The backend writes it down every few minutes (ADR-0054). None off Linux."""
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
 
 
 def create_app(settings: Settings | None = None, children: ChildrenSource | None = None) -> FastAPI:
@@ -70,10 +83,16 @@ def create_app(settings: Settings | None = None, children: ChildrenSource | None
     app.include_router(router)
     app.include_router(admin_router)
 
+    @app.get("/memory")
+    def memory() -> dict:
+        """Cheap, unlike /health (no outside call): what the backend polls (ADR-0054)."""
+        return {"memory_mib": _memory_mib()}
+
     @app.get("/health")
     def health() -> dict:
         return {
             "status": "ok",
+            "memory_mib": _memory_mib(),
             "scan_dir_exists": settings.scan_dir.is_dir(),
             "children": len(children.get()),
             "pending": len(documents.pending()),

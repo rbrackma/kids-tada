@@ -24,7 +24,13 @@ def prepare(client, lina):
 class TestHealth:
     def test_health(self, client, share):
         body = client.get("/health").json()
+        body.pop("memory_mib")  # an int on Linux, None elsewhere (ADR-0054)
         assert body == {"status": "ok", "root_exists": True, "children": 2}
+
+    def test_memory(self, client):
+        body = client.get("/memory").json()
+        assert set(body) == {"memory_mib"}
+        assert body["memory_mib"] is None or body["memory_mib"] > 0
 
 
 class TestFiles:

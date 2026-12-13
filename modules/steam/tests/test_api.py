@@ -165,3 +165,10 @@ def test_a_childs_approval_is_refused_and_never_saved(client, fake, tmp_path):
     body = client.post("/admin/login/poll").json()
     assert body["status"] == "refused" and "adult" in body["detail"]
     assert not (tmp_path / "credentials.json").exists()
+
+
+def test_memory_is_cheap_and_reports_its_own_figure(client):
+    # An int in the container (Linux /proc), None elsewhere — ADR-0054.
+    body = client.get("/memory").json()
+    assert set(body) == {"memory_mib"}
+    assert body["memory_mib"] is None or body["memory_mib"] > 0

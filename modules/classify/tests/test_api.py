@@ -16,6 +16,7 @@ def test_health_reports_what_the_module_can_see(client, settings):
     rescan(client)
 
     body = client.get("/health").json()
+    body.pop("memory_mib")  # an int on Linux, None elsewhere (ADR-0054)
 
     assert body == {"status": "ok", "scan_dir_exists": True, "children": 2, "pending": 1}
 
@@ -113,3 +114,10 @@ def test_each_way_filing_can_fail_has_its_own_status(client, settings):
 
 def test_a_malformed_filing_request_is_rejected_by_validation(client):
     assert client.post("/documents/abc/file", json={"subject": "Autre"}).status_code == 422
+
+
+def test_memory_is_cheap_and_reports_its_own_figure(client):
+    # An int in the container (Linux /proc), None elsewhere — ADR-0054.
+    body = client.get("/memory").json()
+    assert set(body) == {"memory_mib"}
+    assert body["memory_mib"] is None or body["memory_mib"] > 0

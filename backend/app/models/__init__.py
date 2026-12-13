@@ -528,3 +528,16 @@ class ScreenTimeReward(Base):
     __table_args__ = (
         UniqueConstraint("rule_id", "reward_date", name="uq_screen_time_reward_per_rule_per_day"),
     )
+
+
+class MemorySample(Base):
+    """One memory reading, taken every few minutes (ADR-0054): a container's own memory in MiB
+    (`container` is its name), or the NAS's available memory (`container` = "nas-available").
+    Measure only: nothing alerts on it yet. Kept 30 days."""
+
+    __tablename__ = "memory_samples"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    taken_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    container: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    mib: Mapped[int] = mapped_column(Integer, nullable=False)

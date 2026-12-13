@@ -52,6 +52,7 @@
 | [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** | 2026-12-13 |
 | [0052](0052-familylink-session-kept-alive.md) | Keeping the Family Link session alive, and renewing it from a phone | **Accepted** (part 1) | 2026-12-13 |
 | [0053](0053-admin-history-lists-paged.md) | History lists in Admin — today open, the rest folded, 10 then 100 at a time | **Accepted** | 2026-12-13 |
+| [0054](0054-memory-measured-before-alerts.md) | Memory — measured first (Admin), alerts on the kiosk's ⚙️ later | **Accepted** (step 1) | 2026-12-13 |
 
 ## Format
 

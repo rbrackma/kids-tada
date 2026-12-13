@@ -1,5 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -22,6 +23,7 @@ from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
 from app.api.kiosk_playtime import router as kiosk_playtime_router
 from app.api.language import router as language_router
+from app.api.memory import router as memory_router
 from app.api.modules import router as modules_router
 from app.api.offline_export import router as offline_export_router
 from app.api.reward_unit import router as reward_unit_router
@@ -61,6 +63,19 @@ def _sweep_expired_countdowns_job() -> None:
     db = SessionLocal()
     try:
         sweep_expired_countdowns(db)
+    finally:
+        db.close()
+
+
+def _memory_sample_job() -> None:
+    """Writes down each container's memory and the NAS's available memory (ADR-0054)."""
+    from app.db.session import SessionLocal
+    from app.services.memory import read_all, take_sample
+
+    figures = read_all()
+    db = SessionLocal()
+    try:
+        take_sample(db, figures)
     finally:
         db.close()
 
@@ -107,6 +122,13 @@ async def lifespan(app: FastAPI):
         IntervalTrigger(seconds=5),
         id="sweep-expired-countdowns",
     )
+    if settings.memory_sample_seconds > 0:
+        scheduler.add_job(
+            _memory_sample_job,
+            IntervalTrigger(seconds=settings.memory_sample_seconds),
+            id="memory-sample",
+            next_run_time=datetime.now(UTC) + timedelta(seconds=60),
+        )
     scheduler.start()
     yield
     scheduler.shutdown()
@@ -183,6 +205,7 @@ app.include_router(homework_router)
 app.include_router(kiosk_playtime_router)
 app.include_router(language_router)
 app.include_router(modules_router)
+app.include_router(memory_router)
 app.include_router(offline_export_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)

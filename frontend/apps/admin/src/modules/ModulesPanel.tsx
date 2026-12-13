@@ -60,6 +60,87 @@ export function useModules(): {
   return { modules, checkedAt, unreachable, refreshing, refresh }
 }
 
+// ─── Memory (ADR-0054) ───────────────────────────────────────────────────────────
+//
+// The backend writes down every few minutes how much memory each container uses, and how much
+// the NAS still has available; this shows it with its history. Measure only: nothing turns
+// orange on memory yet — the figures are here so warning limits can later come from what this
+// NAS really does.
+
+export const NAS_AVAILABLE = 'nas-available'
+
+export type MemoryInfo = {
+  container: string; latestMib: number | null; typicalMib: number | null
+  highestMib: number | null; lowestMib: number | null; dailyMax: [string, number][]
+}
+
+type BackendMemory = {
+  container: string; latest_mib: number | null; typical_mib: number | null
+  highest_mib: number | null; lowest_mib: number | null; daily_max: [string, number][]
+}
+
+type MemoryReport = { sampleSeconds: number; summaryDays: number; keepDays: number; byContainer: Map<string, MemoryInfo> }
+
+const MEMORY_REFRESH_MS = 60_000
+
+export function useMemory(): MemoryReport | null {
+  const [report, setReport] = useState<MemoryReport | null>(null)
+  useEffect(() => {
+    const load = () => fetch(`${API}/memory`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data: { sample_seconds: number; summary_days: number; keep_days: number; containers: BackendMemory[] }) => {
+        setReport({
+          sampleSeconds: data.sample_seconds, summaryDays: data.summary_days, keepDays: data.keep_days,
+          byContainer: new Map(data.containers.map(m => [m.container, {
+            container: m.container, latestMib: m.latest_mib, typicalMib: m.typical_mib,
+            highestMib: m.highest_mib, lowestMib: m.lowest_mib, dailyMax: m.daily_max,
+          }])),
+        })
+      })
+      .catch(() => {}) // an older backend has no /memory: show nothing rather than an error
+    load()
+    const id = setInterval(load, MEMORY_REFRESH_MS)
+    return () => clearInterval(id)
+  }, [])
+  return report
+}
+
+function mib(value: number | null): string {
+  if (value === null) return '—'
+  return value >= 1024 ? `${(value / 1024).toFixed(1).replace('.', ',')} Go` : `${value} Mo`
+}
+
+// The highest reading of each day, as a small line: a slow climb shows here long before it hurts.
+function Sparkline({ points, title }: { points: [string, number][]; title: string }) {
+  if (points.length < 2) return null
+  const values = points.map(([, v]) => v)
+  const top = Math.max(...values) * 1.1 || 1
+  const w = 120, h = 24
+  const step = w / (points.length - 1)
+  const line = values.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / top) * h).toFixed(1)}`).join(' ')
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title} className="shrink-0">
+      <title>{title}</title>
+      <polyline points={line} fill="none" stroke="#6366f1" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function MemoryLine({ memory, days }: { memory: MemoryInfo; days: number }) {
+  return (
+    <div className="flex items-center gap-2 text-[11px] text-gray-600">
+      <span className="flex-1">
+        🧠 <span className="font-semibold">{mib(memory.latestMib)}</span>
+        <span className="text-gray-400"> · habituel {mib(memory.typicalMib)} · max {days} j {mib(memory.highestMib)}</span>
+      </span>
+      <Sparkline
+        points={memory.dailyMax}
+        title={`Mémoire, maximum de chaque jour : ${memory.dailyMax.map(([d, v]) => `${d.slice(5)} ${v} Mo`).join(', ')}`}
+      />
+    </div>
+  )
+}
+
 const STATE_STYLE: Record<ModuleState, { label: string; colour: string; text: string }> = {
   up: { label: 'En marche', colour: '#16a34a', text: 'text-green-700' },
   down: { label: 'Ne répond pas', colour: '#dc2626', text: 'text-red-700' },
@@ -113,7 +194,7 @@ function Commands({ module: m }: { module: ModuleInfo }) {
   )
 }
 
-function ModuleCard({ module: m }: { module: ModuleInfo }) {
+function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; memory?: MemoryInfo; memoryDays: number }) {
   const [open, setOpen] = useState(false)
   const style = STATE_STYLE[m.state]
   return (
@@ -138,6 +219,7 @@ function ModuleCard({ module: m }: { module: ModuleInfo }) {
           {m.startedAt && <> · démarré {formatRelativeTime(m.startedAt)}</>}
         </div>
       )}
+      {memory && m.state !== 'off' && <MemoryLine memory={memory} days={memoryDays} />}
       {m.state !== 'up' && m.detail && <div className="text-xs text-gray-500">{m.detail}</div>}
       {m.warning && (
         <div className="text-xs rounded-md bg-amber-50 text-amber-800 px-2 py-1">⚠️ {m.warning}</div>
@@ -163,6 +245,11 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   const off = modules.filter(m => m.state === 'off').length
   const core = modules.filter(m => !m.optional)
   const optional = modules.filter(m => m.optional)
+  const memory = useMemory()
+  const nas = memory?.byContainer.get(NAS_AVAILABLE)
+  const card = (m: ModuleInfo) => (
+    <ModuleCard key={m.container} module={m} memory={memory?.byContainer.get(m.container)} memoryDays={memory?.summaryDays ?? 7} />
+  )
 
   return (
     <section className="mb-6" aria-label="Modules">
@@ -196,6 +283,23 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
         </div>
       )}
 
+      {nas && (
+        <div className="mb-3 rounded-xl bg-white/10 text-white text-xs px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>
+            🧠 Mémoire disponible sur le NAS : <span className="font-semibold">{mib(nas.latestMib)}</span>
+            <span className="text-white/60"> · au plus bas sur {memory!.summaryDays} j : {mib(nas.lowestMib)}</span>
+          </span>
+          <span className="text-white/60">
+            Mesuré toutes les {Math.round(memory!.sampleSeconds / 60)} min, gardé {memory!.keepDays} j — pour l’instant
+            sans alerte : ces chiffres serviront à choisir les seuils (
+            <a
+              href={`${REPO}docs/adr/0054-memory-measured-before-alerts.md`} target="_blank" rel="noreferrer"
+              className="underline hover:text-white"
+            >ADR-0054</a>).
+          </span>
+        </div>
+      )}
+
       {modules.length === 0 && !unreachable && (
         <div className="text-sm text-white/70">Vérification en cours…</div>
       )}
@@ -204,7 +308,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
         <>
           <div className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1.5">Toujours présents</div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
-            {core.map(m => <ModuleCard key={m.container} module={m} />)}
+            {core.map(card)}
           </div>
         </>
       )}
@@ -212,7 +316,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
         <>
           <div className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1.5">Optionnels</div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-            {optional.map(m => <ModuleCard key={m.container} module={m} />)}
+            {optional.map(card)}
           </div>
         </>
       )}
