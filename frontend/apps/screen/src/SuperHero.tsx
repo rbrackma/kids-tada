@@ -353,7 +353,7 @@ export function SuperHeroLauncher({ api, child, children, icon, onStarted }: {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="text-xl leading-none px-2 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
+        className="w-12 h-12 shrink-0 flex items-center justify-center text-2xl leading-none rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
         title={`Super stop ou Super j’écoute pour ${child.name}`}
         aria-label={`Appeler un super-héros pour ${child.name}`}
       >

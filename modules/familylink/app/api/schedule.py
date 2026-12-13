@@ -12,6 +12,7 @@ import json
 import re
 import time
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -22,6 +23,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models import ScheduleSnapshot
 from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
+from app.services.play_hours import play_hours
 
 router = APIRouter(prefix="/people/{child}", tags=["schedule"])
 
@@ -93,18 +95,37 @@ def get_schedule(
     return _out(child, schedule, _save(db, child, schedule), "live")
 
 
+def _todays_play_hours(db: Session, client: FamilyLinkClient, child: str, person: str) -> dict | None:
+    """Today's hours outside bedtime and school time, from the weekly schedule (live, else
+    the last one stored). None when there's no schedule at all."""
+    try:
+        schedule = client.get_time_limits(person)
+        _save(db, child, schedule)
+    except FamilyLinkError:
+        row = db.get(ScheduleSnapshot, child)
+        if row is None:
+            return None
+        schedule = json.loads(row.data)
+    weekday = datetime.now(ZoneInfo(settings.familylink_timezone)).weekday()
+    return play_hours(schedule, weekday)
+
+
 @router.get("/today")
 def get_today(
     child: str,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
     client: FamilyLinkClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
 ) -> dict:
     """What the kiosk's 🎮 card shows: today's limit, minutes used and left (exact, from
-    Google), whether the device is locked now, tonight's bedtime. Read-only."""
+    Google), whether the device is locked now, tonight's bedtime — and `hours`, when the
+    child can use the device today (outside bedtime and school time, like Steam's playtime
+    hours). Read-only."""
     person = _person(child)
     try:
-        return {"child": child, **client.get_today(person)}
+        today = client.get_today(person)
     except FamilyLinkError as exc:
         raise HTTPException(status_code=502, detail=_error_text(exc)) from exc
+    return {"child": child, **today, "hours": _todays_play_hours(db, client, child, person)}
 
 
 @router.put("/schedule")

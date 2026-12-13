@@ -14,8 +14,9 @@ type Hours = { mode: 'all' } | { mode: 'none' } | { mode: 'range'; from: string;
 type Provider = {
   provider: 'steam' | 'family_link'; label: string; state: 'ok' | 'offline'
   limit_minutes?: number | null; remaining_minutes?: number | null
-  // Steam
-  hours?: Hours; playable?: boolean; played_minutes?: number | null; played_is_estimate?: boolean
+  // Steam -- and Family Link, whose module works them out from bedtime and school time
+  // (an older module sends none: the card then shows the bedtime line instead).
+  hours?: Hours | null; playable?: boolean; played_minutes?: number | null; played_is_estimate?: boolean
   // Family Link
   used_minutes?: number | null; locked?: boolean; bedtime?: { from: string | null; to: string | null } | null
   school?: { from: string | null; to: string | null } | null
@@ -31,10 +32,10 @@ function mins(m: number): string {
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`
 }
 
-function hoursLine(h: Hours | undefined): string {
+function hoursLine(h: Hours | null | undefined): string {
   if (!h || h.mode === 'all') return 'Tu peux jouer toute la journée'
   if (h.mode === 'none') return "Pas de jeu prévu aujourd'hui"
-  if (h.mode === 'range') return `Heures de jeu : de ${h.from} à ${h.to}`
+  if (h.mode === 'range') return `Heures de jeu : de ${h.from} à ${h.to.replace('24:00', 'minuit')}`
   return `Heures de jeu : ${h.ranges.map(([a, b]) => `${a}–${b}`).join(', ')}`
 }
 
@@ -80,7 +81,7 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
     <>
       <button
         onClick={() => { load(); setOpen(true) }}
-        className="text-xl leading-none px-2 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
+        className="w-12 h-12 shrink-0 flex items-center justify-center text-2xl leading-none rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
         title="Mon temps de jeu" aria-label="Mon temps de jeu aujourd'hui"
       >
         🎮
@@ -123,12 +124,13 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
               </>
             ) : (
               <>
+                {p.hours && <div>{hoursLine(p.hours)}</div>}
                 <div>{p.limit_minutes == null ? 'Pas de limite de temps' : `Temps du jour : ${mins(p.limit_minutes)}`}</div>
                 {p.used_minutes != null && <div>Déjà utilisé : {mins(p.used_minutes)}</div>}
                 {p.remaining_minutes != null && <div className="font-semibold">Il te reste {mins(p.remaining_minutes)}</div>}
                 {p.locked && <div>🔒 Bloqué en ce moment</div>}
-                {p.school?.from && p.school.to && <div className="text-gray-500">🏫 École : {p.school.from} → {p.school.to}</div>}
-                {p.bedtime?.from && p.bedtime.to && <div className="text-gray-500">🌙 Coucher : {p.bedtime.from} → {p.bedtime.to}</div>}
+                {!p.hours && p.school?.from && p.school.to && <div className="text-gray-500">🏫 École : {p.school.from} → {p.school.to}</div>}
+                {!p.hours && p.bedtime?.from && p.bedtime.to && <div className="text-gray-500">🌙 Coucher : {p.bedtime.from} → {p.bedtime.to}</div>}
               </>
             )}
           </div>

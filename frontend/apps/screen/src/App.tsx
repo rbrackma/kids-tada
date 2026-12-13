@@ -2037,8 +2037,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         </div>
       )}
       <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <h1 className="text-3xl font-extrabold text-white">{name}</h1>
+          {/* 48 px round buttons: easy to hit with a child's finger on the wall screen. */}
           {/* Today's play time and what's left to earn, on tap (Steam / Family Link). */}
           <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
           {/* Super stop / Super j'écoute, already aimed at this child. */}

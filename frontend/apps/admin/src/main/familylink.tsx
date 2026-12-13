@@ -69,8 +69,9 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">📱 Temps d'écran Family Link</h2>
       <p className="text-xs text-white/50 mb-3">
-        Comme dans l'application Family Link : la limite quotidienne et l'heure du coucher de chaque jour
-        (modifiables ici), et le temps scolaire (à changer dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
+        Pour chaque jour : de quelle heure à quelle heure l'enfant peut utiliser l'appareil et combien de temps
+        (modifiables ici — Family Link l'enregistre comme une heure de coucher), et le temps scolaire (à changer
+        dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
         affichés, avec leur date.
       </p>
       <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 items-center">
@@ -167,27 +168,17 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
       </label>
 
       <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40'}`}>
-        {draft.days.map(d => (
+        {draft.days.map((d, i) => (
           <div key={d.day} className="py-2 flex flex-wrap items-center gap-2">
             <span className="w-24 font-medium text-gray-700">{DAY_NAMES[d.day] ?? d.day}</span>
-            {d.bedtime?.on && d.bedtime.from && d.bedtime.to && d.bedtime.slot ? (
-              <span className="flex items-center gap-1 text-xs text-gray-500">
-                🌙 coucher
-                <select className="border rounded px-1 py-0.5" value={d.bedtime.from} disabled={!live}
-                  onChange={e => setBedtime(d.day, 'from', e.target.value)}>
-                  {[...new Set([...TIMES, d.bedtime.from])].sort().map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-                →
-                <select className="border rounded px-1 py-0.5" value={d.bedtime.to} disabled={!live}
-                  onChange={e => setBedtime(d.day, 'to', e.target.value)}>
-                  {[...new Set([...TIMES, d.bedtime.to])].sort().map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </span>
-            ) : (
-              <span className="text-xs text-gray-500">🌙 pas de coucher</span>
-            )}
+            {/* Shown the way a child reads it, like Steam: when they *can* use the device.
+                Family Link stores the opposite — a bedtime per evening, running into the next
+                morning (Monday 21:40 → Tuesday 06:30). So a day's play starts when the
+                *previous* evening's bedtime ends and stops when this evening's starts;
+                changing the start changes yesterday's bedtime end. */}
+            <PlayHours days={draft.days} index={i} live={live} onChange={setBedtime} />
             {d.school?.on && d.school.from && d.school.to && (
-              <span className="text-xs text-gray-500">🏫 école {d.school.from} → {d.school.to}</span>
+              <span className="text-xs text-gray-500">sauf 🏫 école {d.school.from} → {d.school.to}</span>
             )}
             <span className="text-gray-400 ml-auto">Limite</span>
             {d.minutes === null ? (
@@ -265,5 +256,41 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
       {live && !!devices?.length && <AddMinutes disabled={busy || !device} onAdd={add} />}
       {message && <p className={`text-xs ${message.ok ? 'text-green-700' : 'text-red-600'}`}>{message.text}</p>}
     </div>
+  )
+}
+
+const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+const crossesMidnight = (b: Bedtime) => !!(b?.on && b.from && b.to && minutesOf(b.from) > minutesOf(b.to))
+
+// "🎮 peut jouer de [06:30] à [21:40]" for one weekday. Start = yesterday evening's bedtime
+// end, end = this evening's bedtime start. A bedtime that doesn't cross midnight (rare) is
+// shown as Family Link has it, read-only here.
+function PlayHours({ days, index, live, onChange }: {
+  days: Day[]; index: number; live: boolean; onChange: (day: string, field: 'from' | 'to', value: string) => void
+}) {
+  const today = days[index]
+  const yesterday = days[(index + 6) % 7]
+  const tonight = today.bedtime
+  const lastNight = yesterday.bedtime
+  const tonightOk = !!(tonight?.on && tonight.from && tonight.to && tonight.slot) && crossesMidnight(tonight)
+  const lastNightOk = !!(lastNight?.on && lastNight.slot) && crossesMidnight(lastNight)
+
+  if (!tonight?.on && !lastNight?.on) return <span className="text-xs text-gray-500">🎮 toute la journée (pas de coucher)</span>
+  if ((tonight?.on && !tonightOk) || (lastNight?.on && !lastNightOk)) {
+    return <span className="text-xs text-gray-500">🌙 coucher {tonight?.from ?? '—'} → {tonight?.to ?? '—'} (à changer dans Family Link)</span>
+  }
+  const select = (value: string, onPick: (v: string) => void, label: string) => (
+    <select className="border rounded px-1 py-0.5" value={value} disabled={!live} aria-label={label}
+      onChange={e => onPick(e.target.value)}>
+      {[...new Set([...TIMES, value])].sort().map(t => <option key={t} value={t}>{t}</option>)}
+    </select>
+  )
+  return (
+    <span className="flex items-center gap-1 text-xs text-gray-600">
+      🎮 peut jouer de
+      {lastNightOk ? select(lastNight!.to!, v => onChange(yesterday.day, 'to', v), 'Début du jeu') : <span>00:00</span>}
+      à
+      {tonightOk ? select(tonight!.from!, v => onChange(today.day, 'from', v), 'Fin du jeu') : <span>minuit</span>}
+    </span>
   )
 }

@@ -230,3 +230,22 @@ def test_a_bedtime_google_ignores_is_a_502(api, google):
 def test_bad_bedtime_is_refused(api):
     r = api.put("/people/child1/schedule", json={"limits_on": True, "days": [{"day": "friday", "bedtime": {"from": "25:00", "to": "07:00"}}]})
     assert r.status_code == 422
+
+
+def test_today_says_when_the_child_can_play(api, google):
+    google.get_today = lambda person: {"limited": True, "limit_minutes": 240, "used_minutes": 99, "remaining_minutes": 141,
+                                       "locked": False, "bedtime": None, "school": None}
+    body = api.get("/people/child1/today").json()
+    # Every night 21:40 -> 06:30 (FakeGoogle's default): play from 06:30 to 21:40, whatever the day.
+    assert body["hours"] == {"mode": "range", "from": "06:30", "to": "21:40"}
+    assert body["remaining_minutes"] == 141
+
+
+def test_today_falls_back_to_the_stored_schedule_for_the_hours(api, google):
+    google.get_today = lambda person: {"limited": False, "limit_minutes": None, "used_minutes": 0, "remaining_minutes": None,
+                                       "locked": False, "bedtime": None, "school": None}
+    api.get("/people/child1/schedule")  # stores it
+    real = google.get_time_limits
+    google.get_time_limits = lambda person: (_ for _ in ()).throw(FamilyLinkAuthError("expired"))
+    assert api.get("/people/child1/today").json()["hours"]["mode"] == "range"
+    google.get_time_limits = real
