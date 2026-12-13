@@ -100,6 +100,10 @@ Its checklist:
   the parent lock, because completing it needs a parent's Steam app *and* passes the adult check,
   and the kiosk never links into Admin. Family Link renewal on the kiosk is not built (its cookie
   can't be renewed from a phone).
+- **The one change a child's screen may make:** the database update after a new version
+  ([ADR-0025](0025-additive-schema-repair.md), "From the kiosk"). It only adds what the running
+  code declares, deletes nothing and does nothing when pressed twice, so a child pressing it
+  does what the parent would have done.
 
 ## Consequences (if built)
 

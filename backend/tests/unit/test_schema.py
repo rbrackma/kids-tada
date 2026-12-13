@@ -181,3 +181,43 @@ class TestBlocked:
         assert len(applied) == 1
         assert "noted_at" in columns_of(engine, "widget")
         assert "owner" not in columns_of(engine, "widget")
+
+
+class TestOneChangeAtATime:
+    """The kiosk offers a button per change as well as one for all (ADR-0025)."""
+
+    def test_only_the_named_column_is_added(self, legacy_engine):
+        applied = apply_schema(legacy_engine, only={"homework_completions.undone_at"})
+
+        assert len(applied) == 1
+        assert "undone_at" in columns_of(legacy_engine, "homework_completions")
+        assert "times_awarded" not in columns_of(legacy_engine, "homework_completions")
+
+    def test_a_name_that_is_not_pending_does_nothing(self, legacy_engine):
+        assert apply_schema(legacy_engine, only={"children; DROP TABLE x", "homework_completions.nope"}) == []
+        pending, _ = inspect_schema(legacy_engine)
+        assert {"undone_at", "times_awarded"} <= {p.column for p in pending}
+
+
+class TestKioskEndpoints:
+    def test_status_then_one_then_the_rest(self, legacy_engine, monkeypatch):
+        from fastapi.testclient import TestClient
+
+        from app.api import schema as api
+        from app.main import app
+
+        monkeypatch.setattr(api, "inspect_schema", lambda: inspect_schema(legacy_engine))
+        monkeypatch.setattr(api, "apply_schema", lambda only=None: apply_schema(legacy_engine, only=only))
+        client = TestClient(app)
+
+        status = client.get("/kiosk/database").json()
+        ids = [c["id"] for c in status["changes"]]
+        assert status["up_to_date"] is False and "homework_completions.undone_at" in ids
+        assert "ALTER" not in str(status)  # no SQL on a child's screen
+
+        after_one = client.post("/kiosk/database/update", params={"change": "homework_completions.undone_at"}).json()
+        assert "homework_completions.undone_at" not in [c["id"] for c in after_one["changes"]]
+        assert len(after_one["changes"]) == len(ids) - 1
+
+        after_all = client.post("/kiosk/database/update").json()
+        assert after_all == {"up_to_date": True, "changes": [], "manual": []}

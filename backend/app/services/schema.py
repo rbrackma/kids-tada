@@ -142,10 +142,16 @@ def inspect_schema(
     return addable, blocked
 
 
-def apply_schema(engine: Engine | None = None, metadata: MetaData | None = None) -> list[str]:
-    """Add every missing column this tool can add. Returns the statements run."""
+def apply_schema(
+    engine: Engine | None = None, metadata: MetaData | None = None, only: set[str] | None = None,
+) -> list[str]:
+    """Add every missing column this tool can add — or, with `only`, just those named
+    "table.column". A name that isn't pending is ignored: the statements still come from the
+    models, never from the caller. Returns the statements run."""
     engine = engine or default_engine
     addable, _ = inspect_schema(engine, metadata)
+    if only is not None:
+        addable = [p for p in addable if f"{p.table}.{p.column}" in only]
 
     statements = [
         f'ALTER TABLE "{pending.table}" ADD COLUMN {pending.definition}' for pending in addable

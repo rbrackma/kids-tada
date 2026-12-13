@@ -6,7 +6,7 @@ import OfflineExportSection from './offline_export'
 import { ScreenTimeManager } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
 import { FamilyLinkScheduleManager } from './familylink'
-import { DebugSection, LanguageSection, SchemaSection, SettingsSection } from './system'
+import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
@@ -469,9 +469,6 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
 
           {/* Offline kiosk export (ADR-0045) — a holiday-without-internet package */}
           <OfflineExportSection children={children} />
-
-          {/* Database schema — renders only when the DB is behind the code */}
-          <SchemaSection />
 
           {/* Debug */}
           <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} />

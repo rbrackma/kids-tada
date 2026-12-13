@@ -7,12 +7,13 @@ request. That is what makes it safe to expose on an app with no auth model
 match the code it is already running, or nothing at all.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.services.schema import apply_schema, inspect_schema
 
 router = APIRouter(prefix="/admin/schema", tags=["schema"])
+kiosk_router = APIRouter(prefix="/kiosk/database", tags=["schema"])
 
 
 class PendingColumnOut(BaseModel):
@@ -52,11 +53,58 @@ def schema_status() -> SchemaStatusOut:
 
 
 @router.post("/upgrade", response_model=SchemaUpgradeOut)
-def upgrade_schema() -> SchemaUpgradeOut:
-    applied = apply_schema()
+def upgrade_schema(
+    change: list[str] | None = Query(default=None),  # noqa: B008 - FastAPI query idiom
+) -> SchemaUpgradeOut:
+    """Adds every pending column, or only the `change=table.column` ones given."""
+    applied = apply_schema(only=set(change) if change else None)
     pending, blocked = inspect_schema()
     return SchemaUpgradeOut(
         applied=applied,
         up_to_date=not pending and not blocked,
         blocked=[BlockedColumnOut(**vars(b)) for b in blocked],
     )
+
+
+# ─── The kiosk's copy (ADR-0025, "From the kiosk") ────────────────────────────────
+#
+# A database left behind by an update is shown on the kiosk, where a parent sees it, with
+# a button per change and one for all. Safe on a child's screen (ADR-0049): the repair only
+# adds what the running code declares, never deletes, and pressing it twice does nothing.
+# No SQL is shown there — only which field of which table.
+
+
+class KioskChangeOut(BaseModel):
+    id: str  # "table.column", what POST /kiosk/database/update takes
+    table: str
+    column: str
+
+
+class KioskDatabaseOut(BaseModel):
+    up_to_date: bool
+    changes: list[KioskChangeOut]
+    # Needs a person: the kiosk explains, with no button.
+    manual: list[KioskChangeOut]
+
+
+def _kiosk_status() -> KioskDatabaseOut:
+    pending, blocked = inspect_schema()
+    return KioskDatabaseOut(
+        up_to_date=not pending and not blocked,
+        changes=[KioskChangeOut(id=f"{p.table}.{p.column}", table=p.table, column=p.column) for p in pending],
+        manual=[KioskChangeOut(id=f"{b.table}.{b.column}", table=b.table, column=b.column) for b in blocked],
+    )
+
+
+@kiosk_router.get("", response_model=KioskDatabaseOut)
+def kiosk_database_status() -> KioskDatabaseOut:
+    return _kiosk_status()
+
+
+@kiosk_router.post("/update", response_model=KioskDatabaseOut)
+def kiosk_database_update(
+    change: list[str] | None = Query(default=None),  # noqa: B008 - FastAPI query idiom
+) -> KioskDatabaseOut:
+    """Applies the `change=table.column` ones given, or all of them without any."""
+    apply_schema(only=set(change) if change else None)
+    return _kiosk_status()

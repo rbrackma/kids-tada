@@ -28,6 +28,7 @@ from app.api.modules import router as modules_router
 from app.api.offline_export import router as offline_export_router
 from app.api.reward_unit import router as reward_unit_router
 from app.api.rewards import router as rewards_router
+from app.api.schema import kiosk_router as kiosk_database_router
 from app.api.schema import router as schema_router
 from app.api.screen_time import router as screen_time_router
 from app.api.steam import router as steam_router
@@ -210,6 +211,7 @@ app.include_router(offline_export_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
+app.include_router(kiosk_database_router)
 app.include_router(screen_time_router)
 app.include_router(steam_router)
 app.include_router(timetable_router)

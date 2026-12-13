@@ -76,3 +76,44 @@ this is plumbing rather than something a parent should have to think about.
   limitation, and does **not** have this yet. Its schema has not changed since it
   shipped, so nothing is broken today; if one of its tables gains a column, the same
   repair belongs there.
+
+## From the kiosk (December 2026)
+
+Nobody found the repair in Admin → Système. Now:
+
+- **The kiosk opens a pop-up** as soon as the database is behind (checked at load and every
+  5 minutes): what happened ("a new version added N fields"), one **Add** button per change
+  and one **Do all (N)**. **Later** closes it; the ⚙️ stays orange (🗄️⚠️) with the same
+  section inside until it's done. Texts in French, English and German.
+- **Admin shows the same block at the top of every page**, not in System, with the same
+  per-change buttons.
+- **One change at a time:** `POST /admin/schema/upgrade?change=table.column` (repeatable);
+  without `change`, everything as before. A name that isn't pending does nothing — the
+  statements still come only from the models.
+- **The kiosk has its own endpoints**, `GET /kiosk/database` and `POST /kiosk/database/update`,
+  which name the table and field but show no SQL.
+
+This is the one action a child's screen may take that changes something
+([ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md)). It's allowed because of what
+this ADR already guarantees: it only adds what the running code declares, it never deletes or
+changes data, and pressing it twice does nothing. A child pressing it does what the parent
+would have done. The old "are you sure? make a backup" dialog is gone for the same reason.
+
+Changes the tool refuses (a required field with no default) still show on both, with no
+button — only the explanation and a QR code / link to the section below.
+
+## By hand
+
+For a column this tool refuses — `NOT NULL` with no default — someone has to choose the value
+the existing rows get. On the NAS:
+
+1. Copy the database aside first:
+   `sudo docker cp kids-tada-backend:/app/data/kids-tasks.db ./kids-tasks-backup.db`
+2. Add the column with the value you chose (here `0`), replacing the table, column and type
+   with the ones the pop-up names:
+   `sudo docker exec kids-tada-backend python -c "import sqlite3; c = sqlite3.connect('/app/data/kids-tasks.db'); c.execute('ALTER TABLE homework_completions ADD COLUMN times_awarded INTEGER NOT NULL DEFAULT 0'); c.commit()"`
+3. Refresh the kiosk: the pop-up is gone once nothing is left.
+
+If unsure which value is right, ask in the repository's issues before doing step 2 — the
+backup from step 1 puts everything back (`sudo docker cp ./kids-tasks-backup.db
+kids-tada-backend:/app/data/kids-tasks.db`, then restart the container).

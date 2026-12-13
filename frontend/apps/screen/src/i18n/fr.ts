@@ -1,7 +1,7 @@
 // The kiosk's French texts — the reference catalog (ADR-0051). `en.ts` and `de.ts` must have
 // exactly these keys, or `tsc` fails. Keys name a meaning, not a sentence.
 //
-// Migrated so far: the top bar and the ⚙️ Connexions dialog. The rest of the kiosk is still
+// Migrated so far: the top bar, the ⚙️ Connexions dialog and the database-update pop-up. The rest of the kiosk is still
 // written in French in the components (ADR-0051, step 2).
 
 export const fr = {
@@ -51,5 +51,25 @@ export const fr = {
       guideQr: 'Scanne pour ouvrir le guide pas à pas sur ton téléphone (dépôt GitHub de Kids-TaDa).',
       desktopOnly: "Ça ne peut pas se faire depuis un téléphone : Google ne donne ce cookie qu'à un navigateur d'ordinateur.",
     },
+  },
+  database: {
+    title: 'Mise à jour de la base de données',
+    why: {
+      one: "Une nouvelle version de Kids Tada (installée automatiquement) a ajouté {count} champ à la base de données. Tant qu'il manque, une partie du kiosque peut ne pas marcher.",
+      other: "Une nouvelle version de Kids Tada (installée automatiquement) a ajouté {count} champs à la base de données. Tant qu'ils manquent, une partie du kiosque peut ne pas marcher.",
+    },
+    safe: "Sans risque : on ajoute seulement des champs — rien n'est effacé ni modifié. Appuyer deux fois ne fait rien de plus.",
+    change: 'Champ « {column} » de « {table} »',
+    applyOne: 'Ajouter',
+    applyAll: { one: '✅ Faire la mise à jour', other: '✅ Tout faire ({count})' },
+    working: 'Mise à jour…',
+    done: 'Base de données à jour ✓',
+    failed: "La mise à jour n'a pas marché. Réessaie ; si ça recommence, regarde les logs du conteneur kids-tada-backend.",
+    manualTitle: { one: '1 changement à faire à la main', other: '{count} changements à faire à la main' },
+    manualWhy: "Un champ obligatoire, sans valeur par défaut, ne peut pas être ajouté tout seul : il faut décider quelle valeur mettre dans les lignes existantes. Le guide explique comment, sur le NAS.",
+    manualQr: 'Scanne pour ouvrir le guide sur ton téléphone.',
+    later: 'Plus tard',
+    laterHint: 'Le ⚙️ reste orange tant que ce n’est pas fait.',
+    gearBadge: 'Base de données à mettre à jour',
   },
 }

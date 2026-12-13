@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { LOCALES, LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
+import { DatabaseUpdatePopup, useDatabaseStatus } from './DatabaseUpdate'
 import { ConnectionsButton } from './SteamRenewal'
 import { translatorFor, useT } from './i18n'
 import { PlaytimeButton } from './PlaytimeCard'
@@ -2412,10 +2413,14 @@ export default function App() {
     }).catch(() => {})
   }, [children])
 
+  // A database left behind by an update: a pop-up a parent can act on, and the ⚙️ (ADR-0025).
+  const database = useDatabaseStatus(API)
+
   return (
     <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={rewardUnitIcon}>
     {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
+    {!sleeping && <DatabaseUpdatePopup status={database.status} apply={database.apply} />}
     <div className="flex flex-col h-full w-full">
       <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
         <span className="tabular-nums shrink-0">
@@ -2431,7 +2436,7 @@ export default function App() {
           </>
         )}
         {/* Steam / Family Link connection status and, for a parent, how to renew them (ADR-0048). */}
-        <ConnectionsButton api={API} />
+        <ConnectionsButton api={API} database={database} />
         <button
           onClick={() => window.location.reload()}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"

@@ -6,6 +6,7 @@ import {
 } from './shared'
 import { TabBar, TabDef, useHashRoute } from './ui'
 import ModulesPanel, { healthColour, useModules } from './modules/ModulesPanel'
+import { SchemaSection } from './main/system'
 import ModuleIntro from './modules/ModuleIntro'
 import MainModule, { MAIN_SUBS } from './main/MainModule'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
@@ -113,6 +114,9 @@ export default function App() {
           📋 Flux fonctionnels
         </a>
       </nav>
+
+      {/* Database behind the code after an update: on every page until it's done (ADR-0025) */}
+      <SchemaSection />
 
       <ModulesPanel
         modules={modules.modules} checkedAt={modules.checkedAt}

@@ -3,7 +3,8 @@ import { LANGUAGES, LANGUAGE_NAMES, toLanguage, useLanguage, type Language } fro
 import { API } from '../shared'
 import { useT } from '../i18n'
 
-// System: kiosk behaviour settings, the database schema check and the debug resets.
+// System: kiosk behaviour settings, the language, the debug resets — and the database
+// update banner, which App shows at the top of every page.
 
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
@@ -71,78 +72,95 @@ export async function fetchSchemaStatus(): Promise<SchemaStatus> {
   return { upToDate: d.up_to_date, pending: d.pending, blocked: d.blocked }
 }
 
+// Shown at the top of every Admin page while the database is behind — not tucked away in
+// System, where nobody found it. The kiosk shows the same, as a pop-up (DatabaseUpdate.tsx).
 export function SchemaSection() {
+  const t = useT()
   const [status, setStatus] = useState<SchemaStatus | null>(null)
-  const [applying, setApplying] = useState(false)
+  const [working, setWorking] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const reload = useCallback(() => {
     fetchSchemaStatus().then(setStatus).catch(() => setStatus(null))
   }, [])
 
-  useEffect(() => { reload() }, [reload])
+  useEffect(() => {
+    reload()
+    const id = setInterval(reload, 60_000)
+    return () => clearInterval(id)
+  }, [reload])
 
-  const apply = async () => {
-    if (!window.confirm(
-      "Mettre à jour la base de données ?\n\n" +
-      "Seules des colonnes seront ajoutées — rien n'est supprimé ni modifié.\n" +
-      "Sauvegarde recommandée avant toute opération sur la base."
-    )) return
-    setApplying(true)
+  const apply = async (key: string, ids?: string[]) => {
+    setWorking(key)
+    setFailed(false)
     try {
-      const res = await fetch(`${API}/admin/schema/upgrade`, { method: 'POST' })
-      if (!res.ok) window.alert("La mise à jour a échoué — regarde les logs du backend.")
+      const params = new URLSearchParams()
+      ids?.forEach(id => params.append('change', id))
+      const res = await fetch(`${API}/admin/schema/upgrade${ids ? `?${params}` : ''}`, { method: 'POST' })
+      if (!res.ok) setFailed(true)
       reload()
+    } catch {
+      setFailed(true)
     } finally {
-      setApplying(false)
+      setWorking(null)
     }
   }
 
-  // Nothing to say when the schema matches and never has anything blocked —
-  // this is plumbing, not something a parent should have to think about.
+  // Nothing to say when the schema matches — this is plumbing, not something a parent should
+  // have to think about until it needs them.
   if (status === null || (status.upToDate && status.blocked.length === 0)) return null
+  const count = status.pending.length
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🗄️ Base de données</h2>
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
-        {status.pending.length > 0 && (
-          <>
-            <p className="text-sm text-gray-700">
-              La base est en retard sur le code : {status.pending.length} colonne
-              {status.pending.length > 1 ? 's' : ''} manquante
-              {status.pending.length > 1 ? 's' : ''}. Cela arrive après une mise à jour
-              qui ajoute un champ.
-            </p>
-            <ul className="text-xs font-mono text-gray-500 bg-gray-50 rounded-lg p-2">
-              {status.pending.map(p => (
-                <li key={`${p.table}.${p.column}`}>
-                  ALTER TABLE {p.table} ADD COLUMN {p.definition}
+    <section className="mb-6 rounded-2xl bg-amber-100 text-amber-950 px-4 py-4 shadow flex flex-col gap-3" role="alert">
+      <h2 className="text-lg font-bold">🗄️ {t('database.title')}</h2>
+      {count > 0 && (
+        <>
+          <p className="text-sm">{t('database.why', { count })}</p>
+          <p className="text-xs text-amber-800">{t('database.safe')}</p>
+          <ol className="flex flex-col gap-1.5">
+            {status.pending.map((p, i) => {
+              const id = `${p.table}.${p.column}`
+              return (
+                <li key={id} className="flex items-center gap-2 bg-white rounded-lg px-3 py-1.5">
+                  <span className="text-xs font-bold text-gray-400 w-5">{i + 1}.</span>
+                  <code className="flex-1 text-xs text-gray-700">ALTER TABLE {p.table} ADD COLUMN {p.definition}</code>
+                  <button
+                    disabled={working !== null}
+                    onClick={() => apply(id, [id])}
+                    className="shrink-0 text-xs font-semibold px-3 py-1 rounded-lg bg-blue-100 text-blue-800 hover:bg-blue-200 disabled:opacity-50"
+                  >
+                    {working === id ? '…' : t('database.applyOne')}
+                  </button>
                 </li>
-              ))}
-            </ul>
-            <button
-              disabled={applying}
-              onClick={apply}
-              className={`px-4 py-2 rounded-xl font-semibold self-start ${
-                applying ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
-              }`}
-            >
-              {applying ? 'Mise à jour…' : 'Mettre à jour la base'}
-            </button>
-          </>
-        )}
+              )
+            })}
+          </ol>
+          <button
+            disabled={working !== null}
+            onClick={() => apply('all')}
+            className="px-4 py-2 rounded-xl font-semibold self-start bg-green-600 text-white hover:bg-green-500 disabled:opacity-60"
+          >
+            {working === 'all' ? t('database.working') : t('database.applyAll', { count })}
+          </button>
+        </>
+      )}
+      {failed && <p className="text-sm text-red-700">{t('database.failed')}</p>}
 
-        {status.blocked.length > 0 && (
-          <div className="text-sm text-red-600">
-            <p className="font-semibold">Intervention manuelle nécessaire :</p>
-            <ul className="text-xs font-mono mt-1">
-              {status.blocked.map(b => (
-                <li key={`${b.table}.${b.column}`}>{b.table}.{b.column} — {b.reason}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+      {status.blocked.length > 0 && (
+        <div className="text-sm text-red-700">
+          <p className="font-semibold">{t('database.manualTitle')}</p>
+          <ul className="text-xs font-mono mt-1">
+            {status.blocked.map(b => (
+              <li key={`${b.table}.${b.column}`}>{b.table}.{b.column} — {b.reason}</li>
+            ))}
+          </ul>
+          <a
+            href="https://github.com/rbrackma/kids-tada/blob/main/docs/adr/0025-additive-schema-repair.md#by-hand"
+            target="_blank" rel="noreferrer" className="text-xs underline"
+          >{t('database.manualGuide')}</a>
+        </div>
+      )}
     </section>
   )
 }

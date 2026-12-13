@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocale } from '@kids-tada/i18n'
+import { DatabaseSection, DatabaseStatus, needsDatabaseUpdate } from './DatabaseUpdate'
 import { LinkQrCode } from './HomeworkLinks'
 import { useT } from './i18n'
 
@@ -45,7 +46,11 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
-export function ConnectionsButton({ api }: { api: string }) {
+export function ConnectionsButton({ api, database }: {
+  api: string
+  // A database left behind by an update shows here too, first (ADR-0025, "From the kiosk").
+  database?: { status: DatabaseStatus | null; apply: (ids?: string[]) => Promise<boolean> }
+}) {
   const [steam, setSteam] = useState<SteamStatus | null>(null)
   const [familyLink, setFamilyLink] = useState<FamilyLinkState | null>(null)
   const [open, setOpen] = useState(false)
@@ -64,10 +69,12 @@ export function ConnectionsButton({ api }: { api: string }) {
 
   const steamOn = !!steam && steam.state !== 'off'
   const familyLinkOn = !!familyLink && familyLink !== 'off'
-  if (!steamOn && !familyLinkOn) return null  // no module set up: no button at all
+  const databaseAlert = needsDatabaseUpdate(database?.status ?? null)
+  // No module set up and nothing to update: no button at all.
+  if (!steamOn && !familyLinkOn && !databaseAlert) return null
   const steamAlert = steamOn && (steam.state === 'expired' || steam.state === 'expiring')
   const familyLinkAlert = familyLink === 'expired'
-  const needsAttention = steamAlert || familyLinkAlert
+  const needsAttention = steamAlert || familyLinkAlert || databaseAlert
 
   return (
     <>
@@ -79,7 +86,7 @@ export function ConnectionsButton({ api }: { api: string }) {
         title={t('connections.button')}
         aria-label={t('connections.button')}
       >
-        ⚙️{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}
+        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}
       </button>
       {/* Portalled to <body>: the top bar clips anything positioned inside it, so a
           full-screen overlay rendered there would be invisible. */}
@@ -94,6 +101,11 @@ export function ConnectionsButton({ api }: { api: string }) {
               <button onClick={() => { setOpen(false); loadStatus() }} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('connections.close')}>✕</button>
             </div>
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 -mt-3">{t('connections.parentsOnly')}</p>
+            {databaseAlert && database?.status && (
+              <div className="rounded-2xl border-2 border-amber-400 p-4">
+                <DatabaseSection status={database.status} apply={database.apply} />
+              </div>
+            )}
             {steamOn && <SteamSection api={api} status={steam} highlight={steamAlert} />}
             {familyLinkOn && <FamilyLinkSection state={familyLink} />}
           </div>
