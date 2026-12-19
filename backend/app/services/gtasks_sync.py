@@ -3,6 +3,7 @@
 The Google-specific machinery behind `GoogleTasksProvider` (`task_provider.py`, ADR-0044) —
 nothing above that class talks to this module directly any more.
 """
+import difflib
 import logging
 import threading
 from collections import defaultdict
@@ -10,10 +11,12 @@ from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 
-from app.core.config import ChildConfig, settings
+from app.core.config import ChildConfig, resolve_secret_file, settings
 from app.utils import parse_list_title
 
 logger = logging.getLogger("uvicorn.error")
@@ -21,9 +24,13 @@ GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
 
 
 def validate_google_tasks_access(token_file: str) -> None:
-    path = Path(token_file)
-    if not path.exists():
-        path = Path("..") / path
+    path = resolve_secret_file(token_file)
+    if path is None:
+        logger.error(
+            "Google token file %s not found (looked as written and in %s/). See "
+            "docs/how-to/get-started.md, step 2.", token_file, settings.secrets_dir,
+        )
+        return
 
     try:
         credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
@@ -153,9 +160,9 @@ def clear_service_cache() -> None:
 
 
 def _build_service(token_file: str):
-    path = Path(token_file)
-    if not path.exists():
-        path = Path("..") / path
+    # Not found anywhere: left as written, so loading it raises FileNotFoundError, which
+    # GoogleTasksProvider turns into an explanation on the kiosk (ADR-0056).
+    path = resolve_secret_file(token_file) or Path(token_file)
     try:
         changed = path.stat().st_mtime_ns
     except OSError:
@@ -221,3 +228,63 @@ def uncomplete_google_task(service, task_list_id: str, task_id: str) -> dict:
     return service.tasks().patch(
         tasklist=task_list_id, task=task_id, body={"status": "needsAction"}
     ).execute()
+
+# --- Why a child's column is empty (ADR-0056) -------------------------------------------------
+
+# The most list titles a diagnosis carries: enough to spot "Jon" for "John", short enough for a
+# kiosk column.
+_MAX_LISTS_SHOWN = 12
+
+
+def _closest_title(child: ChildConfig, titles: list[str]) -> str | None:
+    """The list a parent most likely meant for this child, judged on the title's segments
+    (so "MON - Jon - Morning" is compared as "Jon", not as the whole string)."""
+    wanted = (child.task_list_prefix.strip().rstrip("-").strip() or child.name).lower()
+    best: tuple[float, str] | None = None
+    for title in titles:
+        for segment in [title, *(s.strip() for s in title.split(" - "))]:
+            ratio = difflib.SequenceMatcher(None, wanted, segment.lower()).ratio()
+            if best is None or ratio > best[0]:
+                best = (ratio, title)
+    return best[1] if best is not None and best[0] >= 0.6 else None
+
+
+def diagnose_lists(child: ChildConfig, task_lists: list[dict], today: date) -> dict:
+    """What the kiosk says when a child's column is empty, from the account's task lists —
+    with the SAME matching rule the kiosk uses (`_list_matches_child`), so the diagnosis can
+    never disagree with what is on screen."""
+    titles = [t["title"] for t in task_lists]
+    matched = [t for t in titles if _list_matches_child(t, child)]
+    match_rule = child.task_list_prefix.strip() or child.name
+    if not matched:
+        return {
+            "state": "no_matching_list", "match_rule": match_rule,
+            "lists_seen": titles[:_MAX_LISTS_SHOWN], "matched_lists": [],
+            "closest": _closest_title(child, titles),
+        }
+    weekday = today.weekday()
+    active = [t for t in matched if (p := parse_list_title(t)) is None or weekday in p[1]]
+    return {
+        "state": "ok" if active else "no_list_today", "match_rule": match_rule,
+        "lists_seen": [], "matched_lists": matched[:_MAX_LISTS_SHOWN], "closest": None,
+    }
+
+
+def diagnose_child_setup(child: ChildConfig, today: date) -> dict:
+    """The whole chain for one child — token file, Google's answer, list names — as a state
+    the kiosk explains in the household language. Never raises."""
+    base = {"match_rule": child.task_list_prefix.strip() or child.name,
+            "lists_seen": [], "matched_lists": [], "closest": None}
+    if resolve_secret_file(child.token_file) is None:
+        return {**base, "state": "token_missing"}
+    try:
+        task_lists = _list_all(_build_service(child.token_file).tasklists())
+    except RefreshError:
+        return {**base, "state": "token_invalid"}
+    except HttpError as exc:
+        status = getattr(exc.resp, "status", None)
+        return {**base, "state": "api_disabled" if status == 403 else "unreachable"}
+    except Exception:
+        logger.exception("Could not list Google Tasks lists for %s", child.id)
+        return {**base, "state": "unreachable"}
+    return diagnose_lists(child, task_lists, today)

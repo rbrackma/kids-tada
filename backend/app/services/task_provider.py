@@ -20,10 +20,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
+from google.auth.exceptions import RefreshError
+
 from app.core.config import ChildConfig
 from app.services.gtasks_sync import (
     build_service_for_token,
     complete_google_task,
+    diagnose_child_setup,
     fetch_task_lists_for_token,
     fetch_tasks_for_token,
     uncomplete_google_task,
@@ -75,6 +78,17 @@ class TaskGroup:
     title: str
 
 
+class ProviderSetupError(Exception):
+    """A child's tasks can't be read because of how things are set up — a token file that
+    isn't there, a token Google no longer accepts — not because of a passing outage. The
+    core then shows the child an empty column that explains itself (ADR-0056) instead of
+    failing the request: no retry would ever fix it, only a parent."""
+
+    def __init__(self, status: dict):
+        super().__init__(status.get("state"))
+        self.status = status
+
+
 class TaskProvider(Protocol):
     """What `services/tasks.py` needs from a source of tasks."""
 
@@ -106,6 +120,11 @@ class TaskProvider(Protocol):
         target a list that only shows up on Wednesdays."""
         ...
 
+    def setup_status(self, child: ChildConfig, today: date) -> dict:
+        """Why this child might have no task today (ADR-0056): a dict with `state` ("ok"
+        when nothing is wrong) and what the kiosk needs to explain it. Must never raise."""
+        ...
+
 
 class GoogleTasksProvider:
     """The only implementation so far. A thin reshaping: every Google Tasks call still goes
@@ -113,8 +132,16 @@ class GoogleTasksProvider:
     """
 
     def list_tasks(self, child: ChildConfig, today: date) -> list[ProviderTask]:
-        tasks_by_child = fetch_tasks_for_token(child.token_file, [child], today)
+        try:
+            tasks_by_child = fetch_tasks_for_token(child.token_file, [child], today)
+        except (FileNotFoundError, RefreshError) as exc:
+            # Both are about setup, never transient; anything else (network, Google's 5xx)
+            # still raises, so the kiosk keeps showing what it had cached (ADR-0021).
+            raise ProviderSetupError(diagnose_child_setup(child, today)) from exc
         return self._to_provider_tasks(tasks_by_child, child.id)
+
+    def setup_status(self, child: ChildConfig, today: date) -> dict:
+        return diagnose_child_setup(child, today)
 
     def complete(self, child: ChildConfig, task: ProviderTask) -> None:
         self._mirror(child, task, complete_google_task)
@@ -166,6 +193,55 @@ class GoogleTasksProvider:
             patch_fn(service, task.section_id, task.id)
         except Exception:
             logger.exception("Failed to mirror completion state to Google Task %s for %s", task.id, child.id)
+
+
+# The demo child's tasks (ADR-0056), in the household language: ids stay the same whatever the
+# language, so switching it in Admin doesn't turn a ticked task back into a new one.
+_DEMO_TASKS: dict[str, tuple[str, list[tuple[str, str]]]] = {
+    "fr": ("Le matin", [("demo-teeth", "Se brosser les dents 🪥"), ("demo-dress", "S'habiller 👕"),
+                        ("demo-bag", "Préparer son cartable 🎒")]),
+    "en": ("Morning", [("demo-teeth", "Brush your teeth 🪥"), ("demo-dress", "Get dressed 👕"),
+                       ("demo-bag", "Pack your school bag 🎒")]),
+    "de": ("Morgens", [("demo-teeth", "Zähne putzen 🪥"), ("demo-dress", "Anziehen 👕"),
+                       ("demo-bag", "Schulranzen packen 🎒")]),
+}
+
+
+class DemoTaskProvider:
+    """The DEMO_MODE sample tasks (ADR-0056; ADR-0044's step 2, "a second, built-in
+    provider"). Same three tasks every day, nothing to write back to."""
+
+    def list_tasks(self, child: ChildConfig, today: date) -> list[ProviderTask]:
+        label, tasks = _DEMO_TASKS.get(self._language(), _DEMO_TASKS["en"])
+        return [ProviderTask(id=task_id, title=title, section_label=label, section_id="demo-morning")
+                for task_id, title in tasks]
+
+    def complete(self, child: ChildConfig, task: ProviderTask) -> None:
+        return None
+
+    def reopen(self, child: ChildConfig, task_id: str) -> None:
+        return None
+
+    def diagnostics(self, child: ChildConfig) -> list[ListIssue]:
+        return []
+
+    def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
+        label, _ = _DEMO_TASKS.get(self._language(), _DEMO_TASKS["en"])
+        return [TaskGroup(id="demo-morning", label=label, title=label)]
+
+    def setup_status(self, child: ChildConfig, today: date) -> dict:
+        return {"state": "ok", "match_rule": child.name, "lists_seen": [], "matched_lists": [], "closest": None}
+
+    @staticmethod
+    def _language() -> str:
+        from app.db.session import SessionLocal
+        from app.services.language import get_language
+
+        try:
+            with SessionLocal() as db:
+                return get_language(db)
+        except Exception:  # noqa: BLE001 - demo titles in English beat a failed poll
+            return "en"
 
 
 _provider: TaskProvider = GoogleTasksProvider()

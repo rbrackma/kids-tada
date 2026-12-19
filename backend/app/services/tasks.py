@@ -19,7 +19,7 @@ from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, TaskOccurrence
 from app.services import screen_time
 from app.services.coins import get_balance, get_todays_earned
-from app.services.task_provider import ProviderTask, get_task_provider
+from app.services.task_provider import ProviderSetupError, ProviderTask, get_task_provider
 from app.utils import extract_time_hint, make_occurrence_id
 
 logger = logging.getLogger("uvicorn.error")
@@ -63,14 +63,20 @@ def _today_local() -> date:
     return datetime.now(ZoneInfo(settings.timezone)).date()
 
 
-def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, int, list[dict]]:
+def get_todays_tasks(
+    db: Session, child_id: str
+) -> tuple[list[dict], int, int, int, list[dict], dict | None]:
     """Today's tasks for one child, merged with local completion state, plus their balance,
-    how many coins were gained and lost today (as separate totals, not netted), and any
-    diagnostics the provider has about this child's own setup (ADR-0019, for Google Tasks)."""
+    how many coins were gained and lost today (as separate totals, not netted), any
+    diagnostics the provider has about this child's own setup (ADR-0019, for Google Tasks),
+    and — only when there is no task at all — why not (ADR-0056), else None."""
     child = _child_config(child_id)
     today = _today_local()
     provider = get_task_provider()
-    provider_tasks = provider.list_tasks(child, today)
+    try:
+        provider_tasks = provider.list_tasks(child, today)
+    except ProviderSetupError as exc:
+        return [], get_balance(db, child_id), *get_todays_earned(db, child_id), [], exc.status
 
     # undone_at.is_(None) is what makes a reset (parent undo) disappear from here —
     # the occurrence row survives (ADR-0014), but the child sees it as pending
@@ -97,7 +103,22 @@ def get_todays_tasks(db: Session, child_id: str) -> tuple[list[dict], int, int, 
         {"list_title": issue.list_title, "reason": issue.reason, "suggestion": issue.suggestion}
         for issue in provider.diagnostics(child)
     ]
-    return tasks, get_balance(db, child_id), *get_todays_earned(db, child_id), issues
+    return tasks, get_balance(db, child_id), *get_todays_earned(db, child_id), issues, _setup_if_empty(
+        provider, child, today, tasks
+    )
+
+
+def _setup_if_empty(provider, child: ChildConfig, today: date, tasks: list[dict]) -> dict | None:
+    """Why the column is empty (ADR-0056) — asked only when it is, so a normal poll costs no
+    extra call to the provider. A provider without `setup_status` (a test double) says
+    nothing, and so does one that fails: an explanation is never worth a failed poll."""
+    if tasks or not hasattr(provider, "setup_status"):
+        return None
+    try:
+        return provider.setup_status(child, today)
+    except Exception:
+        logger.exception("Could not work out why %s has no task", child.id)
+        return None
 
 
 def _completed_today(db: Session, child_id: str, today: date) -> dict[str, datetime]:

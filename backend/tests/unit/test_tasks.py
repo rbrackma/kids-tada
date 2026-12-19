@@ -187,7 +187,7 @@ class TestGetTodaysTasks:
         ]
         from app.services.tasks import get_todays_tasks
 
-        _, _, _, _, issues = get_todays_tasks(db, "child1")
+        _, _, _, _, issues, _ = get_todays_tasks(db, "child1")
 
         assert issues == [{
             "list_title": "Chores", "reason": "bad format", "suggestion": "LMMJVSD - Child 1 - Chores",

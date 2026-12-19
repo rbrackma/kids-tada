@@ -69,6 +69,42 @@
         "modules/familylink/dev.env"
       ],
       "port": 8004
+    },
+    {
+      "name": "onboarding-welcome",
+      "runtimeExecutable": "backend/.venv/Scripts/python",
+      "runtimeArgs": [
+        "scripts/onboarding_demo_backend.py",
+        "welcome"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "onboarding-demo",
+      "runtimeExecutable": "backend/.venv/Scripts/python",
+      "runtimeArgs": [
+        "scripts/onboarding_demo_backend.py",
+        "demo"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "onboarding-no-list",
+      "runtimeExecutable": "backend/.venv/Scripts/python",
+      "runtimeArgs": [
+        "scripts/onboarding_demo_backend.py",
+        "no-list"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "onboarding-first-task",
+      "runtimeExecutable": "backend/.venv/Scripts/python",
+      "runtimeArgs": [
+        "scripts/onboarding_demo_backend.py",
+        "first-task"
+      ],
+      "port": 8000
     }
   ]
 }

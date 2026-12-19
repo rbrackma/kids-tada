@@ -31,6 +31,7 @@ from app.api.rewards import router as rewards_router
 from app.api.schema import kiosk_router as kiosk_database_router
 from app.api.schema import router as schema_router
 from app.api.screen_time import router as screen_time_router
+from app.api.setup import router as setup_router
 from app.api.steam import router as steam_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
@@ -82,10 +83,18 @@ def _memory_sample_job() -> None:
 
 
 def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
+    if any(c.is_demo for c in children):
+        logger.warning(
+            "DEMO_MODE: no child is configured in %s, so the kiosk shows the sample child "
+            "'%s' with built-in tasks. Add a CHILD_1_* block (docs/how-to/get-started.md, "
+            "step 3) to replace it with your own.", ENV_FILE, children[0].name,
+        )
+        return
     if not children:
         logger.warning(
             "No children are configured. Populate %s with CHILD_1_ID, CHILD_1_NAME, "
-            "CHILD_1_TASK_LIST_PREFIX, and CHILD_1_COLOR. No Google Tasks API check was run.",
+            "CHILD_1_TASK_LIST_PREFIX, and CHILD_1_COLOR (docs/how-to/get-started.md, step 3), "
+            "or set DEMO_MODE=true to see a sample child first. No Google Tasks API check was run.",
             ENV_FILE,
         )
         return
@@ -110,6 +119,10 @@ def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
 async def lifespan(app: FastAPI):
     init_db()
     log_google_tasks_startup_status(settings.children)
+    if settings.demo_active:
+        from app.services.task_provider import DemoTaskProvider, set_task_provider
+
+        set_task_provider(DemoTaskProvider())
     # There is no background sync job: every /children/{id}/tasks request reads Google Tasks
     # live (app/services/task_provider.py, ADR-0044) — a periodic poll was once planned here
     # but never built, and nothing depends on it existing.
@@ -211,6 +224,7 @@ app.include_router(offline_export_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
+app.include_router(setup_router)
 app.include_router(kiosk_database_router)
 app.include_router(screen_time_router)
 app.include_router(steam_router)
@@ -253,4 +267,6 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
         ],
         "reward_unit": get_reward_unit(db),
         "language": get_language(db),
+        # The only child is DEMO_MODE's sample child (ADR-0056): the kiosk says so.
+        "demo": settings.demo_active,
     }

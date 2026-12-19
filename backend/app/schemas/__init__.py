@@ -29,12 +29,26 @@ class ListIssueOut(BaseModel):
     suggestion: str
 
 
+class TaskSetupOut(BaseModel):
+    """Why a child has no task at all today (ADR-0056). `state` is one of: ok, token_missing,
+    token_invalid, api_disabled, unreachable, no_matching_list, no_list_today. List titles
+    are the only Google data in it — never a task, a token or a path."""
+
+    state: str
+    match_rule: str = ""
+    lists_seen: list[str] = []
+    matched_lists: list[str] = []
+    closest: str | None = None
+
+
 class TasksResponse(BaseModel):
     tasks: list[TaskOut]
     coins: int
     coins_gained_today: int
     coins_lost_today: int
     list_issues: list[ListIssueOut] = []
+    # Only when `tasks` is empty; None otherwise, and from a backend older than ADR-0056.
+    setup: TaskSetupOut | None = None
 
 
 class CompleteTaskResponse(BaseModel):

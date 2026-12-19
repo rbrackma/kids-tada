@@ -21,13 +21,13 @@ router = APIRouter(tags=["tasks"])
 @router.get("/children/{child_id}/tasks", response_model=TasksResponse)
 def list_tasks(child_id: str, db: Session = Depends(get_db)) -> TasksResponse:  # noqa: B008 - FastAPI DI idiom
     try:
-        tasks, coins, coins_gained_today, coins_lost_today, list_issues = get_todays_tasks(db, child_id)
+        tasks, coins, coins_gained_today, coins_lost_today, list_issues, setup = get_todays_tasks(db, child_id)
     except UnknownChildError:
         raise HTTPException(status_code=404, detail="Unknown child")
     return TasksResponse(
         tasks=tasks, coins=coins,
         coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
-        list_issues=list_issues,
+        list_issues=list_issues, setup=setup,
     )
 
 

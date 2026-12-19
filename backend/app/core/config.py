@@ -27,6 +27,15 @@ class ChildConfig:
     token_file: str
     coin_pool: bool = False  # resolved at load time from CHILD_N_COIN_POOL or COIN_MODE (ADR-0013)
     giphy_keywords: list[str] = field(default_factory=list)  # CHILD_N_GIPHY_KEYWORDS, space-separated
+    # The sample child DEMO_MODE adds while no real child is configured (ADR-0056). Its tasks
+    # come from the built-in DemoTaskProvider, never from Google.
+    is_demo: bool = False
+
+
+# The demo child (ADR-0056). A fixed id, so the coins and ticks it collects in the database
+# stay its own and never land on a real child configured later.
+DEMO_CHILD_ID = "demo"
+DEMO_CHILD_NAME = "John"
 
 
 class Settings(BaseSettings):
@@ -99,6 +108,15 @@ class Settings(BaseSettings):
     # (ADR-0054). 0 switches it off. Measure only — nothing alerts on it yet.
     memory_sample_seconds: int = 600
 
+    # First-run onboarding (ADR-0056). DEMO_MODE=true shows a sample child, John, with a few
+    # built-in tasks, as long as no CHILD_N_* block is configured: a household sees the kiosk
+    # working before setting up Google. Once a real child exists it has no effect at all.
+    demo_mode: bool = False
+    # Where the Google credential and token files live (compose mounts ./secrets here). A
+    # CHILD_N_*_FILE that isn't found as written is also looked for in this folder, so a plain
+    # file name in .env works wherever the file sits (see resolve_secret_file).
+    secrets_dir: str = "secrets"
+
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
     giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set
@@ -131,6 +149,16 @@ class Settings(BaseSettings):
                 giphy_keywords=giphy_keywords,
             ))
             i += 1
+        if not self._children and self.demo_mode:
+            self._children.append(ChildConfig(
+                id=DEMO_CHILD_ID, name=DEMO_CHILD_NAME, task_list_prefix=DEMO_CHILD_NAME,
+                color="#f6bf26", credentials_file="", token_file="", is_demo=True,
+            ))
+
+    @property
+    def demo_active(self) -> bool:
+        """True when the only child on screen is the DEMO_MODE sample child."""
+        return any(c.is_demo for c in self._children)
 
     @property
     def children(self) -> list[ChildConfig]:
@@ -138,3 +166,21 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def resolve_secret_file(name: str) -> Path | None:
+    """Where a CHILD_N_CREDENTIALS_FILE / CHILD_N_TOKEN_FILE actually is, or None.
+
+    Looked for as written (relative to the working directory), then in its parent (a backend
+    started from backend/ in local development), then by file name in SECRETS_DIR and its
+    parent's — the ./secrets folder compose mounts (ADR-0056). The last two are what keep an
+    older .env with a bare `google-api-token-account1.json` working once the files move there.
+    """
+    if not name:
+        return None
+    given = Path(name)
+    secrets = Path(settings.secrets_dir)
+    for candidate in (given, Path("..") / given, secrets / given.name, Path("..") / secrets / given.name):
+        if candidate.is_file():
+            return candidate
+    return None

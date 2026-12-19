@@ -54,6 +54,7 @@
 | [0053](0053-admin-history-lists-paged.md) | History lists in Admin — today open, the rest folded, 10 then 100 at a time | **Accepted** | 2026-12-13 |
 | [0054](0054-memory-measured-before-alerts.md) | Memory — measured first (Admin), alerts on the kiosk's ⚙️ later | **Accepted** (step 1) | 2026-12-13 |
 | [0055](0055-schulmanager-online-school-module.md) | Schulmanager Online as a second school module, the German sibling of Pronote | **Accepted** (sample data only) | 2026-12-13 |
+| [0056](0056-first-run-onboarding.md) | First-run onboarding: a Welcome kiosk, a live setup checklist, demo mode, and columns that explain why they are empty | **Accepted** | 2026-12-19 |
 
 ## Format
 

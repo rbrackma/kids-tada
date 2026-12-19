@@ -234,8 +234,8 @@ You need OAuth2 credentials for a Google Cloud project with the Google Tasks API
    child shares one Google account, the generic `google-api-credentials.json` is fine —
    just point every child's `CHILD_N_CREDENTIALS_FILE` at that same filename. If
    different children use different Google accounts, name it per-account instead — e.g.
-   `google-api-credentials-account1.json`. Whatever name(s) you pick, `compose.yml`'s
-   volume mounts must reference the exact same filename(s) (step 3).
+   `google-api-credentials-account1.json`. Whatever name(s) you pick, the files go in the
+   `secrets/` folder next to `compose.yml` (step 2c), which compose mounts as a whole.
 
 ### 2b. Generate the OAuth token (one-time, on your dev machine)
 
@@ -274,8 +274,10 @@ per distinct Google account if different children use different accounts.
 ### 2c. Copy credentials and environment to the NAS
 
 ```bash
-# From your dev machine — repeat for every credentials/token file pair you have
-scp google-api-credentials-account1.json google-api-token-account1.json your-user@nas-ip:/volume1/docker/kids-tada/
+# From your dev machine — repeat for every credentials/token file pair you have.
+# They go in secrets/: compose mounts that whole folder (ADR-0056).
+ssh your-user@nas-ip mkdir -p /volume1/docker/kids-tada/secrets
+scp google-api-credentials-account1.json google-api-token-account1.json your-user@nas-ip:/volume1/docker/kids-tada/secrets/
 
 ssh your-user@nas-ip
 cd /volume1/docker/kids-tada

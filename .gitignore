@@ -21,6 +21,9 @@ google-api-credentials.json
 google-api-credentials-*.json
 google-api-token.json
 google-api-token-*.json
+# Google files live here (ADR-0056); only its README is tracked.
+secrets/*
+!secrets/README.md
 
 # Node / pnpm
 node_modules/

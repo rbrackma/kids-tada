@@ -2,6 +2,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { LOCALES, LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
 import { DatabaseUpdatePopup, useDatabaseStatus } from './DatabaseUpdate'
 import { ConnectionsButton } from './SteamRenewal'
+import {
+  DemoBanner, EmptyColumnCard, HelpButton, HelpOverlay, HelpPointer, WelcomeScreen, taskSetupFrom, useHelpPointer,
+  type TaskSetup,
+} from './Onboarding'
 import { translatorFor, useT } from './i18n'
 import { PlaytimeButton } from './PlaytimeCard'
 import {
@@ -175,13 +179,15 @@ type TasksResponse = {
   coins_gained_today: number
   coins_lost_today: number
   list_issues: { list_title: string; reason: string; suggestion: string }[]
+  // Why there is no task at all (ADR-0056); absent from a backend older than that.
+  setup?: unknown
 }
 
 async function fetchTasks(
   childId: string
 ): Promise<{
   tasks: Task[]; coins: number; coinsGainedToday: number; coinsLostToday: number
-  listIssues: ListIssue[]
+  listIssues: ListIssue[]; setup: TaskSetup | null
 }> {
   const res = await fetch(`${API}/children/${childId}/tasks`)
   if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
@@ -197,6 +203,7 @@ async function fetchTasks(
     listIssues: data.list_issues.map(i => ({
       listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
     })),
+    setup: taskSetupFrom(data.setup),
   }
 }
 
@@ -1635,6 +1642,8 @@ type ChildPanelCache = {
   bonuses: Bonus[]; rewards: Reward[]; screenTime?: ScreenTimeReward[]
   listIssues: ListIssue[]; homework?: HomeworkView; timetable?: TimetableView; grades?: GradesView
   documents?: DocumentsView
+  // ADR-0056 — optional: a cache written before it has none (kiosk-cache-safe-changes).
+  setup?: TaskSetup | null
 }
 
 function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted }: {
@@ -1655,6 +1664,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   const [rewards, setRewards] = useState<Reward[]>(initialCache?.data.rewards ?? [])
   const [screenTime, setScreenTime] = useState<ScreenTimeReward[]>(() => screenTimeFromCache(initialCache?.data.screenTime))
   const [listIssues, setListIssues] = useState<ListIssue[]>(initialCache?.data.listIssues ?? [])
+  const [setup, setSetup] = useState<TaskSetup | null>(() => taskSetupFrom(initialCache?.data.setup))
   const [homework, setHomework] = useState<HomeworkView>(
     () => homeworkFromCache(initialCache?.data.homework)
   )
@@ -1728,9 +1738,10 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       fetchScreenTimeRewards(childId).catch(() => [] as ScreenTimeReward[]),
     ])
       .then(([
-        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues }, bonuses, rewards, homework, timetable, grades,
+        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues, setup }, bonuses, rewards, homework, timetable, grades,
         documents, screenTime,
       ]) => {
+        setSetup(setup)
         setTasks(tasks); updateCoins(coins, coinsGainedToday, coinsLostToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
         setHomework(homework)
@@ -1742,7 +1753,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         setLastSyncedAt(new Date().toISOString())
         saveCache<ChildPanelCache>(`child_${childId}`, {
           tasks, coins, coinsGainedToday, coinsLostToday, bonuses, rewards, listIssues, homework, timetable, grades,
-          documents, screenTime,
+          documents, screenTime, setup,
         })
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
@@ -2115,6 +2126,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       {/* Chore column: auto-scrolls its own focus forward (ADR-0027) as sections
           clear or the next one's time arrives — independent of the fixed strip above. */}
       <div className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto">
+        {/* No task at all: the column says why (ADR-0056), list names included, so a parent
+            standing at the wall can spot "Jon" for "John". */}
+        {tasks.length === 0 && setup && <EmptyColumnCard setup={setup} name={name} />}
         {sortedBonuses.length > 0 && (
           <div className="flex flex-col gap-2">
             {sortedBonuses.map(b => (
@@ -2247,6 +2261,14 @@ export default function App() {
   const [rewardUnitIcon, setRewardUnitIcon] = useState<string>(
     () => unitIcon(loadCache<string>('rewardUnit')?.data)
   )
+  // First run (ADR-0056): whether /config has answered at all, whether its only child is the
+  // DEMO_MODE sample one, and the ❓ Help overlay with its one-time pointer.
+  const [configState, setConfigState] = useState<'loading' | 'ok' | 'failed'>(
+    () => (loadCache<ChildConfig[]>('config') ? 'ok' : 'loading')
+  )
+  const [demo, setDemo] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpPointer = useHelpPointer()
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsGainedToday, setFamilyCoinsGainedToday] = useState(0)
   const [familyCoinsLostToday, setFamilyCoinsLostToday] = useState(0)
@@ -2285,8 +2307,12 @@ export default function App() {
           const lang = toLanguage(data.language)
           setLanguage(lang)
           saveCache('language', lang)
+          setDemo(data.demo === true)
+          setConfigState('ok')
         })
-        .catch(() => {})
+        // A kiosk that already had a config keeps it; one that never had any shows the
+        // Welcome screen, whose step 1 then says the backend doesn't answer.
+        .catch(() => setConfigState(prev => (prev === 'ok' ? 'ok' : 'failed')))
     }
     loadConfig()
     const id = setInterval(loadConfig, 60_000)
@@ -2423,7 +2449,9 @@ export default function App() {
     {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
     {!sleeping && <DatabaseUpdatePopup status={database.status} apply={database.apply} />}
     <div className="flex flex-col h-full w-full">
-      <div className="flex flex-wrap items-center justify-center gap-3 py-2 text-xl font-bold text-white bg-black/50">
+      {/* `relative` + right padding: ❓ Help sits at the very top right (ADR-0056), where the
+          one-time pointer and the getting-started guide say it is. */}
+      <div className="relative flex flex-wrap items-center justify-center gap-3 py-2 pl-3 pr-32 text-xl font-bold text-white bg-black/50">
         <span className="tabular-nums shrink-0">
           {clock.toLocaleTimeString(LOCALES[language], { hour: '2-digit', minute: '2-digit' })}
         </span>
@@ -2457,6 +2485,10 @@ export default function App() {
             ⚠️ {t('topbar.networkIssue')}
           </span>
         )}
+        {/* ❓ Help, with "Getting started" (ADR-0056). Opening it also retires the pointer. */}
+        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+          <HelpButton onOpen={() => { setHelpOpen(true); helpPointer.dismiss() }} />
+        </div>
       </div>
       {activeCountdowns.map(countdown => {
         const targetChild = children.find(c => c.id === countdown.childId)
@@ -2487,7 +2519,16 @@ export default function App() {
           <RewardBanner rewards={commonRewards} balance={familyCoins} />
         </div>
       )}
-      <div className="flex flex-1 min-h-0">
+      {/* First run (ADR-0056): the demo child is labelled as such; a real household is shown
+          once where help lives from now on. */}
+      {demo && children.length > 0 && <DemoBanner name={children[0].name} onNext={() => setHelpOpen(true)} />}
+      {!demo && children.length > 0 && !helpPointer.seen && <HelpPointer onDismiss={helpPointer.dismiss} />}
+      {helpOpen && (
+        <HelpOverlay api={API} demoName={demo ? children[0]?.name ?? null : null} onClose={() => setHelpOpen(false)} />
+      )}
+      {/* No child configured: the Welcome screen and its checklist instead of empty columns. */}
+      {children.length === 0 && configState !== 'loading' && <WelcomeScreen api={API} demoName={null} />}
+      <div className={children.length === 0 ? 'hidden' : 'flex flex-1 min-h-0'}>
         {children.map((child, i) => (
           <React.Fragment key={child.id}>
             {i > 0 && <div className="w-px bg-white/40" />}

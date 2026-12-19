@@ -2,6 +2,19 @@
 
 Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to make your children more autonomous by motivating your children to tick themselves their tasks of the moment on a mural touchscreen. This setup works for adults too 😉. It's also an extremely simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, displays happy GIFs, and manages rewards for the coins to trade in. Finishing a whole task list can also earn **screen time**, granted in Google Family Link (see [Modules](#modules)).
 
+## Getting started
+
+Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
+`http://<host>:12345`, and follow the checklist it shows. The full walkthrough, with what to
+check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
+
+| First start | Once it works |
+|---|---|
+| ![Welcome screen](docs/how-to/assets/get-started/1-welcome.webp) | ![A child's first task](docs/how-to/assets/get-started/4-first-task.webp) |
+
+Kids-TaDa is **open source** ([AGPL-3.0](LICENSE)): use it, fork it, and if you build something other households would
+like, send it back. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Architecture
 
 ```mermaid
@@ -133,6 +146,8 @@ and the kiosk looks exactly as it did before.
 
 | Doc | What it covers |
 |---|---|
+| [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google, first child, first list, first tick, where help lives, with a check and a fix at every step |
+| [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |

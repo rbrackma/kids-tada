@@ -3,6 +3,23 @@
 How to move an existing running deployment to a new directory and/or a new Docker
 Compose project name (e.g. after renaming the project) **without losing data**.
 
+## Upgrading to the `secrets/` folder (ADR-0056)
+
+`compose.yml` no longer mounts `google-api-*.json` one by one from the repository folder: it
+mounts the whole `secrets/` folder. After a `git pull` that brings this change, move the files
+**before** restarting, or every child's column says "Google token missing":
+
+```bash
+cd /volume1/docker/kids-tada
+sudo mkdir -p secrets
+sudo mv google-api-*.json secrets/
+sudo docker compose up -d kids-tada-backend
+```
+
+`.env` doesn't change: a bare `CHILD_N_TOKEN_FILE=google-api-token-account1.json` is also looked
+for in `secrets/`. Check: `sudo docker compose logs kids-tada-backend | grep "Google Tasks"` shows
+"access verified" once per token.
+
 ## Upgrading to the renamed images and classifier (ADR-0042)
 
 [ADR-0042](../adr/0042-image-names-follow-container-names.md) renamed **every image** on GHCR to the name of its container

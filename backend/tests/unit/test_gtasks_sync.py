@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from app.core.config import ChildConfig
@@ -13,6 +14,8 @@ def test_validate_google_tasks_access_logs_success(caplog):
 
     with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file") as credentials, patch(
         "app.services.gtasks_sync.build", return_value=service
+    ), patch(
+        "app.services.gtasks_sync.resolve_secret_file", return_value=Path("google-api-token-account1.json")
     ), caplog.at_level(logging.INFO):
         validate_google_tasks_access("google-api-token-account1.json")
 
