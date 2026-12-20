@@ -1,19 +1,22 @@
-# ADR-0063: Task Lists Managed in Kids-TaDa, Google Tasks as an Optional Sync
+# ADR-0063: Task Lists Managed in Kids-TaDa, Google Tasks as an Optional Source
 
 **Date:** 2026-12-20
-**Status:** **Proposed**. Nothing is built. This ADR decides the direction and the order. Each
-step gets its own PR, and the sync gets its own ADR before it's built.
+**Status:** **Accepted** (2026-12-20). Proposed earlier the same day with a one-way Google mirror
+(option C); the owner then chose a simpler shape: **one source of truth at a time, picked in
+Admin, with a local copy of Google kept always**, and no sync in either direction. Built in
+steps, one PR each (see "Steps" at the end).
 
 **See also:**
 - [ADR-0044](0044-task-provider-seam.md): the `TaskProvider` seam. Its step 2, "a built-in
-  provider", is what this ADR fleshes out.
+  provider", is what this ADR builds.
 - [ADR-0003](0003-task-completion-state-separation.md): completions and coins are already ours.
 - [ADR-0012](0012-google-tasks-list-prefix-mapping.md) and
   [ADR-0019](0019-weekday-coded-task-list-titles.md): today's list naming rule.
 - [ADR-0018](0018-one-way-google-tasks-completion-mirror.md): the completion mirror, and the
   missing recurrence field in Google's API.
 - [ADR-0046](0046-screen-time-rewards-and-family-link.md): screen-time rules keyed by list.
-- [ADR-0056](0056-first-run-onboarding.md): first-run onboarding.
+- [ADR-0056](0056-first-run-onboarding.md): first-run onboarding, and the empty column that
+  explains itself.
 
 ## Context
 
@@ -30,101 +33,181 @@ To see a single chore on the kiosk today, a parent has to:
    ([phone how-to](../how-to/manage-tasks-from-your-phone.md)).
 
 Steps 1–2 are developer work, and they're where most households would give up. Steps 3–4 work
-around something Google Tasks doesn't have: fields for "which days" and "which child". The
-weekday rule lives in the list title only because there's nowhere else to put it (ADR-0044
-says the same).
+around something Google Tasks doesn't have: fields for "which days" and "which child".
 
 Meanwhile, almost everything that matters is **already in our database**: completions, coins,
 undo, screen-time rules and history (ADR-0003). Google supplies only the titles and the
 schedule, and receives a best-effort tick.
 
-What Google Tasks does give, honestly, and what any replacement has to answer for:
+What Google Tasks does give, and what any replacement has to answer for: a good phone app
+already installed, access from anywhere (Kids-TaDa is on the home network only), shared editing
+between two parents, and nothing to back up.
 
-- **A good phone app, already installed**, to edit chores from the sofa.
-- **Access from anywhere.** Kids-TaDa is on the home network only, so the Admin isn't reachable
-  from the road, but Google Tasks is. The phone how-to sells exactly that: see from work whether
-  the evening routine is done.
-- **Shared editing** between two parents, through a shared Google account.
-- **Nothing to back up.** Lists stored in Google survive a lost NAS.
+## Options considered
 
-## Options
+| | What | Verdict |
+|---|---|---|
+| **A** | Stay Google-only, make onboarding easier | Rejected: a Google Cloud project can't be made easy |
+| **B** | Built-in lists only, drop Google | Rejected: the owner's household uses Google Tasks and keeps it |
+| **C** | Built-in lists as the source, Google as a one-way mirror written by Kids-TaDa | Rejected: a sync to build and keep correct, for a phone that would only be a viewer |
+| **D** | Two-way sync | Rejected: the hard part of every sync, and Google's API has no recurrence field (ADR-0018) |
+| **E** | **One source at a time, picked by the household** | **Chosen**, with a local copy of Google kept always, so switching never loses anything |
 
-| | What | For | Against |
-|---|---|---|---|
-| **A** | Stay Google-only, and make onboarding easier (a setup wizard, better docs) | No new model. The phone app stays | Steps 1–2 can't be made easy: a Google Cloud project is a Google Cloud project. The naming code stays |
-| **B** | Built-in lists only, and drop Google | Simplest product: lists in the Admin with real fields (child, days, time, section) | Existing households lose the phone app and remote viewing. A big break |
-| **C** | **Built-in lists as the default and the source of truth. Google Tasks becomes an optional one-way mirror:** Kids-TaDa creates and updates the lists in Google, and ticks and resets the tasks there | Onboarding with no Google at all. Turning Google on later brings back the phone and remote viewing | The phone becomes a viewer for the routine. Edits made in Google are overwritten. A sync to build and keep correct |
-| **D** | Built-in lists plus a **two-way** sync with Google | Edit anywhere | The hard part of every sync: two edits to the same task, renames, deletions, moved tasks, and ids that must match on both sides. Google's API has no recurrence field (ADR-0018), so a schedule edited on the phone can't even be read back. Too costly for one maintainer |
-| **E** | Two separate providers to choose between, built-in **or** Google, never both | Clean code: each household picks one | Doesn't give the "start local, add Google later" path. Switching means a migration |
+Editing from the road is **not** a requirement (owner's answer to the proposal's first open
+question): a household that wants it keeps Google as its source.
 
-## Decision (proposed)
+## Decision
 
-**Option C, built in steps, with E as the transition.**
+### 1. The source of truth is a household setting
 
-1. **The built-in provider** (ADR-0044 step 2). Lists live in our database, with real fields:
-   - the child;
-   - a name (the section title on the kiosk);
-   - the days of the week as seven checkboxes, not a code;
-   - an optional time;
-   - an order.
+Admin → 📋 Listes has a toggle: **Google Tasks** or **Kids-TaDa (built-in)**. It's a
+configuration choice, like the language, stored in the database (`task_source_settings`, one
+row). There is **no two-way sync**, and no sync at all in built-in mode.
 
-   Tasks: a title, an order and an optional time. The Admin gets a *Lists* tab:
-   "+ New list → for which child → name → which days", and the same for tasks. **It becomes the
-   default for a new install:** no Google, no `secrets/`, no naming rule. Onboarding step 2
-   ("Connect the Google account") becomes optional.
-2. **Google stays available as it is today** for households that already use it (option E as
-   the bridge): a setting chooses the provider. Nothing changes for them until they choose.
-3. **Import from Google.** One click reads the household's current Google lists into the
-   built-in provider: the DAYCODE becomes the day checkboxes, and the time hint becomes the time.
-   Ticks, coins, history and screen-time rules carry over through a mapping from the old ids
-   to the new ones. That's the hardest part of this step, and it needs its own tests.
-4. **The Google mirror**, its own ADR before it's built. Kids-TaDa writes to Google; it never
-   reads the schedule back:
-   - it creates or renames the lists in Google (still with today's naming, so they read well
-     on the phone) and keeps their tasks in sync with ours;
-   - a tick on the kiosk ticks it in Google (ADR-0018 already does this);
-   - every morning, today's tasks are reopened in Google. So tasks no longer need "repeat
-     daily", and Google's missing recurrence field stops mattering;
-   - edits made in Google are overwritten at the next sync. The phone app says so in each
-     list's description.
+When nothing has been chosen yet, the default follows the install: **Google** when a configured
+child has a Google token file, **built-in** otherwise. An existing household therefore sees no
+change on upgrade, and a new one starts without Google. `DEMO_MODE`'s sample child keeps its own
+demo provider whatever the setting.
 
-## Honest costs and risks
+### 2. Google as the source: Google is the master, Kids-TaDa keeps a local copy
 
-- **The phone loses editing.** With the mirror, a parent changes chores in the Admin, not in
-  Google Tasks. The Admin is a web page, so it works on a phone, but only at home. To edit from
-  the road, the household needs a way into its home network (a VPN, or Tailscale). That's a real
-  step back for today's users, which is why option E keeps Google-as-source available and the
-  switch is the household's choice.
-- **Backups.** Lists in our database are only as safe as the database. Today backing it up is a
-  manual step in the NAS guide (section 9), and a household that relied on Google never had to
-  think about it. The built-in provider makes an automatic backup worth having.
-- **Ids.** Screen-time rules (ADR-0046) and history are keyed by Google's list and task ids.
-  The import (step 3) has to map them, or a household that switches loses its rules and
-  history. Not optional.
-- **More surface in the Admin.** A *Lists* editor with days, order and drag-and-drop is a sizeable
-  piece of UI. It has to work well on a phone, because that's where parents are.
-- **Two providers to maintain** until, maybe, the Google-as-source path can be retired. That's a
-  decision for later, once the mirror has proved itself.
-- **Not solved by this ADR:** two parents editing at the same time. The Admin already has that
-  problem for rewards and bonuses: last write wins.
+Everything works as today (the naming code, daily repeats, the completion mirror of ADR-0018).
+In addition, Kids-TaDa keeps a **local mirror** of each child's Google lists and tasks in two
+tables, `task_lists` and `task_items`:
 
-## What it gives
+- **Each poll** updates the lists it just read (today's lists, with all their tasks).
+- **At most every 10 minutes**, a full pass reads every matched list, including lists not
+  active today, so a Wednesday-only list is in the copy too. Not on every poll: the kiosk polls
+  each child every minute, and reading every list each time would multiply the Tasks API calls
+  for nothing.
+- A list or task that has gone from Google is marked deleted in the copy (`deleted_at`), never
+  removed: the copy reflects Google, and a parent can still see it went.
+- **The mirror keeps Google's own ids** as its ids, and the DAYCODE becomes the seven day flags,
+  the label the list name. Nothing is ever written back to Google because of the copy.
 
-- **Onboarding without Google:** install, add a child, add a list with three checkboxes, see it
-  on the kiosk. That's minutes, not an afternoon in Google Cloud.
-- **No more naming code to learn, and no "set every task to repeat daily".** The days are
-  checkboxes, and recurrence is ours.
-- **Google becomes an upgrade, not a prerequisite:** "Want to see the chores on your phone, from
-  anywhere? Connect Google Tasks."
-- **The demo and the real product get closer.** `DEMO_MODE` already runs on a small built-in
-  provider (`DemoTaskProvider`, ADR-0056), and so would a new install.
+In this mode the Admin's list editor is **read-only**, and says why: "Your lists come from
+Google Tasks: change them in the Google Tasks app. This is Kids-TaDa's copy, kept up to date so
+you can switch to built-in lists at any time." It also shows when the copy was last refreshed.
 
-## Open questions
+A failing mirror never fails a poll: it is best-effort, like the completion mirror.
 
-1. Is the **phone as a viewer** (option C) enough, or is editing from the road a must for this
-   household? If it's a must, keep Google-as-source as an option for good and don't plan to
-   retire it.
-2. Should the built-in lists also support **one-off tasks** ("today only"), or only routines at
-   first?
-3. Should **step 1 replace** onboarding step 2 immediately, or appear first as "Start without
-   Google" next to it?
+### 3. Built-in as the source: lists live in our database
+
+The built-in provider (ADR-0044 step 2) reads `task_lists` / `task_items`. A list has:
+
+- the **child**;
+- a **name**, the section title on the kiosk;
+- the **days of the week**, seven checkboxes Monday to Sunday (stored as seven `0/1`
+  characters, not a day code);
+- an **order** among that child's lists.
+
+A task has a **title**, an optional **time** (`HH:MM`) and an **order** in its list. The time
+places the task on the kiosk exactly as a time written in a Google task's title does
+(ADR-0009); a title with a time hint still works, so lists taken over from Google need no
+editing. Lists and tasks are edited in Admin → 📋 Listes (section 6). Nothing goes to Google, and
+the kiosk's tick is not mirrored anywhere.
+
+Recurrence is ours: a built-in task shows every day its list is active, ticked or not. There is
+no "repeat daily" to set. One-off tasks ("today only") are not part of this ADR.
+
+### 4. Switching
+
+**Google → built-in** takes over the local mirror as it is, in one step: the setting changes,
+and the next poll reads the copy instead of Google. **No id needs translating**, because the
+copy kept Google's ids: today's ticks (`{task id}_{date}` occurrences), coins, history and
+screen-time rules (keyed by list id, ADR-0046) all carry over unchanged. Lists and tasks a parent
+creates afterwards get our own ids (`kt-…`). The Admin warns before switching: "From now on,
+changes made in the Google Tasks app no longer reach the kiosk."
+
+**Built-in → Google** needs a **working Google connection**: Admin checks it (lists Google's
+task lists with the configured token) and refuses the switch, with the reason, if it fails.
+Then it asks what to do with the lists that **exist only in Kids-TaDa** (created in Admin, `kt-`
+ids), and the choice is the parent's:
+
+- **Create them in Google Tasks** (the default offered): each one becomes a Google list named
+  with the code (`MTWTF-- - Lina - Morning`), its tasks in order, the time written into the
+  title ("… à 7h30"). The new Google ids replace the `kt-` ids in screen-time rules, so the rules
+  keep working; today's ticks on those lists are lost (the kiosk shows them unticked once), which
+  is accepted for a one-off switch. The parent still has to set the tasks to repeat daily in
+  Google: the dialog says so.
+- **Keep them aside**: they stay in the database, marked as set aside, and are not shown. They
+  come back if the household switches back to built-in.
+
+Lists that came from Google (the copy, Google ids) are simply **Google's again**: the next poll
+refreshes them from Google, and **edits made to them in Kids-TaDa while it was the source are
+overwritten**. The dialog says this in plain words before the switch.
+
+Toggling to Google also lists what stops working: editing lists and tasks in Admin, the day
+checkboxes and the time field (back to the naming code and times in titles), and recurrence
+(tasks must repeat daily in Google again).
+
+### 5. Google connection problems on the kiosk
+
+When Google is the source and the connection fails (token missing, expired or revoked, the API
+disabled, Google unreachable), the kiosk **keeps showing the tasks from the local copy**, so the
+children's routine doesn't stop, and shows a **pop-up for the parent**:
+
+- what's wrong, in one line (expired or revoked token, API disabled, Google unreachable);
+- a **QR code to the how-to** for setting up and fixing the Google connection
+  ([fix-the-google-tasks-connection.md](../how-to/fix-the-google-tasks-connection.md)), like the
+  existing help and "screen too old" QR codes;
+- the two ways out: **fix the connection**, or **switch to the built-in copy** in Admin → 📋 Listes.
+
+The pop-up can be closed; it comes back after an hour while the problem lasts, so a wall screen
+is never stuck behind it. A passing outage (one failed poll) doesn't show it: it appears once the
+connection has failed for 10 minutes, or straight away for a setup problem (token missing or
+rejected), which no retry will fix. Ticks made while Google is unreachable are recorded locally
+as always; their mirror to Google is lost (best-effort, ADR-0018).
+
+Before the first successful poll there is no copy, and the column explains itself as today
+(ADR-0056).
+
+### 6. Admin → 📋 Listes
+
+A new Admin section, close to the Google Tasks look and feel, and built for a phone first,
+because that's where parents use Admin:
+
+- the **source toggle** at the top, with what each choice means;
+- the lists, **grouped by child**, each a card: its name, the seven day boxes (L M M J V S D,
+  in the household language), its tasks;
+- **create, rename, delete** a list; for each list: which child, the name, the days, the order
+  (up/down);
+- tasks inside: title, optional time, order (up/down buttons, big enough for a thumb; drag where
+  it's easy), add with Enter, delete;
+- read-only in Google mode, with the explanation of section 2.
+
+Deleting a list or a task is a soft delete (`deleted_at`): history and occurrences keep pointing
+at a row that still exists.
+
+## Consequences
+
+**Good**
+
+- **Onboarding without Google:** install, add a child, add a list with a few checkboxes, see it
+  on the kiosk. Minutes, not an afternoon in Google Cloud.
+- **No naming code and no "repeat daily"** in built-in mode.
+- **Switching is safe both ways:** the copy means Google → built-in loses nothing; built-in →
+  Google says exactly what happens to each list before doing it.
+- **A Google outage no longer empties the kiosk:** tasks come from the copy meanwhile.
+- The demo and the real product get closer: both run on a built-in provider.
+
+**Costs and risks**
+
+- **The phone loses editing in built-in mode.** The Admin is a web page, so it works on a phone,
+  but only at home. A household that needs editing from the road keeps Google as its source.
+- **Backups.** Built-in lists are only as safe as the database. Backing it up is still a manual
+  step in the NAS guide; an automatic backup is now worth having (not part of this ADR).
+- **More API calls in Google mode:** the full mirror pass, at most every 10 minutes.
+- **Two providers to maintain**, for good: Google-as-source is a supported choice, not a
+  transition.
+- **Not solved:** two parents editing at the same time. Last write wins, as elsewhere in Admin.
+- **Onboarding** (ADR-0056) still has its "Connect the Google account" step; making it optional
+  in the checklist is a follow-up.
+
+## Steps
+
+1. This ADR.
+2. Backend: the `task_lists` / `task_items` tables, the mirror, the built-in provider, the source
+   setting and switching, the Admin API, and the connection status the kiosk reads.
+3. Admin: the 📋 Listes section (toggle and editor).
+4. Kiosk: the Google connection pop-up, and the how-to it links to.
