@@ -52,15 +52,26 @@ function interpolate(text: string, params?: Params): string {
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
 }
 
+/** Plural category of `count`. Intl.PluralRules is missing before iOS 13, where calling it
+ *  threw while rendering and left old iPads on a black screen: fall back to the rule shared
+ *  by fr (0 and 1 are singular) and en/de (only 1 is). */
+function pluralSelector(language: Language): (count: number) => string {
+  if (typeof Intl !== 'undefined' && typeof Intl.PluralRules === 'function') {
+    const rules = new Intl.PluralRules(LOCALES[language])
+    return (count) => rules.select(count)
+  }
+  return (count) => (count === 1 || (language === 'fr' && count === 0) ? 'one' : 'other')
+}
+
 export function makeTranslate<C>(catalog: C, language: Language): Translate<C> {
-  const rules = new Intl.PluralRules(LOCALES[language])
+  const select = pluralSelector(language)
   return (key, params) => {
     let value: unknown = catalog
     for (const part of (key as string).split('.')) {
       value = (value as Record<string, unknown> | undefined)?.[part]
     }
     if (isPlural(value)) {
-      value = rules.select(Number(params?.count ?? 0)) === 'one' ? value.one : value.other
+      value = select(Number(params?.count ?? 0)) === 'one' ? value.one : value.other
     }
     // Can't happen once tsc passes; shows the key rather than nothing if it ever does.
     return typeof value === 'string' ? interpolate(value, params) : (key as string)

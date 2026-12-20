@@ -23,6 +23,47 @@ motion). There's no wiring and no SD card to look after.
 - **Chromebook:** see [Set up on a Chromebook](../docs/how-to/setup-chromebook.md).
 - **Raspberry Pi with a touchscreen:** the original V1 setup, below.
 
+## Software requirements: which devices can show the kiosk
+
+The kiosk is a web page, so the screen only needs a browser. The build ships two versions of
+the page, and each browser picks the right one by itself
+([ADR-0057](../docs/adr/0057-old-tablets-legacy-kiosk-build.md)):
+
+- a **modern** version for Safari / iOS 12+, Chrome 64+, Edge 79+ and Firefox 67+;
+- an **older-browser** version (plain ES5 plus polyfills) for anything older, back to the minimums
+  below.
+
+| Device | Minimum | Recommended | Notes |
+|---|---|---|---|
+| **iPad** | iOS 9.3 (iPad 2, iPad 3, iPad mini 1) | iOS 12 or later (iPad Air 1, mini 2 and newer) | Use Safari, or a kiosk app. Lock the iPad to the page with **Guided Access** (Settings → Accessibility). iOS 9–11 have only been tested in an emulated browser, not on a real device |
+| **Android tablet** | Android 5 with an up-to-date Android System WebView or Chrome | Android 8 or later | Fully Kiosk Browser is the tested setup ([guide](../docs/how-to/setup-android-tablet.md)). Check its current minimum Android version before buying an old tablet |
+| **Windows tablet or PC** | Windows 7 or later, with Chrome, Firefox or Edge | Windows 10/11 with Edge or Chrome | Full screen with F11, or Edge kiosk mode. **Internet Explorer is not supported** |
+| **Chromebook** | Any ChromeOS still receiving updates | — | [Guide](../docs/how-to/setup-chromebook.md) |
+| **Raspberry Pi / Linux** | Chromium or Firefox from the last few years | Raspberry Pi OS with Chromium | [V1 setup](#raspberry-pi-kiosk-v1) below |
+| **Mac** | Safari 9+, or Chrome / Firefox | — | Rarely a wall screen, but it works |
+
+**Screen:** landscape, at least **1024 × 768** (it is laid out for 1280 × 800, as on a 10–14-inch
+tablet). A phone can open it but isn't a target: the child columns get too narrow.
+
+**Network:** the screen must reach the server on the home network over plain HTTP, on
+**port 12345** (the kiosk page) and **port 8000** (the backend, called from the screen's browser).
+No HTTPS and no internet access are needed on the screen itself. Port 9999 is only used for the
+documentation tiles on the welcome screen.
+
+**Known limitations:**
+
+| Below | What changes |
+|---|---|
+| Safari / iOS 14.1, Chrome 84 | Some spacing between elements collapses (no flexbox `gap`). Everything still works |
+| iOS 11.3, Chrome 40 | No offline fallback on a hard refresh while the server is unreachable (no service worker). Normal polling still recovers |
+| Any browser except Fully Kiosk | 🌙 **Dodo** shows a black screen instead of switching the screen off |
+
+If the page can't start at all, it says so on screen, with the error and the browser's version,
+instead of staying black. That text is what to put in a [GitHub issue](https://github.com/rbrackma/kids-tada/issues).
+
+**Admin** (the parents' page on port 9999) isn't built for old browsers. Open it on a current
+phone or computer: Safari 14+, Chrome 87+, Edge 88+ or Firefox 78+.
+
 ## Raspberry Pi kiosk (V1)
 
 ### Components

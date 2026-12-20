@@ -155,6 +155,11 @@ function FitText({ text, minPx = 24, maxPx = 160, className = '' }: {
       setSize(clamped)
     }
     fit()
+    // ResizeObserver arrived in iOS 13.4; older iPads refit on window resize instead.
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', fit)
+      return () => window.removeEventListener('resize', fit)
+    }
     const ro = new ResizeObserver(fit)
     ro.observe(box)
     return () => ro.disconnect()
