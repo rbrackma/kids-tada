@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API, formatRelativeTime } from '../shared'
+import { WithFlags } from '../ui'
 
 // Which containers are running and answering (ADR-0043). One card per container, so a new user
 // sees at a glance what is part of the system, what is switched on, and what is not answering.
@@ -204,7 +205,7 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-sm text-gray-900">{m.title}</div>
+          <div className="font-bold text-sm text-gray-900"><WithFlags text={m.title} /></div>
           <div className="font-mono text-[11px] text-gray-500 break-all">{m.container}</div>
         </div>
         <span className={`shrink-0 text-xs font-semibold ${style.text}`}>{style.label}</span>

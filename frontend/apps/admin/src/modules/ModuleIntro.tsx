@@ -1,3 +1,4 @@
+import { WithFlags } from '../ui'
 import { ModuleInfo } from './ModulesPanel'
 
 // The line at the top of an optional module's tab: what it is, which containers make it up, and
@@ -34,7 +35,7 @@ export default function ModuleIntro({ title, description, containers, modules }:
           </span>
         ))}
       </div>
-      <p className="mt-1 text-white/80">{description}</p>
+      <p className="mt-1 text-white/80"><WithFlags text={description} /></p>
       {allOff && (
         <p className="mt-2 rounded-xl bg-black/25 px-3 py-2 text-white/90">
           Ce module n'est pas activé, il n'y a donc rien à voir ici pour l'instant.

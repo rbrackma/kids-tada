@@ -1,4 +1,44 @@
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+
+// ─── Country flags for the school providers ─────────────────────────────────────
+//
+// Each school module belongs to one country: Pronote to France, Schulmanager to Germany. A
+// small flag after the name says so. Drawn with CSS, not emoji: Windows shows 🇫🇷 as "FR".
+
+const FLAGS = {
+  fr: { name: 'France', stripes: ['#0055A4', '#FFFFFF', '#EF4135'], vertical: true },
+  de: { name: 'Allemagne', stripes: ['#000000', '#DD0000', '#FFCE00'], vertical: false },
+} as const
+
+export function Flag({ country }: { country: keyof typeof FLAGS }) {
+  const flag = FLAGS[country]
+  const [a, b, c] = flag.stripes
+  // One box with three hard-edged bands: no children, so both flags sit on the line alike.
+  const bands = `linear-gradient(${flag.vertical ? 'to right' : 'to bottom'}, ${a} 0 33.34%, ${b} 33.34% 66.67%, ${c} 66.67% 100%)`
+  return (
+    <span
+      role="img" aria-label={flag.name} title={flag.name}
+      className="inline-block w-[1.15em] h-[0.8em] align-[-0.08em] ml-[0.3em] rounded-[2px] ring-1 ring-black/15"
+      style={{ backgroundImage: bands }}
+    />
+  )
+}
+
+const PROVIDER_COUNTRY: Record<string, keyof typeof FLAGS> = { Pronote: 'fr', Schulmanager: 'de' }
+
+// The text as it is, with a flag right after each school provider's name.
+export function WithFlags({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(Pronote|Schulmanager)/).map((part, i) => (
+        <Fragment key={i}>
+          {part}
+          {PROVIDER_COUNTRY[part] && <Flag country={PROVIDER_COUNTRY[part]} />}
+        </Fragment>
+      ))}
+    </>
+  )
+}
 
 // Tabs, and the address bar that remembers which one is open.
 
@@ -48,7 +88,7 @@ export function TabBar<T extends string>({ tabs, active, onChange, size = 'main'
               <span>{tab.label}</span>
               {main && tab.hint && (
                 <span className={`text-[11px] font-normal ${isActive ? 'text-gray-500' : 'text-white/60'}`}>
-                  {tab.hint}
+                  <WithFlags text={tab.hint} />
                 </span>
               )}
             </span>
