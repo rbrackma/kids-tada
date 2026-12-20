@@ -294,15 +294,16 @@ no device to pick.
 The kiosk's **⚙️** turns orange with **📱⚠️**, and Admin says *Connexion Family Link expirée*.
 Renewing takes about 2 minutes, on a **computer** (Windows, Mac or Linux) on the home network,
 with [Firefox](https://www.mozilla.org/firefox/) and Python 3.9 or newer installed. From the
-repo folder, with your NAS's address:
+repo folder:
 
 ```bash
-python scripts/renew_familylink_cookie.py --nas 192.168.1.20
+python scripts/renew_familylink_cookie.py
 ```
 
 (`python3` on a Mac or Linux.) It does the whole renewal and says what it's doing:
 
-1. It checks that the Family Link module answers on the NAS (port 8004).
+1. It asks for your Kids-TaDa Admin's address (for example `http://192.168.1.20:9999`), and
+   checks that the Family Link module answers on the same machine (port 8004).
 2. It opens Firefox **with an empty profile of its own**. Your everyday Firefox, if it's open,
    is untouched.
 3. **You sign in** at familylink.google.com in that window, with the parent account, 2-step
@@ -315,8 +316,8 @@ python scripts/renew_familylink_cookie.py --nas 192.168.1.20
    `✅ Done` means it does.
 
 It prints the cookie names only, never their values, and writes nothing to disk but that
-temporary profile. If Firefox isn't found, give its path with `--firefox`. Instead of `--nas`
-you can set `FAMILYLINK_MODULE_URL` (for example `http://192.168.1.20:8004`).
+temporary profile. If Firefox isn't found, give its path with `--firefox`. To skip the question, give the NAS's
+address with `--nas 192.168.1.20`.
 
 **Why Firefox, not Edge or Chrome:** those tie a Google session to the computer's security chip
 (a *device-bound session*, the `__Secure-1PSIDRTS` cookie). A session copied out of them can't

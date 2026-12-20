@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Renew the Family Link module's Google session, end to end, on Windows, macOS or Linux.
 
-    python scripts/renew_familylink_cookie.py --nas 192.168.1.20
+    python scripts/renew_familylink_cookie.py
 
 What it does, in order:
 
+0. **Asks for your Kids-TaDa Admin's address** (the parents' dashboard, for example
+   `http://192.168.1.20:9999`). The Family Link module runs on the same machine, on port 8004.
 1. **Opens Firefox** with a brand-new, empty profile of its own, on familylink.google.com.
    Firefox, not Edge or Chrome: those tie a Google session to the computer's security chip
    (device-bound sessions), so a session copied out of them can't be renewed and dies about
@@ -24,8 +26,8 @@ Nothing is written to disk except Firefox's own temporary profile, which is dele
 step 4. Needs only Python 3.9+ and Firefox: no extra package.
 
 Options:
-    --nas HOST        the NAS's address, or a full URL (default: $FAMILYLINK_MODULE_URL,
-                      else http://localhost:8004)
+    --nas HOST        skip the question: the NAS's address, or the module's full URL
+                      (port 8004 by default)
     --firefox PATH    where Firefox is, if it isn't found by itself
     --wait MINUTES    how long to wait for the sign-in (default 10)
 """
@@ -43,6 +45,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -168,6 +171,25 @@ def wait_for_sign_in(profile: Path, minutes: float) -> list[tuple[str, str, str]
 # ─── Talking to the module ────────────────────────────────────────────────────
 
 
+def ask_admin_url() -> str:
+    """Asks for the Admin's address and returns the Family Link module's, on the same host."""
+    say("What is the URL of your Kids-TaDa admin (the parents' dashboard)?")
+    say("  For example http://192.168.1.20:9999 (the address you open Admin with).")
+    while True:
+        try:
+            answer = input("  Admin URL: ").strip()
+        except EOFError:
+            fail("No answer. Run this again, or give the NAS's address with --nas.")
+        if not answer:
+            continue
+        parsed = urllib.parse.urlparse(answer if "://" in answer else f"http://{answer}")
+        if parsed.hostname:
+            module = f"{parsed.scheme}://{parsed.hostname}:8004"
+            say(f"  The Family Link module should be at {module}.")
+            return module
+        say("  That doesn't look like an address. Try again, for example http://192.168.1.20:9999")
+
+
 def module_url(given: str | None) -> str:
     raw = (given or os.environ.get("FAMILYLINK_MODULE_URL") or DEFAULT_MODULE_URL).strip().rstrip("/")
     if "://" not in raw:
@@ -194,8 +216,8 @@ def call(url: str, payload: dict | None = None, timeout: float = 20) -> tuple[in
 def check_module(base: str) -> None:
     status, body = call(f"{base}/health", timeout=8)
     if status is None:
-        fail(f"Can't reach the Family Link module at {base}. Is the NAS on, and is this its address? "
-             "(--nas, and port 8004 open on the home network)")
+        fail(f"Can't reach the Family Link module at {base}. Is the NAS on, is that Admin's address, "
+             "and is the Family Link module running (COMPOSE_PROFILES=familylink)?")
     if body.get("provider") not in (None, "familylink"):
         fail(f"{base} answers, but it isn't the Family Link module.")
 
@@ -231,8 +253,8 @@ def main() -> None:
     parser.add_argument("--wait", type=float, default=10, help="minutes to wait for the sign-in (10)")
     args = parser.parse_args()
 
-    base = module_url(args.nas)
-    say(f"1/5  Checking the Family Link module at {base}…")
+    base = module_url(args.nas) if args.nas else ask_admin_url()
+    say(f"\n1/5  Checking the Family Link module at {base}…")
     check_module(base)
 
     firefox = find_firefox(args.firefox)
