@@ -257,12 +257,13 @@ export function WelcomeScreen({ api, demoName }: { api: string; demoName: string
 
 // ─── ❓ Help, and the pointer to it ────────────────────────────────────────────
 
+// The same size as the top bar's other buttons (⚙️, 🔄, 🌙); only its blue sets it apart.
 export function HelpButton({ onOpen }: { onOpen: () => void }) {
   const t = useT()
   return (
     <button
       onClick={onOpen}
-      className="shrink-0 text-base font-bold px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition-all"
+      className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition-all"
       title={t('help.button')} aria-label={t('help.button')}
     >
       ❓ {t('help.button')}

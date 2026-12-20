@@ -1538,25 +1538,39 @@ function TaskCard({ task, state, accent, onComplete }: {
     state === 'done'   ? {}                                  :
                           { border: '1px dashed #9ca3af' }
 
+  // A ticked task can't be unticked on the kiosk (only a parent's undo in Admin), so it
+  // shrinks to about half its height: one line, smaller text, "done at" on the same line.
+  // The space goes to what's still to do.
+  if (task.completed) {
+    return (
+      <button
+        disabled
+        className={`w-full text-left px-3 py-1 rounded-xl font-medium transition-all bg-white/95 text-gray-900 cursor-default ${STATE_OPACITY[state]}`}
+        style={borderStyle}
+      >
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm shrink-0">✅</span>
+          <span className="flex-1 min-w-0 truncate text-sm line-through">{task.summary}</span>
+          {completedLabel && <span className="text-xs text-gray-500 shrink-0">{completedLabel}</span>}
+        </div>
+      </button>
+    )
+  }
+
   return (
     <button
-      disabled={task.completed}
-      onClick={() => !task.completed && onComplete(task.id)}
+      onClick={() => onComplete(task.id)}
       className={`w-full text-left px-4 py-3 rounded-2xl font-medium transition-all bg-white/95 text-gray-900
         ${STATE_OPACITY[state]}
-        ${task.completed ? 'line-through cursor-default' : ''}
         ${state === 'active' ? 'hover:bg-white active:scale-95 cursor-pointer shadow-md' : ''}
       `}
       style={borderStyle}
     >
       <div className="flex items-center gap-2">
-        <span className="text-xl shrink-0">{task.completed ? '✅' : '⬜'}</span>
+        <span className="text-xl shrink-0">⬜</span>
         <span className="flex-1 text-base">{task.summary}</span>
         {timeLabel && <span className="text-sm font-bold text-orange-700 shrink-0">{timeLabel}</span>}
       </div>
-      {completedLabel && (
-        <div className="pl-7 text-xs no-underline text-gray-500">{completedLabel}</div>
-      )}
     </button>
   )
 }
