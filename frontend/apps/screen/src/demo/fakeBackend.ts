@@ -28,7 +28,6 @@ const STATE_KEY = 'kids_tada_demo_state_v1'
 const RESULT_DISPLAY_MS = 20_000 // as backend/app/services/countdowns.py RESULT_DISPLAY_SECONDS
 const LISTEN_GRACE_SECONDS = 60 // GRACE_SECONDS there
 const STOP_ANSWER_SECONDS = 300 // STOP_ANSWER_SECONDS there
-const PARENT_GRANTS_AFTER_MS = 10_000 // a claimed reward "is granted by a parent" this long after
 
 type Label = string | Text
 
@@ -219,17 +218,15 @@ function countdownBody(c: DemoCountdown) {
 
 // ─── Screen time ──────────────────────────────────────────────────────────────
 
-function sweepScreenTime(): void {
-  for (const r of state.screenTime) {
-    if (r.status === 'claimed' && r.claimedAt && Date.now() - r.claimedAt > PARENT_GRANTS_AFTER_MS) r.status = 'granted'
-  }
-}
-
 /** A list that earns screen time, as the demo's banner talks about it. */
 export type DemoReward = { child: string; list: string; number: number; minutes: number; provider: 'steam' | 'family_link' }
 
 /** Sent on `window` when the visitor finishes a list that earns screen time: the banner pops up. */
 export const DEMO_EARNED_EVENT = 'kids-tada-demo-earned'
+
+/** Sent on `window` once the visitor tapped the card and the minutes were added: the banner
+ *  points at the child's 🎮. */
+export const DEMO_GRANTED_EVENT = 'kids-tada-demo-granted'
 
 function rewardOf(listId: string): DemoReward | null {
   const list = LISTS.find(l => l.id === listId)
@@ -368,7 +365,6 @@ function childRoute(childId: string, method: string, rest: string[], query: URLS
       case 'documents':
         return ok({ enabled: false, available: false, subjects: [], folders: [], items: [] })
       case 'screen-time':
-        sweepScreenTime()
         return ok(screenTimeBody(childId))
       case 'countdowns':
         sweepCountdowns()
@@ -427,8 +423,13 @@ function childRoute(childId: string, method: string, rest: string[], query: URLS
       reward.app = choice.app_package
         ? rule?.appChoices.find(a => a.package === choice.app_package)?.label ?? reward.app
         : choice.whole_device ? null : reward.app
-      reward.status = 'claimed'
+      // As the real backend does when Family Link or Steam answers: the tap adds the minutes
+      // straight away (claim_reward → attempt_automatic_grant). No parent step.
+      reward.status = 'granted'
       reward.claimedAt = Date.now()
+      save()
+      const detail = rewardOf(reward.listId)
+      if (detail) window.dispatchEvent(new CustomEvent<DemoReward>(DEMO_GRANTED_EVENT, { detail }))
       return ok({ id: reward.id, status: reward.status })
     }
     case 'countdowns': {
@@ -515,7 +516,6 @@ function route(method: string, url: URL, body: unknown): Reply {
 }
 
 function playtimeBody(childId: string) {
-  sweepScreenTime()
   const earn = SCREEN_TIME_RULES
     .filter(rule => LISTS.find(l => l.id === rule.listId)?.childId === childId)
     .map(rule => {
@@ -525,7 +525,7 @@ function playtimeBody(childId: string) {
         status: state.screenTime.find(r => r.listId === rule.listId)?.status ?? 'to_earn',
       }
     })
-  // What a parent granted today is added to the day's time, as the real grant does.
+  // Minutes earned today are added to the day's time, as the real grant does.
   const granted = (provider: string) => earn
     .filter(e => e.provider === provider && e.status === 'granted')
     .reduce((n, e) => n + e.minutes, 0)

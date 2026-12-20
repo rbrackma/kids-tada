@@ -358,7 +358,7 @@ export function SuperHeroLauncher({ api, child, children, icon, onStarted }: {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="w-12 h-12 shrink-0 flex items-center justify-center text-2xl leading-none rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
+        className="w-10 h-10 md:w-12 md:h-12 shrink-0 flex items-center justify-center text-xl md:text-2xl leading-none rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
         title={t('kiosk.superHero.launcherTitle', { name: child.name })}
         aria-label={t('kiosk.superHero.launcherLabel', { name: child.name })}
       >

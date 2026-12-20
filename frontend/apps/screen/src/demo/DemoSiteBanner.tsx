@@ -6,10 +6,23 @@ import { useEffect, useState } from 'react'
 import { LANGUAGES, LANGUAGE_NAMES } from '@kids-tada/i18n'
 import { GUIDE_URL } from '../Onboarding'
 import { translatorFor } from '../i18n'
-import { DEMO_EARNED_EVENT, demoLanguage, resetDemo, tryItReward, type DemoReward } from './fakeBackend'
+import { DEMO_EARNED_EVENT, DEMO_GRANTED_EVENT, demoLanguage, resetDemo, tryItReward, type DemoReward } from './fakeBackend'
 
 const REPO_URL = 'https://github.com/rbrackma/kids-tada'
 const EARNED_SHOWN_MS = 12_000
+const GRANTED_SHOWN_MS = 20_000
+// Classes the demo puts on a child's 🎮 to say "here": written out in full so Tailwind keeps them.
+const POINT_HERE = ['ring-4', 'ring-amber-300', 'animate-pulse']
+
+/** The 🎮 button in `child`'s column: the column whose heading is the child's name. */
+function playtimeButtonOf(child: string, label: string): HTMLElement | null {
+  const heading = [...document.querySelectorAll('h1, h2, h3')].find(h => h.textContent?.trim() === child)
+  for (let el = heading?.parentElement ?? null; el; el = el.parentElement) {
+    const button = el.querySelector<HTMLElement>(`button[aria-label="${label}"]`)
+    if (button) return button
+  }
+  return null
+}
 
 function goTo(params: URLSearchParams): void {
   const query = params.toString()
@@ -20,6 +33,7 @@ export default function DemoSiteBanner() {
   const language = demoLanguage()
   const t = translatorFor(language)
   const [earned, setEarned] = useState<DemoReward | null>(null)
+  const [granted, setGranted] = useState<DemoReward | null>(null)
   const [tryIt, setTryIt] = useState<DemoReward | null>(() => tryItReward())
   const [tipClosed, setTipClosed] = useState(false)
 
@@ -31,14 +45,37 @@ export default function DemoSiteBanner() {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => setEarned(null), EARNED_SHOWN_MS)
     }
+    // Step 2 of the walkthrough: the tap added the minutes by itself. Say so, and make the
+    // child's 🎮 pulse until it's tapped: that's where the time left is.
+    let pointed: HTMLElement | null = null
+    const stopPointing = () => {
+      pointed?.classList.remove(...POINT_HERE)
+      pointed?.removeEventListener('click', stopPointing)
+      pointed = null
+    }
+    const onGranted = (e: Event) => {
+      const reward = (e as CustomEvent<DemoReward>).detail
+      setEarned(null)
+      setGranted(reward)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setGranted(null), GRANTED_SHOWN_MS)
+      stopPointing()
+      pointed = playtimeButtonOf(reward.child, t('playtime.buttonHint'))
+      pointed?.classList.add(...POINT_HERE)
+      pointed?.addEventListener('click', stopPointing)
+    }
     window.addEventListener(DEMO_EARNED_EVENT, onEarned)
+    window.addEventListener(DEMO_GRANTED_EVENT, onGranted)
     // The tip goes away by itself once its list is done, whoever ticked it.
     const poll = window.setInterval(() => setTryIt(tryItReward()), 2_000)
     return () => {
       window.removeEventListener(DEMO_EARNED_EVENT, onEarned)
+      window.removeEventListener(DEMO_GRANTED_EVENT, onGranted)
       window.clearInterval(poll)
       window.clearTimeout(timer)
+      stopPointing()
     }
+    // `t` only changes with the language, and switching language reloads the page.
   }, [])
 
   const where = (r: DemoReward) => (r.provider === 'steam' ? t('demoSite.steam') : t('demoSite.tablet'))
@@ -79,7 +116,7 @@ export default function DemoSiteBanner() {
         <button onClick={startOver} className={`${pill} bg-white/15 hover:bg-white/25`}>↺ {t('demoSite.startOver')}</button>
       </div>
 
-      {tryIt && !tipClosed && !earned && (
+      {tryIt && !tipClosed && !earned && !granted && (
         <div className="fixed bottom-10 right-4 z-[40] max-w-sm flex gap-2 items-start rounded-2xl bg-amber-300 text-amber-950 shadow-2xl px-4 py-3 text-sm font-semibold">
           <span className="text-xl leading-none" aria-hidden="true">👉</span>
           <span className="flex-1">{t('demoSite.tryIt', params(tryIt))}</span>
@@ -93,6 +130,15 @@ export default function DemoSiteBanner() {
           className="fixed top-24 left-1/2 -translate-x-1/2 z-[70] max-w-xl w-[90%] rounded-3xl bg-sky-500 text-white shadow-2xl px-6 py-4 text-xl font-bold text-center cursor-pointer"
         >
           {t('demoSite.earned', params(earned))}
+        </div>
+      )}
+
+      {granted && (
+        <div
+          role="status" onClick={() => setGranted(null)}
+          className="fixed top-24 left-1/2 -translate-x-1/2 z-[70] max-w-xl w-[90%] rounded-3xl bg-emerald-500 text-white shadow-2xl px-6 py-4 text-xl font-bold text-center cursor-pointer"
+        >
+          {t('demoSite.granted', params(granted))}
         </div>
       )}
     </>

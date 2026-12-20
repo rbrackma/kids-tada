@@ -124,7 +124,8 @@ export const SCREEN_TIME_RULES: ScreenTimeRule[] = [
 ]
 
 /** Already earned before the visitor arrives: Leo finished his morning and asked for it. */
-export const SCREEN_TIME_AT_START: { listId: string; status: 'claimed' }[] = [{ listId: 'leo-morning', status: 'claimed' }]
+// Already added to the tablet's time when the demo opens: what a finished list looks like.
+export const SCREEN_TIME_AT_START: { listId: string; status: 'granted' }[] = [{ listId: 'leo-morning', status: 'granted' }]
 
 /** What the "Try it" card suggests: finish this list to see a reward being earned. */
 export const TRY_IT_LIST = 'leo-afternoon'

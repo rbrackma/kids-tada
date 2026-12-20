@@ -322,7 +322,10 @@ type ScreenTimeReward = {
   appChoices: ScreenTimeAppChoice[]; offerWholeDevice: boolean
   // on_hold: a parent must decide (Steam: no allowed hours today); declined: a parent said no.
   // A kiosk cache from before these existed simply never holds them (ADR-0048).
-  status: 'pending' | 'claimed' | 'on_hold' | 'granted' | 'declined' | 'revoked'
+  // adding: kiosk-only, between the child's tap and the backend's answer (the grant happens
+  // inside the claim call), so the child never sees "a parent will turn it on" for a time
+  // that is being added right now. The next poll replaces it with the backend's status.
+  status: 'pending' | 'adding' | 'claimed' | 'on_hold' | 'granted' | 'declined' | 'revoked'
   // Where the time is granted ('family_link' | 'steam', ADR-0048). Optional: a kiosk's
   // cached rewards predate it -- see screenTimeFromCache.
   provider?: string
@@ -424,6 +427,16 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">{icon}</span>
           <span className="flex-1 text-base text-gray-600">{t('kiosk.screenTime.declined', { what })}</span>
+        </div>
+      </div>
+    )
+  }
+  if (reward.status === 'adding') {
+    return (
+      <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-400">
+        <div className="flex items-center gap-2">
+          <span className="text-xl shrink-0">{icon}</span>
+          <span className="flex-1 text-base text-gray-700">{t('kiosk.screenTime.adding', { what })}</span>
         </div>
       </div>
     )
@@ -2060,15 +2073,26 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       const pickedLabel = choice?.app_package
         ? (r.appChoices.find(a => a.package === choice.app_package)?.label ?? r.app)
         : (choice?.whole_device ? null : r.app)
-      return { ...r, status: 'claimed', app: pickedLabel }
+      return { ...r, status: 'adding', app: pickedLabel }
     }))
     setCelebrating(true)
-    const result = await postWithRetry(
+    const result = await postWithRetry<{ status?: string }>(
       `${API}/children/${childId}/screen-time/rewards/${rewardId}/claim`, 1, choice,
     )
-    if (!result.ok && result.status !== 409) {
+    if (result.ok) {
+      // The answer already says whether Family Link / Steam added the time: show that now
+      // rather than waiting for the next poll.
+      const answered = result.data.status
+      if (answered === 'granted' || answered === 'claimed' || answered === 'on_hold') {
+        setScreenTime(prev => prev.map(r => (r.id === rewardId ? { ...r, status: answered } : r)))
+      } else {
+        refresh()
+      }
+    } else if (result.status !== 409) {
       refresh()
       showActionError()
+    } else {
+      refresh()
     }
   }, [childId, refresh, showActionError])
 
@@ -2131,7 +2155,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   }, [focusKey])
 
   return (
-    <div className="relative flex flex-col h-full p-5 gap-3" style={{ background: bg }}>
+    <div className="relative flex flex-col h-full p-3 md:p-5 gap-3" style={{ background: bg }}>
       {/* Failed completion/claim, even after the retry — tells the child to tap again
           instead of leaving them wondering why it silently reverted. */}
       {actionError && (
@@ -2140,10 +2164,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           {t('kiosk.tasks.actionFailed')}
         </div>
       )}
-      <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-extrabold text-white">{name}</h1>
-          {/* 48 px round buttons: easy to hit with a child's finger on the wall screen. */}
+      {/* Narrow columns (two children on a 10" portrait screen, ADR-0060): the buttons and the
+          coins keep their size and never wrap; only the name gives way, with "…". */}
+      <div className="flex items-center justify-between gap-2 bg-black/30 rounded-2xl px-3 lg:px-4 py-2">
+        <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+          <h1 className="min-w-0 truncate text-2xl lg:text-3xl font-extrabold text-white" title={name}>{name}</h1>
+          {/* 48 px round buttons (40 px below 768 px): easy to hit with a child's finger. */}
           {/* Today's play time and what's left to earn, on tap (Steam / Family Link). */}
           <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
           {/* Super stop / Super j'écoute, already aimed at this child. */}
@@ -2165,7 +2191,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         </div>
         {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
         {!coinPool && (
-          <div className="flex flex-col items-end">
+          <div className="flex shrink-0 flex-col items-end whitespace-nowrap">
             <div className="flex items-center gap-1 text-2xl font-bold text-white">{icon} {coins}</div>
             <span className="text-xs text-white/80">
               <TodaySummary gained={coinsGainedToday} lost={coinsLostToday} /> {t('kiosk.common.today')}
