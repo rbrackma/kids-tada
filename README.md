@@ -11,9 +11,48 @@ Start the containers (`cp .env.example .env && docker compose up -d`), open the 
 `http://<host>:12345`, and follow the checklist it shows. The full walkthrough, with what to
 check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
 
-| First start | Once it works |
-|---|---|
-| ![Welcome screen](docs/how-to/assets/get-started/1-welcome.webp) | ![A child's first task](docs/how-to/assets/get-started/4-first-task.webp) |
+<table>
+<tr>
+<th></th>
+<th>Screenshot</th>
+<th>What you can do from here</th>
+</tr>
+<tr>
+<td><b>First start</b></td>
+<td width="45%"><img src="docs/how-to/assets/get-started/1-welcome.webp" alt="The welcome screen of a new kiosk"></td>
+<td>
+
+The kiosk's welcome screen. Every tile opens on the kiosk itself, or as a QR code on your phone:
+
+- **Next steps**: the checklist ticks itself as each step works. The step-by-step guide behind its QR code is [Get started](docs/how-to/get-started.md).
+- **📐 Specifications as code**: what Kids-TaDa does, flow by flow ([`doc-as-code-specifications/`](doc-as-code-specifications/)).
+- **🏗️ Documentation as code**: how it's built ([`doc-as-code-architecture/`](doc-as-code-architecture/)).
+- **🐙 GitHub**: the source, issues, and [how to contribute](CONTRIBUTING.md).
+- **❓ Help · 🔄 Refresh · 🌙 Sleep** in the top bar. Help stays there once everything works.
+
+</td>
+</tr>
+<tr>
+<td><b>Once it works</b></td>
+<td width="45%"><img src="docs/how-to/assets/readme/kiosk-features.webp" alt="The kiosk with two children and every feature on, numbered 1 to 9"></td>
+<td>
+
+Two children on a portrait wall screen, every feature on. The numbers match the screenshot.
+*Admin* is the parents' page, `http://<host>:9999`.
+
+1. **Task lists.** Each child ticks the tasks of the moment and earns coins; a list shows only on its days. The lists live in Google Tasks: [manage them from your phone](docs/how-to/manage-tasks-from-your-phone.md).
+2. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
+3. **New grades.** A good grade from school earns a coin when the child taps it. The range is set in Admin → **🌟 Notes**. Needs the school module: [Pronote](docs/how-to/enable-homework.md) (France) or [Schulmanager](docs/how-to/enable-schulmanager.md) (Germany).
+4. **Timetable and homework**, from the same school module: today's and the next school day's lessons, and the homework to tick. [Enable homework](docs/how-to/enable-homework.md).
+5. **Play time earned.** Finishing a whole list adds screen time, granted by itself: Steam or Google Family Link. Rules in Admin → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md).
+6. **🎮 My play time**: how much play time is left today, per device or game. Same modules as 5.
+7. **🦸 Superhero**: a parent starts *Super stop* or *Super listen*, a countdown that costs coins if the child doesn't follow it in time. Parents can also start one, and see past ones, in Admin → **🦸 Super stop & Super j'écoute** ([ADR-0047](docs/adr/0047-super-stop-and-super-listen.md)).
+8. **Bonus from a parent**: "Well done!" plus coins, given in Admin → **🎁 Bonus de pièces**. The child taps it to collect.
+9. **❓ Help**: setup guides, the step-by-step checklist, and what to do when something breaks ([ADR-0050](docs/adr/0050-help-and-assistance-on-the-kiosk.md)).
+
+</td>
+</tr>
+</table>
 
 Kids-TaDa is **open source** ([AGPL-3.0](LICENSE)): use it, fork it, and if you build something other households would
 like, send it back. See [CONTRIBUTING.md](CONTRIBUTING.md).
