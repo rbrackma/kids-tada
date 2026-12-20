@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import legacy from '@vitejs/plugin-legacy'
+import type { Plugin } from 'vite'
+import qrcode from 'qrcode-generator'
 
 // Old tablets make good wall screens, but Vite's default build only runs on Safari 14+:
 // on an older iPad the script fails to parse and the kiosk stays black. plugin-legacy adds
@@ -16,9 +18,33 @@ function demoBase(): string {
   const raw = (process.env.DEMO_BASE ?? '').trim() || '/kids-tada/'
   return `/${raw.replace(/^\/+|\/+$/g, '')}/`.replace(/^\/\/$/, '/')
 }
+
+// The "screen too old" banner in index.html (ADR-0062) points to the software requirements
+// with a QR code. Drawn here at build time as an inline SVG, so the old browser that shows it
+// needs no script library.
+const REQUIREMENTS_URL =
+  'https://github.com/rbrackma/kids-tada/blob/main/hardware/README.md#software-requirements-which-devices-can-show-the-kiosk'
+
+function requirementsQr(): Plugin {
+  return {
+    name: 'requirements-qr',
+    transformIndexHtml(html) {
+      const qr = qrcode(0, 'M')
+      qr.addData(REQUIREMENTS_URL)
+      qr.make()
+      // Not scalable on purpose: old Safari sizes a viewBox-only inline SVG unreliably.
+      const svg = qr.createSvgTag({ cellSize: 3, margin: 2 })
+      return html
+        .replace('__REQUIREMENTS_QR__', svg.replace(/'/g, '"').replace(/\n/g, ''))
+        .replace('__REQUIREMENTS_URL__', REQUIREMENTS_URL)
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    requirementsQr(),
     legacy({
       targets: OLD_DEVICES,
       // The modern bundle is lowered to the plugin's default modern targets (Safari /

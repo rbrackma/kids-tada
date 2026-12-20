@@ -30,17 +30,22 @@ the page, and each browser picks the right one by itself
 ([ADR-0057](../docs/adr/0057-old-tablets-legacy-kiosk-build.md)):
 
 - a **modern** version for Safari / iOS 12+, Chrome 64+, Edge 79+ and Firefox 67+;
-- an **older-browser** version (plain ES5 plus polyfills) for anything older, back to the minimums
-  below.
+- an **older-browser** version (plain ES5 plus polyfills) for anything older.
+
+**The minimum is a browser with flexbox `gap`**: Safari / iOS 14.5, Chrome / Edge 84,
+Firefox 63. Older browsers still open the page, but the layout breaks (spacing, colours,
+columns), and the kiosk isn't maintained for them. They get a red banner at the top: "This
+screen is too old", with a QR code to this section
+([ADR-0062](../docs/adr/0062-too-old-screen-banner.md)).
 
 | Device | Minimum | Recommended | Notes |
 |---|---|---|---|
-| **iPad** | iOS 9.3 (iPad 2, iPad 3, iPad mini 1) | iOS 12 or later (iPad Air 1, mini 2 and newer) | Use Safari, or a kiosk app. Lock the iPad to the page with **Guided Access** (Settings → Accessibility). iOS 9–11 have only been tested in an emulated browser, not on a real device |
-| **Android tablet** | Android 5 with an up-to-date Android System WebView or Chrome | Android 8 or later | Fully Kiosk Browser is the tested setup ([guide](../docs/how-to/setup-android-tablet.md)). Check its current minimum Android version before buying an old tablet |
-| **Windows tablet or PC** | Windows 7 or later, with Chrome, Firefox or Edge | Windows 10/11 with Edge or Chrome | Full screen with F11, or Edge kiosk mode. **Internet Explorer is not supported** |
+| **iPad** | iOS 14.5 (iPad Air 2, iPad 5th generation, iPad mini 4 and newer) | iOS 16 or later | Use Safari, or a kiosk app. Lock the iPad to the page with **Guided Access** (Settings → Accessibility). An iPad 2, 3 or 4, iPad mini 1–3 or iPad Air 1 can't reach iOS 14.5: too old |
+| **Android tablet** | Android 7 with Android System WebView or Chrome 84 or later | Android 9 or later | Fully Kiosk Browser is the tested setup ([guide](../docs/how-to/setup-android-tablet.md)). Check its current minimum Android version before buying an old tablet |
+| **Windows tablet or PC** | Windows 7 or later, with Chrome or Edge 84+, or Firefox 63+ | Windows 10/11 with Edge or Chrome | Full screen with F11, or Edge kiosk mode. **Internet Explorer is not supported** |
 | **Chromebook** | Any ChromeOS still receiving updates | — | [Guide](../docs/how-to/setup-chromebook.md) |
 | **Raspberry Pi / Linux** | Chromium or Firefox from the last few years | Raspberry Pi OS with Chromium | [V1 setup](#raspberry-pi-kiosk-v1) below |
-| **Mac** | Safari 9+, or Chrome / Firefox | — | Rarely a wall screen, but it works |
+| **Mac** | Safari 14.1+, or Chrome / Firefox | — | Rarely a wall screen, but it works |
 
 **Screen:** **portrait** (vertical), on a 10–14-inch tablet: about 768 to 1024 CSS pixels wide.
 The kiosk is laid out for that; the top bar stays on one line from 768 px up
@@ -54,10 +59,9 @@ documentation tiles on the welcome screen.
 
 **Known limitations:**
 
-| Below | What changes |
+| Where | What changes |
 |---|---|
-| Safari / iOS 14.1, Chrome 84 | Some spacing between elements collapses (no flexbox `gap`). Everything still works |
-| iOS 11.3, Chrome 40 | No offline fallback on a hard refresh while the server is unreachable (no service worker). Normal polling still recovers |
+| Below the minimum (Safari / iOS 14.5, Chrome 84, Firefox 63) | The red "too old" banner. The layout breaks and isn't fixed for these browsers |
 | Any browser except Fully Kiosk | 🌙 **Dodo** shows a black screen instead of switching the screen off |
 
 If the page can't start at all, it says so on screen, with the error and the browser's version,

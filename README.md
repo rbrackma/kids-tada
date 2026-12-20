@@ -490,8 +490,9 @@ What works well: a local Wi-Fi network with internet access, a Synology NAS with
 4 GB of RAM (here a DS925+), and a 14-inch Android tablet (about 250 €) as the screen. A Chromebook or a
 Raspberry Pi with a touchscreen also works. See [hardware/README.md](hardware/README.md).
 
-**Which screens can show the kiosk:** anything with a browser. That means iPads from iOS 9.3
-(iOS 12+ recommended), Android 5+ tablets, Windows tablets and PCs, Chromebooks and a Raspberry
-Pi. The screen hangs in portrait (vertical), 10–14 inches, and is on the same network as the server.
+**Which screens can show the kiosk:** anything with a recent enough browser. That means iPads
+from iOS 14.5, Android 7+ tablets with an up-to-date Chrome or WebView, Windows tablets and PCs,
+Chromebooks and a Raspberry Pi. The screen hangs in portrait (vertical), 10–14 inches, and is on
+the same network as the server.
 Internet Explorer isn't supported. Details and what's reduced on old devices are in
 [Software requirements](hardware/README.md#software-requirements-which-devices-can-show-the-kiosk).

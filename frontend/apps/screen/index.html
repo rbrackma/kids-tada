@@ -6,7 +6,66 @@
     <title>Kids Tada - Screen kiosk</title>
   </head>
   <body>
+    <!-- "This screen is too old" (ADR-0062). Plain HTML, inline styles and ES5 only: it has to
+         look right on exactly the browsers the kiosk's own styling no longer supports. Hidden
+         unless the check below finds a browser without flexbox `gap` (Safari / iOS before
+         14.5, Chrome before 84, Firefox before 63). The QR code is drawn at build time
+         (vite.config.ts). -->
+    <div id="too-old" style="display:none;background:#b91c1c;color:#ffffff;font-family:sans-serif;padding:16px 20px;border-bottom:4px solid #fde047">
+      <table style="width:100%;border-collapse:collapse"><tr>
+        <td style="vertical-align:middle;padding-right:16px">
+          <p lang="fr" style="font-size:26px;font-weight:bold;margin:0 0 8px">⚠️ Cet écran est trop ancien : l'affichage peut être cassé.</p>
+          <p lang="fr" style="font-size:17px;line-height:1.4;margin:0">Kids-TaDa a besoin d'un navigateur plus récent (iPad : iOS 14.5 ou plus). Scanne le QR code pour voir les appareils compatibles.</p>
+          <p lang="en" style="font-size:26px;font-weight:bold;margin:0 0 8px">⚠️ This screen is too old: the display may be broken.</p>
+          <p lang="en" style="font-size:17px;line-height:1.4;margin:0">Kids-TaDa needs a newer browser (iPad: iOS 14.5 or later). Scan the QR code for the devices that work.</p>
+          <p lang="de" style="font-size:26px;font-weight:bold;margin:0 0 8px">⚠️ Dieser Bildschirm ist zu alt: Die Anzeige kann fehlerhaft sein.</p>
+          <p lang="de" style="font-size:17px;line-height:1.4;margin:0">Kids-TaDa braucht einen neueren Browser (iPad: iOS 14.5 oder neuer). Scanne den QR-Code für die passenden Geräte.</p>
+          <p id="too-old-browser" style="font-size:13px;color:#fecaca;margin:10px 0 0"></p>
+        </td>
+        <td style="width:1%;vertical-align:middle">
+          <div style="background:#ffffff;padding:6px;border-radius:8px">__REQUIREMENTS_QR__</div>
+        </td>
+      </tr></table>
+    </div>
     <div id="root"></div>
+    <script>
+      // The "too old" check (ADR-0062): a flex column with a 1px row gap is 1px tall only
+      // where flexbox `gap` works, the newest CSS feature the kiosk's layout leans on.
+      (function () {
+        try {
+          var box = document.createElement('div')
+          box.style.display = 'flex'
+          box.style.flexDirection = 'column'
+          box.style.rowGap = '1px'
+          box.appendChild(document.createElement('div'))
+          box.appendChild(document.createElement('div'))
+          document.body.appendChild(box)
+          var supported = box.scrollHeight === 1
+          document.body.removeChild(box)
+          if (supported && !/[?&]too-old\b/.test(location.search)) return
+          var banner = document.getElementById('too-old')
+          var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase()
+          if (lang !== 'fr' && lang !== 'de') lang = 'en'
+          var texts = banner.getElementsByTagName('p')
+          for (var i = 0; i < texts.length; i++) {
+            var own = texts[i].getAttribute('lang')
+            if (own && own !== lang) texts[i].style.display = 'none'
+          }
+          document.getElementById('too-old-browser').appendChild(document.createTextNode(navigator.userAgent))
+          banner.style.display = 'block'
+          // The kiosk fills the screen's height: give it what's left under the banner, or it
+          // pushes the banner off the top.
+          var root = document.getElementById('root')
+          function fit() {
+            root.style.height = Math.max(0, window.innerHeight - banner.offsetHeight) + 'px'
+            window.scrollTo(0, 0)
+          }
+          fit()
+          window.addEventListener('resize', fit)
+          window.addEventListener('load', fit)
+        } catch (e) { /* never let the check itself break the page */ }
+      })()
+    </script>
     <!-- Plain ES5, before the app: if the app's script can't even start (a browser too old,
          a failed download), say so on screen instead of leaving a black page. -->
     <script>

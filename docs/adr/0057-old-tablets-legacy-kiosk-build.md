@@ -1,7 +1,7 @@
 # ADR-0057: The Kiosk Runs on Old Tablets — a Legacy Build and an On-Screen Start Error
 
 **Date:** 2026-12-20
-**Status:** **Accepted** (2026-12-20)
+**Status:** **Accepted** (2026-12-20). The supported minimum was raised by [ADR-0062](0062-too-old-screen-banner.md): the older-browser build still starts the page, but below iOS 14.5 / Chrome 84 the screen shows a "too old" banner
 
 **See also:** [ADR-0050](0050-help-and-assistance-on-the-kiosk.md) (the ❓ Aide button) ·
 [ADR-0051](0051-multi-language-ui.md) (texts in fr/en/de, `Intl.PluralRules`)
