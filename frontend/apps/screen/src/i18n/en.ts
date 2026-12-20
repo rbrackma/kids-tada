@@ -261,6 +261,8 @@ export const en: Same<typeof fr> = {
       today: 'Today: {start} – {end}{room}',
       nextDay: 'No school today · {day}: {start} – {end}{room}',
       noSchoolToday: 'No school today',
+      holidays: 'Holidays',
+      holidaysUntil: 'Holidays · back to school {day}',
       noSchool: 'No school',
       todayColumn: 'Today',
     },

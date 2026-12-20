@@ -59,6 +59,7 @@
 | [0058](0058-public-demo-on-github-pages.md) | A public demo of the kiosk on GitHub Pages, with no backend | **Accepted** | 2026-12-20 |
 | [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted** | 2026-12-20 |
 | [0060](0060-portrait-kiosk-one-line-top-bar.md) | The kiosk is a portrait screen (10–14", ~768–1024 px wide), and its top bar stays on one line | **Accepted** | 2026-12-20 |
+| [0061](0061-school-holidays-on-the-kiosk.md) | School holidays on the kiosk: one small line until 3 days before school restarts, worked out from the timetable | **Accepted** | 2026-12-20 |
 
 ## Format
 

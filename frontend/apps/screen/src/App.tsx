@@ -18,6 +18,7 @@ import Celebration from './Celebration'
 import { HomeworkLinkBadges, HomeworkLinkList } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
 import { CACHE_PREFIX } from './cachePrefix'
+import { schoolHoliday, type Holiday } from './schoolHolidays'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
@@ -1132,6 +1133,22 @@ function TimetableColumn({ label, lessons }: { label: string; lessons: LessonIte
   )
 }
 
+// During school holidays (ADR-0061) the whole school area is this one small line, so the
+// holidays don't fill the screen with a timetable two weeks away. The full date: "lundi"
+// alone would read as tomorrow.
+function HolidayLine({ holiday }: { holiday: Holiday }) {
+  const t = useT()
+  const locale = useLocale()
+  const day = holiday.returnDate
+    ? new Date(`${holiday.returnDate}T00:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
+    : ''
+  return (
+    <div className="px-3 py-1 rounded-xl bg-white/10 text-white/80 text-sm font-semibold">
+      🏖️ {day ? t('kiosk.timetable.holidaysUntil', { day }) : t('kiosk.timetable.holidays')}
+    </div>
+  )
+}
+
 // Two columns, no interaction: unlike homework there is nothing to tick or
 // reveal further, so this is deliberately just a fast glance — no open state,
 // no panel, nothing to tap.
@@ -1708,6 +1725,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   const [documents, setDocuments] = useState<DocumentsView>(
     () => documentsFromCache(initialCache?.data.documents)
   )
+  // School holidays (ADR-0061): worked out from the timetable alone, so nothing new is cached.
+  // `?? []`: a timetable cached by an older version may lack a list.
+  const holiday = schoolHoliday({
+    enabled: timetable.enabled, available: timetable.available,
+    hasLessonToday: (timetable.today ?? []).some(l => !l.canceled),
+    nextSchoolDayDate: timetable.nextSchoolDayDate ?? null,
+  })
   // How many days ahead this child has chosen to reveal. null = "whatever the
   // backend's base horizon is" — the reveal is a per-session choice, not a
   // setting, so tomorrow's homework is what greets them each day.
@@ -2123,21 +2147,25 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           chore column below takes the full height. A grades-only moment (no
           homework/timetable configured, or both simply empty right now) still
           has to open this area, since grades otherwise have nowhere to render. */}
-      {(timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)
-        || (documents.enabled && documents.items.length > 0)) && (
+      {/* School holidays (ADR-0061): one small line instead of grades, timetable and homework,
+          until 3 days before school restarts. Scanned documents aren't school: they stay. */}
+      {holiday && <HolidayLine holiday={holiday} />}
+      {(holiday ? documents.enabled && documents.items.length > 0
+        : (timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)
+          || (documents.enabled && documents.items.length > 0))) && (
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
           {/* Grades sit above even the timetable (ADR-0028) — the very top of
               the screen, since a new good grade is a moment worth seeing
               first. No persistent empty state: it only ever mounts while
               there is something new to celebrate. */}
-          {grades.enabled && grades.items.length > 0 && (
+          {!holiday && grades.enabled && grades.items.length > 0 && (
             <GradesStrip grades={grades} onAcknowledge={handleAcknowledgeGrade} />
           )}
           {/* Timetable sits above homework — it answers "what do I need this
               morning/tonight" (ADR-0026), which is a faster, more
               time-pressured question than homework. */}
-          {timetable.enabled && <TimetableStrip timetable={timetable} />}
-          {homework.enabled && (
+          {!holiday && timetable.enabled && <TimetableStrip timetable={timetable} />}
+          {!holiday && homework.enabled && (
             <HomeworkStrip
               homework={homework}
               onOpen={() => setHomeworkOpen(true)}

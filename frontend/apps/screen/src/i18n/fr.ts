@@ -265,6 +265,8 @@ export const fr = {
       today: 'Aujourd\'hui : {start} – {end}{room}',
       nextDay: 'Pas cours aujourd\'hui · {day} : {start} – {end}{room}',
       noSchoolToday: 'Pas cours aujourd\'hui',
+      holidays: 'Vacances',
+      holidaysUntil: 'Vacances · reprise {day}',
       noSchool: 'Pas cours',
       todayColumn: 'Aujourd\'hui',
     },
