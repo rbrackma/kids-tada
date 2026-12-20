@@ -1,0 +1,358 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useLocale } from '@kids-tada/i18n'
+import { useT } from '../i18n'
+import { API, ChildSummary, useRewardUnitIcon } from '../shared'
+import { FoldedList } from '../ui'
+
+// Famille → 📊 Stats (ADR-0064, step 2): what the incentives did over time, per child or for
+// the family, a period next to the one before. Read-only; the figures are worked out on the
+// NAS by GET /stats, and GET /stats.csv gives the same for a spreadsheet.
+
+type Period = 'week' | 'month' | 'school_year' | 'year'
+const PERIODS: Period[] = ['week', 'month', 'school_year', 'year']
+const SOURCES = ['tasks', 'homework', 'ahead', 'grades', 'scans', 'bonus', 'adjustments'] as const
+
+type Figures = {
+  period: { kind: Period; start: string; end: string; days: number }
+  coins: {
+    earned: number; lost: number; spent: number; per_day: number
+    by_source: Record<(typeof SOURCES)[number], number>
+    rate: { start: string; end: string; earned: number; per_day: number }[]
+  }
+  purchases: { date: string; title: string; coins: number; owner: string }[]
+  bonuses: { count: number; coins: number; messages: { date: string; child: string; coins: number; message: string }[] }
+  screen_time: {
+    earned: number; by_provider: Record<string, number>; by_status: Record<string, number>
+    played: Record<string, number>; played_total: number
+  }
+  tasks: { done: number; lists: { child: string; label: string; days: number; total: number; done: number; full_days: number }[] }
+  countdowns: { started: number; in_time: number; penalised: number; cancelled: number }
+  school: { homework: number; ahead: number; grades: number; scans: number }
+}
+type Stats = {
+  who: string; current: Figures; previous: Figures; partial: boolean
+  unspent: { balance: number; by_account?: Record<string, number> }
+  recorded_since: { purchases: string | null; task_counts: string | null; play_time: string | null }
+}
+
+const PROVIDERS: Record<string, string> = { steam: 'Steam', family_link: 'Family Link' }
+const STATUSES = ['granted', 'claimed', 'on_hold', 'declined', 'pending', 'revoked'] as const
+
+/** The day `days` away from `iso`, as YYYY-MM-DD (dates only, no time zone involved). */
+function shift(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+function todayIso(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// `neutral`: more is neither better nor worse (coins spent), so no green or red.
+function Delta({ now, before, invert = false, neutral = false }: { now: number; before: number; invert?: boolean; neutral?: boolean }) {
+  const t = useT()
+  if (before === 0 && now === 0) return null
+  if (before === 0) return <span className="text-xs font-semibold text-gray-400">{t('stats.delta.new')}</span>
+  const pct = Math.round(((now - before) / before) * 100)
+  if (pct === 0) return <span className="text-xs font-semibold text-gray-400">= {t('stats.delta.same')}</span>
+  const good = invert ? pct < 0 : pct > 0
+  return (
+    <span className={`text-xs font-semibold ${neutral ? 'text-gray-500' : good ? 'text-emerald-600' : 'text-rose-600'}`}>
+      {pct > 0 ? '▲' : '▼'} {Math.abs(pct)} %
+    </span>
+  )
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-gray-700">{title}</h3>
+      {children}
+    </div>
+  )
+}
+
+function Big({ value, unit, now, before, invert, neutral, beforeText }: {
+  value: string | number; unit?: string; now: number; before: number; invert?: boolean; neutral?: boolean; beforeText?: string
+}) {
+  const t = useT()
+  return (
+    <div className="flex items-baseline gap-2 flex-wrap">
+      <span className="text-3xl font-extrabold text-gray-900">{value}</span>
+      {unit && <span className="text-sm text-gray-500">{unit}</span>}
+      <Delta now={now} before={before} invert={invert} neutral={neutral} />
+      <span className="text-xs text-gray-400">{t('stats.delta.before', { value: beforeText ?? before })}</span>
+    </div>
+  )
+}
+
+function Bar({ label, value, max, extra }: { label: string; value: number; max: number; extra?: string }) {
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-28 shrink-0 text-gray-600 truncate" title={label}>{label}</span>
+      <div className="flex-1 h-3 rounded-full bg-gray-100 overflow-hidden">
+        <div className="h-full rounded-full bg-[rgb(var(--accent))]" style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
+      </div>
+      <span className="w-14 text-right font-semibold text-gray-800">{value}{extra ?? ''}</span>
+    </div>
+  )
+}
+
+function NotRecorded({ since, start }: { since: string | null; start: string }) {
+  const t = useT()
+  const locale = useLocale()
+  if (since && since <= start) return null
+  return (
+    <p className="text-xs text-gray-400 italic">
+      {since
+        ? t('stats.recordedSince', { date: new Date(`${since}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })
+        : t('stats.notRecorded')}
+    </p>
+  )
+}
+
+export function StatsSection({ children }: { children: ChildSummary[] }) {
+  const t = useT()
+  const locale = useLocale()
+  const icon = useRewardUnitIcon()
+  const [who, setWho] = useState('family')
+  const [period, setPeriod] = useState<Period>('month')
+  const [day, setDay] = useState(todayIso())
+  const [data, setData] = useState<Stats | null>(null)
+  const [error, setError] = useState('')
+
+  const query = `who=${encodeURIComponent(who)}&period=${period}&date=${day}`
+  useEffect(() => {
+    let live = true
+    setError('')
+    fetch(`${API}/stats?${query}`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(d => { if (live) setData(d) })
+      .catch(() => { if (live) setError(t('stats.error')) })
+    return () => { live = false }
+  }, [query, t])
+
+  const nameOf = useMemo(() => {
+    const names = Object.fromEntries(children.map(c => [c.id, c.name]))
+    return (id: string) => names[id] ?? (id === 'common' ? t('stats.common') : id)
+  }, [children, t])
+
+  const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, opts)
+  const periodLabel = (f: Figures) => {
+    const { start, end, kind } = f.period
+    if (kind === 'month') return fmt(start, { month: 'long', year: 'numeric' })
+    if (kind === 'year') return start.slice(0, 4)
+    if (kind === 'school_year') return `${start.slice(0, 4)}–${end.slice(0, 4)}`
+    return `${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  }
+
+  const rangeLabel = (f: Figures) =>
+    `${fmt(f.period.start, { day: 'numeric', month: 'short' })} – ${fmt(f.period.end, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const cur = data?.current
+  const prev = data?.previous
+  const minutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`)
+
+  return (
+    <section className="mb-8">
+      <h2 className="text-lg font-semibold text-white mb-1">📊 {t('stats.title')}</h2>
+      <p className="text-xs text-white/60 mb-3">{t('stats.intro')}</p>
+
+      {/* Who and when */}
+      <div className="flex flex-col gap-2 mb-4">
+        <div className="flex gap-2 flex-wrap">
+          {[{ id: 'family', name: t('stats.family') }, ...children].map(c => (
+            <button
+              key={c.id} onClick={() => setWho(c.id)} aria-pressed={who === c.id}
+              className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-all active:scale-95 ${
+                who === c.id ? 'bg-white text-gray-900 shadow' : 'bg-white/10 text-white/80 hover:bg-white/20'
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2 flex-wrap items-center">
+          {PERIODS.map(p => (
+            <button
+              key={p} onClick={() => setPeriod(p)} aria-pressed={period === p}
+              className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-all active:scale-95 ${
+                period === p ? 'bg-[rgb(var(--accent))] text-white shadow' : 'bg-white/10 text-white/80 hover:bg-white/20'
+              }`}
+            >
+              {t(`stats.period.${p}`)}
+            </button>
+          ))}
+          <span className="flex-1" />
+          <a
+            href={`${API}/stats.csv?${query}`}
+            className="px-3 py-1.5 rounded-xl text-sm font-semibold bg-white text-gray-900 shadow hover:bg-gray-100"
+          >
+            ⬇ {t('stats.csv')}
+          </a>
+        </div>
+        {cur && (
+          <div className="flex items-center gap-2 text-white">
+            <button
+              onClick={() => setDay(shift(cur.period.start, -1))} aria-label={t('stats.previousPeriod')}
+              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 font-bold"
+            >‹</button>
+            <span className="font-bold text-lg min-w-[10rem] text-center first-letter:uppercase">{periodLabel(cur)}</span>
+            <button
+              onClick={() => setDay(shift(cur.period.end, 1))} aria-label={t('stats.nextPeriod')}
+              disabled={cur.period.end >= todayIso()}
+              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 font-bold disabled:opacity-30"
+            >›</button>
+            {prev && data && <span className="text-xs text-white/50">{t('stats.comparedWith', { period: data.partial ? rangeLabel(prev) : periodLabel(prev) })}</span>}
+          </div>
+        )}
+      </div>
+
+      {error && <p className="text-rose-300 text-sm mb-3">{error}</p>}
+      {!cur || !prev || !data ? (
+        !error && <p className="text-white/50 text-sm">{t('stats.loading')}</p>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {/* 1. Coins earned, by source; lost apart */}
+          <Card title={t('stats.coins.title')}>
+            <Big value={cur.coins.earned} unit={icon} now={cur.coins.earned} before={prev.coins.earned} />
+            <div className="flex flex-col gap-1">
+              {SOURCES.filter(s => cur.coins.by_source[s] || prev.coins.by_source[s]).map(s => (
+                <Bar key={s} label={t(`stats.source.${s}`)} value={cur.coins.by_source[s]}
+                  max={Math.max(...SOURCES.map(x => cur.coins.by_source[x]))} />
+              ))}
+            </div>
+            <p className="text-xs text-gray-500">
+              {t('stats.coins.lost', { count: cur.coins.lost, icon })} · <Delta now={cur.coins.lost} before={prev.coins.lost} invert />
+            </p>
+          </Card>
+
+          {/* 2. Coin rate */}
+          <Card title={t('stats.rate.title')}>
+            <Big value={cur.coins.per_day} unit={t('stats.rate.unit', { icon })} now={cur.coins.per_day} before={prev.coins.per_day} />
+            <div className="flex items-end gap-1 h-28 pt-2" role="img" aria-label={t('stats.rate.title')}>
+              {cur.coins.rate.map(b => {
+                const max = Math.max(1, ...cur.coins.rate.map(x => x.per_day))
+                const future = b.start > todayIso()
+                return (
+                  <div key={b.start} className="flex-1 flex flex-col items-center gap-1 min-w-0"
+                    title={`${fmt(b.start, { day: 'numeric', month: 'short' })}: ${b.per_day} ${icon}/${t('stats.rate.day')}`}>
+                    <div className={`w-full rounded-t-md ${future ? 'bg-gray-100' : 'bg-[rgb(var(--accent))]'}`}
+                      style={{ height: `${Math.max(3, (b.per_day / max) * 88)}px` }} />
+                    <span className="text-[10px] text-gray-400 truncate w-full text-center">
+                      {period === 'week' ? fmt(b.start, { weekday: 'narrow' })
+                        : period === 'month' ? fmt(b.start, { day: 'numeric' })
+                        : fmt(b.start, { month: 'narrow' })}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </Card>
+
+          {/* 3. What the coins became */}
+          <Card title={t('stats.spent.title')}>
+            <Big value={cur.coins.spent} unit={icon} now={cur.coins.spent} before={prev.coins.spent} neutral />
+            <p className="text-xs text-gray-500">{t('stats.spent.unspent', { count: data.unspent.balance, icon })}</p>
+            {cur.purchases.length > 0 ? (
+              <ul className="flex flex-col gap-1 text-sm">
+                <FoldedList as="li" items={cur.purchases} visible={5} render={p => (
+                  <span className="flex gap-2">
+                    <span className="text-gray-400 w-16 shrink-0">{fmt(p.date, { day: 'numeric', month: 'short' })}</span>
+                    <span className="flex-1 text-gray-800">{p.title}{who === 'family' && <span className="text-gray-400"> · {nameOf(p.owner)}</span>}</span>
+                    <span className="font-semibold">{p.coins} {icon}</span>
+                  </span>
+                )} />
+              </ul>
+            ) : <p className="text-xs text-gray-400 italic">{t('stats.spent.none')}</p>}
+            <NotRecorded since={data.recorded_since.purchases} start={cur.period.start} />
+          </Card>
+
+          {/* 4. Incentives given */}
+          <Card title={t('stats.given.title')}>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div><div className="text-2xl font-bold">{cur.bonuses.count}</div><div className="text-xs text-gray-500">{t('stats.given.bonuses', { coins: cur.bonuses.coins, icon })}</div></div>
+              <div><div className="text-2xl font-bold">{cur.purchases.length}</div><div className="text-xs text-gray-500">{t('stats.given.rewards')}</div></div>
+              <div><div className="text-2xl font-bold">{minutes(cur.screen_time.earned)}</div><div className="text-xs text-gray-500">{t('stats.given.screenTime')}</div></div>
+            </div>
+            {cur.bonuses.messages.length > 0 && (
+              <ul className="flex flex-col gap-1 text-sm border-t pt-2">
+                <FoldedList as="li" items={cur.bonuses.messages} visible={3} render={m => (
+                  <span className="flex gap-2">
+                    <span className="text-gray-400 w-16 shrink-0">{fmt(m.date, { day: 'numeric', month: 'short' })}</span>
+                    <span className="flex-1 text-gray-700 italic">« {m.message} »{who === 'family' && <span className="not-italic text-gray-400"> · {nameOf(m.child)}</span>}</span>
+                    <span className="font-semibold">+{m.coins}</span>
+                  </span>
+                )} />
+              </ul>
+            )}
+          </Card>
+
+          {/* 5. Screen time earned, and played */}
+          <Card title={t('stats.screen.title')}>
+            <Big value={minutes(cur.screen_time.earned)} now={cur.screen_time.earned} before={prev.screen_time.earned} beforeText={minutes(prev.screen_time.earned)} />
+            <div className="flex flex-col gap-1">
+              {Object.entries(cur.screen_time.by_provider).map(([p, m]) => (
+                <Bar key={p} label={`${t('stats.screen.earnedIn')} ${PROVIDERS[p] ?? p}`} value={m} extra=" min"
+                  max={Math.max(cur.screen_time.earned, cur.screen_time.played_total)} />
+              ))}
+              {Object.entries(cur.screen_time.played).map(([p, m]) => (
+                <Bar key={`played-${p}`} label={`${t('stats.screen.playedIn')} ${PROVIDERS[p] ?? p}`} value={m} extra=" min"
+                  max={Math.max(cur.screen_time.earned, cur.screen_time.played_total)} />
+              ))}
+            </div>
+            {Object.keys(cur.screen_time.by_status).length > 0 && (
+              <p className="text-xs text-gray-500">
+                {STATUSES.filter(s => cur.screen_time.by_status[s]).map(s => `${t(`stats.screen.status.${s}`)} ${minutes(cur.screen_time.by_status[s])}`).join(' · ')}
+              </p>
+            )}
+            <p className="text-xs text-gray-400">{t('stats.screen.playedNote')}</p>
+            <NotRecorded since={data.recorded_since.play_time} start={cur.period.start} />
+          </Card>
+
+          {/* 6. Tasks */}
+          <Card title={t('stats.tasks.title')}>
+            <Big value={cur.tasks.done} now={cur.tasks.done} before={prev.tasks.done} />
+            {cur.tasks.lists.length > 0 && (
+              <div className="flex flex-col gap-1">
+                {cur.tasks.lists.map(l => (
+                  <Bar key={`${l.child}-${l.label}`}
+                    label={who === 'family' ? `${nameOf(l.child)} · ${l.label}` : l.label}
+                    value={Math.round((l.done / Math.max(1, l.total)) * 100)} max={100} extra=" %" />
+                ))}
+                <p className="text-xs text-gray-400">{t('stats.tasks.share')}</p>
+              </div>
+            )}
+            <NotRecorded since={data.recorded_since.task_counts} start={cur.period.start} />
+          </Card>
+
+          {/* 7. Superhero countdowns */}
+          <Card title={t('stats.countdowns.title')}>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div><div className="text-2xl font-bold">{cur.countdowns.started}</div><div className="text-xs text-gray-500">{t('stats.countdowns.started')}</div></div>
+              <div><div className="text-2xl font-bold text-emerald-600">{cur.countdowns.in_time}</div><div className="text-xs text-gray-500">{t('stats.countdowns.inTime')}</div></div>
+              <div><div className="text-2xl font-bold text-rose-600">{cur.countdowns.penalised}</div><div className="text-xs text-gray-500">{t('stats.countdowns.penalised')}</div></div>
+            </div>
+            <p className="text-xs text-gray-500 text-center">
+              {t('stats.countdowns.penalisedBefore', { count: prev.countdowns.penalised })} <Delta now={cur.countdowns.penalised} before={prev.countdowns.penalised} invert />
+            </p>
+          </Card>
+
+          {/* 8. School */}
+          <Card title={t('stats.school.title')}>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+              {(['homework', 'ahead', 'grades', 'scans'] as const).map(k => (
+                <div key={k}>
+                  <div className="text-2xl font-bold">{cur.school[k]}</div>
+                  <div className="text-xs text-gray-500">{t(`stats.school.${k}`)}</div>
+                  <Delta now={cur.school[k]} before={prev.school[k]} />
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
+    </section>
+  )
+}

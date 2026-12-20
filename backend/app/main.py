@@ -32,6 +32,7 @@ from app.api.schema import kiosk_router as kiosk_database_router
 from app.api.schema import router as schema_router
 from app.api.screen_time import router as screen_time_router
 from app.api.setup import router as setup_router
+from app.api.stats import router as stats_router
 from app.api.steam import router as steam_router
 from app.api.task_lists import router as task_lists_router
 from app.api.tasks import router as tasks_router
@@ -272,6 +273,7 @@ app.include_router(schema_router)
 app.include_router(setup_router)
 app.include_router(kiosk_database_router)
 app.include_router(screen_time_router)
+app.include_router(stats_router)
 app.include_router(steam_router)
 app.include_router(timetable_router)
 

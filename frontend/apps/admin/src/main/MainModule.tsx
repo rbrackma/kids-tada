@@ -7,6 +7,7 @@ import { ListsSection } from './lists'
 import { ScreenTimeManager } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
 import { FamilyLinkScheduleManager } from './familylink'
+import { StatsSection } from './stats'
 import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
@@ -16,13 +17,13 @@ import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared
 // (coins, incentives, GIFs, tasks, lists) under « Famille », and the settings that concern all of
 // Kids Tada under « Système » (ADR-0065). One hook, so both tabs share its state and its polling.
 
-export const FAMILY_SUBS = ['coins', 'incentives', 'gifs', 'tasks', 'lists'] as const
+export const FAMILY_SUBS = ['coins', 'incentives', 'gifs', 'tasks', 'lists', 'stats'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
 export const MAIN_SYSTEM_SUBS = ['language', 'settings', 'offline', 'debug'] as const
 export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]
 
 export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
-  coins: '🪙', incentives: '🎯', gifs: '🎞️', tasks: '✅', lists: '📋',
+  coins: '🪙', incentives: '🎯', gifs: '🎞️', tasks: '✅', lists: '📋', stats: '📊',
   language: '🌐', settings: '⚙️', offline: '🧳', debug: '🐞',
 }
 
@@ -471,6 +472,11 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
           <ListsSection children={children} />
         </>
       ),
+    },
+    {
+      id: 'stats',
+      // The incentives over time (ADR-0064): read-only figures, a period next to the one before.
+      node: <StatsSection children={children} />,
     },
   ]
 

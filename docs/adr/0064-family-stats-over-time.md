@@ -184,9 +184,15 @@ penalties and "half done" lists stay in Admin.
 
 One PR each:
 1. **Record what's missing**: a reward's title and price at purchase, the day's task count per
-   list, Steam's daily play time in the backend.
+   list, Steam's daily play time in the backend. *Done (#143).*
 2. **Admin 📊 Stats**: coins earned and lost, coin rate, what the coins became, incentives given,
-   screen time earned, tasks, countdowns, school. Plus the CSV export.
+   screen time earned, tasks, countdowns, school. Plus the CSV export. *Done: Admin → Famille → 📊 Stats, `GET /stats`
+   and `GET /stats.csv`. A period still running is compared with the same days of the one before
+   (1–20 December with 1–20 November). School holidays are not marked on the rate yet.*
+
+   | All the family, a month (desktop) | Lina, a month (phone) |
+   |---|---|
+   | ![Stats for the family](assets/0064/stats-family-desktop.webp) | ![Stats for Lina on a phone](assets/0064/stats-lina-phone.webp) |
 3. **Play time used**: Steam next to earned; Family Link after open question 2.
 4. **"What is feasible"** for each reward.
 5. **The year in review**: the Admin page, then the optional kiosk card.
