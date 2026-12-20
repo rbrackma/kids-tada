@@ -92,9 +92,11 @@ def get_todays_tasks(
             "summary": task.title,
             "completed": occurrence_id in completed_at_by_id,
             "completed_at": _completed_at_iso(completed_at_by_id.get(occurrence_id)),
-            "start_iso": _start_iso(task.title, today),
+            "start_iso": _start_iso(task.title, today, task.time),
             "section_label": task.section_label,
             "section_id": task.section_id,
+            # Only a provider whose order is the parent's own (built-in lists, ADR-0063).
+            **({"order": task.order} if task.order is not None else {}),
         }
         for task in provider_tasks
         for occurrence_id in [make_occurrence_id(task.id, today.isoformat())]
@@ -147,7 +149,7 @@ def _completed_at_iso(completed_at: datetime | None) -> str | None:
     return completed_at.replace(tzinfo=UTC).isoformat()
 
 
-def _start_iso(title: str, today: date) -> str | None:
+def _start_iso(title: str, today: date, time: str | None = None) -> str | None:
     """A task's own effective start time, as a synthetic start_iso — used for its displayed
     time badge and for ordering it against sibling tasks in the same section.
 
@@ -155,8 +157,11 @@ def _start_iso(title: str, today: date) -> str | None:
     Tasks doesn't, ADR-0009), and there is no list-level time to fall back to either
     (ADR-0019 dropped it — repeating one on every task in a list added nothing a parent
     couldn't already read from the task's own title). Whatever a parent typed into a task's
-    title is the only source, whichever provider that title came from.
+    title is the only source, whichever provider that title came from — except a built-in
+    task's own `time` (ADR-0063), which comes first when set.
     """
+    if time:  # a built-in task's own time field (ADR-0063) comes first
+        return f"{today.isoformat()}T{time}:00"
     hint = extract_time_hint(title)
     if hint is not None:
         hour, minute = hint

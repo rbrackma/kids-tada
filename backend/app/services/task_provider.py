@@ -1,32 +1,39 @@
 """The seam between the task/coin core and whichever system supplies tasks (ADR-0044, step 1).
 
 `services/tasks.py` no longer knows anything Google-shaped: it asks a `TaskProvider` for a
-child's tasks, tells it when one is completed or reopened, and asks it for diagnostics. Today
-there is exactly one implementation, `GoogleTasksProvider`, wrapping `gtasks_sync.py` — every
-Google Tasks idea (the DAYCODE weekday convention, ADR-0019; the time-of-day hint in a task's
-own title, ADR-0009; one OAuth token shared by several children) stays inside that pair of
-files, or in `services/tasks.py` itself where it is genuinely provider-independent (the time
-hint is parsed from `ProviderTask.title`, which any provider supplies).
+child's tasks, tells it when one is completed or reopened, and asks it for diagnostics.
 
-Deliberately NOT done here (see ADR-0044's "Costs and risks"): `ChildConfig` still carries
-Google-specific fields (`task_list_prefix`, `credentials_file`, `token_file`) that a provider is
-free to ignore, and only one provider is ever installed at a time — a second implementation and
-moving those fields out are later steps of the same ADR, not this one.
+Three implementations (ADR-0063 for the first two):
+* `GoogleTasksProvider` — Google Tasks is the source. It wraps `gtasks_sync.py` (every Google
+  idea — the DAYCODE convention, ADR-0019; one OAuth token shared by several children — stays
+  in that pair of files), keeps a local copy of what it reads (`task_lists.py`), and falls
+  back on that copy while Google doesn't answer.
+* `BuiltInTaskProvider` — lists edited in Admin, read from the same tables.
+* `DemoTaskProvider` — DEMO_MODE's sample child (ADR-0056).
+
+The household's source setting picks between the first two on every call; DEMO_MODE installs
+the third. `ChildConfig` still carries the Google fields (`task_list_prefix`,
+`credentials_file`, `token_file`), now optional, which the built-in provider ignores.
 """
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 from google.auth.exceptions import RefreshError
+from googleapiclient.errors import HttpError
 
 from app.core.config import ChildConfig
+from app.services import task_lists
 from app.services.gtasks_sync import (
     build_service_for_token,
     complete_google_task,
     diagnose_child_setup,
+    fetch_child_lists_with_tasks,
     fetch_task_lists_for_token,
     fetch_tasks_for_token,
     uncomplete_google_task,
@@ -53,6 +60,11 @@ class ProviderTask:
     # to `section_label` only when it is absent, so it must be just as stable as `id`.
     section_label: str
     section_id: str
+    # A built-in task's own "HH:MM" (ADR-0063); a Google task carries its time in its title.
+    time: str | None = None
+    # Its place in its list, for a provider whose order is the parent's own (built-in lists);
+    # None leaves the kiosk's order as it was (by time, then title).
+    order: int | None = None
 
 
 @dataclass(frozen=True)
@@ -133,12 +145,47 @@ class GoogleTasksProvider:
 
     def list_tasks(self, child: ChildConfig, today: date) -> list[ProviderTask]:
         try:
+            if not child.token_file:
+                # No CHILD_N_TOKEN_FILE at all: a setup problem, not an outage.
+                raise FileNotFoundError("CHILD_N_TOKEN_FILE")
             tasks_by_child = fetch_tasks_for_token(child.token_file, [child], today)
         except (FileNotFoundError, RefreshError) as exc:
-            # Both are about setup, never transient; anything else (network, Google's 5xx)
+            # Both are about setup, never transient. Tasks then come from the local copy
+            # (ADR-0063) while a parent fixes it; with no copy yet, the column explains
+            # itself (ADR-0056).
+            status = diagnose_child_setup(child, today)
+            state = status.get("state")
+            _connections.failed(child.token_file, state if state in _FAILURE_STATES else "token_invalid")
+            copied = _from_copy(child, today)
+            if copied is not None:
+                return copied
+            raise ProviderSetupError(status) from exc
+        except Exception as exc:
+            # Network, Google's 5xx, the API switched off. Same fallback; with no copy it
             # still raises, so the kiosk keeps showing what it had cached (ADR-0021).
-            raise ProviderSetupError(diagnose_child_setup(child, today)) from exc
+            api_off = isinstance(exc, HttpError) and getattr(exc.resp, "status", None) == 403
+            _connections.failed(child.token_file, "api_disabled" if api_off else "unreachable")
+            copied = _from_copy(child, today)
+            if copied is not None:
+                logger.warning("Google Tasks unreachable for %s: showing the local copy", child.id)
+                return copied
+            raise
+        _connections.ok(child.token_file)
+        self._update_copy(child, tasks_by_child.get(child.id, []))
         return self._to_provider_tasks(tasks_by_child, child.id)
+
+    @staticmethod
+    def _update_copy(child: ChildConfig, google_tasks: list[dict]) -> None:
+        """Kids-TaDa's copy of Google (ADR-0063): today's lists on every poll, every list at
+        most every `_FULL_COPY_EVERY_SECONDS`. Best-effort: a failed copy never fails a poll."""
+        try:
+            with task_lists.open_session() as db:
+                task_lists.mirror_today(db, child.id, google_tasks)
+                if _full_copy_due(child.id):
+                    task_lists.mirror_all(db, child.id, fetch_child_lists_with_tasks(child.token_file, child))
+                    _copied_at[child.id] = datetime.now(UTC)
+        except Exception:
+            logger.exception("Could not update the local copy of Google Tasks for %s", child.id)
 
     def setup_status(self, child: ChildConfig, today: date) -> dict:
         return diagnose_child_setup(child, today)
@@ -159,6 +206,8 @@ class GoogleTasksProvider:
         self._mirror(child, matching, uncomplete_google_task)
 
     def diagnostics(self, child: ChildConfig) -> list[ListIssue]:
+        if _connections.failing(child.token_file):
+            return []  # tasks came from the copy; the kiosk's pop-up says why (ADR-0063)
         matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
         issues = []
         for task_list in matched_lists:
@@ -170,7 +219,13 @@ class GoogleTasksProvider:
         return issues
 
     def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
-        matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
+        try:
+            matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
+        except Exception:
+            groups = _groups_from_copy(child)
+            if groups:
+                return groups
+            raise
         groups = []
         for task_list in matched_lists:
             parsed = parse_list_title(task_list["title"])
@@ -193,6 +248,152 @@ class GoogleTasksProvider:
             patch_fn(service, task.section_id, task.id)
         except Exception:
             logger.exception("Failed to mirror completion state to Google Task %s for %s", task.id, child.id)
+
+
+class BuiltInTaskProvider:
+    """Lists kept in Kids-TaDa's own database and edited in Admin → Listes (ADR-0063; ADR-0044
+    step 2). Recurrence is ours: a task shows every day its list is active. Nothing to write
+    back anywhere."""
+
+    def list_tasks(self, child: ChildConfig, today: date) -> list[ProviderTask]:
+        with task_lists.open_session() as db:
+            return _provider_tasks(task_lists.tasks_on(db, child.id, today.weekday()))
+
+    def complete(self, child: ChildConfig, task: ProviderTask) -> None:
+        return None
+
+    def reopen(self, child: ChildConfig, task_id: str) -> None:
+        return None
+
+    def diagnostics(self, child: ChildConfig) -> list[ListIssue]:
+        return []
+
+    def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
+        return _groups_from_copy(child)
+
+    def setup_status(self, child: ChildConfig, today: date) -> dict:
+        base = {"match_rule": child.name, "lists_seen": [], "matched_lists": [], "closest": None}
+        try:
+            with task_lists.open_session() as db:
+                lists = task_lists.lists_for_child(db, child.id)
+        except Exception:
+            logger.exception("Could not read the built-in lists of %s", child.id)
+            return {**base, "state": "ok"}
+        if not lists:
+            return {**base, "state": "no_builtin_list"}
+        labels = [lst.label for lst in lists]
+        today_lists = [lst for lst in lists if lst.days[today.weekday()] == "1"]
+        return {**base, "state": "ok" if today_lists else "no_list_today", "matched_lists": labels[:12]}
+
+
+def _provider_tasks(pairs) -> list[ProviderTask]:
+    return [
+        ProviderTask(id=item.id, title=item.title, section_label=task_list.label,
+                     section_id=task_list.id, time=item.time, order=item.position)
+        for task_list, item in pairs
+    ]
+
+
+def _from_copy(child: ChildConfig, today: date) -> list[ProviderTask] | None:
+    """Today's tasks from the local copy of Google (ADR-0063), or None when there is no copy
+    of this child's lists to fall back on. Copied tasks keep their time in their title, and
+    the kiosk's usual order, as when they come from Google."""
+    try:
+        with task_lists.open_session() as db:
+            if not task_lists.has_lists(db, child.id):
+                return None
+            pairs = task_lists.tasks_on(db, child.id, today.weekday())
+    except Exception:
+        logger.exception("Could not read the local copy of Google Tasks for %s", child.id)
+        return None
+    return [
+        ProviderTask(id=item.id, title=item.title, section_label=task_list.label, section_id=task_list.id)
+        for task_list, item in pairs
+    ]
+
+
+def _groups_from_copy(child: ChildConfig) -> list[TaskGroup]:
+    with task_lists.open_session() as db:
+        return [
+            TaskGroup(id=lst.id, label=lst.label, title=lst.google_title or lst.label)
+            for lst in task_lists.lists_for_child(db, child.id)
+        ]
+
+
+# --- The Google connection, as the kiosk's pop-up needs it (ADR-0063, section 5) -------------
+
+_FAILURE_STATES = ("token_missing", "token_invalid", "api_disabled", "unreachable")
+# Setup problems no retry will fix: shown at once. A passing outage only after a while.
+_SETUP_FAILURES = ("token_missing", "token_invalid", "api_disabled")
+ALERT_AFTER = timedelta(minutes=10)
+
+
+class _ConnectionTracker:
+    """The last poll's verdict per token file, in memory: a restart forgets it, and the next
+    poll finds it again."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._state: dict[str, tuple[str, datetime | None]] = {}
+
+    def ok(self, token_file: str) -> None:
+        with self._lock:
+            self._state[token_file] = ("ok", None)
+
+    def failed(self, token_file: str, state: str) -> None:
+        with self._lock:
+            previous = self._state.get(token_file)
+            since = previous[1] if previous is not None and previous[1] is not None else datetime.now(UTC)
+            self._state[token_file] = (state, since)
+
+    def failing(self, token_file: str) -> bool:
+        with self._lock:
+            entry = self._state.get(token_file)
+        return entry is not None and entry[0] != "ok"
+
+    def status(self, token_file: str) -> tuple[str, datetime | None] | None:
+        with self._lock:
+            return self._state.get(token_file)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._state.clear()
+
+
+_connections = _ConnectionTracker()
+# When each child's full copy last ran (ADR-0063): every poll copies today's lists, and a pass
+# over every list runs at most this often, to keep the Tasks API calls down.
+_FULL_COPY_EVERY_SECONDS = 600
+_copied_at: dict[str, datetime] = {}
+_full_copy_tried: dict[str, float] = {}
+
+
+def _full_copy_due(child_id: str) -> bool:
+    now = time.monotonic()
+    last = _full_copy_tried.get(child_id)
+    if last is not None and now - last < _FULL_COPY_EVERY_SECONDS:
+        return False
+    _full_copy_tried[child_id] = now  # tried, even if it then fails: no retry on every poll
+    return True
+
+
+def copied_at(child_id: str) -> datetime | None:
+    """When this child's full copy of Google last succeeded, since the backend started."""
+    return _copied_at.get(child_id)
+
+
+def google_connection(child: ChildConfig) -> dict | None:
+    """What the kiosk needs for its pop-up (ADR-0063): None while Google answers (or isn't the
+    source); else the failure, since when, and whether it's time to tell a parent."""
+    if not isinstance(get_task_provider(), GoogleTasksProvider):
+        return None
+    entry = _connections.status(child.token_file)
+    if entry is None or entry[0] == "ok":
+        return None
+    state, since = entry
+    since = since or datetime.now(UTC)
+    alert = state in _SETUP_FAILURES or datetime.now(UTC) - since >= ALERT_AFTER
+    return {"state": state, "failing_since": since.isoformat(), "alert": alert}
 
 
 # The demo child's tasks (ADR-0056), in the household language: ids stay the same whatever the
@@ -244,12 +445,33 @@ class DemoTaskProvider:
             return "en"
 
 
-_provider: TaskProvider = GoogleTasksProvider()
+# Installed explicitly (DEMO_MODE's provider; tests), it wins. Otherwise the household's own
+# choice of source decides, read on every call so a switch in Admin applies at the next poll.
+_provider: TaskProvider | None = None
+_google = GoogleTasksProvider()
+_builtin = BuiltInTaskProvider()
+
+
+def current_source() -> str:
+    """"google" or "builtin" (ADR-0063). Google if the setting can't be read, as before it
+    existed."""
+    try:
+        with task_lists.open_session() as db:
+            return task_lists.get_source(db)
+    except Exception:
+        logger.exception("Could not read the task source setting; using Google Tasks")
+        return "google"
+
+
+def provider_for_source(source: str) -> TaskProvider:
+    return _builtin if source == "builtin" else _google
 
 
 def get_task_provider() -> TaskProvider:
-    """The task provider currently in use. Exactly one exists today."""
-    return _provider
+    """The task provider currently in use: the one installed, else the household's source."""
+    if _provider is not None:
+        return _provider
+    return provider_for_source(current_source())
 
 
 def set_task_provider(provider: TaskProvider) -> None:

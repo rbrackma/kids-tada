@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.session import get_db
 from app.schemas import CompleteTaskResponse, TasksResponse, UndoTaskResponse
+from app.services.task_provider import google_connection
 from app.services.tasks import (
     AlreadyCompletedError,
     TaskAlreadyUndoneError,
@@ -28,6 +29,7 @@ def list_tasks(child_id: str, db: Session = Depends(get_db)) -> TasksResponse:  
         tasks=tasks, coins=coins,
         coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
         list_issues=list_issues, setup=setup,
+        google_connection=google_connection(next(c for c in settings.children if c.id == child_id)),
     )
 
 

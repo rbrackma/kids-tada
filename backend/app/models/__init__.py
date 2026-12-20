@@ -541,3 +541,64 @@ class MemorySample(Base):
     taken_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     container: Mapped[str] = mapped_column(String, nullable=False, index=True)
     mib: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class TaskSourceSettings(Base):
+    """Where the household's task lists come from (ADR-0063): `google` (Google Tasks is the
+    master, Kids-TaDa keeps a local copy) or `builtin` (lists edited in Admin). A single row,
+    same singleton pattern as LanguageSettings. No row yet means "not chosen": the default
+    then follows the install (see app/services/task_lists.py)."""
+
+    __tablename__ = "task_source_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    source: Mapped[str] = mapped_column(String, nullable=False, default="google")
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TaskList(Base):
+    """One list of tasks for one child (ADR-0063): a section on the kiosk.
+
+    Either a built-in list (`origin` "builtin", id `kt-…`) or Kids-TaDa's copy of a Google
+    Tasks list (`origin` "google", Google's own list id). Keeping Google's id is what lets a
+    household switch to built-in lists with nothing to translate: occurrences, coins and
+    screen-time rules (ADR-0046) already point at it.
+
+    `days` is seven "0"/"1" characters, Monday first (`date.weekday()` order). Nothing is
+    ever hard-deleted: `deleted_at` hides a list, and `set_aside` hides a built-in list the
+    household kept out of Google when switching to Google (it comes back with built-in).
+    """
+
+    __tablename__ = "task_lists"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    days: Mapped[str] = mapped_column(String, nullable=False, default="1111111")
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    origin: Mapped[str] = mapped_column(String, nullable=False, default="builtin")
+    # The list's full Google title (day code included), for a copy; None for a built-in list.
+    google_title: Mapped[str | None] = mapped_column(String, nullable=True)
+    set_aside: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+
+
+class TaskItem(Base):
+    """One task in a `TaskList` (ADR-0063). Same id rule as the list: Google's own task id
+    for a copy, `kt-…` for one made in Admin. `time` is an optional "HH:MM" that places the
+    task on the kiosk; a copied Google task keeps its time in its title instead (ADR-0009)."""
+
+    __tablename__ = "task_items"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    list_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    time: Mapped[str | None] = mapped_column(String, nullable=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )

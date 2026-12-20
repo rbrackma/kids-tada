@@ -17,6 +17,9 @@ class TaskOut(BaseModel):
     start_iso: str | None = None
     section_label: str | None = None
     section_id: str | None = None
+    # The task's place in its list when the parent set the order (built-in lists, ADR-0063);
+    # None for Google, whose tasks the kiosk orders by time then title.
+    order: int | None = None
 
 
 class ListIssueOut(BaseModel):
@@ -31,7 +34,8 @@ class ListIssueOut(BaseModel):
 
 class TaskSetupOut(BaseModel):
     """Why a child has no task at all today (ADR-0056). `state` is one of: ok, token_missing,
-    token_invalid, api_disabled, unreachable, no_matching_list, no_list_today. List titles
+    token_invalid, api_disabled, unreachable, no_matching_list, no_list_today, and for built-in
+    lists (ADR-0063) no_builtin_list. List titles
     are the only Google data in it — never a task, a token or a path."""
 
     state: str
@@ -39,6 +43,12 @@ class TaskSetupOut(BaseModel):
     lists_seen: list[str] = []
     matched_lists: list[str] = []
     closest: str | None = None
+
+
+class GoogleConnectionOut(BaseModel):
+    state: str  # token_missing, token_invalid, api_disabled or unreachable
+    failing_since: str
+    alert: bool
 
 
 class TasksResponse(BaseModel):
@@ -49,6 +59,9 @@ class TasksResponse(BaseModel):
     list_issues: list[ListIssueOut] = []
     # Only when `tasks` is empty; None otherwise, and from a backend older than ADR-0056.
     setup: TaskSetupOut | None = None
+    # Only while Google Tasks is the source and isn't answering (ADR-0063): the tasks above
+    # then come from the local copy, and `alert` says when the kiosk shows its pop-up.
+    google_connection: GoogleConnectionOut | None = None
 
 
 class CompleteTaskResponse(BaseModel):

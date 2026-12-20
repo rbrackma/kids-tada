@@ -33,6 +33,7 @@ from app.api.schema import router as schema_router
 from app.api.screen_time import router as screen_time_router
 from app.api.setup import router as setup_router
 from app.api.steam import router as steam_router
+from app.api.task_lists import router as task_lists_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
 from app.core.config import ENV_FILE, ChildConfig, settings
@@ -111,7 +112,8 @@ def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
 
     from app.services.gtasks_sync import validate_google_tasks_access
 
-    for token_file in {child.token_file for child in children}:
+    # A child without a token file has built-in lists only (ADR-0063): nothing to check.
+    for token_file in {child.token_file for child in children if child.token_file}:
         validate_google_tasks_access(token_file)
 
 
@@ -207,6 +209,7 @@ app.add_middleware(
 )
 
 app.include_router(tasks_router)
+app.include_router(task_lists_router)
 app.include_router(bonuses_router)
 app.include_router(coins_router)
 app.include_router(countdowns_router)

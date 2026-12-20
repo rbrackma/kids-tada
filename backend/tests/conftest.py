@@ -77,3 +77,26 @@ def _fresh_google_tasks_clients():
     clear_service_cache()
     yield
     clear_service_cache()
+
+
+@pytest.fixture(autouse=True)
+def _own_task_lists_database(monkeypatch):
+    """The task providers open their own session (ADR-0063: the source setting, built-in lists,
+    the local copy of Google). Each test gets a fresh in-memory database for them, never the
+    file-backed one, and a clean slate of connection verdicts and copy timers."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app import models  # noqa: F401
+    from app.db.session import Base
+    from app.services import task_lists, task_provider
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(task_lists, "SessionLocal", sessionmaker(bind=engine, autoflush=False))
+    task_provider._connections.clear()
+    task_provider._copied_at.clear()
+    task_provider._full_copy_tried.clear()
+    yield engine
+    engine.dispose()

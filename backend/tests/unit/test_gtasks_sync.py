@@ -97,7 +97,7 @@ def test_fetch_tasks_for_children_reads_matching_lists_and_all_pages():
             # "Child 1 - Home" doesn't follow "DAYCODE - Childname - Label" (no
             # day-code segment) — falls back to old-style prefix matching, shown
             # every day since there's no day information to filter by.
-            "_list_label": "Child 1 - Home", "_list_id": "child1",
+            "_list_label": "Child 1 - Home", "_list_id": "child1", "_list_title": "Child 1 - Home",
         }]
     }
     service.tasklists.return_value.list.assert_any_call(maxResults=100)
@@ -126,7 +126,7 @@ def test_fetch_tasks_for_children_extracts_list_label_from_new_convention():
     assert result == {
         "child1": [{
             "id": "task-1", "title": "Brosser les dents",
-            "_list_label": "Réveil", "_list_id": "list-1",
+            "_list_label": "Réveil", "_list_id": "list-1", "_list_title": "LMMJVSD - Lina - Réveil",
         }]
     }
 

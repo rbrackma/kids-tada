@@ -128,14 +128,10 @@ class Settings(BaseSettings):
         extra = self.model_extra or {}
         i = 1
         while child_id := extra.get(f"child_{i}_id"):
-            credentials_file = extra.get(f"child_{i}_credentials_file")
-            token_file = extra.get(f"child_{i}_token_file")
-            if not credentials_file or not token_file:
-                raise ValueError(
-                    f"CHILD_{i}_CREDENTIALS_FILE and CHILD_{i}_TOKEN_FILE are both "
-                    f"required (child '{child_id}') — there is no shared/global "
-                    f"default; set them explicitly in .env."
-                )
+            # Both optional since built-in lists (ADR-0063): a household without Google sets
+            # neither. With Google, there is still no shared default: each child names its own.
+            credentials_file = extra.get(f"child_{i}_credentials_file") or ""
+            token_file = extra.get(f"child_{i}_token_file") or ""
             coin_pool_override = extra.get(f"child_{i}_coin_pool", self.coin_mode)
             giphy_keywords = str(extra.get(f"child_{i}_giphy_keywords", "")).split()
             self._children.append(ChildConfig(

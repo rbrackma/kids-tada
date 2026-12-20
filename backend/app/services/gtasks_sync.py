@@ -138,6 +138,9 @@ def fetch_tasks_for_children(
                     **task,
                     "_list_label": list_label,
                     "_list_id": task_list["id"],
+                    # The full title, day code included: what the local copy (ADR-0063)
+                    # needs to know the list's days, not only its label.
+                    "_list_title": task_list["title"],
                 })
         result[child_id] = tasks
     return result
@@ -268,6 +271,49 @@ def diagnose_lists(child: ChildConfig, task_lists: list[dict], today: date) -> d
         "state": "ok" if active else "no_list_today", "match_rule": match_rule,
         "lists_seen": [], "matched_lists": matched[:_MAX_LISTS_SHOWN], "closest": None,
     }
+
+
+def fetch_child_lists_with_tasks(token_file: str, child: ChildConfig) -> list[dict]:
+    """Every list matched to `child`, whatever day it is active on, each with all its tasks:
+    `[{"id", "title", "tasks": [...]}]`, lists in Google's own order. The full pass behind
+    Kids-TaDa's local copy of Google (ADR-0063) — costly (one call per list), so the caller
+    runs it only every few minutes, not on every poll."""
+    service = _build_service(token_file)
+    lists = map_task_lists_to_children([child], _list_all(service.tasklists())).get(child.id, [])
+    return [
+        {"id": task_list["id"], "title": task_list["title"],
+         "tasks": _list_all(service.tasks(), tasklist=task_list["id"], showCompleted=True, showHidden=True)}
+        for task_list in lists
+    ]
+
+
+def connection_state(token_file: str) -> str:
+    """Whether Google Tasks answers with this token: "ok", or the same failure states the
+    kiosk already explains (ADR-0056): token_missing, token_invalid, api_disabled,
+    unreachable. Never raises."""
+    if resolve_secret_file(token_file) is None:
+        return "token_missing"
+    try:
+        _build_service(token_file).tasklists().list(maxResults=1).execute()
+    except RefreshError:
+        return "token_invalid"
+    except HttpError as exc:
+        return "api_disabled" if getattr(exc.resp, "status", None) == 403 else "unreachable"
+    except Exception:
+        logger.exception("Google Tasks connection check failed")
+        return "unreachable"
+    return "ok"
+
+
+def create_google_list(token_file: str, title: str, task_titles: list[str]) -> str:
+    """Creates a list in Google Tasks with these tasks, in this order, and returns its new id
+    (ADR-0063: a built-in list handed over to Google when the household switches to it).
+    Google puts a new task at the top, so they are inserted last first."""
+    service = _build_service(token_file)
+    created = service.tasklists().insert(body={"title": title}).execute()
+    for task_title in reversed(task_titles):
+        service.tasks().insert(tasklist=created["id"], body={"title": task_title}).execute()
+    return created["id"]
 
 
 def diagnose_child_setup(child: ChildConfig, today: date) -> dict:

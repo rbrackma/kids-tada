@@ -29,10 +29,20 @@ CHILD = ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", 
 
 
 class TestTheDefaultProvider:
-    def test_get_task_provider_defaults_to_google(self):
-        from app.services.task_provider import GoogleTasksProvider, get_task_provider
+    def test_get_task_provider_follows_the_households_source(self, monkeypatch):
+        """ADR-0063: with nothing installed, the source setting picks the provider."""
+        from app.services import task_provider
+        from app.services.task_provider import (
+            BuiltInTaskProvider,
+            GoogleTasksProvider,
+            get_task_provider,
+        )
 
+        monkeypatch.setattr(task_provider, "_provider", None)
+        monkeypatch.setattr(task_provider, "current_source", lambda: "google")
         assert isinstance(get_task_provider(), GoogleTasksProvider)
+        monkeypatch.setattr(task_provider, "current_source", lambda: "builtin")
+        assert isinstance(get_task_provider(), BuiltInTaskProvider)
 
     def test_set_task_provider_installs_it(self):
         from app.services.task_provider import get_task_provider, set_task_provider

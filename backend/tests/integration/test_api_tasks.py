@@ -199,7 +199,7 @@ class TestCompleteTaskEndpoint:
         assert completed_at is not None
         assert task == {
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": True,
-            "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
+            "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1", "order": None,
         }
 
     def test_stale_google_completed_task_still_appears_and_is_completable(self, client, mocked_children):
@@ -228,6 +228,7 @@ class TestCompleteTaskEndpoint:
         assert [t for t in tasks if t["id"] == occurrence_id] == [{
             "id": occurrence_id, "summary": "Ranger sa chambre", "completed": False,
             "completed_at": None, "start_iso": None, "section_label": "Child 1 - Home", "section_id": "list1",
+            "order": None,
         }]
 
         response = client.post(f"/children/child1/tasks/{occurrence_id}/complete")

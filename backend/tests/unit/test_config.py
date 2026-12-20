@@ -5,19 +5,16 @@ only captures undeclared CHILD_N_* fields into model_extra when reading an actua
 FILE, not from process env vars alone (see the comment on ENV_FILE in config.py), so
 passing kwargs directly is the simplest way to exercise model_post_init in isolation.
 """
-import pytest
 
 from app.core.config import Settings
 
 
-def test_child_missing_credentials_file_raises():
-    with pytest.raises(ValueError, match="CHILD_1_CREDENTIALS_FILE"):
-        Settings(_env_file=None, child_1_id="child1", child_1_token_file="token.json")
+def test_a_child_without_google_files_is_a_built_in_lists_child():
+    """Both files are optional since built-in lists (ADR-0063): a household without Google
+    names neither."""
+    settings = Settings(_env_file=None, child_1_id="child1", child_1_name="Lina")
 
-
-def test_child_missing_token_file_raises():
-    with pytest.raises(ValueError, match="CHILD_1_TOKEN_FILE"):
-        Settings(_env_file=None, child_1_id="child1", child_1_credentials_file="creds.json")
+    assert [(c.id, c.credentials_file, c.token_file) for c in settings.children] == [("child1", "", "")]
 
 
 def test_child_with_both_credentials_and_token_parses():
