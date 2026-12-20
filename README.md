@@ -373,17 +373,40 @@ pnpm --filter screen dev   # kiosk UI — one column per child
 pnpm --filter admin dev    # parent admin
 ```
 
-## GitHub repository setup
+## How this GitHub repository is configured
 
-**Automatically delete head branches** — enabled under repo Settings → General →
-Pull Requests. When a PR merges, GitHub deletes its source branch automatically
-(the commits already live on via the merge commit, so nothing is lost). Keeps the
-branch list free of stale one-off branches like `claude/*` task branches after
-their PRs merge.
+What is set on GitHub itself, outside the code: the repository settings, Actions variables and
+secrets, packages and Pages. Read from GitHub's API on **2026-12-20**. Whoever changes one of these
+(by hand, with `gh`, or through the API) updates this table in the same pull request: the
+[`github-repo-settings`](.claude/skills/github-repo-settings/SKILL.md) skill tells Claude to do it.
+
+| Setting | Current value | Where to change it | What it means |
+|---|---|---|---|
+| **`CI_ON_GITHUB`** (Actions variable) | **`off`** | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | `off` switches the **Tests** workflow off on GitHub: pull requests and pushes to `main` show its jobs as *skipped*, which starts no runner and costs no Actions minutes. `python scripts/check.py` before each merge is then the only check. **Actions → Tests → Run workflow** still runs everything. To turn GitHub CI back on, delete the variable or set it to anything else (for example `on`). The image build is not affected. Details: [Test locally](docs/how-to/test-locally.md). |
+| `PAGES_DEMO` (Actions variable) | not set | same page | Only `true` publishes the kiosk demo to GitHub Pages; without it the deploy job is skipped, not failed ([Publish the demo](docs/how-to/publish-the-demo.md)). |
+| `PAGES_BASE` (Actions variable) | not set | same page | The demo's base path; `/kids-tada/` when unset. |
+| Actions secrets | none | [Settings → Secrets and variables → Actions → Secrets](https://github.com/rbrackma/kids-tada/settings/secrets/actions) | The workflows use only the built-in `GITHUB_TOKEN`. |
+| **Automatically delete head branches** | on | [Settings → General → Pull Requests](https://github.com/rbrackma/kids-tada/settings) | When a pull request merges, GitHub deletes its branch. The commits live on in `main`, so nothing is lost, and the branch list stays free of one-off `claude/*` and feature branches. |
+| Merge buttons | squash, merge commit and rebase all allowed; a squash takes the PR title and the commit messages | same page | |
+| Auto-merge | off | same page | A pull request merges only when someone presses the button. |
+| "Always suggest updating pull request branches" | off | same page | |
+| Visibility | **private** | [Settings → General → Danger Zone](https://github.com/rbrackma/kids-tada/settings) | On the free plan a private repository gets no branch protection, no rulesets and no GitHub Pages, and its packages start private. |
+| Branch protection / rulesets on `main` | none (not available: private repository on the free plan) | [Settings → Rules](https://github.com/rbrackma/kids-tada/settings/rules) | No required checks: nothing blocks a merge, so a red or skipped check has to be read, not trusted to block. |
+| Actions permissions | enabled, all actions allowed | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | |
+| Default workflow permissions | read-only; workflows cannot approve pull requests | same page | Each workflow asks for what it needs in its own `permissions:` block (the image build: `contents: write` for the version tag, `packages: write`). See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md). |
+| Container images (GHCR packages) | private (an anonymous pull is refused) | each package's **Package settings** | The NAS needs `docker login ghcr.io` with a classic token to pull; [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) explains making them public instead. |
+| GitHub Pages | off | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | Needs a public repository on the free plan, then `PAGES_DEMO=true`. |
+| Features | Issues on, Projects on, Wiki off, Discussions off | [Settings → General → Features](https://github.com/rbrackma/kids-tada/settings) | |
+| Website (About box) | set, to the household's own architecture page on the home network | the ⚙️ next to **About** on the repository's front page | A local address, so it opens only at home. |
+| Webhooks, environments | none | Settings → Webhooks / Environments | |
 
 ## Deployment
 
 ### Continuous Integration
+
+The **Tests** workflow is currently **off on GitHub** (`CI_ON_GITHUB=off`, see
+[How this GitHub repository is configured](#how-this-github-repository-is-configured)):
+`python scripts/check.py` runs the same checks locally. The image build below always runs.
 
 [`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml)
 builds and publishes eight images to GitHub Container Registry on every push to `main`
@@ -395,18 +418,23 @@ setup (Actions permissions, workflow permissions, package visibility) and the fu
 download table are documented in
 [docs/how-to/setup-ci-on-github.md](docs/how-to/setup-ci-on-github.md).
 
-| Image (= container) | Registry | Pull latest |
-|---|---|---|
-| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
-| `kids-tada-kiosk-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` |
-| `kids-tada-admin-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` |
-| `kids-tada-school-pronote` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` — optional, see [Modules](#modules) |
-| `kids-tada-school-schulmanager` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-schulmanager) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager:latest` — optional, see [Modules](#modules) |
-| `kids-tada-scanner-scansnap` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` — optional, see [Modules](#modules) |
-| `kids-tada-scanner-classifier` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` — optional, see [Modules](#modules) |
-| `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
-| `kids-tada-familylink` | [ghcr.io/rbrackma/kids-tada/kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` — optional, see [Modules](#modules) |
-| `kids-tada-steam` | [ghcr.io/rbrackma/kids-tada/kids-tada-steam](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-steam) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-steam:latest` — optional, see [Modules](#modules) |
+| Image (= container) | Registry | Tests (pytest count) | Pull latest |
+|---|---|---|---|
+| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | [`backend/tests`](backend/tests/) — **806** (48 files, `unit/` + `integration/`) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
+| `kids-tada-kiosk-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) | no unit tests — `tsc` type check + `vite build` ([`frontend/apps/screen`](frontend/apps/screen/)) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` |
+| `kids-tada-admin-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) | no unit tests — `tsc` type check + `vite build` ([`frontend/apps/admin`](frontend/apps/admin/)) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` |
+| `kids-tada-school-pronote` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) | [`modules/pronote/tests`](modules/pronote/tests/) — **50** (3 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` — optional, see [Modules](#modules) |
+| `kids-tada-school-schulmanager` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-schulmanager) | [`modules/schulmanager/tests`](modules/schulmanager/tests/) — **51** (4 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager:latest` — optional, see [Modules](#modules) |
+| `kids-tada-scanner-scansnap` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-scansnap) | [`modules/scan/tests`](modules/scan/tests/) — **54** (5 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-scansnap:latest` — optional, see [Modules](#modules) |
+| `kids-tada-scanner-classifier` | [ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-scanner-classifier) | [`modules/classify/tests`](modules/classify/tests/) — **355** (16 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-scanner-classifier:latest` — optional, see [Modules](#modules) |
+| `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | [`modules/storage/tests`](modules/storage/tests/) — **91** (4 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
+| `kids-tada-familylink` | [ghcr.io/rbrackma/kids-tada/kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) | [`modules/familylink/tests`](modules/familylink/tests/) — **84** (10 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` — optional, see [Modules](#modules) |
+| `kids-tada-steam` | [ghcr.io/rbrackma/kids-tada/kids-tada-steam](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-steam) | [`modules/steam/tests`](modules/steam/tests/) — **66** (6 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-steam:latest` — optional, see [Modules](#modules) |
+
+**Tests:** 1,557 Python tests in all, counted with `pytest --collect-only` on 2026-12-20; one
+command runs every one of them, the same locally and in CI: `python scripts/check.py` (or
+`python scripts/check.py backend modules/steam` for some). Update these counts when a pull request
+adds or removes many tests.
 
 (`compose.yml`'s other service, `kids-tada-watchtower`, and the per-child OneDrive sync engine are
 third-party images, not something this repo builds or publishes. Every image above is named exactly

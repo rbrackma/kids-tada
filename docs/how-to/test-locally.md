@@ -204,7 +204,8 @@ Since `check.py` runs here anyway, the Tests workflow can be switched off on Git
 4. Need GitHub's run anyway, say for a big change? **Actions → Tests → Run workflow** runs
    everything whatever the variable says.
 
-To switch CI back on, delete the variable or set it to anything other than `off`. The image
+To switch CI back on, delete the variable or set it to anything other than `off`. Its current value, with every other GitHub setting, is in the README's
+[How this GitHub repository is configured](../../README.md#how-this-github-repository-is-configured). The image
 build is not affected: it is what deploys to the NAS.
 
 The backend alone, by hand:
