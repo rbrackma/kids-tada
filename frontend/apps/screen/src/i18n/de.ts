@@ -3,7 +3,7 @@ import type { fr } from './fr'
 
 export const de: Same<typeof fr> = {
   topbar: {
-    familyPot: 'Familienkasse',
+    familyPot: 'Kasse',
     today: 'heute',
     refresh: 'Aktualisieren',
     refreshHint: 'Seite neu laden — nützlich nach einem Update',

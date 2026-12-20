@@ -7,7 +7,7 @@
 
 export const fr = {
   topbar: {
-    familyPot: 'Cagnotte familiale',
+    familyPot: 'Cagnotte',
     today: "aujourd'hui",
     refresh: 'Rafraîchir',
     refreshHint: 'Rafraîchir la page — utile après une mise à jour',

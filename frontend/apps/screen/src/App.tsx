@@ -2482,9 +2482,12 @@ export default function App() {
     {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
     {!sleeping && <DatabaseUpdatePopup status={database.status} apply={database.apply} />}
     <div className="flex flex-col h-full w-full">
-      {/* `relative` + right padding: ❓ Help sits at the very top right (ADR-0056), where the
-          one-time pointer and the getting-started guide say it is. */}
-      <div className="relative flex flex-wrap items-center justify-center gap-3 py-2 pl-3 pr-32 text-xl font-bold text-white bg-black/50">
+      {/* One line, always (ADR-0060): the kiosk hangs in portrait on a 10–14" tablet, about
+          768–1024 CSS px wide. Nothing wraps; below `lg`/`xl` the buttons drop their words and
+          keep their icon (the words stay in `title` / `aria-label`). ❓ Help is the last item, at
+          the very top right (ADR-0056), where the one-time pointer says it is. */}
+      <div className="flex flex-nowrap items-center justify-center gap-2 lg:gap-3 py-2 px-3 text-lg lg:text-xl font-bold text-white bg-black/50 whitespace-nowrap overflow-hidden">
+        <div className="flex flex-1 min-w-0 items-center justify-center gap-2 lg:gap-3">
         <span className="tabular-nums shrink-0">
           {clock.toLocaleTimeString(LOCALES[language], { hour: '2-digit', minute: '2-digit' })}
         </span>
@@ -2492,8 +2495,8 @@ export default function App() {
           <>
             <span className="shrink-0">👨‍👩‍👧‍👦 {t('topbar.familyPot')}</span>
             <span className="shrink-0">{rewardUnitIcon} {familyCoins}</span>
-            <span className="text-sm font-normal text-white/75 shrink-0">
-              (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> {t('topbar.today')})
+            <span className="text-sm font-normal text-white/75 shrink-0" title={t('topbar.today')}>
+              (<TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /><span className="hidden lg:inline"> {t('topbar.today')}</span>)
             </span>
           </>
         )}
@@ -2502,24 +2505,25 @@ export default function App() {
         <button
           onClick={() => window.location.reload()}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
-          title={t('topbar.refreshHint')}
+          title={t('topbar.refreshHint')} aria-label={t('topbar.refresh')}
         >
-          🔄 {t('topbar.refresh')}
+          🔄<span className="hidden xl:inline"> {t('topbar.refresh')}</span>
         </button>
         <button
           onClick={goToSleep}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
-          title={window.fully ? t('topbar.sleepHintFully') : t('topbar.sleepHint')}
+          title={window.fully ? t('topbar.sleepHintFully') : t('topbar.sleepHint')} aria-label={t('topbar.sleep')}
         >
-          🌙 {t('topbar.sleep')}
+          🌙<span className="hidden xl:inline"> {t('topbar.sleep')}</span>
         </button>
         {networkIssue && (
-          <span className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse">
-            ⚠️ {t('topbar.networkIssue')}
+          <span className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-red-600 animate-pulse" title={t('topbar.networkIssue')}>
+            ⚠️<span className="hidden xl:inline"> {t('topbar.networkIssue')}</span>
           </span>
         )}
+        </div>
         {/* ❓ Help, with "Getting started" (ADR-0056). Opening it also retires the pointer. */}
-        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+        <div className="shrink-0">
           <HelpButton onOpen={() => { setHelpOpen(true); helpPointer.dismiss() }} />
         </div>
       </div>

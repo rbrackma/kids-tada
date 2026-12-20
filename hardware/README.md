@@ -12,7 +12,7 @@ This is what runs every day at the author's home.
 |------|------|-------|
 | Network | A **local Wi-Fi network with internet access** | The screen reaches the server over the home network. The server needs internet for Google Tasks, the school module (Pronote or Schulmanager), GIFs and automatic updates |
 | Server | A **Synology NAS with at least 4 GB of RAM** (here a DS925+, [example on Amazon.fr](https://www.amazon.fr/dp/B0F43SZHWV)) | The whole stack uses about 0.6 GB of RAM and a few percent of one CPU core. See *What it costs to run* in the [main README](../README.md#what-it-costs-to-run). Setup: [deploy on a Synology NAS](../docs/how-to/deploy-on-synology-nas.md) |
-| Screen | A **14-inch Android tablet, about 250 €** ([example on Amazon.de](https://www.amazon.de/dp/B09FL2MHQB)) | Landscape, on a stand or wall mount, always on its charger. Runs Fully Kiosk Browser on the kiosk page (`http://<NAS-IP>:12345`). Setup: [Android tablet kiosk](../docs/how-to/setup-android-tablet.md) |
+| Screen | A **14-inch Android tablet, about 250 €** ([example on Amazon.de](https://www.amazon.de/dp/B09FL2MHQB)) | **Portrait** (vertical), on a stand or wall mount, always on its charger. Runs Fully Kiosk Browser on the kiosk page (`http://<NAS-IP>:12345`). Setup: [Android tablet kiosk](../docs/how-to/setup-android-tablet.md) |
 
 Why a tablet rather than a Raspberry Pi and a separate touchscreen: the tablet is one device with
 a touchscreen, Wi-Fi, a battery and a camera (Fully Kiosk can use it to wake the screen on
@@ -42,8 +42,10 @@ the page, and each browser picks the right one by itself
 | **Raspberry Pi / Linux** | Chromium or Firefox from the last few years | Raspberry Pi OS with Chromium | [V1 setup](#raspberry-pi-kiosk-v1) below |
 | **Mac** | Safari 9+, or Chrome / Firefox | — | Rarely a wall screen, but it works |
 
-**Screen:** landscape, at least **1024 × 768** (it is laid out for 1280 × 800, as on a 10–14-inch
-tablet). A phone can open it but isn't a target: the child columns get too narrow.
+**Screen:** **portrait** (vertical), on a 10–14-inch tablet: about 768 to 1024 CSS pixels wide.
+The kiosk is laid out for that; the top bar stays on one line from 768 px up
+([ADR-0060](../docs/adr/0060-portrait-kiosk-one-line-top-bar.md)). A phone can open it but isn't a
+target: the child columns get too narrow.
 
 **Network:** the screen must reach the server on the home network over plain HTTP, on
 **port 12345** (the kiosk page) and **port 8000** (the backend, called from the screen's browser).
@@ -71,7 +73,7 @@ phone or computer: Safari 14+, Chrome 87+, Edge 88+ or Firefox 78+.
 | Component | Recommended | Notes |
 |-----------|-------------|-------|
 | Raspberry Pi | RPi 4 (2 GB+) | RPi 5 also works |
-| Screen | 10–13" HDMI or DSI touchscreen | Landscape orientation |
+| Screen | 10–13" HDMI or DSI touchscreen | Portrait orientation (rotate the display in the OS) |
 | PIR sensor | HC-SR501 | GPIO pin 18 (BCM) |
 | Power supply | Official RPi USB-C PSU | |
 | MicroSD | 16 GB+ Class 10 | |

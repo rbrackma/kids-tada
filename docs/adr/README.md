@@ -58,6 +58,7 @@
 | [0057](0057-old-tablets-legacy-kiosk-build.md) | The kiosk runs on old tablets: a legacy ES5 build and an on-screen start error | **Accepted** | 2026-12-20 |
 | [0058](0058-public-demo-on-github-pages.md) | A public demo of the kiosk on GitHub Pages, with no backend | **Accepted** | 2026-12-20 |
 | [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted** | 2026-12-20 |
+| [0060](0060-portrait-kiosk-one-line-top-bar.md) | The kiosk is a portrait screen (10–14", ~768–1024 px wide), and its top bar stays on one line | **Accepted** | 2026-12-20 |
 
 ## Format
 

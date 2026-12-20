@@ -21,6 +21,7 @@ In Android **Settings**:
 | Display → **Screen timeout** | Longest available | Fully Kiosk (below) keeps the screen on anyway; this is the fallback |
 | Developer options → **Stay awake** (while charging) | On | The tablet lives on its dock; only *you* decide when the screen goes dark |
 | Battery → the kiosk browser | **Unrestricted** / not optimised | Stops Android from killing the browser in the background |
+| Display → **Auto-rotate** | Off, with the tablet in **portrait** | The kiosk is laid out for a vertical screen ([ADR-0060](../adr/0060-portrait-kiosk-one-line-top-bar.md)). In Fully Kiosk, also set the screen orientation to portrait |
 
 Developer options are hidden until you tap **Settings → About tablet → Build number** seven times.
 Menu names vary a little between manufacturers.

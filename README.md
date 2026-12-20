@@ -492,6 +492,6 @@ Raspberry Pi with a touchscreen also works. See [hardware/README.md](hardware/RE
 
 **Which screens can show the kiosk:** anything with a browser. That means iPads from iOS 9.3
 (iOS 12+ recommended), Android 5+ tablets, Windows tablets and PCs, Chromebooks and a Raspberry
-Pi. The screen should be landscape, at least 1024 × 768, and on the same network as the server.
+Pi. The screen hangs in portrait (vertical), 10–14 inches, and is on the same network as the server.
 Internet Explorer isn't supported. Details and what's reduced on old devices are in
 [Software requirements](hardware/README.md#software-requirements-which-devices-can-show-the-kiosk).
