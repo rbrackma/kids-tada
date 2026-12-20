@@ -28,7 +28,7 @@ Three things to have to hand:
 
 | | |
 |---|---|
-| The Pronote URL | The address you normally log in at, e.g. `https://0000000A.index-education.net/pronote/eleve.html` |
+| The Pronote URL | The address you normally log in at, e.g. `https://0000000a.index-education.net/pronote/eleve.html` |
 | An EduConnect identifiant | Format `p.nomXX` — **not** a local Atrium account, and not FranceConnect |
 | Its password | Stored in `.env` only, never in any database |
 
@@ -48,7 +48,7 @@ is committed — `.env` is gitignored.
 ```bash
 PRONOTE_CHILD_1_ID=child1
 PRONOTE_CHILD_1_NAME=Lina
-PRONOTE_CHILD_1_URL=https://0000000A.index-education.net/pronote/eleve.html
+PRONOTE_CHILD_1_URL=https://0000000a.index-education.net/pronote/eleve.html
 PRONOTE_CHILD_1_EDUCONNECT_USERNAME=t.example
 PRONOTE_CHILD_1_EDUCONNECT_PASSWORD=...
 PRONOTE_CHILD_1_TYPE_USER=eleve

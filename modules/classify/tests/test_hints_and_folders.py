@@ -13,8 +13,8 @@ from app.service import document_id
 
 from .conftest import (
     JADE,
-    MATHS_FOR_LINA,
     LINA,
+    MATHS_FOR_LINA,
     make_children,
     make_settings,
     scan,
