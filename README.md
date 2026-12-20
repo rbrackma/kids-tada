@@ -1,6 +1,6 @@
 # Kids-TaDa
 
-Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to make your children more autonomous by motivating your children to tick themselves their tasks of the moment on a mural touchscreen. This setup works for adults too 😉. It's also an extremely simple way for parents to manage those tasks via Google Tasks. The system tracks completion, sums up coins, displays happy GIFs, and manages rewards for the coins to trade in. Finishing a whole task list can also earn **screen time**, granted in Google Family Link (see [Modules](#modules)).
+Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to make your children more autonomous by motivating your children to tick themselves their tasks of the moment on a mural touchscreen. This setup works for adults too 😉. It's also an extremely simple way for parents to manage those tasks: in Kids-TaDa's own Admin page, or in Google Tasks if the family already uses it. The system tracks completion, sums up coins, displays happy GIFs, and manages rewards for the coins to trade in. Finishing a whole task list can also earn **screen time**, granted in Google Family Link (see [Modules](#modules)).
 
 ## Getting started
 
@@ -34,21 +34,22 @@ The kiosk's welcome screen. Every tile opens on the kiosk itself, or as a QR cod
 </tr>
 <tr>
 <td><b>Once it works</b></td>
-<td width="45%"><img src="docs/how-to/assets/readme/kiosk-features.webp" alt="The kiosk with two children and every feature on, numbered 1 to 9"></td>
+<td width="45%"><img src="docs/how-to/assets/readme/kiosk-features.webp" alt="The kiosk with two children and every feature on, numbered 1 to 10"></td>
 <td>
 
-Two children on a portrait wall screen, every feature on. The numbers match the screenshot.
+Two children on a portrait wall screen, every feature on. The numbers match the screenshot and follow the order you would set things up in.
 *Admin* is the parents' page, `http://<host>:9999`.
 
-1. **Task lists.** Each child ticks the tasks of the moment and earns coins; a list shows only on its days. The lists live in Google Tasks: [manage them from your phone](docs/how-to/manage-tasks-from-your-phone.md).
-2. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
-3. **New grades.** A good grade from school earns a coin when the child taps it. The range is set in Admin → **🌟 Notes**. Needs the school module: [Pronote](docs/how-to/enable-homework.md) (France) or [Schulmanager](docs/how-to/enable-schulmanager.md) (Germany).
-4. **Timetable and homework**, from the same school module: today's and the next school day's lessons, and the homework to tick. [Enable homework](docs/how-to/enable-homework.md).
-5. **Play time earned.** Finishing a whole list adds screen time, granted by itself: Steam or Google Family Link. Rules in Admin → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md).
-6. **🎮 My play time**: how much play time is left today, per device or game. Same modules as 5.
-7. **🦸 Superhero**: a parent starts *Super stop* or *Super listen*, a countdown that costs coins if the child doesn't follow it in time. Parents can also start one, and see past ones, in Admin → **🦸 Super stop & Super j'écoute** ([ADR-0047](docs/adr/0047-super-stop-and-super-listen.md)).
+1. **❓ Help**: setup guides, the step-by-step checklist, and what to do when something breaks ([ADR-0050](docs/adr/0050-help-and-assistance-on-the-kiosk.md)).
+2. **Task lists.** Each child ticks the tasks of the moment and earns coins; a list shows only on its days. **No Google account needed:** parents make the lists right in Admin → **📋 Listes** (child, days of the week, optional time). Or, if the family already uses Google Tasks, Kids-TaDa reads the lists from there and keeps a local copy, so it can switch to its own lists at any time ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). With Google Tasks, [manage them from your phone](docs/how-to/manage-tasks-from-your-phone.md).
+3. **A celebration GIF** for every ticked task: a short, happy GIF picked at random for that child. Each night Kids-TaDa downloads a few new ones from [Giphy](https://giphy.com), using the child's own keywords (dinosaurs, football, cats…); nothing reaches the kiosk until a parent approves it in Admin → **🎬 GIFs à valider**. Needs a free Giphy API key: [how to get one](docs/how-to/deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads). *The picture in callout 3 is a stand-in: real GIFs belong to their creators.*
+4. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
+5. **List completed.** When a child ticks the last task of a list (here Leo's "After school"), the list can earn a reward: play time (6), set per list in Admin → **📱 Temps d'écran**.
+6. **Play time earned**, the reward for the finished list (5): extra screen time on Steam or Google Family Link, granted by itself. Rules in Admin → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md).
+7. **🎮 My play time**: how much play time is left today, per device or game. Same modules as 6.
 8. **Bonus from a parent**: "Well done!" plus coins, given in Admin → **🎁 Bonus de pièces**. The child taps it to collect.
-9. **❓ Help**: setup guides, the step-by-step checklist, and what to do when something breaks ([ADR-0050](docs/adr/0050-help-and-assistance-on-the-kiosk.md)).
+9. **🦸 Superhero**: a parent starts *Super stop* or *Super listen*, a countdown that costs coins if the child doesn't follow it in time. Parents can also start one, and see past ones, in Admin → **🦸 Super stop & Super j'écoute** ([ADR-0047](docs/adr/0047-super-stop-and-super-listen.md)).
+10. **School: grades, timetable and homework**, from one school module: [Pronote](docs/how-to/enable-homework.md) (France) or [Schulmanager](docs/how-to/enable-schulmanager.md) (Germany). A good grade earns a coin when the child taps it; the range is set in Admin → **🌟 Notes**. The timetable shows today's and the next school day's lessons, and the homework strip lists what to do, to tick when done.
 
 </td>
 </tr>
