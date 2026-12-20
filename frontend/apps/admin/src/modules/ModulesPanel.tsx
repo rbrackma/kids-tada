@@ -220,7 +220,7 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
         </div>
       )}
       {memory && m.state !== 'off' && <MemoryLine memory={memory} days={memoryDays} />}
-      {m.state !== 'up' && m.detail && <div className="text-xs text-gray-500">{m.detail}</div>}
+      {m.detail && <div className="text-xs text-gray-500">{m.detail}</div>}
       {m.warning && (
         <div className="text-xs rounded-md bg-amber-50 text-amber-800 px-2 py-1">⚠️ {m.warning}</div>
       )}

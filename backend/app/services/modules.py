@@ -9,11 +9,12 @@ What can be known depends on the container:
 
 - The backend answers for itself.
 - The two web UIs serve a `version.json`, which is both proof they are up and their version.
-- The homework, classifier and storage modules answer `/health`.
-- The scanner, Watchtower and the OneDrive sync engines have **no network interface** (the
-  scanner by design, ADR-0030), so nothing can be asked of them. They are reported as
-  `unknown` with the reason, never as `up`: a green light that cannot be checked is worse
-  than a grey one.
+- The homework, classifier, storage and scanner modules answer `/health`. The scanner's is a
+  tiny read-only page of its own (port 8007, compose network only): whether the ScanSnap is
+  on, whether it is scanning, and how the last scan went.
+- Watchtower and the OneDrive sync engines have **no network interface**, so nothing can be
+  asked of them. They are reported as `unknown` with the reason, never as `up`: a green light
+  that cannot be checked is worse than a grey one.
 
 Whether an optional module is *switched on* comes from `COMPOSE_PROFILES`, which the
 household's `.env` sets and compose passes into this container. A module that is switched off
@@ -26,6 +27,8 @@ import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -133,8 +136,8 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         container="kids-tada-scanner-scansnap",
         title="Scanner",
         description="Un appui sur le bouton du ScanSnap = un PDF dans le dossier partagé",
-        optional=True, profile="scan", enabled=_profile_on("scan"), probe=None,
-        unverifiable="Pas d'interface réseau, volontairement : son état se voit avec « docker ps » (healthy).",
+        optional=True, profile="scan", enabled=_profile_on("scan"),
+        probe="http://kids-tada-scanner-scansnap:8007/health", reports_version=True,
         docs="docs/how-to/enable-scanning.md",
     ),
     ModuleSpec(
@@ -216,8 +219,68 @@ class ModuleStatus:
     started_at: str | None = None
 
 
+# The scan module looks at its button twice a second, and for a closed scanner every 2 s: a
+# minute without a look (outside a scan, which can take minutes with OCR) means its loop is stuck.
+SCANNER_STUCK_SECONDS = 120
+_SCAN_RESULTS = {
+    "saved": "enregistré",
+    "incomplete": "arrêté avant la fin, les pages scannées sont gardées",
+    "empty": "rien dans le chargeur",
+    "failed": "échec",
+}
+
+
+def _local_time(iso: str | None) -> str:
+    """'14:05' today, '19/12 14:05' another day, in the household's time zone."""
+    try:
+        moment = datetime.fromisoformat(iso).astimezone(ZoneInfo(settings.timezone))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return "?"
+    today = datetime.now(ZoneInfo(settings.timezone)).date()
+    return moment.strftime("%H:%M") if moment.date() == today else moment.strftime("%d/%m %H:%M")
+
+
+def _seconds_since(iso: str | None) -> float | None:
+    try:
+        return (datetime.now(UTC) - datetime.fromisoformat(iso)).total_seconds()  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _info(spec: ModuleSpec, payload: dict) -> str:
+    """One line on what a running module is doing, shown under its green light."""
+    if spec.container != "kids-tada-scanner-scansnap":
+        return ""
+    if payload.get("scanning_since"):
+        now = f"Scan en cours depuis {_local_time(payload['scanning_since'])}."
+    elif payload.get("scanner_connected"):
+        now = "Scanner allumé, prêt : un appui sur son bouton lance le scan."
+    else:
+        now = "Scanner éteint ou débranché (le ScanSnap s'éteint quand son capot est fermé : c'est normal)."
+    last = payload.get("last_scan")
+    if not isinstance(last, dict):
+        return f"{now} Aucun scan depuis le démarrage du module."
+    result = _SCAN_RESULTS.get(last.get("result"), last.get("result") or "?")
+    pages = last.get("pages") or 0
+    detail = f", {pages} page{'s' if pages != 1 else ''}" if last.get("result") in ("saved", "incomplete") else ""
+    return f"{now} Dernier scan : {_local_time(last.get('at'))}, {result}{detail}."
+
+
 def _warning(spec: ModuleSpec, payload: dict) -> str:
     """Something that is running but not doing its job — the failures a green light would hide."""
+    if spec.container == "kids-tada-scanner-scansnap":
+        idle = _seconds_since(payload.get("last_poll"))
+        if not payload.get("scanning_since") and idle is not None and idle > SCANNER_STUCK_SECONDS:
+            return (
+                f"Le module ne surveille plus le bouton du scanner depuis {int(idle // 60)} min : "
+                "redémarre le conteneur kids-tada-scanner-scansnap."
+            )
+        last = payload.get("last_scan")
+        if isinstance(last, dict) and last.get("result") == "failed":
+            return (
+                f"Le dernier scan ({_local_time(last.get('at'))}) a échoué : {last.get('message') or 'raison inconnue'}. "
+                "Les journaux : docker logs kids-tada-scanner-scansnap."
+            )
     if spec.container == "kids-tada-scanner-classifier":
         if not settings.documents_provider_url:
             return (
@@ -282,6 +345,7 @@ def _status(spec: ModuleSpec, probe: Probe | None) -> ModuleStatus:
             status.version = probe.payload.get("version")
             status.git_sha = probe.payload.get("git_sha")
             status.started_at = probe.payload.get("started_at")
+        status.detail = _info(spec, probe.payload)
         status.warning = _warning(spec, probe.payload)
     elif enabled:
         status.state = DOWN

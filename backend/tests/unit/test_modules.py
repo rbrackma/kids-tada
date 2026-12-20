@@ -5,6 +5,7 @@ off"), so each one is pinned, and so is the thing a status panel most easily get
 light that nobody checked.
 """
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -29,6 +30,10 @@ HEALTH = {
     "kids-tada-storage": {"status": "ok", "root_exists": True, "children": 2},
     "kids-tada-familylink": {"status": "ok", "provider": "familylink", "children": 1, "cookie_valid": True},
     "kids-tada-steam": {"status": "ok", "provider": "steam", "children": 1, "sign_in_valid": True, "sign_in_days_left": 150},
+    "kids-tada-scanner-scansnap": {
+        "status": "ok", "provider": "scan", **VERSION_JSON, "scanner_connected": False,
+        "last_poll": None, "scanning_since": None, "last_scan": None,
+    },
     "kids-tada-kiosk-ui": VERSION_JSON,
     "kids-tada-admin-ui": VERSION_JSON,
 }
@@ -77,14 +82,14 @@ class TestWhatIsKnown:
     def test_every_module_that_can_be_asked_and_is_on_reports_up(self, world):
         for name in (
             "kids-tada-school-pronote", "kids-tada-scanner-classifier", "kids-tada-storage",
-            "kids-tada-familylink", "kids-tada-steam",
+            "kids-tada-familylink", "kids-tada-steam", "kids-tada-scanner-scansnap",
         ):
             assert status(name).state == UP, name
 
 
 class TestWhatCannotBeKnownIsNeverGreen:
     @pytest.mark.parametrize("name", [
-        "kids-tada-scanner-scansnap", "kids-tada-watchtower", "kids-tada-storage-onedrive-<id>",
+        "kids-tada-watchtower", "kids-tada-storage-onedrive-<id>",
     ])
     def test_a_container_with_no_network_interface_is_unknown_with_the_reason(self, world, name):
         result = status(name)
@@ -95,7 +100,7 @@ class TestWhatCannotBeKnownIsNeverGreen:
     def test_nothing_is_asked_of_them(self, world):
         module_statuses()
 
-        assert not any("scansnap" in u or "watchtower" in u or "onedrive" in u for u in world.asked)
+        assert not any("watchtower" in u or "onedrive" in u for u in world.asked)
 
 
 class TestSwitchedOffIsNotBroken:
@@ -111,7 +116,7 @@ class TestSwitchedOffIsNotBroken:
         monkeypatch.setenv("COMPOSE_PROFILES", "scan")
 
         assert status("kids-tada-scanner-classifier").state == OFF
-        assert status("kids-tada-scanner-scansnap").state == UNKNOWN  # on, but cannot be asked
+        assert status("kids-tada-scanner-scansnap").state == UP
 
     def test_homework_is_off_when_the_backend_has_no_provider(self, world, monkeypatch):
         monkeypatch.setattr(settings, "homework_provider_url", "")
@@ -317,3 +322,47 @@ class TestTheEndpoint:
         operations = app.openapi()["paths"]["/modules"]
 
         assert set(operations) == {"get"}
+
+
+class TestTheScanner:
+    """The scan module's own /health (port 8007): a parent sees the ScanSnap without SSH."""
+
+    def scanner(self, world, **payload):
+        world.answers["kids-tada-scanner-scansnap"] = {**HEALTH["kids-tada-scanner-scansnap"], **payload}
+        return status("kids-tada-scanner-scansnap")
+
+    def test_it_is_asked_on_its_own_port_and_reports_its_version(self, world):
+        result = self.scanner(world)
+
+        assert "http://kids-tada-scanner-scansnap:8007/health" in world.asked
+        assert result.state == UP and result.version == VERSION_JSON["version"]
+
+    def test_a_closed_scanner_is_normal_not_a_warning(self, world):
+        result = self.scanner(world, scanner_connected=False)
+
+        assert "capot est fermé" in result.detail and "Aucun scan" in result.detail
+        assert result.warning == ""
+
+    def test_a_ready_scanner_and_its_last_scan(self, world):
+        result = self.scanner(world, scanner_connected=True, last_poll=datetime.now(UTC).isoformat(),
+                              last_scan={"at": "2026-12-19T13:05:00+00:00", "result": "saved", "pages": 3})
+
+        assert "prêt" in result.detail and "3 pages" in result.detail and "19/12 14:05" in result.detail
+        assert result.warning == ""
+
+    def test_a_failed_scan_is_a_warning(self, world):
+        result = self.scanner(world, last_scan={"at": "2026-12-19T13:05:00+00:00", "result": "failed",
+                                                "message": "RuntimeError: usb hiccup"})
+
+        assert "usb hiccup" in result.warning
+
+    def test_a_stuck_loop_is_a_warning_but_a_long_scan_is_not(self, world):
+        long_ago = (datetime.now(UTC) - timedelta(minutes=10)).isoformat()
+
+        assert "ne surveille plus" in self.scanner(world, last_poll=long_ago).warning
+        assert self.scanner(world, last_poll=long_ago, scanning_since=long_ago).warning == ""
+
+    def test_switched_on_but_silent_is_down(self, world):
+        world.answers["kids-tada-scanner-scansnap"] = None
+
+        assert status("kids-tada-scanner-scansnap").state == DOWN

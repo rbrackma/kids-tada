@@ -30,4 +30,6 @@ ARG GIT_SHA=unknown
 ENV APP_VERSION=$VERSION
 ENV GIT_SHA=$GIT_SHA
 
+# Read-only /health for Admin (compose network only, never published).
+EXPOSE 8007
 CMD ["python3", "-m", "app"]

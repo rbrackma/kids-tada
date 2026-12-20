@@ -40,10 +40,12 @@ said. It is read-only: it sends `GET`s and never changes a container.
 
 - **What can be asked.** The backend answers for itself. The two web UIs are asked for their
   `version.json` (proof they are up *and* their version). The homework, classifier and storage modules are
-  asked for `/health`.
-- **What cannot, and is never shown green.** The **scanner** has no network interface by design
-  ([ADR-0030](0030-scan-to-nas-module.md)); **Watchtower** and the **OneDrive sync engines** are third-party
-  images with none. They are `unknown`, with the reason and the `docker ps` hint. *A light nobody checked
+  asked for `/health`. So is the **scanner** since 2026-12-20: a tiny read-only page of its own on port 8007,
+  compose network only, saying whether the ScanSnap is on, whether it is scanning, and how the last scan went.
+  Before, it had no network interface ([ADR-0030](0030-scan-to-nas-module.md)) and a parent needed SSH and
+  `docker ps` to know it was alive.
+- **What cannot, and is never shown green.** **Watchtower** and the **OneDrive sync engines** are third-party
+  images with no network interface. They are `unknown`, with the reason and the `docker ps` hint. *A light nobody checked
   is worse than a grey one.*
 - **Switched on** comes from `COMPOSE_PROFILES`, which the household's `.env` already sets and compose
   passes into the backend. Homework is on when the backend has a provider. Without that variable (local

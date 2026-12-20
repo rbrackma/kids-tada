@@ -99,11 +99,15 @@ kids-tada scan module <version>
 Watching for the scan button (source=ADF Duplex, mode=Color, 300 dpi, blank-skip=True, ocr=on (fra+eng)) -> /scans
 ```
 
+**No SSH needed afterwards:** Admin → Modules shows the scanner's card. It says whether the
+ScanSnap is on ("Scanner allumé, prêt") or off ("éteint": normal while its cover is closed),
+whether a scan is running, and how the last one went, with a ⚠️ if it failed.
+
 ## 5. First scan — checklist
 
 This is the part worth watching once, because it exercises everything at once.
 
-1. **Open the scanner's cover.** Within a few seconds the log shows `Scanner connected: fujitsu:ScanSnap iX500:…`.
+1. **Open the scanner's cover.** Within a few seconds the log shows `Scanner connected: fujitsu:ScanSnap iX500:…`, and Admin's scanner card says *Scanner allumé, prêt* at its next refresh.
 2. Load a sheet (or a few) in the feeder and **press the button**. The log shows `Scan button pressed; scanning`, then, after the pages and OCR finish, `Saved /scans/2026-…pdf (2 pages, 1 blank skipped)`.
 3. Open the PDF from the network share. Check that: the **page order** is right, a **single-sided sheet's blank back is gone**, the **text is selectable** (try searching for a word), and you can **rename and delete it** from your PC.
 4. Close the cover, wait, reopen it, and scan again — this proves the scanner is picked up again after powering off.
@@ -387,7 +391,7 @@ shows nothing extra; parents see what changed in **Admin → onglet Stockage →
 | A nearly-empty page (a signature page, say) is dropped | Lower `SCAN_BLANK_PAGE_THRESHOLD` (e.g. `0.0001`), or set `SCAN_SKIP_BLANK_PAGES=false` |
 | `OCR failed` in the log | The PDF was still saved, just without selectable text. The log line has the reason; a wrong `SCAN_OCR_LANGUAGES` code is the usual cause |
 | PDFs cannot be renamed or deleted from your PC | They are owned by root — set `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)) |
-| `docker compose ps` shows the scanner `unhealthy` | The module stopped touching `/tmp/scan-heartbeat`; `sudo docker compose logs kids-tada-scanner-scansnap` for the crash, then `sudo docker compose restart kids-tada-scanner-scansnap` |
+| Admin → Modules shows the scanner red, or with a ⚠️, or `docker compose ps` says `unhealthy` | The ⚠️ line says what happened (a failed scan with its reason, or the module no longer watching the button). Otherwise the module stopped touching `/tmp/scan-heartbeat` or its `/health` doesn't answer: `sudo docker compose logs kids-tada-scanner-scansnap` for the crash, then `sudo docker compose restart kids-tada-scanner-scansnap` |
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
 | A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL` is set (non-empty) in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `kids-tada-scanner-classifier` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
 | The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `kids-tada-scanner-classifier` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs kids-tada-scanner-classifier` |

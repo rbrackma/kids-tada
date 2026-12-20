@@ -143,10 +143,12 @@ services:
       SCAN_OUTPUT_UID: ${SCAN_OUTPUT_UID:-}
       SCAN_OUTPUT_GID: ${SCAN_OUTPUT_GID:-}
     restart: unless-stopped
+    # No `ports:` on purpose: its read-only /health (port 8007) is only for the backend, which
+    # shows it in Admin's Modules panel. This container is privileged; nothing outside reaches it.
     healthcheck:
       # The module touches this file every 10 s from a thread of its own, so a long
-      # scan-plus-OCR does not look like a hang.
-      test: ["CMD-SHELL", "find /tmp/scan-heartbeat -mmin -1 | grep -q ."]
+      # scan-plus-OCR does not look like a hang; and its /health must answer.
+      test: ["CMD-SHELL", "find /tmp/scan-heartbeat -mmin -1 | grep -q . && python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8007/health', timeout=3)\""]
       interval: 30s
       timeout: 5s
       retries: 3

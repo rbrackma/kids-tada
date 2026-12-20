@@ -8,7 +8,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from . import pdf
+from . import health, pdf
 from .config import ConfigError, Settings
 from .scanner import DeviceUnavailable, Scanner
 
@@ -22,16 +22,20 @@ HEARTBEAT_EVERY_SECONDS = 10
 
 
 class Watcher:
-    def __init__(self, settings: Settings, scanner: Scanner | None = None) -> None:
+    def __init__(self, settings: Settings, scanner: Scanner | None = None,
+                 status: health.ScanStatus | None = None) -> None:
         self._settings = settings
         self._scanner = scanner or Scanner(settings)
         self._device: str | None = None
+        # What Admin's Modules panel reads through GET /health.
+        self.status = status or health.ScanStatus()
 
     def step(self) -> float:
         """One poll. Returns how many seconds to wait before the next one."""
         if self._device is None:
             self._device = self._scanner.find_device()
             if self._device is None:
+                self.status.polled(None)
                 return ABSENT_RECHECK_SECONDS
             log.info("Scanner connected: %s", self._device)
 
@@ -43,16 +47,19 @@ class Watcher:
             # because its name can change when it is powered back on.
             if not self._settings.device:
                 self._device = None
+            self.status.polled(None)
             return ABSENT_RECHECK_SECONDS
 
+        self.status.polled(self._device)
         if not pressed:
             return self._settings.poll_interval
 
         try:
             self.scan_to_nas(self._device)
-        except Exception:
+        except Exception as exc:
             # A bad scan must never stop the watcher — the next press should still work.
             log.exception("Scan failed")
+            self.status.scan_finished("failed", message=f"{type(exc).__name__}: {exc}")
         # A press made while scanning is latched by the scanner; read it once so it does
         # not start a second, empty scan the moment this one ends.
         try:
@@ -64,12 +71,14 @@ class Watcher:
     def scan_to_nas(self, device: str) -> Path | None:
         settings = self._settings
         log.info("Scan button pressed; scanning")
+        self.status.scan_started()
         with tempfile.TemporaryDirectory(prefix="scan-") as workdir:
             result = self._scanner.scan_pages(device, Path(workdir))
             if not result.complete:
                 log.error("Scan did not finish cleanly: %s", result.message)
             if not result.pages:
                 log.warning("Nothing was scanned — is a document loaded in the feeder?")
+                self.status.scan_finished("empty", message=result.message)
                 return None
 
             final = self._unused_path(datetime.now().astimezone())
@@ -87,6 +96,9 @@ class Watcher:
                 for leftover in (plain, finished):
                     leftover.unlink(missing_ok=True)
 
+        self.status.scan_finished(
+            "saved" if result.complete else "incomplete", file=final.name, pages=built.kept,
+            blank_skipped=built.skipped_blank, message="" if result.complete else result.message)
         log.info(
             "Saved %s (%d page%s%s)",
             final,
@@ -154,6 +166,12 @@ def main() -> None:
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: stop.set())
     threading.Thread(target=_heartbeat, args=(settings.heartbeat_file, stop), daemon=True).start()
+    status = health.ScanStatus()
+    try:
+        health.serve(status)
+    except OSError:
+        # Never let the status page stop the scanner itself.
+        log.exception("Health endpoint could not start; scanning goes on without it")
 
     log.info("kids-tada scan module %s", os.environ.get("APP_VERSION", "dev"))
     log.info(
@@ -165,7 +183,7 @@ def main() -> None:
         f"on ({settings.ocr_languages})" if settings.ocr else "off",
         settings.output_dir,
     )
-    Watcher(settings).run(stop)
+    Watcher(settings, status=status).run(stop)
     log.info("Stopped")
 
 
