@@ -70,6 +70,35 @@ def _sweep_expired_countdowns_job() -> None:
         db.close()
 
 
+def _task_day_counts_job() -> None:
+    """Just before midnight: every child's list counts for the day (ADR-0064), even if no
+    kiosk looked at their tasks since the last change."""
+    from app.db.session import SessionLocal
+    from app.services.stats_records import record_all_task_day_counts
+
+    db = SessionLocal()
+    try:
+        record_all_task_day_counts(db)
+    finally:
+        db.close()
+
+
+def _steam_play_time_job() -> None:
+    """Copies minutes played per day from the Steam module (ADR-0064); off without it."""
+    from zoneinfo import ZoneInfo
+
+    from app.db.session import SessionLocal
+    from app.services.stats_records import sync_steam_play_time
+
+    db = SessionLocal()
+    try:
+        sync_steam_play_time(db, datetime.now(ZoneInfo(settings.timezone)).date())
+    except Exception:
+        logger.exception("Copying Steam play time failed (ADR-0064)")
+    finally:
+        db.close()
+
+
 def _memory_sample_job() -> None:
     """Writes down each container's memory and the NAS's available memory (ADR-0054)."""
     from app.db.session import SessionLocal
@@ -138,6 +167,19 @@ async def lifespan(app: FastAPI):
         IntervalTrigger(seconds=5),
         id="sweep-expired-countdowns",
     )
+    # Records for the family stats (ADR-0064, step 1).
+    scheduler.add_job(
+        _task_day_counts_job,
+        CronTrigger(hour=23, minute=55, timezone=settings.timezone),
+        id="task-day-counts",
+    )
+    if settings.steam_provider_url:
+        scheduler.add_job(
+            _steam_play_time_job,
+            IntervalTrigger(hours=1),
+            id="steam-play-time",
+            next_run_time=datetime.now(UTC) + timedelta(seconds=90),
+        )
     if settings.memory_sample_seconds > 0:
         scheduler.add_job(
             _memory_sample_job,

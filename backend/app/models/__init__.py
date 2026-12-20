@@ -602,3 +602,60 @@ class TaskItem(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
+
+
+# --- Records for the family stats (ADR-0064, step 1) -------------------------------------
+# Each one starts on the day it was introduced: older periods have no rows and the stats say
+# "not recorded yet" rather than showing zero.
+
+
+class RewardPurchase(Base):
+    """A reward as it was the moment a parent bought it (ADR-0064). The reward's own row only
+    holds `redeemed_at` and today's title and price, so renaming or re-pricing it afterwards
+    would rewrite past purchases. An undo sets `undone_at`; the row stays, like everywhere else
+    in the ledger. `owner_id` is the reward's list (a child, or the common bucket, ADR-0013);
+    `child_id` is the child the ledger row was written under (for the common bucket, the first
+    pooled child, as `_debit_transaction_child_id` picks)."""
+
+    __tablename__ = "reward_purchases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    reward_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    owner_id: Mapped[str] = mapped_column(String, nullable=False)
+    child_id: Mapped[str] = mapped_column(String, index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    coin_cost: Mapped[int] = mapped_column(Integer, nullable=False)
+    purchased_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TaskDayCount(Base):
+    """How many tasks one of a child's lists had on a day, and how many were done (ADR-0064).
+    Only done tasks are stored elsewhere, so "8 of 10" could not be known afterwards. Rewritten
+    on every look at the child's tasks that day, and once more just before midnight, so the
+    last write is the day's final state. `label` is the list's name on that day."""
+
+    __tablename__ = "task_day_counts"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    list_id: Mapped[str] = mapped_column(String, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    label: Mapped[str] = mapped_column(String, nullable=False)
+    tasks_total: Mapped[int] = mapped_column(Integer, nullable=False)
+    tasks_done: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class PlayTimeDay(Base):
+    """Minutes a child actually played on a day, copied from a provider's module (ADR-0064).
+    Steam only for now (its module keeps a running total per day); Family Link once its usage
+    can be read. An estimate, as the provider's own figure is: see the Steam module's
+    `DailyBaseline`."""
+
+    __tablename__ = "play_time_days"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import CoinTransaction, Reward
+from app.models import CoinTransaction, Reward, RewardPurchase
 from app.services.coins import pooled_child_ids
 from app.services.tasks import UnknownChildError
 
@@ -171,10 +171,17 @@ def redeem_reward(db: Session, reward_id: int) -> Reward:
         raise RewardAlreadyRedeemedError(reward_id)
 
     debit_child_id = _debit_transaction_child_id(reward.child_id)
-    reward.redeemed_at = datetime.now(UTC)
+    now = datetime.now(UTC)
+    reward.redeemed_at = now
     db.add(CoinTransaction(
         child_id=debit_child_id, task_occurrence_id=None,
         amount=-reward.coin_cost, reason="reward_redeemed",
+    ))
+    # The title and price as they are today, kept for the stats (ADR-0064): the reward's own
+    # row can be renamed or re-priced later.
+    db.add(RewardPurchase(
+        reward_id=reward.id, owner_id=reward.child_id, child_id=debit_child_id,
+        title=reward.title, coin_cost=reward.coin_cost, purchased_at=now.replace(tzinfo=None),
     ))
     db.commit()
     db.refresh(reward)
@@ -196,6 +203,15 @@ def undo_redeem_reward(db: Session, reward_id: int) -> Reward:
         child_id=debit_child_id, task_occurrence_id=None,
         amount=reward.coin_cost, reason="reward_redeemed_undo",
     ))
+    # A purchase made before ADR-0064 has no record: nothing to mark then.
+    purchase = (
+        db.query(RewardPurchase)
+        .filter(RewardPurchase.reward_id == reward.id, RewardPurchase.undone_at.is_(None))
+        .order_by(RewardPurchase.id.desc())
+        .first()
+    )
+    if purchase is not None:
+        purchase.undone_at = datetime.now(UTC).replace(tzinfo=None)
     db.commit()
     db.refresh(reward)
     return reward

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
 from app.models import CoinTransaction, TaskOccurrence
-from app.services import screen_time
+from app.services import screen_time, stats_records
 from app.services.coins import get_balance, get_todays_earned
 from app.services.task_provider import ProviderSetupError, ProviderTask, get_task_provider
 from app.utils import extract_time_hint, make_occurrence_id
@@ -101,6 +101,8 @@ def get_todays_tasks(
         for task in provider_tasks
         for occurrence_id in [make_occurrence_id(task.id, today.isoformat())]
     ]
+    # The day's count per list, for the family stats (ADR-0064): never in the way of the answer.
+    stats_records.record_task_day_counts_best_effort(db, child_id, today, tasks)
     issues = [
         {"list_title": issue.list_title, "reason": issue.reason, "suggestion": issue.suggestion}
         for issue in provider.diagnostics(child)

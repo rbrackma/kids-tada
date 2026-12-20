@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     # often "weekly" grants whose midnight restore is due are put back.
     steam_health_check_seconds: int = 900
     steam_restore_check_seconds: int = 900
+    # How often the day's running-total baseline is saved (ADR-0064): the first save after
+    # midnight starts the day, so a short interval keeps the daily figure close to the truth.
+    steam_baseline_check_seconds: int = 600
 
     _children: list[SteamChildConfig] = PrivateAttr(default_factory=list)
 

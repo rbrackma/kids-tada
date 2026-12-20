@@ -10,6 +10,7 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -51,6 +52,30 @@ def _restore_job() -> None:
         restore_due_grants(db, get_client(), pin=read_pin())
     except Exception:
         logger.exception("Steam restore check failed")
+    finally:
+        db.close()
+
+
+def _baseline_job() -> None:
+    """Saves each child's Steam running total the first time a day is seen, so minutes played
+    per day are known even on days nobody opens Admin (ADR-0064)."""
+    from app.db.session import SessionLocal
+    from app.services.baselines import record_baselines
+
+    if not settings.children or not Path(settings.steam_module_credentials_file).exists():
+        return
+    db = SessionLocal()
+    try:
+        from app.models import DailyBaseline
+
+        day = datetime.now(UTC).astimezone(ZoneInfo(settings.steam_timezone)).date().isoformat()
+        if all(db.get(DailyBaseline, (c.id, day)) is not None for c in settings.children):
+            return  # today already started for everyone: no call to Steam
+        record_baselines(db, get_client().get_playtime_totals(), day)
+    except SteamError:
+        logger.info("Steam play time totals not available right now; trying again later")
+    except Exception:
+        logger.exception("Saving Steam daily baselines failed")
     finally:
         db.close()
 
@@ -101,6 +126,12 @@ async def lifespan(app: FastAPI):
         IntervalTrigger(seconds=settings.steam_restore_check_seconds),
         id="steam-restore",
         next_run_time=datetime.now(UTC) + timedelta(seconds=15),
+    )
+    scheduler.add_job(
+        _baseline_job,
+        IntervalTrigger(seconds=settings.steam_baseline_check_seconds),
+        id="steam-daily-baselines",
+        next_run_time=datetime.now(UTC) + timedelta(seconds=20),
     )
     scheduler.start()
     yield

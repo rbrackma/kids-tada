@@ -11,7 +11,7 @@ the call fails (502) and nothing is reported as saved.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_client, read_pin
 from app.core.config import settings
 from app.db.session import get_db
-from app.models import DailyBaseline
+from app.services.baselines import ensure_baseline, played_days
 from app.services.grants import _grant_lock
 from app.services.steam_client import (
     UNLIMITED_MINUTES,
@@ -173,12 +173,7 @@ def get_today(
     except SteamError:
         total = None  # the limit and hours still show; only the estimate is missing
     if total is not None:
-        day = now.date().isoformat()
-        baseline = db.get(DailyBaseline, (child, day))
-        if baseline is None:
-            baseline = DailyBaseline(child_id=child, day=day, total_seconds=total)
-            db.add(baseline)
-            db.commit()
+        baseline = ensure_baseline(db, child, now.date().isoformat(), total)
         played = max(0, total - baseline.total_seconds) // 60
     limited = p.apply and limit.minutes is not None
     return {
@@ -219,3 +214,15 @@ def put_today(
         if payload.minutes is None and after.temporary or payload.minutes is not None and after.minutes != expected:
             raise HTTPException(status_code=502, detail="Steam accepted the change but doesn't show it.")
     return _schedule(child, client)
+
+
+@router.get("/playtime/days")
+def get_played_days(
+    child: str,
+    since: date,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> list[dict]:
+    """Minutes played on each finished day since `since`, for the backend's family stats
+    (ADR-0064). Read from the module's own daily baselines: no call to Steam."""
+    _steamid(child)  # 422 for a child not linked to Steam, like the other endpoints
+    return played_days(db, child, since)
