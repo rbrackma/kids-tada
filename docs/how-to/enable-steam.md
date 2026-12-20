@@ -137,7 +137,7 @@ sudo docker compose up -d kids-tada-backend
 ```
 
 Then in Admin → Famille → Incitations → **📱 Temps d'écran**, create a rule with the provider
-**Steam**:
+**Steam** (the whole story, with screenshots: [Reward a finished list](reward-a-finished-list.md)):
 
 - *Compte*: a label, e.g. "PC".
 - *Jeu*: optional, a label only, e.g. "Minecraft".

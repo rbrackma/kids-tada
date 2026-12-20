@@ -3,7 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
 import { useT } from '../i18n'
 
-// Admin → 📋 Listes (ADR-0063): where the household's task lists come from (Google Tasks or
+// Admin → Famille → 📋 Listes (ADR-0063): where the household's task lists come from (Google Tasks or
 // Kids-TaDa), switching between the two, and the editor for built-in lists. Phone first: parents
 // use Admin on their phone, so every control is a thumb-sized button, and nothing needs a hover.
 

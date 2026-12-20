@@ -188,7 +188,7 @@ remote.
 ## 2. Set Up Credentials and Environment
 
 > **Google is optional.** Steps 2a to 2c's Google files are only for a household that wants its
-> task lists in Google Tasks. Without Google, the lists are made in Admin → 📋 Listes: skip 2a and
+> task lists in Google Tasks. Without Google, the lists are made in Admin → Famille → 📋 Listes: skip 2a and
 > 2b, and in 2c copy no Google files and leave the `CHILD_N_*_FILE` lines out
 > ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
 

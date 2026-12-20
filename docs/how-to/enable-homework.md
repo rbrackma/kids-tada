@@ -164,7 +164,7 @@ curl http://localhost:8001/health
 # {"status":"ok","provider":"pronote","children":1}
 ```
 
-Then open **Admin → onglet Devoirs → 📚 Module devoirs** and press **Synchroniser maintenant**. You should
+Then open **Admin → Devoirs → 🏫 École → 📚 Module devoirs** and press **Synchroniser maintenant**. You should
 see the child with their class, an `OK` badge and a homework count. That first sync also
 seeds the subject colours from Pronote's own palette, so the kiosk is colour-coded
 without you configuring anything.
@@ -204,7 +204,7 @@ A third strip can appear **above the timetable, at the very top of the screen**:
 "Mes notes", but only one an admin has said counts as good. See [ADR-0028](../adr/0028-grades-on-the-kiosk.md)
 for the full design.
 
-Open **Admin → onglet Devoirs → 🌟 Notes (Pronote)** and check the grading scale matches the school's (France's
+Open **Admin → Devoirs → 🌟 Notes** and check the grading scale matches the school's (France's
 usual 0–20 is the default) and the two sliders cover the range worth a coin — 16–20 by default.
 That range is *both* the display filter and the coin range: a grade outside it never appears on
 the kiosk at all.
@@ -222,7 +222,7 @@ corrected with Admin's existing manual coin-adjustment tool (**🪙 Ajuster les 
 
 ## 4. Tune it (optional)
 
-In **Admin → onglet Devoirs → 📚 Module devoirs**:
+In **Admin → Devoirs → 🏫 École → 📚 Module devoirs**:
 
 - **Couleurs par matière** — override any subject's colour, and give it a shorter display
   name (`HG SECTION - ALLEMAND` → `Histoire-Géo`). The kiosk uses the override everywhere.
@@ -273,13 +273,13 @@ so the history stays readable, and the reason (`homework_undo` vs
 | Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that `PRONOTE_CHILD_N_TYPE_USER` matches the account type. |
 | Homework appears, ticks **don't stick** | The module is reachable but Pronote isn't. Ticks queue (`pending_sync` in Admin) and retry on the next sync. |
 | A tick shows **"Ça n'a pas marché"** on the kiosk | The module itself was unreachable at that moment, so nothing was recorded. Tapping again is the right move. |
-| Coins **went down** without anyone touching the kiosk | Expected if that homework was un-ticked in Pronote — the reversal is automatic (see [Undoing an accidental tick](#undoing-an-accidental-tick)). Admin → onglet Devoirs → Devoirs cochés shows what was reversed and when. |
+| Coins **went down** without anyone touching the kiosk | Expected if that homework was un-ticked in Pronote — the reversal is automatic (see [Undoing an accidental tick](#undoing-an-accidental-tick)). Admin → Devoirs → 🏫 École → Devoirs cochés shows what was reversed and when. |
 | **Annuler** fails in Admin | The module is unreachable, so the upstream tick cannot be cleared. Nothing is reversed locally either, deliberately — retry once the container is back. |
 | Re-completing homework awards **no coins** | It has already paid out twice (the undo/redo cap). The tick still registers and still reaches Pronote; it just does not pay a third time. |
 | Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
-| **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `kids-tada-school-pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → onglet Devoirs → 📚 Module devoirs → Connexion** for a recent successful sync. |
+| **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `kids-tada-school-pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → Devoirs → 🏫 École → Connexion** for a recent successful sync. |
 | Timetable's **next school day column is empty** | Expected during a long holiday: nothing was found within the synced lookahead window. It resolves itself as soon as new lessons enter that window. |
-| **No grades strip**, even though "Mes notes" clearly has one | Either the module image predates `read_grades` (rebuild `kids-tada-school-pronote`), or the grade is genuinely outside **Admin → onglet Devoirs → 🌟 Notes (Pronote)**'s configured range — check the sliders before assuming a bug. |
+| **No grades strip**, even though "Mes notes" clearly has one | Either the module image predates `read_grades` (rebuild `kids-tada-school-pronote`), or the grade is genuinely outside **Admin → Devoirs → 🌟 Notes**'s configured range — check the sliders before assuming a bug. |
 | Grade **not numeric** never appears at all | Expected — "Absent", "Dispensé", "Non noté" and similar can't be compared against a threshold, so the sync never stores them (not a bug, and not something Admin can override). |
 | Tapping a grade **awarded no coin** / **got a 409** | It had already been acknowledged (by a double-tap, or a previous session) or had just fallen out of the admin's range — either way it will not appear again; nothing to redo. |
 

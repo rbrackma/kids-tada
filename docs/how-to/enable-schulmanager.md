@@ -53,7 +53,7 @@ docker compose up -d
 
 ## 3. Check it in Admin
 
-Admin → **📚 Devoirs**:
+Admin → **📚 Devoirs** → **🏫 École**:
 
 - the tab shows `kids-tada-school-schulmanager` *en marche*;
 - **Module devoirs** shows each child's last sync and class (e.g. `7b`). An error names the reason

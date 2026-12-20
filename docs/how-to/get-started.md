@@ -61,7 +61,7 @@ The three tiles at the top of the Welcome screen open the **specifications** and
 **You can skip this step.** Task lists are made in Kids-TaDa's own Admin page (step 4), with no
 Google account at all. Connect Google Tasks only if you want to manage the lists from the Google
 Tasks app, including away from home. You can connect it later, and switch between the two in
-Admin → Module principal → 📋 Listes
+Admin → Famille → 📋 Listes
 ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
 
 Without Google, the checklist's step 2 shows ➖ **optional**: nothing to do.
@@ -92,7 +92,7 @@ secrets/google-api-token-account1.json
 | ❌ Google Tasks doesn't answer | The NAS has no internet, or the Google Tasks API isn't enabled in the project (`Error 403: accessNotConfigured` in the backend logs). |
 
 Whatever goes wrong with Google later, Kids-TaDa keeps a copy of the lists, and you can switch to
-it in Admin → 📋 Listes: [Fix the Google Tasks connection (or stop needing it)](fix-the-google-tasks-connection.md).
+it in Admin → Famille → 📋 Listes: [Fix the Google Tasks connection (or stop needing it)](fix-the-google-tasks-connection.md).
 
 </details>
 
@@ -134,7 +134,7 @@ More children: [Add an extra child](add-an-extra-child.md).
 
 ### In Kids-TaDa (no Google)
 
-Open Admin at `http://<host>:9999` → Module principal → **📋 Listes**, then:
+Open Admin at `http://<host>:9999` → **Famille** → **📋 Listes**, then:
 
 1. **+ Nouvelle liste** for the child: give the list a name (it's the section title on the
    kiosk, e.g. `Morning`) and tick the days it shows.
@@ -195,6 +195,10 @@ Tap the task on the kiosk. A coin, and a celebration GIF (once you have a
 Google Tasks, the task is marked done there too.
 
 **Check it worked:** the checklist's step 5 says ✅ "it works".
+
+**Next, if you like:** make a finished list worth screen time or playtime, with Admin and the
+kiosk side by side: [Reward a finished list](reward-a-finished-list.md). No module needed: the
+time can be granted by hand.
 
 ---
 

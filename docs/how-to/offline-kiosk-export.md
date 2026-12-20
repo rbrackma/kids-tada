@@ -53,7 +53,7 @@ nothing here ages them out on its own.
 ## When you're back
 
 The page shows each child's total for the whole period. Read that number and enter it in
-Admin → **Pièces → Ajustement direct** — there is no automatic way back into the real coin ledger,
+Admin → **Famille → Pièces → Ajuster les pièces** — there is no automatic way back into the real coin ledger,
 by design (see the ADR). Nothing else needs reconciling: no reward catalogue and no task history
 travelled with the export, so there is nothing else to merge.
 

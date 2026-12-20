@@ -4,7 +4,7 @@ Adding a new child: add a `CHILD_N_*` block to `.env` (step 2), restart the back
 the child their task lists. No code changes needed.
 
 > **With Kids-TaDa lists (no Google):** the `.env` block needs only `CHILD_N_ID`, `CHILD_N_NAME`
-> and `CHILD_N_COLOR`. After the restart, create the child's lists in Admin → Module principal →
+> and `CHILD_N_COLOR`. After the restart, create the child's lists in Admin → Famille →
 > 📋 Listes, and skip step 1 and the Google sections below
 > ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
 >

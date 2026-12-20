@@ -19,7 +19,7 @@ limits) is in [Set up a Steam Family](set-up-steam-family.md).
   adds the minutes to **today's** limit in Steam. At midnight Steam goes back to the normal limit
   by itself.
 - - You can manage Steam playtime from Admin too (the allowed hours and time limit for each day, plus
-  today's extra time), without opening Steam: Admin → Incitations → **🎮 Temps de jeu Steam**.
+  today's extra time), without opening Steam: Admin → Famille → Incitations → **🎮 Temps de jeu Steam**.
 - You can cut the connection at any time from Steam (see [Taking it back](#taking-it-back)).
 
 ```mermaid

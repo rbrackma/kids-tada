@@ -1,7 +1,7 @@
 # Enable OneDrive sync
 
 Keep each child's school folder in their OneDrive and on the NAS **in step, in both directions**,
-and see in Admin which files were **added, changed or removed** (**Admin → onglet Stockage → ☁️ Fichiers récents**).
+and see in Admin which files were **added, changed or removed** (**Admin → Stockage → 🗂️ Fichiers récents**).
 
 - A file the child saves on their computer reaches OneDrive, then the NAS.
 - A file put in the child's NAS folder reaches their OneDrive. That includes a **scan the child
@@ -211,7 +211,7 @@ The sync client now runs continuously and restarts with the NAS. Follow it with:
 sudo docker logs -f --tail 20 kids-tada-storage-onedrive-child1
 ```
 
-Open **Admin → onglet Stockage → ☁️ Fichiers récents**. The list starts empty: the watcher first **records what is
+Open **Admin → Stockage → 🗂️ Fichiers récents**. The list starts empty: the watcher first **records what is
 already there without announcing it**, waiting until the folder has stopped changing, so 300 files
 that just finished downloading do not all show up as "new". After that, each file that appears,
 changes or disappears is listed within about a minute, once it has stopped changing.

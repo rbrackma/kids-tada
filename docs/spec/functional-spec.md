@@ -153,24 +153,27 @@ Parents never lose visibility or control over the coin economy.
 
 ### Screen-time rewards (ADR-0046)
 
-Screen time is earned by **finishing a whole group of tasks**, not bought with coins.
+Screen time is earned by **finishing a whole group of tasks**, not bought with coins. A
+step-by-step walkthrough, with Admin and the kiosk side by side:
+[Reward a finished list](../how-to/reward-a-finished-list.md).
 
-- **Group** = exactly **one Google Tasks list** of the child. It is the same thing the kiosk
-  shows as one section: titled `DAYCODE - Childname - Label`, shown only on the weekdays its
-  DAYCODE marks active, with each task at the time written in its own title.
-- **Rule** (set by a parent in Admin → Incitations → 📱 Temps d'écran):
-  *provider* + *child* + *list* + *minutes* + *device* + optional *app*. Example: "Google Family
-  Link — when Lina has finished *Après l'école*, he gets 20 min on Minecraft (Tablette)".
-- **Provider** = the system the time is granted in. Today only **Google Family Link**; others
-  (Steam) are planned, which is why it is chosen on each rule.
+- **Group** = exactly **one task list** of the child (a Kids-TaDa list, or a Google Tasks list,
+  ADR-0063). It is the same thing the kiosk shows as one section, shown only on the weekdays
+  the list is active.
+- **Rule** (set by a parent in Admin → Famille → Incitations → 📱 Temps d'écran):
+  *provider* + *child* + one or more *lists* + *minutes* + *device* (or Steam account) + optional *app*. Example: "Google Family
+  Link — when Lina has finished *Après l'école*, Lina gets 20 min on Minecraft (Tablette)".
+- **Provider** = the system the time is granted in: **Google Family Link** or **Steam**
+  (ADR-0048), chosen on each rule.
 - **Finished** = the list has at least one task today and every one of them is ticked today.
   A list not shown today can't be finished today.
 - **Flow:**
   1. The child ticks the last task of the list → a 📱 card appears under that section.
   2. The child taps it to claim.
   3. It appears in Admin under **À accorder**, with its provider.
-  4. The parent gives the time **by hand** in the provider's app (Family Link), then taps
-     **✓ Accordé**; the kiosk card shows it is on.
+  4. With the provider's module running, Kids-TaDa grants the time itself. Otherwise (or if
+     that fails) the parent gives it **by hand** in the provider's app, then taps
+     **✓ Accordé**. Either way the kiosk card shows it is on.
 - **Limits:**
   - one reward per rule per day;
   - an unclaimed reward disappears if the list becomes unfinished (a task undone or added),
@@ -178,7 +181,6 @@ Screen time is earned by **finishing a whole group of tasks**, not bought with c
   - a claimed reward is never taken back;
   - an unclaimed reward expires at the end of the day;
   - a claimed, not-yet-granted reward stays in Admin until granted, however old.
-- **Not yet:** an automatic grant through Family Link (ADR-0046 steps 2 and 3).
 
 ---
 

@@ -99,7 +99,7 @@ kids-tada scan module <version>
 Watching for the scan button (source=ADF Duplex, mode=Color, 300 dpi, blank-skip=True, ocr=on (fra+eng)) -> /scans
 ```
 
-**No SSH needed afterwards:** Admin → Modules shows the scanner's card. It says whether the
+**No SSH needed afterwards:** Admin → Système → 🧩 Modules shows the scanner's card. It says whether the
 ScanSnap is on ("Scanner allumé, prêt") or off ("éteint": normal while its cover is closed),
 whether a scan is running, and how the last one went, with a ⚠️ if it failed.
 
@@ -205,7 +205,7 @@ same two settings for the folders it creates.
 ## Tuning the rules in Admin
 
 The classifier's built-in word lists are a starting point and will be wrong for some of your
-documents. **Admin → onglet Scans → 🗂️ Classement des scans** is where you correct that, and see the result.
+documents. **Admin → Scans** is where you correct that, and see the result.
 It needs the `kids-tada-scanner-classifier` container running (see above); Admin talks to it directly on port 8002,
 so that port must be reachable from the browser you use for Admin.
 
@@ -279,7 +279,7 @@ parent can put it back ([ADR-0040](../adr/0040-deleting-scans-a-trash.md)).
   *"Supprimer ce scan ?"* with **Oui, supprimer** / **Non**, so a stray tap does nothing. A child can
   only delete **their own, still-waiting** scans; a scan that is already filed cannot be deleted from
   the kiosk.
-- **In Admin → onglet Scans → 🗂️ Classement des scans → Derniers documents**, a **🗑️ Supprimer** button sits on every
+- **In Admin → Scans → 📄 Documents → Derniers documents**, a **🗑️ Supprimer** button sits on every
   *waiting* row. Open a *filed* row for **Supprimer ce document rangé**. A deleted one shows
   **Corbeille**, the day it will be erased for good, and **↩ Restaurer**, which puts it back exactly
   where it came from (a waiting scan to the top of the share, a filed one to its folder). A name that
@@ -322,7 +322,7 @@ then `docker compose up -d` again. What changes:
 - **One matching folder → it is proposed. Two (say two German teachers) → nothing is proposed and
   the child taps the right one.** A subject with no folder proposes nothing either. It never guesses
   between folders, and it never creates a course folder — « Autre » is the only one it can add.
-- **Correct the matching in Admin → onglet Scans → 🗂️ Classement des scans → Dossiers par matière.** Each subject
+- **Correct the matching in Admin → Scans → 🧭 Règles → Dossiers par matière.** Each subject
   shows the folders it was matched to; pick others, or none. Saving applies to the documents already
   waiting.
 - **Each school year the folders change.** Point the folder sync at the new year's folder; the
@@ -343,7 +343,7 @@ button  →  PDF at the top of the share  →  classify proposes  →  the child
 ```
 
 and what the child saves on their computer travels back down through the same folder. The kiosk
-shows nothing extra; parents see what changed in **Admin → onglet Stockage → ☁️ Fichiers récents**.
+shows nothing extra; parents see what changed in **Admin → Stockage → 🗂️ Fichiers récents**.
 
 **What it takes, in this order.** The full walk-through, with every command and what to expect, is
 [Enable OneDrive sync](enable-storage.md); in short:
@@ -391,7 +391,7 @@ shows nothing extra; parents see what changed in **Admin → onglet Stockage →
 | A nearly-empty page (a signature page, say) is dropped | Lower `SCAN_BLANK_PAGE_THRESHOLD` (e.g. `0.0001`), or set `SCAN_SKIP_BLANK_PAGES=false` |
 | `OCR failed` in the log | The PDF was still saved, just without selectable text. The log line has the reason; a wrong `SCAN_OCR_LANGUAGES` code is the usual cause |
 | PDFs cannot be renamed or deleted from your PC | They are owned by root — set `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)) |
-| Admin → Modules shows the scanner red, or with a ⚠️, or `docker compose ps` says `unhealthy` | The ⚠️ line says what happened (a failed scan with its reason, or the module no longer watching the button). Otherwise the module stopped touching `/tmp/scan-heartbeat` or its `/health` doesn't answer: `sudo docker compose logs kids-tada-scanner-scansnap` for the crash, then `sudo docker compose restart kids-tada-scanner-scansnap` |
+| Admin → Système → 🧩 Modules shows the scanner red, or with a ⚠️, or `docker compose ps` says `unhealthy` | The ⚠️ line says what happened (a failed scan with its reason, or the module no longer watching the button). Otherwise the module stopped touching `/tmp/scan-heartbeat` or its `/health` doesn't answer: `sudo docker compose logs kids-tada-scanner-scansnap` for the crash, then `sudo docker compose restart kids-tada-scanner-scansnap` |
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
 | A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL` is set (non-empty) in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `kids-tada-scanner-classifier` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
 | The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `kids-tada-scanner-classifier` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs kids-tada-scanner-classifier` |

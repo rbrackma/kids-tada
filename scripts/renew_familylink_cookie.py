@@ -235,7 +235,7 @@ def send_and_confirm(base: str, header: str) -> bool:
             say(f"The module says: {body.get('detail', 'Google refused the session.')}")
             return False
         time.sleep(5)
-    say("The module didn't confirm yet. Check Admin → Incitations → Family Link in a minute.")
+    say("The module didn't confirm yet. Check Admin → Famille → Incitations → Temps d'écran Family Link in a minute.")
     return False
 
 

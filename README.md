@@ -41,15 +41,15 @@ Two children on a portrait wall screen, every feature on. The numbers match the 
 *Admin* is the parents' page, `http://<host>:9999`.
 
 1. **❓ Help**: setup guides, the step-by-step checklist, and what to do when something breaks ([ADR-0050](docs/adr/0050-help-and-assistance-on-the-kiosk.md)).
-2. **Task lists.** Each child ticks the tasks of the moment and earns coins; a list shows only on its days. **No Google account needed:** parents make the lists right in Admin → **📋 Listes** (child, days of the week, optional time). Or, if the family already uses Google Tasks, Kids-TaDa reads the lists from there and keeps a local copy, so it can switch to its own lists at any time ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). With Google Tasks, [manage them from your phone](docs/how-to/manage-tasks-from-your-phone.md).
-3. **A celebration GIF** for every ticked task: a short, happy GIF picked at random for that child. Each night Kids-TaDa downloads a few new ones from [Giphy](https://giphy.com), using the child's own keywords (dinosaurs, football, cats…); nothing reaches the kiosk until a parent approves it in Admin → **🎬 GIFs à valider**. Needs a free Giphy API key: [how to get one](docs/how-to/deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads). *The picture in callout 3 is a stand-in: real GIFs belong to their creators.*
-4. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
-5. **List completed.** When a child ticks the last task of a list (here Leo's "After school"), the list can earn a reward: play time (6), set per list in Admin → **📱 Temps d'écran**.
-6. **Play time earned**, the reward for the finished list (5): extra screen time on Steam or Google Family Link, granted by itself. Rules in Admin → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md).
+2. **Task lists.** Each child ticks the tasks of the moment and earns coins; a list shows only on its days. **No Google account needed:** parents make the lists right in Admin → Famille → **📋 Listes** (child, days of the week, optional time). Or, if the family already uses Google Tasks, Kids-TaDa reads the lists from there and keeps a local copy, so it can switch to its own lists at any time ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). With Google Tasks, [manage them from your phone](docs/how-to/manage-tasks-from-your-phone.md).
+3. **A celebration GIF** for every ticked task: a short, happy GIF picked at random for that child. Each night Kids-TaDa downloads a few new ones from [Giphy](https://giphy.com), using the child's own keywords (dinosaurs, football, cats…); nothing reaches the kiosk until a parent approves it in Admin → Famille → **🎞️ GIFs**. Needs a free Giphy API key: [how to get one](docs/how-to/deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads). *The picture in callout 3 is a stand-in: real GIFs belong to their creators.*
+4. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → Famille → Incitations → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
+5. **List completed.** When a child ticks the last task of a list (here Leo's "After school"), the list can earn a reward: play time (6), set per list in Admin → Famille → Incitations → **📱 Temps d'écran** ([walkthrough](docs/how-to/reward-a-finished-list.md)).
+6. **Play time earned**, the reward for the finished list (5): extra screen time on Steam or Google Family Link, granted by itself. Rules in Admin → Famille → Incitations → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md).
 7. **🎮 My play time**: how much play time is left today, per device or game. Same modules as 6.
-8. **Bonus from a parent**: "Well done!" plus coins, given in Admin → **🎁 Bonus de pièces**. The child taps it to collect.
-9. **🦸 Superhero**: a parent starts *Super stop* or *Super listen*, a countdown that costs coins if the child doesn't follow it in time. Parents can also start one, and see past ones, in Admin → **🦸 Super stop & Super j'écoute** ([ADR-0047](docs/adr/0047-super-stop-and-super-listen.md)).
-10. **School: grades, timetable and homework**, from one school module: [Pronote](docs/how-to/enable-homework.md) (France) or [Schulmanager](docs/how-to/enable-schulmanager.md) (Germany). A good grade earns a coin when the child taps it; the range is set in Admin → **🌟 Notes**. The timetable shows today's and the next school day's lessons, and the homework strip lists what to do, to tick when done.
+8. **Bonus from a parent**: "Well done!" plus coins, given in Admin → Famille → Incitations → **🎁 Bonus de pièces**. The child taps it to collect.
+9. **🦸 Superhero**: a parent starts *Super stop* or *Super listen*, a countdown that costs coins if the child doesn't follow it in time. Parents can also start one, and see past ones, in Admin → Famille → Incitations → **🦸 Super stop & Super j'écoute** ([ADR-0047](docs/adr/0047-super-stop-and-super-listen.md)).
+10. **School: grades, timetable and homework**, from one school module: [Pronote](docs/how-to/enable-homework.md) (France) or [Schulmanager](docs/how-to/enable-schulmanager.md) (Germany). A good grade earns a coin when the child taps it; the range is set in Admin → Devoirs → **🌟 Notes**. The timetable shows today's and the next school day's lessons, and the homework strip lists what to do, to tick when done.
 
 </td>
 </tr>
@@ -115,7 +115,7 @@ flowchart TD
     storage -.->|"reads, read-only"| nas
 ```
 
-Task lists come from one source at a time, picked in Admin → 📋 Listes: Kids-TaDa's own database
+Task lists come from one source at a time, picked in Admin → Famille → 📋 Listes: Kids-TaDa's own database
 (no Google needed), or Google Tasks, read live on every request (and written back on completion),
 with a local copy kept so the household can switch at any time
 ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). The one background job
@@ -197,6 +197,7 @@ and the kiosk looks exactly as it did before.
 |---|---|
 | [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | For households that chose Google Tasks (optional): the app as the kiosk's remote, list names, daily repeats, following ticks from anywhere |
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google Tasks (optional), first child, first list, first tick, where help lives, with a check and a fix at every step |
+| [Reward a finished list](docs/how-to/reward-a-finished-list.md) | A list worth 15 min of Steam or Family Link time, start to finish: Admin on the left, the kiosk on the right, frame by frame |
 | [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |

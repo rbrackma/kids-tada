@@ -263,6 +263,9 @@ default) to keep ADR-0046 step 1's original, fully manual behaviour even with th
 module installed and configured — useful while you're still testing it with the `curl`
 calls in step 4 above, before trusting it with a real claim.
 
+The rule itself, and what the child and the parent see, step by step with screenshots:
+[Reward a finished list](reward-a-finished-list.md).
+
 ---
 
 ## 6. Manage the daily limits from Admin
@@ -327,7 +330,7 @@ never renewed one. Firefox doesn't bind the session to the device, and Google re
 session on its very first refresh. Whether that holds for days is what the session journal
 below shows.
 
-To see how long a cookie lasts: Admin → Incitations → Family Link → **🕘 Session Google**
+To see how long a cookie lasts: Admin → Famille → Incitations → 📱 Temps d'écran Family Link → **🕘 Session Google**
 (the session journal, [ADR-0052](../adr/0052-familylink-session-kept-alive.md)) — each
 session's age, how many times Google *really* renewed it (a new `__Secure-1PSIDTS`), and
 what happened before it ended.

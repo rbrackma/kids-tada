@@ -1,7 +1,7 @@
 # How-To: Manage the Kiosk's Tasks from Your Phone
 
 > **This guide is for households that chose Google Tasks.** Google is optional: without it, the
-> lists are made in Admin → Module principal → 📋 Listes, which also works well on a phone at
+> lists are made in Admin → Famille → 📋 Listes, which also works well on a phone at
 > home ([Get started](get-started.md), step 4). The choice, and the switch, is in that same place
 > ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
 
