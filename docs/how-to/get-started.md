@@ -57,6 +57,11 @@ The three tiles at the top of the Welcome screen open the **specifications** and
 
 ## Step 2 — Connect the Google account
 
+> **No Google account?** Skip this step and step 4: with no `CHILD_N_TOKEN_FILE`, the household
+> starts on **Kids-TaDa lists**, made in Admin → Module principal → 📋 Listes (a name, the days as
+> checkboxes, the tasks). You can connect Google later and switch in the same place
+> ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
+
 Tasks come from **Google Tasks**: you edit them on your phone, the kiosk reads them. This
 needs a Google Cloud project with the Tasks API enabled, an OAuth client, and a token
 generated once from it. The full walkthrough is in

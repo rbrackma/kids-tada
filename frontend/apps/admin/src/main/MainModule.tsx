@@ -3,6 +3,7 @@ import { ChildCard, CoinAdjustmentManager, POOL_TARGET, RewardUnitManager, Today
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
 import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, SuperStopOption, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, fetchSuperStopOptions, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
+import { ListsSection } from './lists'
 import { ScreenTimeManager } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
 import { FamilyLinkScheduleManager } from './familylink'
@@ -19,6 +20,7 @@ export const MAIN_SUBS = [
   { id: 'incentives', label: 'Incitations', icon: '🎯', hint: "Bonus, temps d'écran, récompenses, minuteurs" },
   { id: 'gifs', label: 'GIFs', icon: '🎞️', hint: 'Mots-clés et validation' },
   { id: 'tasks', label: 'Tâches', icon: '✅', hint: 'Tâches du jour, listes Google' },
+  { id: 'lists', label: 'Listes', icon: '📋', hint: 'Les listes de tâches, Google ou Kids-TaDa' },
   { id: 'system', label: 'Système', icon: '⚙️', hint: 'Réglages, base de données, debug' },
 ] as const
 
@@ -454,6 +456,15 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
         <>
           {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
           <TodaysTasks tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} />
+        </>
+      ),
+    },
+    {
+      id: 'lists',
+      node: (
+        <>
+          {/* Where the task lists come from, and the built-in list editor (ADR-0063) */}
+          <ListsSection children={children} />
         </>
       ),
     },
