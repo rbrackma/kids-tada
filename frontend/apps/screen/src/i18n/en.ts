@@ -263,6 +263,8 @@ export const en: Same<typeof fr> = {
       noSchoolToday: 'No school today',
       holidays: 'Holidays',
       holidaysUntil: 'Holidays · back to school {day}',
+      offlineHint: 'Going away? The kiosk can come with you',
+      offlineHintScan: 'Scan to see how to take it along: an offline pack made in Admin, with no NAS or internet needed there.',
       noSchool: 'No school',
       todayColumn: 'Today',
     },

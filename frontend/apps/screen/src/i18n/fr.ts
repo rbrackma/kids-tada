@@ -267,6 +267,8 @@ export const fr = {
       noSchoolToday: 'Pas cours aujourd\'hui',
       holidays: 'Vacances',
       holidaysUntil: 'Vacances · reprise {day}',
+      offlineHint: 'Vous partez ? Le kiosque peut venir avec vous',
+      offlineHintScan: 'Scannez pour savoir comment l\'emporter : un pack hors ligne à préparer dans Admin, sans NAS ni internet sur place.',
       noSchool: 'Pas cours',
       todayColumn: 'Aujourd\'hui',
     },

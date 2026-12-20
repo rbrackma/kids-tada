@@ -263,6 +263,8 @@ export const de: Same<typeof fr> = {
       noSchoolToday: 'Heute keine Schule',
       holidays: 'Ferien',
       holidaysUntil: 'Ferien · Schule wieder ab {day}',
+      offlineHint: 'Ihr verreist? Der Kiosk kann mit',
+      offlineHintScan: 'Scannen, um zu sehen, wie: ein Offline-Paket aus dem Admin, ohne NAS und Internet vor Ort.',
       noSchool: 'Keine Schule',
       todayColumn: 'Heute',
     },

@@ -15,7 +15,7 @@ import {
   normalizeSuperHeroImages, superHeroImageUrl,
 } from './SuperHero'
 import Celebration from './Celebration'
-import { HomeworkLinkBadges, HomeworkLinkList } from './HomeworkLinks'
+import { HomeworkLinkBadges, HomeworkLinkList, LinkQrCode } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
 import { CACHE_PREFIX } from './cachePrefix'
 import { schoolHoliday, type Holiday } from './schoolHolidays'
@@ -1133,18 +1133,40 @@ function TimetableColumn({ label, lessons }: { label: string; lessons: LessonIte
   )
 }
 
+// The guide to the offline pack (ADR-0045). GitHub for now; kidstada.fr once the docs are
+// published there (ADR-0059).
+const OFFLINE_EXPORT_GUIDE_URL = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/offline-kiosk-export.md'
+
 // During school holidays (ADR-0061) the whole school area is this one small line, so the
-// holidays don't fill the screen with a timetable two weeks away. The full date: "lundi"
-// alone would read as tomorrow.
+// holidays don't fill the screen with a timetable two weeks away. The full date without the
+// year: "lundi" alone would read as tomorrow, and no year keeps screenshots valid.
+// Below it, a hint: going away? The kiosk can come too (the offline pack). ▸ opens a QR code
+// to the guide, for the parent's phone.
 function HolidayLine({ holiday }: { holiday: Holiday }) {
   const t = useT()
   const locale = useLocale()
+  const [open, setOpen] = useState(false)
   const day = holiday.returnDate
     ? new Date(`${holiday.returnDate}T00:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
     : ''
   return (
-    <div className="px-3 py-1 rounded-xl bg-white/10 text-white/80 text-sm font-semibold">
-      🏖️ {day ? t('kiosk.timetable.holidaysUntil', { day }) : t('kiosk.timetable.holidays')}
+    <div className="px-3 py-1 rounded-xl bg-white/10 text-white/80 text-sm">
+      <div className="font-semibold">
+        🏖️ {day ? t('kiosk.timetable.holidaysUntil', { day }) : t('kiosk.timetable.holidays')}
+      </div>
+      <button
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="mt-0.5 text-xs text-white/70 hover:text-white text-left"
+      >
+        💡 {t('kiosk.timetable.offlineHint')} <span className="inline-block px-1.5 rounded-full bg-white/15">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="flex items-center gap-3 mt-1.5 mb-1">
+          <div className="shrink-0"><LinkQrCode url={OFFLINE_EXPORT_GUIDE_URL} size={120} /></div>
+          <span className="text-xs text-white/80">{t('kiosk.timetable.offlineHintScan')}</span>
+        </div>
+      )}
     </div>
   )
 }
