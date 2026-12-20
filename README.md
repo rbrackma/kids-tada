@@ -149,6 +149,7 @@ and the kiosk looks exactly as it did before.
 
 | Doc | What it covers |
 |---|---|
+| [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | The Google Tasks app as the kiosk's remote: list names, daily repeats, following ticks from anywhere |
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google, first child, first list, first tick, where help lives, with a check and a fix at every step |
 | [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |

@@ -125,8 +125,10 @@ DAYCODE - Childname - Label        e.g.  LMMJVSD - John - Morning
 - `Childname`: the child's `CHILD_N_TASK_LIST_PREFIX` (here `John`), any case.
 - The older `John - Morning` (prefix only, every day) still works.
 
-Open [tasks.google.com](https://tasks.google.com) with the account from step 2, create the list,
-add one task such as `Brush your teeth`.
+Open [tasks.google.com](https://tasks.google.com), or the Google Tasks app on your phone, with
+the account from step 2. Create the list and add one task such as `Brush your teeth`, set to
+**repeat daily**. Day-to-day managing from the phone, with screenshots, is in
+[Manage the tasks from your phone](manage-tasks-from-your-phone.md).
 
 **Check it worked:** within a minute the task appears in John's column and the checklist's
 step 4 turns ✅.
