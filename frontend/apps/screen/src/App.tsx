@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { LOCALES, LanguageContext, toLanguage, useLocale, type Language } from '@kids-tada/i18n'
 import { DatabaseUpdatePopup, useDatabaseStatus } from './DatabaseUpdate'
+import { GoogleConnection, GoogleConnectionPopup, googleConnectionFrom } from './GoogleConnection'
 import { ConnectionsButton } from './SteamRenewal'
 import {
   DemoBanner, EmptyColumnCard, HelpButton, HelpOverlay, HelpPointer, WelcomeScreen, taskSetupFrom, useHelpPointer,
@@ -167,6 +168,9 @@ type Task = {
   startIso: string | null      // this task's own time, from its own title, or null
   sectionLabel: string | null  // the containing list's freetext label, or its raw title
   sectionId: string | null     // the containing list's own id — which section this task groups into
+  // Its place in its list when a parent set the order (Kids-TaDa lists, ADR-0063). Absent for
+  // Google Tasks, and from a cache or backend older than that: then time, then title, as before.
+  order?: number | null
 }
 
 // ─── Backend sync ─────────────────────────────────────────────────────────────
@@ -177,6 +181,7 @@ type TasksResponse = {
   tasks: {
     id: string; summary: string; completed: boolean; completed_at: string | null
     start_iso: string | null; section_label: string | null; section_id: string | null
+    order?: number | null
   }[]
   coins: number
   coins_gained_today: number
@@ -184,13 +189,15 @@ type TasksResponse = {
   list_issues: { list_title: string; reason: string; suggestion: string }[]
   // Why there is no task at all (ADR-0056); absent from a backend older than that.
   setup?: unknown
+  // Google Tasks isn't answering (ADR-0063); absent otherwise, and from older backends.
+  google_connection?: unknown
 }
 
 async function fetchTasks(
   childId: string
 ): Promise<{
   tasks: Task[]; coins: number; coinsGainedToday: number; coinsLostToday: number
-  listIssues: ListIssue[]; setup: TaskSetup | null
+  listIssues: ListIssue[]; setup: TaskSetup | null; googleConnection: GoogleConnection | null
 }> {
   const res = await fetch(`${API}/children/${childId}/tasks`)
   if (!res.ok) throw new Error(`GET tasks failed: ${res.status}`)
@@ -199,6 +206,7 @@ async function fetchTasks(
     tasks: data.tasks.map(t => ({
       id: t.id, summary: t.summary, completed: t.completed, completedAt: t.completed_at,
       startIso: t.start_iso, sectionLabel: t.section_label, sectionId: t.section_id,
+      order: typeof t.order === 'number' ? t.order : null,
     })),
     coins: data.coins,
     coinsGainedToday: data.coins_gained_today,
@@ -207,6 +215,7 @@ async function fetchTasks(
       listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
     })),
     setup: taskSetupFrom(data.setup),
+    googleConnection: googleConnectionFrom(data.google_connection),
   }
 }
 
@@ -1639,13 +1648,15 @@ function buildSections(tasks: Task[]): Section[] {
     byKey.get(key)!.tasks.push(t)
   }
 
-  // A task's own time (from its own title) still sorts it within its section;
-  // ties fall back to alphabetical order by title.
+  // A task's own time (from its own title, or a Kids-TaDa task's time field) still sorts it
+  // within its section; ties fall back to the order a parent set in Admin (Kids-TaDa lists,
+  // ADR-0063), else to alphabetical order by title.
   for (const section of byKey.values()) {
     section.tasks.sort((a, b) => {
       const am = a.startIso ? timeToMinutes(a.startIso.slice(11, 16)) : Infinity
       const bm = b.startIso ? timeToMinutes(b.startIso.slice(11, 16)) : Infinity
       if (am !== bm) return am - bm
+      if (typeof a.order === 'number' && typeof b.order === 'number' && a.order !== b.order) return a.order - b.order
       return a.summary.localeCompare(b.summary)
     })
   }
@@ -1743,7 +1754,7 @@ type ChildPanelCache = {
   setup?: TaskSetup | null
 }
 
-function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted }: {
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted, onGoogleConnection }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean
   onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
@@ -1751,6 +1762,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   // undefined when this child isn't on it, so no 🦸.
   superHero?: { child: SuperHeroChild; children: SuperHeroChild[] }
   onSuperHeroStarted: () => void
+  // What this child's last poll said about Google Tasks (ADR-0063), for the household pop-up.
+  onGoogleConnection: (childId: string, connection: GoogleConnection | null) => void
 }) {
   const icon = useRewardUnitIcon()
   const t = useT()
@@ -1844,10 +1857,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       fetchScreenTimeRewards(childId).catch(() => [] as ScreenTimeReward[]),
     ])
       .then(([
-        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues, setup }, bonuses, rewards, homework, timetable, grades,
-        documents, screenTime,
+        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues, setup, googleConnection }, bonuses, rewards, homework,
+        timetable, grades, documents, screenTime,
       ]) => {
         setSetup(setup)
+        onGoogleConnection(childId, googleConnection)
         setTasks(tasks); updateCoins(coins, coinsGainedToday, coinsLostToday); setBonuses(bonuses); setRewards(rewards)
         setListIssues(listIssues)
         setHomework(homework)
@@ -1865,7 +1879,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       // Keep showing the last known state (in-memory, or hydrated from cache
       // on mount) until the next poll succeeds — just flag it as unconfirmed.
       .catch(() => { setStale(true) })
-  }, [childId, updateCoins, extraDays])
+  }, [childId, updateCoins, extraDays, onGoogleConnection])
 
   useEffect(() => {
     refresh()
@@ -2566,11 +2580,24 @@ export default function App() {
   // A database left behind by an update: a pop-up a parent can act on, and the ⚙️ (ADR-0025).
   const database = useDatabaseStatus(API)
 
+  // Google Tasks not answering (ADR-0063): each column reports its last poll; one pop-up for all.
+  const [googleConnections, setGoogleConnections] = useState<Record<string, GoogleConnection | null>>({})
+  const handleGoogleConnection = useCallback((childId: string, connection: GoogleConnection | null) => {
+    setGoogleConnections(prev => (JSON.stringify(prev[childId] ?? null) === JSON.stringify(connection)
+      ? prev : { ...prev, [childId]: connection }))
+  }, [])
+
   return (
     <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={rewardUnitIcon}>
     {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
     {!sleeping && <DatabaseUpdatePopup status={database.status} apply={database.apply} />}
+    {!sleeping && (
+      <GoogleConnectionPopup
+        connections={Object.fromEntries(Object.entries(googleConnections).filter(([id]) => children.some(c => c.id === id)))}
+        names={Object.fromEntries(children.map(c => [c.id, c.name]))}
+      />
+    )}
     <div className="flex flex-col h-full w-full">
       {/* One line, always (ADR-0060): the kiosk hangs in portrait on a 10–14" tablet, about
           768–1024 CSS px wide. Nothing wraps; below `lg`/`xl` the buttons drop their words and
@@ -2669,6 +2696,7 @@ export default function App() {
                 onCoinsChange={handleCoinsChange}
                 superHero={superHeroByChild.get(child.id)}
                 onSuperHeroStarted={onSuperHeroStarted}
+                onGoogleConnection={handleGoogleConnection}
               />
             </div>
           </React.Fragment>

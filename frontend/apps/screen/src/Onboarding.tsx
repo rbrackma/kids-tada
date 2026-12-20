@@ -38,7 +38,8 @@ export function taskSetupFrom(raw: unknown): TaskSetup | null {
   }
 }
 
-const SETUP_STATES = ['token_missing', 'token_invalid', 'api_disabled', 'unreachable', 'no_matching_list', 'no_list_today', 'ok'] as const
+// no_builtin_list: Kids-TaDa lists (ADR-0063), and none made for this child yet.
+const SETUP_STATES = ['token_missing', 'token_invalid', 'api_disabled', 'unreachable', 'no_matching_list', 'no_list_today', 'no_builtin_list', 'ok'] as const
 type SetupState = typeof SETUP_STATES[number]
 const asSetupState = (s: string): SetupState => (SETUP_STATES as readonly string[]).includes(s) ? s as SetupState : 'unreachable'
 
@@ -53,7 +54,7 @@ function SetupDetail({ setup, name, dark }: { setup: TaskSetup; name: string; da
     <div className="flex flex-col gap-1.5">
       <p>{state === 'no_matching_list' ? t('setup.no_matching_list', { rule })
         : state === 'no_list_today' ? t('setup.no_list_today', { name })
-        : t(`setup.${state}`)}</p>
+        : t(`setup.${state}`, { name })}</p>
       {state === 'no_matching_list' && <p className={muted}>{t('setup.namingRule', { rule })}</p>}
       {state === 'no_matching_list' && titles.length > 0 && <p className={muted}>{t('setup.listsSeen')}</p>}
       {titles.length > 0 && (
@@ -76,7 +77,7 @@ export function EmptyColumnCard({ setup, name }: { setup: TaskSetup; name: strin
     <div className="rounded-2xl bg-black/45 text-white p-4 flex flex-col gap-2 text-base">
       <p className="text-lg font-bold">🔎 {t('setup.title', { name })}</p>
       <SetupDetail setup={setup} name={name} dark />
-      <p className="text-sm text-white/70">{t('setup.fix')}</p>
+      <p className="text-sm text-white/70">{setup.state === 'no_builtin_list' ? t('setup.fixBuiltin') : t('setup.fix')}</p>
     </div>
   )
 }
