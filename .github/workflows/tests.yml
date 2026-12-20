@@ -7,6 +7,12 @@ name: Tests
 # No secrets: every test is hermetic (fakes for Google Tasks, Pronote, Family Link and
 # Steam; no test reads .env). The live checks against real accounts -- docs/spikes/ --
 # stay manual on purpose: a parent's Steam or Google sign-in never goes into GitHub.
+#
+# Switching it off to save Actions minutes: set the repository variable CI_ON_GITHUB to `off`
+# (Settings -> Secrets and variables -> Actions -> Variables). Pull requests and pushes to main
+# then skip every job here, which costs no minutes, and `python scripts/check.py` on your own
+# machine is the check. A manual run (Actions -> Tests -> Run workflow) still runs everything.
+# Unset it, or set it to anything else, to switch CI back on. See docs/how-to/test-locally.md.
 
 on:
   pull_request:
@@ -25,6 +31,7 @@ jobs:
   # The Python targets, read from the script itself: a new modules/<name> with a
   # pyproject.toml is tested from its first commit, with no edit here.
   targets:
+    if: vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       python: ${{ steps.list.outputs.python }}
@@ -60,6 +67,7 @@ jobs:
 
   frontend:
     name: frontend
+    if: vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +89,7 @@ jobs:
   # One stable name to require in branch protection, whatever the matrix becomes.
   all-tests:
     name: All tests passed
-    if: always()
+    if: always() && (vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch')
     needs: [python, frontend]
     runs-on: ubuntu-latest
     steps:
