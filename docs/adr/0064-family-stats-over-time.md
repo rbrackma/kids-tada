@@ -193,6 +193,14 @@ One PR each:
    | All the family, a month (desktop) | Lina, a month (phone) |
    |---|---|
    | ![Stats for the family](assets/0064/stats-family-desktop.webp) | ![Stats for Lina on a phone](assets/0064/stats-lina-phone.webp) |
-3. **Play time used**: Steam next to earned; Family Link after open question 2.
+3. **Play time used**: Steam next to earned; Family Link after open question 2. *Steam done: the 📱 Screen time card
+   shows Steam time played next to Steam time earned, day by day (week), week by week (month)
+   or month by month (year), and played against the period before. "Played" is all of the
+   day's Steam time, the time a child had anyway included. Family Link still waits for open
+   question 2.*
+
+   | All the family, a month (desktop) | Lina, a month (phone) |
+   |---|---|
+   | ![Steam played and earned](assets/0064/play-time-family-desktop.webp) | ![The same on a phone](assets/0064/play-time-lina-phone.webp) |
 4. **"What is feasible"** for each reward.
 5. **The year in review**: the Admin page, then the optional kiosk card.

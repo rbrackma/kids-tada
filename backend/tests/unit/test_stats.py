@@ -161,6 +161,40 @@ class TestTheRest:
                                           "done": 4, "full_days": 1}]
         assert cur["countdowns"] == {"started": 2, "in_time": 1, "penalised": 1, "cancelled": 0}
 
+    def test_steam_time_played_next_to_time_earned_day_by_day(self, db, monkeypatch):
+        # ADR-0064 step 3: the same days side by side, Steam only (Family Link's usage can't
+        # be read yet), a reward withdrawn the same day left out of earned.
+        _children(monkeypatch)
+        def reward(day, minutes, provider="steam", revoked=False, rule=1):
+            return ScreenTimeReward(rule_id=rule, child_id="child1", reward_date=day, provider=provider,
+                                    task_list_id="l1", task_list_label="Avant de jouer", device="Lina",
+                                    minutes=minutes,
+                                    # Withdrawn means never claimed: the list was unticked first.
+                                    claimed_at=None if revoked else _at(day),
+                                    granted_at=None if revoked else _at(day),
+                                    revoked_at=_at(day, 13) if revoked else None)
+        db.add_all([
+            reward(date(2026, 12, 14), 15),
+            reward(date(2026, 12, 14), 30, provider="family_link", rule=2),  # not Steam: not in the comparison
+            reward(date(2026, 12, 16), 15),
+            reward(date(2026, 12, 16), 15, revoked=True, rule=3),
+            PlayTimeDay(child_id="child1", provider="steam", day=date(2026, 12, 14), minutes=50, updated_at=_at(DAY)),
+            PlayTimeDay(child_id="child1", provider="steam", day=date(2026, 12, 16), minutes=20, updated_at=_at(DAY)),
+            PlayTimeDay(child_id="child2", provider="steam", day=date(2026, 12, 16), minutes=90, updated_at=_at(DAY)),
+        ])
+        db.commit()
+
+        steam = stats.stats(db, "child1", "week", DAY)["current"]["screen_time"]["steam"]
+        assert len(steam) == 7
+        assert steam[0] == {"start": "2026-12-14", "end": "2026-12-14", "earned": 15, "played": 50}
+        assert steam[2] == {"start": "2026-12-16", "end": "2026-12-16", "earned": 15, "played": 20}
+        assert steam[1]["earned"] == steam[1]["played"] == 0
+
+        family = stats.stats(db, "family", "month", DAY)["current"]["screen_time"]
+        assert sum(b["played"] for b in family["steam"]) == 160 == family["played_total"]
+        assert sum(b["earned"] for b in family["steam"]) == 30
+        assert [b["start"] for b in family["steam"]][:2] == ["2026-12-01", "2026-12-07"]
+
     def test_recorded_since_says_when_each_new_record_starts(self, db, monkeypatch):
         _children(monkeypatch)
         assert stats.recorded_since(db) == {"purchases": None, "task_counts": None, "play_time": None}

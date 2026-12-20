@@ -213,8 +213,13 @@ export const de: Same<typeof fr> = {
     screen: {
       title: 'Bildschirmzeit',
       earnedIn: 'Verdient ·',
-      playedIn: 'Gespielt ·',
-      playedNote: '„Gespielt“: vorerst nur Steam, eine Schätzung auf den Tag genau.',
+      steam: {
+        title: 'Steam: gespielt und verdient',
+        played: 'gespielt',
+        earned: 'verdient',
+        chart: 'Auf Steam {earned} verdient und {played} gespielt im Zeitraum',
+        note: '„Gespielt“ ist die ganze Zeit auf Steam an diesem Tag, auch die, die das Kind sowieso hatte, stündlich gelesen. Family Link: noch nicht, die Nutzungszeit lässt sich noch nicht lesen.',
+      },
       status: { granted: 'gewährt', claimed: 'zu gewähren', on_hold: 'wartet auf Entscheidung', declined: 'abgelehnt', pending: 'nicht abgeholt', revoked: 'zurückgezogen' },
     },
     tasks: { title: 'Erledigte Aufgaben', share: 'Anteil der Aufgaben jeder Liste, die am Tag erledigt wurden.' },

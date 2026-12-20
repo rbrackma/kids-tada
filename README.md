@@ -422,7 +422,7 @@ download table are documented in
 
 | Image (= container) | Registry | Tests (pytest count) | Pull latest |
 |---|---|---|---|
-| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | [`backend/tests`](backend/tests/) — **832** (51 files, `unit/` + `integration/`) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
+| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | [`backend/tests`](backend/tests/) — **833** (51 files, `unit/` + `integration/`) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
 | `kids-tada-kiosk-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) | no unit tests — `tsc` type check + `vite build` ([`frontend/apps/screen`](frontend/apps/screen/)) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` |
 | `kids-tada-admin-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) | no unit tests — `tsc` type check + `vite build` ([`frontend/apps/admin`](frontend/apps/admin/)) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` |
 | `kids-tada-school-pronote` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) | [`modules/pronote/tests`](modules/pronote/tests/) — **50** (3 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` — optional, see [Modules](#modules) |
@@ -433,7 +433,7 @@ download table are documented in
 | `kids-tada-familylink` | [ghcr.io/rbrackma/kids-tada/kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) | [`modules/familylink/tests`](modules/familylink/tests/) — **84** (10 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` — optional, see [Modules](#modules) |
 | `kids-tada-steam` | [ghcr.io/rbrackma/kids-tada/kids-tada-steam](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-steam) | [`modules/steam/tests`](modules/steam/tests/) — **71** (7 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-steam:latest` — optional, see [Modules](#modules) |
 
-**Tests:** 1,588 Python tests in all, counted with `pytest --collect-only` on 2026-12-20; one
+**Tests:** 1,589 Python tests in all, counted with `pytest --collect-only` on 2026-12-20; one
 command runs every one of them, the same locally and in CI: `python scripts/check.py` (or
 `python scripts/check.py backend modules/steam` for some). Update these counts when a pull request
 adds or removes many tests.

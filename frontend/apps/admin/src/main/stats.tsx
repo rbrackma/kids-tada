@@ -24,6 +24,7 @@ type Figures = {
   screen_time: {
     earned: number; by_provider: Record<string, number>; by_status: Record<string, number>
     played: Record<string, number>; played_total: number
+    steam: { start: string; end: string; earned: number; played: number }[]
   }
   tasks: { done: number; lists: { child: string; label: string; days: number; total: number; done: number; full_days: number }[] }
   countdowns: { started: number; in_time: number; penalised: number; cancelled: number }
@@ -113,6 +114,48 @@ function NotRecorded({ since, start }: { since: string | null; start: string }) 
   )
 }
 
+/** Steam time played next to Steam time earned, bucket by bucket (ADR-0064 step 3). */
+function SteamPlayed({ cur, prev, label, minutes, since }: {
+  cur: Figures; prev: Figures; label: (start: string) => string; minutes: (m: number) => string; since: string | null
+}) {
+  const t = useT()
+  const buckets = cur.screen_time.steam
+  const played = cur.screen_time.played.steam ?? 0
+  const before = prev.screen_time.played.steam ?? 0
+  const earned = buckets.reduce((n, b) => n + b.earned, 0)
+  if (!since && !earned && !played) return null
+  const max = Math.max(1, ...buckets.map(b => Math.max(b.earned, b.played)))
+  const today = todayIso()
+  return (
+    <div className="flex flex-col gap-2 border-t pt-2">
+      <h4 className="text-xs font-semibold text-gray-600">{t('stats.screen.steam.title')}</h4>
+      <Big value={minutes(played)} unit={t('stats.screen.steam.played')} now={played} before={before}
+        beforeText={minutes(before)} neutral />
+      <div className="flex items-end gap-1 h-24 pt-1" role="img"
+        aria-label={t('stats.screen.steam.chart', { earned: minutes(earned), played: minutes(played) })}>
+        {buckets.map(b => (
+          <div key={b.start} className="flex-1 flex flex-col items-center gap-1 min-w-0"
+            title={`${label(b.start)} · ${t('stats.screen.steam.earned')} ${minutes(b.earned)} · ${t('stats.screen.steam.played')} ${minutes(b.played)}`}>
+            <div className="w-full flex items-end justify-center gap-0.5 h-[72px]">
+              <div className={`w-1/2 max-w-3 rounded-t ${b.start > today ? 'bg-gray-100' : 'bg-[rgb(var(--accent))]/35'}`}
+                style={{ height: `${Math.max(2, (b.earned / max) * 72)}px` }} />
+              <div className={`w-1/2 max-w-3 rounded-t ${b.start > today ? 'bg-gray-100' : 'bg-[rgb(var(--accent))]'}`}
+                style={{ height: `${Math.max(2, (b.played / max) * 72)}px` }} />
+            </div>
+            <span className="text-[10px] text-gray-400 truncate w-full text-center">{label(b.start)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-3 text-xs text-gray-500">
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-[rgb(var(--accent))]/35" />{t('stats.screen.steam.earned')} {minutes(earned)}</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-[rgb(var(--accent))]" />{t('stats.screen.steam.played')} {minutes(played)}</span>
+      </div>
+      <p className="text-xs text-gray-400">{t('stats.screen.steam.note')}</p>
+      <NotRecorded since={since} start={cur.period.start} />
+    </div>
+  )
+}
+
 export function StatsSection({ children }: { children: ChildSummary[] }) {
   const t = useT()
   const locale = useLocale()
@@ -150,6 +193,10 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
 
   const rangeLabel = (f: Figures) =>
     `${fmt(f.period.start, { day: 'numeric', month: 'short' })} – ${fmt(f.period.end, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const bucketLabel = (start: string) =>
+    period === 'week' ? fmt(start, { weekday: 'narrow' })
+      : period === 'month' ? fmt(start, { day: 'numeric' })
+      : fmt(start, { month: 'narrow' })
   const cur = data?.current
   const prev = data?.previous
   const minutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`)
@@ -240,11 +287,7 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
                     title={`${fmt(b.start, { day: 'numeric', month: 'short' })}: ${b.per_day} ${icon}/${t('stats.rate.day')}`}>
                     <div className={`w-full rounded-t-md ${future ? 'bg-gray-100' : 'bg-[rgb(var(--accent))]'}`}
                       style={{ height: `${Math.max(3, (b.per_day / max) * 88)}px` }} />
-                    <span className="text-[10px] text-gray-400 truncate w-full text-center">
-                      {period === 'week' ? fmt(b.start, { weekday: 'narrow' })
-                        : period === 'month' ? fmt(b.start, { day: 'numeric' })
-                        : fmt(b.start, { month: 'narrow' })}
-                    </span>
+                    <span className="text-[10px] text-gray-400 truncate w-full text-center">{bucketLabel(b.start)}</span>
                   </div>
                 )
               })}
@@ -295,11 +338,7 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
             <div className="flex flex-col gap-1">
               {Object.entries(cur.screen_time.by_provider).map(([p, m]) => (
                 <Bar key={p} label={`${t('stats.screen.earnedIn')} ${PROVIDERS[p] ?? p}`} value={m} extra=" min"
-                  max={Math.max(cur.screen_time.earned, cur.screen_time.played_total)} />
-              ))}
-              {Object.entries(cur.screen_time.played).map(([p, m]) => (
-                <Bar key={`played-${p}`} label={`${t('stats.screen.playedIn')} ${PROVIDERS[p] ?? p}`} value={m} extra=" min"
-                  max={Math.max(cur.screen_time.earned, cur.screen_time.played_total)} />
+                  max={cur.screen_time.earned} />
               ))}
             </div>
             {Object.keys(cur.screen_time.by_status).length > 0 && (
@@ -307,8 +346,8 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
                 {STATUSES.filter(s => cur.screen_time.by_status[s]).map(s => `${t(`stats.screen.status.${s}`)} ${minutes(cur.screen_time.by_status[s])}`).join(' · ')}
               </p>
             )}
-            <p className="text-xs text-gray-400">{t('stats.screen.playedNote')}</p>
-            <NotRecorded since={data.recorded_since.play_time} start={cur.period.start} />
+            <SteamPlayed cur={cur} prev={prev} label={bucketLabel} minutes={minutes}
+              since={data.recorded_since.play_time} />
           </Card>
 
           {/* 6. Tasks */}

@@ -217,8 +217,13 @@ export const fr = {
     screen: {
       title: "Temps d'écran",
       earnedIn: 'Gagné ·',
-      playedIn: 'Joué ·',
-      playedNote: "« Joué » : Steam seulement pour l'instant, une estimation au jour près.",
+      steam: {
+        title: 'Steam : joué et gagné',
+        played: 'joué',
+        earned: 'gagné',
+        chart: 'Sur Steam, {earned} gagnées et {played} jouées sur la période',
+        note: "« Joué », c'est tout le temps passé sur Steam ce jour-là, y compris celui que l'enfant avait de toute façon ; relu chaque heure. Family Link : pas encore, son temps d'utilisation ne se lit pas encore.",
+      },
       status: { granted: 'accordé', claimed: 'à accorder', on_hold: 'en attente de décision', declined: 'refusé', pending: 'pas réclamé', revoked: 'retiré' },
     },
     tasks: { title: 'Tâches faites', share: 'Part des tâches de chaque liste faites dans la journée.' },

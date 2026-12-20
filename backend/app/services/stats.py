@@ -218,6 +218,7 @@ def _screen_time(db: Session, ids: list[str], period: Period) -> dict:
     )
     by_status: dict[str, int] = defaultdict(int)
     by_provider: dict[str, int] = defaultdict(int)
+    steam_earned_by_day: dict[date, int] = defaultdict(int)
     earned = 0
     for r in rows:
         status = reward_status(r)
@@ -226,16 +227,31 @@ def _screen_time(db: Session, ids: list[str], period: Period) -> dict:
             continue
         earned += r.minutes
         by_provider[r.provider] += r.minutes
+        if r.provider == "steam":
+            steam_earned_by_day[r.reward_date] += r.minutes
     played_rows = (
         db.query(PlayTimeDay)
         .filter(PlayTimeDay.child_id.in_(ids), PlayTimeDay.day >= period.start, PlayTimeDay.day <= period.end)
         .all()
     )
     played: dict[str, int] = defaultdict(int)
+    steam_played_by_day: dict[date, int] = defaultdict(int)
     for p in played_rows:
         played[p.provider] += p.minutes
+        if p.provider == "steam":
+            steam_played_by_day[p.day] += p.minutes
+    # Time used next to time earned (ADR-0064 step 3). Steam only: Family Link's usage can't be
+    # read yet (open question 2), so earned is Steam's too, or the two wouldn't compare. Played
+    # is all of a day's Steam play, the time a child had anyway included, not just the reward.
+    steam = []
+    for start, end in _buckets(period):
+        steam.append({
+            "start": start.isoformat(), "end": end.isoformat(),
+            "earned": sum(m for d, m in steam_earned_by_day.items() if start <= d <= end),
+            "played": sum(m for d, m in steam_played_by_day.items() if start <= d <= end),
+        })
     return {"earned": earned, "by_provider": dict(by_provider), "by_status": dict(by_status),
-            "played": dict(played), "played_total": sum(played.values())}
+            "played": dict(played), "played_total": sum(played.values()), "steam": steam}
 
 
 def _tasks(db: Session, ids: list[str], period: Period) -> dict:
@@ -391,6 +407,7 @@ def csv_rows(data: dict) -> list[list]:
     add("bonus_coins", lambda f: f["bonuses"]["coins"])
     add("screen_time_earned_minutes", lambda f: f["screen_time"]["earned"])
     add("play_time_minutes", lambda f: f["screen_time"]["played_total"])
+    add("steam_earned_minutes", lambda f: f["screen_time"]["by_provider"].get("steam", 0))
     add("tasks_done", lambda f: f["tasks"]["done"])
     add("countdowns_started", lambda f: f["countdowns"]["started"])
     add("countdowns_in_time", lambda f: f["countdowns"]["in_time"])
