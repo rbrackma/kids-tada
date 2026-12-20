@@ -114,6 +114,57 @@ def test_setup_status_with_no_child(client, monkeypatch, tmp_path):
     body = client.get("/setup/status").json()
     setup.clear_cache()
     assert body["children"] == 0
-    assert body["google"] == "missing"
+    # A fresh install starts on Kids-TaDa lists (ADR-0063): Google is optional, not "to do".
+    assert body["task_source"] == "builtin"
+    assert body["google"] == "skipped"
     assert body["demo"] is False
     assert body["first_task_ticked"] is False
+
+
+class TestTheChecklistWithKidsTadaLists:
+    """ADR-0063: Google is optional; step 4 is about the built-in lists."""
+
+    @pytest.fixture
+    def status(self, client, monkeypatch, tmp_path, _own_task_lists_database):
+        from app.api import setup
+        from app.db.session import get_db
+        from app.main import app
+        from app.services import task_lists
+
+        lina = ChildConfig("child1", "Lina", "", "#fff", "", "")
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [lina])
+        monkeypatch.setattr(settings, "secrets_dir", str(tmp_path / "nothing-here"))
+        monkeypatch.chdir(tmp_path)
+
+        def same_db():
+            session = task_lists.open_session()
+            try:
+                yield session
+            finally:
+                session.close()
+
+        app.dependency_overrides[get_db] = same_db
+
+        def read():
+            setup.clear_cache()
+            return client.get("/setup/status").json()
+
+        yield read
+        setup.clear_cache()
+        app.dependency_overrides.clear()
+
+    def test_google_is_skipped_and_a_child_without_a_list_is_named(self, status):
+        body = status()
+        assert (body["task_source"], body["google"]) == ("builtin", "skipped")
+        assert body["per_child"][0]["state"] == "no_builtin_list"
+
+    def test_a_list_for_every_day_makes_step_4_ok(self, status):
+        from app.services import task_lists
+
+        with task_lists.open_session() as db:
+            task_lists.create_list(db, "child1", "Matin")
+        assert status()["per_child"][0]["state"] == "ok"
+
+    def test_a_token_put_in_place_anyway_is_still_checked(self, status, tmp_path):
+        (tmp_path / "google-api-token-account1.json").write_text("{}", encoding="utf-8")
+        assert status()["google"] != "skipped"

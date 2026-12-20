@@ -133,17 +133,20 @@ export const en: Same<typeof fr> = {
     stateOk: 'done',
     stateTodo: 'to do',
     stateProblem: 'to fix',
+    stateOptional: 'optional',
     step1: {
       title: 'Start the containers',
       ok: 'The backend answers.',
       problem: "The backend doesn't answer. On the NAS or PC: check with the command below, then read its logs.",
     },
     step2: {
-      title: 'Connect the Google account',
-      ok: 'Google Tasks answers.',
-      missing: 'Put both Google files (credentials and token) in the secrets/ folder, next to compose.yml.',
-      invalid: 'Google rejects the token: it expired or was revoked. Generate it again (guide, step 2).',
-      unreachable: "Google Tasks doesn't answer: check the NAS's internet connection, or that the Google Tasks API is enabled.",
+      title: 'Google Tasks (optional)',
+      okBuiltin: 'Google Tasks answers, but the lists are Kids-TaDa\'s own (Admin → 📋 Lists). You can switch to Google Tasks in the same place.',
+      ok: 'Google Tasks answers: it is where the lists come from. Without Google, lists can also be made in Admin → 📋 Lists.',
+      skipped: 'Not needed: lists are made in Admin → 📋 Lists. To manage them from the Google Tasks app (from anywhere), put the Google files in secrets/ and choose Google Tasks in Admin → 📋 Lists.',
+      missing: 'Lists come from Google Tasks, but the Google files are missing: put both (credentials and token) in secrets/, next to compose.yml. Or switch to Kids-TaDa lists in Admin → 📋 Lists, with no Google.',
+      invalid: 'Google rejects the token: it expired or was revoked. Generate it again (guide, step 2), or switch to Kids-TaDa lists in Admin → 📋 Lists.',
+      unreachable: "Google Tasks doesn't answer: check the NAS's internet connection, or that the Google Tasks API is enabled. Or switch to Kids-TaDa lists in Admin → 📋 Lists.",
     },
     step3: {
       title: 'Add your first child',
@@ -153,8 +156,10 @@ export const en: Same<typeof fr> = {
     },
     step4: {
       title: 'Create the list in Google Tasks',
+      titleBuiltin: 'Create the list in Admin → 📋 Lists',
       ok: 'Every child has a list.',
-      todo: 'In Google Tasks, create a list named "MTWTFSS - {name} - Morning" and add one task.',
+      todo: 'In Google Tasks, create a list named "MTWTFSS - {name} - Morning" and add one task. (Without Google: switch to Kids-TaDa lists in Admin → 📋 Lists.)',
+      todoBuiltin: 'In Admin → Main module → 📋 Lists: "+ New list", tick the days, add a task.',
       child: '{name}: {problem}',
     },
     step5: {

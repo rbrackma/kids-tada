@@ -1,10 +1,18 @@
 # How-To: Add an Extra Child (Task List + Screen Column)
 
-Adding a new child requires two steps: create Google Tasks lists with a dedicated prefix and add a `CHILD_N_*` block to `.env`. No code changes needed.
+Adding a new child: add a `CHILD_N_*` block to `.env` (step 2), restart the backend, and give
+the child their task lists. No code changes needed.
+
+> **With Kids-TaDa lists (no Google):** the `.env` block needs only `CHILD_N_ID`, `CHILD_N_NAME`
+> and `CHILD_N_COLOR`. After the restart, create the child's lists in Admin → Module principal →
+> 📋 Listes, and skip step 1 and the Google sections below
+> ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
+>
+> **With Google Tasks as the source:** follow every step below.
 
 ---
 
-## Step 1 — Create child task lists
+## Step 1 — Create child task lists (Google Tasks only)
 
 1. Open [Google Tasks](https://tasks.google.com) with an OAuth-authorized Google account.
 2. Choose a dedicated prefix, for example `Charlie - `.

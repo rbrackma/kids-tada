@@ -2,7 +2,11 @@
 
 Read-only and child-reachable: it carries list titles, never a task, a token or a path. Every
 check reuses the code the kiosk itself runs (`gtasks_sync.diagnose_child_setup`, the same list
-matching), so the checklist can't say ✅ while the column stays empty.
+matching; the built-in provider's own `setup_status`), so the checklist can't say ✅ while the
+column stays empty.
+
+Google is optional since Kids-TaDa lists (ADR-0063): with them as the source and no Google token
+anywhere, step 2 reads "skipped" and the kiosk shows it as optional, not as something to do.
 """
 from __future__ import annotations
 
@@ -45,7 +49,7 @@ def _token_files_on_disk() -> list[Path]:
 
 
 def _google_state(per_child: list[dict]) -> str:
-    """ok / missing / invalid / unreachable, for the household as a whole."""
+    """ok / missing / invalid / unreachable, for the household as a whole (Google as the source)."""
     states = [c["state"] for c in per_child]
     if states:
         if all(s == "token_missing" for s in states):
@@ -71,12 +75,27 @@ def _google_state(per_child: list[dict]) -> str:
     return "ok"
 
 
+def _builtin_google_state() -> str:
+    """Kids-TaDa lists are the source: Google isn't needed. "skipped" unless a parent has put a
+    token in place anyway (getting ready to switch), which is then checked as usual."""
+    return _google_state([]) if _token_files_on_disk() else "skipped"
+
+
 def _compute(db: Session) -> dict:
+    from app.services import task_lists
     from app.services.gtasks_sync import diagnose_child_setup
+    from app.services.task_provider import BuiltInTaskProvider
 
     real = [c for c in settings.children if not c.is_demo]
     today = _today_local()
-    per_child = [{"id": c.id, "name": c.name, **diagnose_child_setup(c, today)} for c in real]
+    source = task_lists.get_source(db)
+    if source == "builtin":
+        builtin = BuiltInTaskProvider()
+        per_child = [{"id": c.id, "name": c.name, **builtin.setup_status(c, today)} for c in real]
+        google = _builtin_google_state()
+    else:
+        per_child = [{"id": c.id, "name": c.name, **diagnose_child_setup(c, today)} for c in real]
+        google = _google_state(per_child)
     ticked = (
         db.query(TaskOccurrence.id)
         .filter(TaskOccurrence.child_id != DEMO_CHILD_ID, TaskOccurrence.undone_at.is_(None))
@@ -86,7 +105,8 @@ def _compute(db: Session) -> dict:
     return {
         "demo": settings.demo_active,
         "children": len(real),
-        "google": _google_state(per_child),
+        "task_source": source,
+        "google": google,
         "per_child": per_child,
         "first_task_ticked": ticked,
         "secrets_dir": settings.secrets_dir,

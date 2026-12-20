@@ -1,9 +1,15 @@
 # How-To: Manage the Kiosk's Tasks from Your Phone
 
-The kiosk shows what's in **Google Tasks**. There's no separate admin screen for chores. You add,
-rename and reorder them in the Google Tasks app on your phone (Android or iPhone), or at
+> **This guide is for households that chose Google Tasks.** Google is optional: without it, the
+> lists are made in Admin → Module principal → 📋 Listes, which also works well on a phone at
+> home ([Get started](get-started.md), step 4). The choice, and the switch, is in that same place
+> ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
+
+With Google Tasks as the source, the kiosk shows what's in **Google Tasks**. You add, rename and
+reorder chores in the Google Tasks app on your phone (Android or iPhone), or at
 [tasks.google.com](https://tasks.google.com), with the Google account the kiosk is connected to
-([Get started](get-started.md), step 2).
+([Get started](get-started.md), step 2). Admin's 📋 Listes then only shows Kids-TaDa's copy,
+read-only.
 
 It also works the other way round. When a child ticks a task on the kiosk, it's ticked in
 Google Tasks too, so you can check from anywhere whether the evening routine is done.

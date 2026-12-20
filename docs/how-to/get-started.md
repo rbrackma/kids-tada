@@ -41,8 +41,9 @@ The three tiles at the top of the Welcome screen open the **specifications** and
 **documentation** (both as code) right on the kiosk, and give a QR code to the project on
 **GitHub**, where you report issues and contribute.
 
-> **No Google account at hand?** `scripts/onboarding_demo_backend.py` starts the backend with a
-> made-up household and a fake Google, one scenario at a time (`welcome`, `demo`, `no-list`,
+> **Trying the checklist's Google scenarios without a Google account?**
+> `scripts/onboarding_demo_backend.py` starts the backend with a made-up household and a fake
+> Google, one scenario at a time (`welcome`, `demo`, `no-list`,
 > `first-task`). It's how the screenshots here were taken.
 
 **If it didn't:**
@@ -55,15 +56,20 @@ The three tiles at the top of the Welcome screen open the **specifications** and
 
 ---
 
-## Step 2 — Connect the Google account
+## Step 2 — Google Tasks (optional)
 
-> **No Google account?** Skip this step and step 4: with no `CHILD_N_TOKEN_FILE`, the household
-> starts on **Kids-TaDa lists**, made in Admin → Module principal → 📋 Listes (a name, the days as
-> checkboxes, the tasks). You can connect Google later and switch in the same place
-> ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
+**You can skip this step.** Task lists are made in Kids-TaDa's own Admin page (step 4), with no
+Google account at all. Connect Google Tasks only if you want to manage the lists from the Google
+Tasks app, including away from home. You can connect it later, and switch between the two in
+Admin → Module principal → 📋 Listes
+([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
 
-Tasks come from **Google Tasks**: you edit them on your phone, the kiosk reads them. This
-needs a Google Cloud project with the Tasks API enabled, an OAuth client, and a token
+Without Google, the checklist's step 2 shows ➖ **optional**: nothing to do.
+
+<details>
+<summary><b>With Google Tasks:</b> connect the account</summary>
+
+This needs a Google Cloud project with the Tasks API enabled, an OAuth client, and a token
 generated once from it. The full walkthrough is in
 [Test locally, section 1](test-locally.md#1-google-tasks-api-credentials) (creating the project and
 client) and [section 3](test-locally.md#3-first-time-oauth-token) (the token).
@@ -85,6 +91,11 @@ secrets/google-api-token-account1.json
 | ❌ Google rejects the token | It expired or was revoked. Generate it again. A token for an app still in **Testing** expires after 7 days: publish the app (test-locally.md, "Choose an access mode"). |
 | ❌ Google Tasks doesn't answer | The NAS has no internet, or the Google Tasks API isn't enabled in the project (`Error 403: accessNotConfigured` in the backend logs). |
 
+Whatever goes wrong with Google later, Kids-TaDa keeps a copy of the lists, and you can switch to
+it in Admin → 📋 Listes: [Fix the Google Tasks connection (or stop needing it)](fix-the-google-tasks-connection.md).
+
+</details>
+
 ---
 
 ## Step 3 — Add your first child
@@ -94,8 +105,13 @@ In `.env`, uncomment the `CHILD_1_*` block and give your child's name:
 ```ini
 CHILD_1_ID=child1
 CHILD_1_NAME=John
-CHILD_1_TASK_LIST_PREFIX=John
 CHILD_1_COLOR=#f6bf26
+```
+
+With Google Tasks (step 2), add the list prefix and the two Google files too:
+
+```ini
+CHILD_1_TASK_LIST_PREFIX=John
 CHILD_1_CREDENTIALS_FILE=google-api-credentials-account1.json
 CHILD_1_TOKEN_FILE=google-api-token-account1.json
 ```
@@ -109,13 +125,30 @@ docker compose up -d kids-tada-backend
 **Check it worked:** the demo banner disappears and John's column is yours. Since there's no
 list yet, the column says why (next step).
 
-**If it didn't:** `docker compose logs kids-tada-backend | head -30`. A missing
-`CHILD_1_CREDENTIALS_FILE` or `CHILD_1_TOKEN_FILE` stops the backend and is named there. More
-children: [Add an extra child](add-an-extra-child.md).
+**If it didn't:** `docker compose logs kids-tada-backend | head -30`; the last lines say why.
+More children: [Add an extra child](add-an-extra-child.md).
 
 ---
 
-## Step 4 — Create the task list in Google Tasks
+## Step 4 — Create the first task list
+
+### In Kids-TaDa (no Google)
+
+Open Admin at `http://<host>:9999` → Module principal → **📋 Listes**, then:
+
+1. **+ Nouvelle liste** for the child: give the list a name (it's the section title on the
+   kiosk, e.g. `Morning`) and tick the days it shows.
+2. **Ajouter une tâche**, such as `Brush your teeth`, with an optional time. A list's tasks come
+   back on each of its days by themselves: no "repeat daily" to set.
+
+Admin works well on a phone, so you can do this from the sofa.
+
+**Check it worked:** within a minute the task appears in John's column and the checklist's
+step 4 turns ✅. If the column stays empty, it says why: no list yet for this child, or none
+for today's day of the week.
+
+<details>
+<summary><b>With Google Tasks</b> (if you did step 2)</summary>
 
 **This is where most people get stuck.** A list only reaches a child if its name follows the
 rule:
@@ -148,15 +181,18 @@ step 4 turns ✅.
 | The Google token file can't be found | Step 2: the files aren't in `secrets/`. |
 
 ![A column that explains itself](assets/get-started/3-no-list.webp)
+
+</details>
+
 ![John's first task](assets/get-started/4-first-task.webp)
 
 ---
 
 ## Step 5 — Tick the first task
 
-Tap the task on the kiosk. A coin, a celebration GIF (once you have a
-[Giphy key](deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads)), and
-the task is marked done in Google Tasks too.
+Tap the task on the kiosk. A coin, and a celebration GIF (once you have a
+[Giphy key](deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads)). With
+Google Tasks, the task is marked done there too.
 
 **Check it worked:** the checklist's step 5 says ✅ "it works".
 

@@ -85,7 +85,10 @@ export function EmptyColumnCard({ setup, name }: { setup: TaskSetup; name: strin
 // ─── The checklist ────────────────────────────────────────────────────────────
 
 type SetupStatus = {
-  demo: boolean; children: number; google: 'ok' | 'missing' | 'invalid' | 'unreachable'
+  // 'skipped': Kids-TaDa lists are the source and no Google token is around (ADR-0063).
+  demo: boolean; children: number; google: 'ok' | 'missing' | 'invalid' | 'unreachable' | 'skipped'
+  // Absent from a backend older than ADR-0063, which only knew Google.
+  task_source?: 'google' | 'builtin'
   per_child: ({ id: string; name: string } & Record<string, unknown>)[]
   first_task_ticked: boolean
 }
@@ -107,14 +110,16 @@ function useSetupStatus(api: string) {
   return { status, reachable }
 }
 
-type StepState = 'ok' | 'todo' | 'problem'
+// 'optional': nothing to do, but it can be done (Google, with Kids-TaDa lists — ADR-0063).
+type StepState = 'ok' | 'todo' | 'problem' | 'optional'
 
 function Step({ n, title, state, children }: { n: number; title: string; state: StepState; children?: ReactNode }) {
   const t = useT()
-  const icon = state === 'ok' ? '✅' : state === 'problem' ? '❌' : '⏳'
-  const label = state === 'ok' ? t('onboarding.stateOk') : state === 'problem' ? t('onboarding.stateProblem') : t('onboarding.stateTodo')
+  const icon = state === 'ok' ? '✅' : state === 'problem' ? '❌' : state === 'optional' ? '➖' : '⏳'
+  const label = state === 'ok' ? t('onboarding.stateOk') : state === 'problem' ? t('onboarding.stateProblem')
+    : state === 'optional' ? t('onboarding.stateOptional') : t('onboarding.stateTodo')
   return (
-    <li className={`flex gap-3 py-2 border-b border-gray-200 last:border-0 ${state === 'ok' ? 'opacity-70' : ''}`}>
+    <li className={`flex gap-3 py-2 border-b border-gray-200 last:border-0 ${state === 'ok' || state === 'optional' ? 'opacity-70' : ''}`}>
       <span className="text-2xl leading-none" aria-hidden="true">{icon}</span>
       <div className="flex-1 flex flex-col gap-1">
         <div className="flex justify-between gap-3">
@@ -135,7 +140,9 @@ function Checklist({ api, demoName }: { api: string; demoName: string | null }) 
   const t = useT()
   const { status, reachable } = useSetupStatus(api)
   const backend: StepState = reachable === false ? 'problem' : status ? 'ok' : 'todo'
-  const google: StepState = !status ? 'todo' : status.google === 'ok' ? 'ok' : status.google === 'missing' ? 'todo' : 'problem'
+  const builtin = status?.task_source === 'builtin'
+  const google: StepState = !status ? 'todo' : status.google === 'ok' ? 'ok' : status.google === 'skipped' ? 'optional'
+    : status.google === 'missing' ? 'todo' : 'problem'
   const hasChild = !!status && status.children > 0
   const childProblems = (status?.per_child ?? [])
     .map(c => ({ name: c.name, setup: taskSetupFrom(c) }))
@@ -153,7 +160,9 @@ function Checklist({ api, demoName }: { api: string; demoName: string | null }) 
           )}
         </Step>
         <Step n={2} title={t('onboarding.step2.title')} state={google}>
-          {google === 'ok' ? t('onboarding.step2.ok') : status ? t(`onboarding.step2.${status.google === 'ok' ? 'missing' : status.google}`) : null}
+          {google === 'ok' ? t(builtin ? 'onboarding.step2.okBuiltin' : 'onboarding.step2.ok')
+            : status?.google === 'skipped' ? t('onboarding.step2.skipped')
+            : status ? t(`onboarding.step2.${status.google === 'ok' ? 'missing' : status.google}`) : null}
         </Step>
         <Step n={3} title={t('onboarding.step3.title')} state={hasChild ? 'ok' : 'todo'}>
           {hasChild ? t('onboarding.step3.ok', { count: status.children }) : (
@@ -164,13 +173,13 @@ function Checklist({ api, demoName }: { api: string; demoName: string | null }) 
             </>
           )}
         </Step>
-        <Step n={4} title={t('onboarding.step4.title')} state={lists}>
+        <Step n={4} title={builtin ? t('onboarding.step4.titleBuiltin') : t('onboarding.step4.title')} state={lists}>
           {lists === 'ok' ? t('onboarding.step4.ok') : childProblems.length > 0 ? childProblems.map(c => (
             <div key={c.name} className="rounded-xl bg-amber-50 border border-amber-300 p-3">
               <p className="font-bold">{c.name}</p>
               <SetupDetail setup={c.setup} name={c.name} dark={false} />
             </div>
-          )) : t('onboarding.step4.todo', { name: exampleName })}
+          )) : builtin ? t('onboarding.step4.todoBuiltin') : t('onboarding.step4.todo', { name: exampleName })}
         </Step>
         <Step n={5} title={t('onboarding.step5.title')} state={ticked}>
           {ticked === 'ok' ? <><span>{t('onboarding.step5.ok')}</span><span className="font-bold">{t('onboarding.step5.next')}</span></> : t('onboarding.step5.todo')}

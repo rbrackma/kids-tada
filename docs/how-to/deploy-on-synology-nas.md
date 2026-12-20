@@ -187,7 +187,12 @@ remote.
 
 ## 2. Set Up Credentials and Environment
 
-### 2a. Google Tasks API credentials
+> **Google is optional.** Steps 2a to 2c's Google files are only for a household that wants its
+> task lists in Google Tasks. Without Google, the lists are made in Admin → 📋 Listes: skip 2a and
+> 2b, and in 2c copy no Google files and leave the `CHILD_N_*_FILE` lines out
+> ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
+
+### 2a. Google Tasks API credentials (only with Google Tasks)
 
 You need OAuth2 credentials for a Google Cloud project with the Google Tasks API enabled. Do this **on a machine with a browser** (your dev machine, not the NAS).
 
@@ -237,7 +242,7 @@ You need OAuth2 credentials for a Google Cloud project with the Google Tasks API
    `google-api-credentials-account1.json`. Whatever name(s) you pick, the files go in the
    `secrets/` folder next to `compose.yml` (step 2c), which compose mounts as a whole.
 
-### 2b. Generate the OAuth token (one-time, on your dev machine)
+### 2b. Generate the OAuth token (only with Google Tasks; one-time, on your dev machine)
 
 Replace `google-api-credentials.json` / `google-api-token.json` below with whatever
 filenames you chose in step 4 above (e.g. the `-account1` suffixed form) — the
@@ -285,7 +290,7 @@ cp .env.example .env
 nano .env   # fill in the CHILD_N_* blocks and anything else you need
 ```
 
-Fill in at minimum one `CHILD_N_*` block per child. Set `CHILD_N_TASK_LIST_PREFIX` to the exact prefix
+Fill in at minimum one `CHILD_N_*` block per child. With Google Tasks, set `CHILD_N_TASK_LIST_PREFIX` to the exact prefix
 used by that child's Google Tasks list titles, for example `Child 1 - `. Empty prefixes match no lists.
 See [add-an-extra-child.md](add-an-extra-child.md#naming-your-task-lists-adr-0019) for how to name the
 lists themselves — `DAYCODE - Childname - Label` is the recommended convention.

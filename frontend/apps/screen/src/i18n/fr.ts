@@ -137,17 +137,20 @@ export const fr = {
     stateOk: 'fait',
     stateTodo: 'à faire',
     stateProblem: 'à corriger',
+    stateOptional: 'facultatif',
     step1: {
       title: 'Démarrer les conteneurs',
       ok: 'Le backend répond.',
       problem: 'Le backend ne répond pas. Sur le NAS ou le PC : vérifie avec la commande ci-dessous, puis regarde ses logs.',
     },
     step2: {
-      title: 'Connecter le compte Google',
-      ok: 'Google Tasks répond.',
-      missing: 'Mets les deux fichiers Google (credentials et token) dans le dossier secrets/, à côté de compose.yml.',
-      invalid: "Google refuse le token : il a expiré ou a été révoqué. Génère-le à nouveau (guide, étape 2).",
-      unreachable: "Google Tasks ne répond pas : vérifie la connexion Internet du NAS, ou que l'API Google Tasks est activée.",
+      title: 'Google Tasks (facultatif)',
+      okBuiltin: "Google Tasks répond, mais les listes sont celles de Kids-TaDa (Admin → 📋 Listes). On peut passer à Google Tasks au même endroit.",
+      ok: "Google Tasks répond : c'est la source des listes. Sans Google, elles peuvent aussi se faire dans Admin → 📋 Listes.",
+      skipped: "Pas besoin : les listes se font dans Admin → 📋 Listes. Pour les gérer depuis l'appli Google Tasks (y compris hors de la maison), mets les fichiers Google dans secrets/ puis choisis Google Tasks dans Admin → 📋 Listes.",
+      missing: 'Les listes viennent de Google Tasks, mais les fichiers Google manquent : mets-les (credentials et token) dans secrets/, à côté de compose.yml. Ou passe aux listes Kids-TaDa dans Admin → 📋 Listes, sans Google.',
+      invalid: "Google refuse le token : il a expiré ou a été révoqué. Génère-le à nouveau (guide, étape 2), ou passe aux listes Kids-TaDa dans Admin → 📋 Listes.",
+      unreachable: "Google Tasks ne répond pas : vérifie la connexion Internet du NAS, ou que l'API Google Tasks est activée. Ou passe aux listes Kids-TaDa dans Admin → 📋 Listes.",
     },
     step3: {
       title: 'Ajouter le premier enfant',
@@ -157,8 +160,10 @@ export const fr = {
     },
     step4: {
       title: 'Créer la liste dans Google Tasks',
+      titleBuiltin: 'Créer la liste dans Admin → 📋 Listes',
       ok: 'Chaque enfant a sa liste.',
-      todo: "Dans Google Tasks, crée une liste nommée « LMMJVSD - {name} - Matin » et ajoute une tâche.",
+      todo: "Dans Google Tasks, crée une liste nommée « LMMJVSD - {name} - Matin » et ajoute une tâche. (Sans Google : passe aux listes Kids-TaDa dans Admin → 📋 Listes.)",
+      todoBuiltin: "Dans Admin → Module principal → 📋 Listes : « + Nouvelle liste », coche les jours, ajoute une tâche.",
       child: '{name} : {problem}',
     },
     step5: {

@@ -115,8 +115,10 @@ flowchart TD
     storage -.->|"reads, read-only"| nas
 ```
 
-No background sync job for tasks — every request to the backend reads Google Tasks live
-(and writes back on completion), so there's no cache to go stale. The one background job
+Task lists come from one source at a time, picked in Admin → 📋 Listes: Kids-TaDa's own database
+(no Google needed), or Google Tasks, read live on every request (and written back on completion),
+with a local copy kept so the household can switch at any time
+([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). The one background job
 that does exist is unrelated: an APScheduler cron in the backend downloads new celebration
 GIFs from Giphy once a day, per child, based on `CHILD_N_GIPHY_KEYWORDS` in `.env` (or a
 later override set from the Admin app itself, see ADR-0017) — a parent
@@ -189,8 +191,8 @@ and the kiosk looks exactly as it did before.
 
 | Doc | What it covers |
 |---|---|
-| [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | The Google Tasks app as the kiosk's remote: list names, daily repeats, following ticks from anywhere |
-| [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google, first child, first list, first tick, where help lives, with a check and a fix at every step |
+| [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | For households that chose Google Tasks (optional): the app as the kiosk's remote, list names, daily repeats, following ticks from anywhere |
+| [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google Tasks (optional), first child, first list, first tick, where help lives, with a check and a fix at every step |
 | [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
@@ -201,7 +203,7 @@ and the kiosk looks exactly as it did before.
 | [Enable OneDrive sync](docs/how-to/enable-storage.md) | Keep each child's school folder on the NAS and in their OneDrive in step, both ways, and see what changed in Admin: sign-in, the safe first sync, permissions, what to verify |
 | [Enable scanning](docs/how-to/enable-scanning.md) | Press a ScanSnap iX500's button, get a searchable PDF in a NAS folder: USB check, share folder, `.env`, first-scan checklist |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
-| [Add an extra child](docs/how-to/add-an-extra-child.md) | New Google Tasks lists + one `.env` block, no code changes |
+| [Add an extra child](docs/how-to/add-an-extra-child.md) | One `.env` block, then the child's lists in Admin (or in Google Tasks), no code changes |
 | [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) | One-time repo config for the image-publishing workflow, plus the image download table |
 | [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) | Full walkthrough: SSH/Docker access, credentials, Watchtower, backups, troubleshooting |
 | [Migrate/rename a NAS deployment](docs/how-to/migrate-nas-deployment.md) | Move to a new directory/project name **without losing the database** — the volume-rename gotcha and its fix |
@@ -212,8 +214,9 @@ and the kiosk looks exactly as it did before.
 
 ## API documentation and task payloads
 
-The backend is a thin layer over Google Tasks. It reads the live Google Tasks API for the task list,
-then transforms that raw data into a child-facing response for the kiosk and admin UI.
+With Google Tasks as the source, the backend is a thin layer over it. It reads the live Google Tasks
+API for the task list, then transforms that raw data into a child-facing response for the kiosk and
+admin UI. With Kids-TaDa lists, the same response is built from the database.
 
 ### Swagger / OpenAPI
 
@@ -332,7 +335,7 @@ kids-tada/
 │   ├── adr/                             # Architecture Decision Records (0001–0028)
 │   ├── how-to/
 │   │   ├── test-locally.md              # Run backend + frontend without containers
-│   │   ├── add-an-extra-child.md        # New Google Tasks lists + one .env block
+│   │   ├── add-an-extra-child.md        # One .env block, then the child's lists
 │   │   ├── enable-homework.md           # Turn the homework module on (.env + one extra container)
 │   │   ├── setup-ci-on-github.md        # One-time GitHub repo config for the CI workflow
 │   │   ├── deploy-on-synology-nas.md    # NAS deployment — pulls pre-built images from GHCR by default

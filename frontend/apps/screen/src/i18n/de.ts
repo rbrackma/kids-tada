@@ -133,17 +133,20 @@ export const de: Same<typeof fr> = {
     stateOk: 'erledigt',
     stateTodo: 'offen',
     stateProblem: 'zu beheben',
+    stateOptional: 'optional',
     step1: {
       title: 'Container starten',
       ok: 'Das Backend antwortet.',
       problem: 'Das Backend antwortet nicht. Auf dem NAS oder PC: mit dem Befehl unten prüfen, dann die Logs lesen.',
     },
     step2: {
-      title: 'Google-Konto verbinden',
-      ok: 'Google Tasks antwortet.',
-      missing: 'Lege beide Google-Dateien (Credentials und Token) in den Ordner secrets/ neben compose.yml.',
-      invalid: 'Google lehnt den Token ab: abgelaufen oder widerrufen. Erzeuge ihn neu (Anleitung, Schritt 2).',
-      unreachable: 'Google Tasks antwortet nicht: prüfe die Internetverbindung des NAS oder ob die Google Tasks API aktiviert ist.',
+      title: 'Google Tasks (optional)',
+      okBuiltin: 'Google Tasks antwortet, aber die Listen sind die von Kids-TaDa (Admin → 📋 Listen). Dort lässt sich zu Google Tasks wechseln.',
+      ok: 'Google Tasks antwortet: Die Listen kommen von dort. Ohne Google lassen sie sich auch in Admin → 📋 Listen anlegen.',
+      skipped: 'Nicht nötig: Listen werden in Admin → 📋 Listen angelegt. Um sie in der Google-Tasks-App zu verwalten (auch unterwegs), die Google-Dateien in secrets/ legen und in Admin → 📋 Listen Google Tasks wählen.',
+      missing: 'Die Listen kommen aus Google Tasks, aber die Google-Dateien fehlen: Lege beide (Credentials und Token) in secrets/ neben compose.yml. Oder wechsle in Admin → 📋 Listen zu Kids-TaDa-Listen, ohne Google.',
+      invalid: 'Google lehnt den Token ab: abgelaufen oder widerrufen. Erzeuge ihn neu (Anleitung, Schritt 2) oder wechsle in Admin → 📋 Listen zu Kids-TaDa-Listen.',
+      unreachable: 'Google Tasks antwortet nicht: prüfe die Internetverbindung des NAS oder ob die Google Tasks API aktiviert ist. Oder wechsle in Admin → 📋 Listen zu Kids-TaDa-Listen.',
     },
     step3: {
       title: 'Erstes Kind hinzufügen',
@@ -153,8 +156,10 @@ export const de: Same<typeof fr> = {
     },
     step4: {
       title: 'Liste in Google Tasks anlegen',
+      titleBuiltin: 'Die Liste in Admin → 📋 Listen anlegen',
       ok: 'Jedes Kind hat eine Liste.',
-      todo: 'Lege in Google Tasks eine Liste „MTWTFSS - {name} - Morgens“ an und füge eine Aufgabe hinzu.',
+      todo: 'Lege in Google Tasks eine Liste „MTWTFSS - {name} - Morgens“ an und füge eine Aufgabe hinzu. (Ohne Google: in Admin → 📋 Listen zu Kids-TaDa-Listen wechseln.)',
+      todoBuiltin: 'In Admin → Hauptmodul → 📋 Listen: „+ Neue Liste“, Tage ankreuzen, eine Aufgabe hinzufügen.',
       child: '{name}: {problem}',
     },
     step5: {
