@@ -211,9 +211,15 @@
       Homework is the first part of kids-tada built as a <strong>module</strong> rather
       than a feature. The kiosk backend speaks one small, country-agnostic HTTP contract
       and never learns what a school system is; any service implementing that contract
-      can be dropped in as a sibling container. Pronote is simply the first
-      implementation, for one French ENT — supporting another country means another
-      container and no change anywhere else. The same module also serves a second,
+      can be dropped in as a sibling container. There are two today:
+      <strong>Pronote</strong>, for one French ENT, and <strong>Schulmanager Online</strong>,
+      its German sibling (nodes 28-34,
+      <a href="../docs/adr/0055-schulmanager-online-school-module.md">ADR-0055</a>).
+      They serve the same endpoints and the same Admin surface, and
+      <strong>only one runs at a time</strong>: compose's <code>SCHOOL_MODULE_URL</code>
+      fills the backend's single <code>HOMEWORK_PROVIDER_URL</code>, Pronote by default.
+      Supporting another country means another container and no change anywhere else.
+      The same module also serves a second,
       read-only data type — the class <strong>timetable</strong> (<em>emploi du
       temps</em>), rendered in its own strip above the homework strip so a child can see
       today's and the next school day's periods, colour-coded by subject, at a glance
@@ -265,12 +271,14 @@
       <p>
         Everything else — admin endpoints, sync cadence, how logins work — is the
         module's own business. See the
-        <a href="../docs/how-to/enable-homework.md">Enable homework how-to</a> to switch
-        the existing one on, and
+        <a href="../docs/how-to/enable-homework.md">Enable homework (Pronote)</a> or
+        <a href="../docs/how-to/enable-schulmanager.md">Enable Schulmanager</a> how-to to
+        switch one on, and
         <a href="../docs/adr/0022-pluggable-homework-provider-module.md">ADR-0022</a> /
         <a href="../docs/adr/0023-homework-on-the-kiosk.md">ADR-0023</a> /
-        <a href="../docs/adr/0026-timetable-on-the-kiosk.md">ADR-0026</a> for the decisions
-        behind it.
+        <a href="../docs/adr/0026-timetable-on-the-kiosk.md">ADR-0026</a> /
+        <a href="../docs/adr/0055-schulmanager-online-school-module.md">ADR-0055</a> for the
+        decisions behind it.
       </p>
     </div>
   </section>

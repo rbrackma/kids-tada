@@ -1,6 +1,6 @@
 flowchart TD
 %% ============================================================
-%% Diagram : Homework & Timetable Modules — interface and implementations
+%% Diagram : Homework, Timetable & Grades Modules — interface and its two implementations
 %% Page    : doc-as-code-architecture/index.html  (#homework-modules)
 %% Rendered : http://localhost:9998/doc-as-code-architecture/#homework-modules
 %% Table   : mermaid-homework-modules-table.md
@@ -10,13 +10,16 @@ flowchart TD
 %%   How homework plugs into kids-tada as a *module* rather than a feature.
 %%   The kiosk backend speaks one small, country-agnostic HTTP contract
 %%   (group A) and never learns what a school system is. Any module that
-%%   implements that contract can be dropped in as a sibling container —
-%%   Pronote (group C) is simply the first implementation, for one French
-%%   ENT. Supporting another country means another container in group C and
-%%   no change anywhere else (ADR-0022).
+%%   implements that contract can be dropped in as a sibling container.
+%%   There are two: Pronote (group C, France — the first, ADR-0022) and
+%%   Schulmanager Online (group F, Germany — ADR-0055), with the same
+%%   endpoints and the same Admin surface. Only ONE runs at a time: node 28,
+%%   compose's SCHOOL_MODULE_URL, fills the backend's single
+%%   HOMEWORK_PROVIDER_URL, Pronote by default. Nothing in groups A, B or E
+%%   changes when the household switches.
 %%
-%%   The split is also a blast-radius decision: everything in groups C and D
-%%   can be down without chores or coins noticing.
+%%   The split is also a blast-radius decision: everything in groups C, D, F
+%%   and G can be down without chores or coins noticing.
 %%
 %%   Nodes 18-21 (ADR-0026) add a second, read-only data type to the same
 %%   module: the class timetable. It reuses the Pronote login and the
@@ -34,16 +37,23 @@ flowchart TD
 %% Subgraphs:
 %%   A: Provider contract  — the endpoints any implementation must serve
 %%   B: Consumer           — kiosk backend: display policy + coins (ADR-0023)
-%%   C: Pronote module     — this repo's implementation, its own container
-%%   D: Upstream           — the school's actual systems, French-specific
+%%   C: Pronote module     — the French implementation, its own container
+%%   D: Upstream (France)  — the school's actual systems, French-specific
 %%   E: Frontends          — where a parent and a child actually see it
+%%   F: Schulmanager module — the German implementation, its own container
+%%   G: Upstream (Germany) — Schulmanager Online's unofficial JSON API
+%%   (node 28, the switch, belongs to no group: it is compose configuration)
+%%
+%%   Nodes 28-34 (ADR-0055) add the switch (node 28) and the Schulmanager
+%%   module (groups F and G).
 %%
 %% Source:
 %%   backend/app/services/homework.py, backend/app/api/homework.py,
 %%   backend/app/services/timetable.py, backend/app/api/timetable.py,
 %%   backend/app/services/grades.py, backend/app/api/grades.py,
-%%   modules/pronote/, compose.yml,
-%%   docs/adr/0022-*, docs/adr/0023-*, docs/adr/0026-*, docs/adr/0028-*
+%%   modules/pronote/, modules/schulmanager/, compose.yml,
+%%   docs/adr/0022-*, docs/adr/0023-*, docs/adr/0026-*, docs/adr/0028-*,
+%%   docs/adr/0055-*
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#mod-stepN)
 %%   and rows in mermaid-homework-modules-table.md must match 1:1.
@@ -70,6 +80,8 @@ flowchart TD
     GDB[(25. grade_acknowledgements\n+ grade_settings + coin ledger)]
   end
 
+  SWITCH{28. compose.yml\nHOMEWORK_PROVIDER_URL =\nSCHOOL_MODULE_URL or Pronote\none school module at a time}
+
   subgraph C["C: Pronote module — own container :8001"]
     PAPP{{8. FastAPI app\nmodules/pronote}}
     PCLI[[9. pronote_client.py\nAtrium Sud + EduConnect login]]
@@ -78,7 +90,7 @@ flowchart TD
     PADMIN{{12. /admin endpoints\ncolours · years · status}}
   end
 
-  subgraph D["D: Upstream — French, school-specific"]
+  subgraph D["D: Upstream — France"]
     CAS([13. Atrium Sud CAS\ncas delegation form])
     EDU([14. EduConnect\nSAML IdP · 3-step login])
     PRO([15. Pronote\nindex-education.net])
@@ -86,16 +98,30 @@ flowchart TD
 
   subgraph E["E: Frontends"]
     KIOSK([16. Screen kiosk\ninline strip + detail panel])
-    ADM([17. Admin\nModule devoirs section])
+    ADM([17. Admin\nDevoirs tab · Module devoirs])
     TSTRIP([21. Timetable strip\ntop of screen, above homework])
     GSTRIP([26. Grades strip\nvery top of screen, above timetable])
-    GADM([27. Admin\nNotes Pronote section — scale + threshold slider])
+    GADM([27. Admin\nDevoirs tab · Notes — scale + threshold slider])
+  end
+
+  subgraph F["F: Schulmanager module — own container :8006"]
+    SAPP{{29. FastAPI app\nmodules/schulmanager}}
+    SCLI[[30. schulmanager_client.py\nJWT login · one batched POST /api/calls]]
+    SSYNC[[31. sync.py\nhomework · lessons · grades, each read on its own\nNote → 0-15 points]]
+    SDB[(32. SQLite schulmanager.db\nhomework · subjects · years · lessons · grades)]
+    SADMIN{{33. /admin endpoints\nsame as Pronote's}}
+  end
+
+  subgraph G["G: Upstream — Germany"]
+    SMO([34. Schulmanager Online\nlogin.schulmanager-online.de · no public API])
   end
 
   HSVC -->|"speaks only this"| A
   TSVC -->|"speaks only this, read-only"| A
   GSVC -->|"speaks only this, read-only"| A
-  A -->|"implemented by"| PAPP
+  A -->|"implemented by one of"| SWITCH
+  SWITCH -->|"default · :8001"| PAPP
+  SWITCH -->|"SCHOOL_MODULE_URL set · :8006"| SAPP
   HAPI --> HSVC
   TAPI --> TSVC
   GAPI --> GSVC
@@ -110,12 +136,19 @@ flowchart TD
   CAS -->|"SAML"| EDU
   EDU -->|"ticket"| PRO
   PCLI -->|"pronotepy session"| PRO
+  SAPP --> SSYNC
+  SAPP --> SADMIN
+  SSYNC --> SCLI
+  SSYNC --> SDB
+  SADMIN --> SDB
+  SCLI -->|"POST /api/login, /api/calls"| SMO
   KIOSK -->|"poll + tick"| HAPI
   TSTRIP -->|"poll, no tick"| TAPI
   TSTRIP -.->|"renders above"| KIOSK
   GSTRIP -->|"poll + acknowledge"| GAPI
   GSTRIP -.->|"renders above"| TSTRIP
   ADM -.->|"direct, own admin surface"| PADMIN
+  ADM -.->|"or, when it is the one running"| SADMIN
   GADM -->|"reads/writes threshold"| GAPI
 
   click CPROV href "#mod-step1" "Identity, capabilities and which children this module covers"
@@ -145,9 +178,19 @@ flowchart TD
   click GDB href "#mod-step25" "New tables, not columns — same create_all reasoning as node 7"
   click GSTRIP href "#mod-step26" "No persistent empty state — mounts only while something new/good exists, above even the timetable"
   click GADM href "#mod-step27" "Grading scale plus a slider that is both the display filter and the coin-eligible range"
+  click SWITCH href "#mod-step28" "compose fills the backend's single HOMEWORK_PROVIDER_URL from SCHOOL_MODULE_URL, Pronote by default — ADR-0055"
+  click SAPP href "#mod-step29" "The German sibling: same contract, same admin surface, its own image and volume"
+  click SCLI href "#mod-step30" "One login call (two variants tried), then every read in one batch"
+  click SSYNC href "#mod-step31" "A failed read fails only its own part; German Noten become 0-15 points so higher is better"
+  click SDB href "#mod-step32" "The module's own database — never the kiosk's"
+  click SADMIN href "#mod-step33" "Subject colours, school years, per-child status — Admin opens the one the backend names"
+  click SMO href "#mod-step34" "Unofficial JSON API documented by two Home Assistant integrations; built against sample answers so far"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46
   style C fill:#f3e8fc,stroke:#7b2a8f
   style D fill:#fdf6e3,stroke:#c08a13
   style E fill:#fce8e8,stroke:#8f2a2a
+  style F fill:#fdeee3,stroke:#b8561b
+  style G fill:#fdf6e3,stroke:#c08a13
+  style SWITCH fill:#f1f5f9,stroke:#475569
