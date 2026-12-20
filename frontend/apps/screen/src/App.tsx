@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { LOCALES, LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
+import { LOCALES, LanguageContext, toLanguage, useLocale, type Language } from '@kids-tada/i18n'
 import { DatabaseUpdatePopup, useDatabaseStatus } from './DatabaseUpdate'
 import { ConnectionsButton } from './SteamRenewal'
 import {
@@ -7,6 +7,8 @@ import {
   type TaskSetup,
 } from './Onboarding'
 import { translatorFor, useT } from './i18n'
+
+type T = ReturnType<typeof useT>
 import { PlaytimeButton } from './PlaytimeCard'
 import {
   Countdown, SuperHeroBanner, SuperHeroChild, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
@@ -15,6 +17,7 @@ import {
 import Celebration from './Celebration'
 import { HomeworkLinkBadges, HomeworkLinkList } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
+import { CACHE_PREFIX } from './cachePrefix'
 
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
@@ -77,8 +80,6 @@ function useRewardUnitIcon(): string {
 // Service-worker-cached app shell (public/sw.js) is what keeps the refresh
 // itself from failing outright; this is the data layer on top of that.
 
-const CACHE_PREFIX = 'kiosk_cache_'
-
 function saveCache<T>(key: string, data: T): void {
   try {
     localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ data, savedAt: new Date().toISOString() }))
@@ -97,8 +98,8 @@ function loadCache<T>(key: string): { data: T; savedAt: string } | null {
   }
 }
 
-function formatSyncTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+function formatSyncTime(iso: string, locale: string): string {
+  return new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 }
 
 // ─── Deployment info (which image/version/when — confirms Watchtower deployed) ─
@@ -118,22 +119,23 @@ async function fetchVersion(url: string): Promise<VersionInfo | null> {
   }
 }
 
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(iso: string, t: T): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return "à l'instant"
-  if (minutes < 60) return `il y a ${minutes} min`
+  if (minutes < 1) return t('kiosk.deploy.justNow')
+  if (minutes < 60) return t('kiosk.deploy.minutesAgo', { n: minutes })
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `il y a ${hours} h`
-  return `il y a ${Math.round(hours / 24)} j`
+  if (hours < 24) return t('kiosk.deploy.hoursAgo', { n: hours })
+  return t('kiosk.deploy.daysAgo', { n: Math.round(hours / 24) })
 }
 
 function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
+  const t = useT()
   if (!info) return <span className="text-white/40">{label} : —</span>
   return (
     <span className="text-white/50">
       {label} : <span className="font-mono text-white/75">v{info.version}</span>
       {' '}<span className="font-mono">({info.gitSha.slice(0, 7)})</span>
-      {' '}· déployé {formatRelativeTime(info.startedAt)}
+      {' '}· {t('kiosk.deploy.deployed', { when: formatRelativeTime(info.startedAt, t) })}
     </span>
   )
 }
@@ -253,6 +255,8 @@ async function fetchBonuses(childId: string): Promise<Bonus[]> {
 
 function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => void }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
+  const params = { message: bonus.message ? ` — ${bonus.message}` : '', amount: bonus.amount, icon }
   // Revoked wins even if it was already claimed first — the child must see it no longer counts,
   // not the normal "claimed" success state.
   if (bonus.revoked) {
@@ -261,7 +265,7 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🚫</span>
           <span className="flex-1 text-base line-through text-gray-600">
-            Bonus annulé{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} {icon} ne comptent plus)
+            {t('kiosk.bonus.revoked', params)}
           </span>
         </div>
       </div>
@@ -273,7 +277,7 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🎉</span>
           <span className="flex-1 text-base line-through text-gray-700">
-            Maman & Papa sont contents{bonus.message ? ` — ${bonus.message}` : ''} (+{bonus.amount} {icon})
+            {t('kiosk.bonus.claimed', params)}
           </span>
         </div>
       </div>
@@ -289,7 +293,7 @@ function BonusCard({ bonus, onClaim }: { bonus: Bonus; onClaim: (id: number) => 
       <div className="flex items-center gap-2">
         <span className="text-2xl shrink-0">⭐</span>
         <span className="flex-1 text-base">
-          Bravo, tu as bien fait{bonus.message ? ` — ${bonus.message}` : ''} ! +{bonus.amount} {icon} — clique ici
+          {t('kiosk.bonus.claim', params)}
         </span>
       </div>
     </button>
@@ -350,11 +354,12 @@ function screenTimeIcon(provider: string | undefined): string {
 
 // Steam's minutes go to the whole account (ADR-0048): the game is only a hint, so the
 // card says "de jeu Steam" rather than pretending the minutes are tied to that game.
-function describeScreenTime(reward: ScreenTimeReward): string {
+function describeScreenTime(reward: ScreenTimeReward, t: T): string {
+  const params = { minutes: reward.minutes, app: reward.app ?? '', device: reward.device }
   if (reward.provider === 'steam') {
-    return `${reward.minutes} min de jeu Steam${reward.app ? ` (${reward.app})` : ''}`
+    return t(reward.app ? 'kiosk.screenTime.steamApp' : 'kiosk.screenTime.steam', params)
   }
-  return `${reward.minutes} min${reward.app ? ` sur ${reward.app}` : ''} (${reward.device})`
+  return t(reward.app ? 'kiosk.screenTime.deviceApp' : 'kiosk.screenTime.device', params)
 }
 
 async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward[]> {
@@ -372,28 +377,30 @@ async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward
 // "liste 1", "liste 1 et 2", "liste 1, 2 et 3" -- the numbered list(s) (see sectionIndex
 // below) this reward's own targeted lists resolve to. Falls back to the generic phrase
 // if a targeted list isn't among today's numbered sections (shouldn't normally happen).
-function describeEarnedLists(reward: ScreenTimeReward, sectionIndex: Map<string, number>): string {
+function describeEarnedLists(reward: ScreenTimeReward, sectionIndex: Map<string, number>, t: T): string {
   const numbers = reward.taskLists
     .map(l => sectionIndex.get(l.id))
     .filter((n): n is number => n != null)
     .sort((a, b) => a - b)
-  if (numbers.length === 0) return 'ta liste'
-  if (numbers.length === 1) return `liste ${numbers[0]}`
-  return `liste ${numbers.slice(0, -1).join(', ')} et ${numbers[numbers.length - 1]}`
+  if (numbers.length === 0) return t('kiosk.screenTime.yourList')
+  if (numbers.length === 1) return t('kiosk.screenTime.oneList', { n: numbers[0] })
+  return t('kiosk.screenTime.someLists', { list: numbers.slice(0, -1).join(', '), last: numbers[numbers.length - 1] })
 }
 
 function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
   reward: ScreenTimeReward; sectionIndex: Map<string, number>
   onClaim: (id: number, choice?: ScreenTimeClaimChoice) => void
 }) {
-  const what = describeScreenTime(reward)
+  const t = useT()
+  const what = describeScreenTime(reward, t)
+  const lists = describeEarnedLists(reward, sectionIndex, t)
   const icon = screenTimeIcon(reward.provider)
   if (reward.status === 'granted') {
     return (
       <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-500">
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">{icon}</span>
-          <span className="flex-1 text-base text-gray-700">C'est activé : {what} — amuse-toi bien !</span>
+          <span className="flex-1 text-base text-gray-700">{t('kiosk.screenTime.granted', { what })}</span>
         </div>
       </div>
     )
@@ -404,7 +411,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🤔</span>
           <span className="flex-1 text-base text-gray-700">
-            Pas de jeu prévu aujourd'hui : Papa ou Maman décide pour tes {what}
+            {t('kiosk.screenTime.onHold', { what })}
           </span>
         </div>
       </div>
@@ -415,7 +422,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
       <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/60 border-2 border-dashed border-gray-400">
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">{icon}</span>
-          <span className="flex-1 text-base text-gray-600">Papa ou Maman a dit non pour aujourd'hui : {what}. Bravo quand même !</span>
+          <span className="flex-1 text-base text-gray-600">{t('kiosk.screenTime.declined', { what })}</span>
         </div>
       </div>
     )
@@ -425,7 +432,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
       <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-400">
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">⏳</span>
-          <span className="flex-1 text-base text-gray-700">Demandé : {what} — Maman ou Papa va l'activer</span>
+          <span className="flex-1 text-base text-gray-700">{t('kiosk.screenTime.claimed', { what })}</span>
         </div>
       </div>
     )
@@ -441,7 +448,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
       >
         <div className="flex items-center gap-2 mb-2">
           <span className="text-2xl shrink-0">{icon}</span>
-          <span className="flex-1 text-base">Bravo, tu as fini {describeEarnedLists(reward, sectionIndex)} ! Choisis où ajouter {reward.minutes} min :</span>
+          <span className="flex-1 text-base">{t('kiosk.screenTime.choose', { lists, minutes: reward.minutes })}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {reward.appChoices.map(a => (
@@ -458,7 +465,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
               onClick={() => onClaim(reward.id, { whole_device: true })}
               className="px-3 py-2 rounded-xl bg-white/80 hover:bg-white active:scale-95 font-semibold text-sm"
             >
-              Temps libre sur l'appareil
+              {t('kiosk.screenTime.wholeDevice')}
             </button>
           )}
         </div>
@@ -474,7 +481,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
     >
       <div className="flex items-center gap-2">
         <span className="text-2xl shrink-0">{icon}</span>
-        <span className="flex-1 text-base">Bravo, tu as fini {describeEarnedLists(reward, sectionIndex)} ! Tu as gagné {what} — clique ici</span>
+        <span className="flex-1 text-base">{t('kiosk.screenTime.earned', { lists, what })}</span>
       </div>
     </button>
   )
@@ -515,6 +522,7 @@ async function fetchRewards(ownerId: string): Promise<Reward[]> {
 // an undo) — it never reaches the kiosk's own list at all.
 function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
   const active = rewards.filter(r => !r.redeemed)
   if (active.length === 0) return null
   const next = active[0]
@@ -523,7 +531,9 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-black/25">
       <span className="text-xs font-bold text-white shrink-0">
-        {remaining === 0 ? `🎉 « ${next.title} » débloqué !` : `🎯 ${remaining} ${icon} avant « ${next.title} »`}
+        {remaining === 0
+          ? t('kiosk.rewards.unlocked', { title: next.title })
+          : t('kiosk.rewards.until', { count: remaining, icon, title: next.title })}
       </span>
       <div className="flex gap-1 flex-wrap">
         {active.map(r => (
@@ -571,6 +581,7 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
   onAcknowledge: () => void
 }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
   const [now, setNow] = useState(() => Date.now())
   const [acknowledging, setAcknowledging] = useState(false)
 
@@ -593,9 +604,9 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
 
   if (resolved) {
     const outcome = countdown.acknowledged
-      ? { icon: '✅', text: `${childLabel} a dit stop à temps`, className: 'bg-green-600' }
+      ? { icon: '✅', text: t('kiosk.countdown.stoppedInTime', { child: childLabel }), className: 'bg-green-600' }
       : countdown.penaltyApplied
-      ? { icon: '⚡', text: `${childLabel} n'a pas répondu à temps — -${countdown.penaltyCoins} ${icon}`, className: 'bg-red-700' }
+      ? { icon: '⚡', text: t('kiosk.countdown.noAnswer', { child: childLabel, penalty: countdown.penaltyCoins, icon }), className: 'bg-red-700' }
       : null
     if (!outcome) return null
     return (
@@ -628,8 +639,8 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
       </span>
       <span className="text-sm text-white/80">
         {inGrace
-          ? `Dernière chance — sinon -${countdown.penaltyCoins} ${icon}`
-          : `Si pas de réponse à temps : -${countdown.penaltyCoins} ${icon}`}
+          ? t('kiosk.countdown.lastChance', { penalty: countdown.penaltyCoins, icon })
+          : t('kiosk.countdown.ifNoAnswer', { penalty: countdown.penaltyCoins, icon })}
       </span>
       <button
         disabled={acknowledging}
@@ -639,7 +650,7 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
         }`}
         style={acknowledging ? {} : { color: accent }}
       >
-        {acknowledging ? '…' : "✅ J'ai compris, j'arrête"}
+        {acknowledging ? '…' : t('kiosk.countdown.acknowledge')}
       </button>
     </div>
   )
@@ -687,12 +698,13 @@ async function fetchGrades(childId: string): Promise<GradesView> {
 // A grade fraction, trimming a whole-number value's trailing ".0" — Pronote
 // grades are sometimes fractional (15,5) and sometimes not, and "18/20" reads
 // better than "18.0/20" for the common case.
-function formatGradeValue(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toLocaleString('fr-FR')
+function formatGradeValue(value: number, locale: string): string {
+  return Number.isInteger(value) ? String(value) : value.toLocaleString(locale)
 }
 
 function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id: string) => void }) {
   const icon = useRewardUnitIcon()
+  const locale = useLocale()
   return (
     <button
       onClick={() => onAcknowledge(item.id)}
@@ -705,7 +717,7 @@ function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id
         <div className="flex-1 min-w-0">
           <div className="text-sm font-bold truncate">{item.subject}</div>
           <div className="text-xs text-gray-600">
-            {formatGradeValue(item.gradeValue)}/{formatGradeValue(item.outOf)}
+            {formatGradeValue(item.gradeValue, locale)}/{formatGradeValue(item.outOf, locale)}
           </div>
         </div>
         <span className="text-xs font-bold text-amber-600 shrink-0">{icon} +{item.coinValue}</span>
@@ -717,10 +729,11 @@ function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id
 function GradesStrip({ grades, onAcknowledge }: {
   grades: GradesView; onAcknowledge: (id: string) => void
 }) {
+  const t = useT()
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 px-2 text-sm font-semibold text-white/80">
-        <span>🌟 Nouvelle note</span>
+        <span>{t('kiosk.grades.title')}</span>
         {!grades.available && <span className="text-xs opacity-75">⚠️</span>}
       </div>
       {grades.items.map(g => (
@@ -819,16 +832,16 @@ function subjectChoices(doc: DocumentItem, subjects: string[]): string[] {
 
 // "aujourd'hui à 12:09" / "hier à 12:09" / "samedi 20 septembre à 12:09" — a child
 // finds their document by when it was scanned, so the day matters more than the date.
-function formatScanTime(iso: string): string {
+function formatScanTime(iso: string, t: T, locale: string): string {
   const scanned = new Date(iso)
   if (Number.isNaN(scanned.getTime())) return ''
-  const time = scanned.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const time = scanned.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const daysAgo = Math.round((startOfDay(new Date()) - startOfDay(scanned)) / 86_400_000)
-  if (daysAgo === 0) return `aujourd'hui à ${time}`
-  if (daysAgo === 1) return `hier à ${time}`
-  const day = scanned.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-  return `${day} à ${time}`
+  if (daysAgo === 0) return t('kiosk.documents.today', { time })
+  if (daysAgo === 1) return t('kiosk.documents.yesterday', { time })
+  const day = scanned.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
+  return t('kiosk.documents.onDay', { day, time })
 }
 
 // A folder's own colour as a small dot, or nothing when it has none.
@@ -855,6 +868,8 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   // The card wears the proposed subject's colour down its edge, like a homework row does.
   const proposedColour = doc.proposalSubject ? colourOf(doc.proposalSubject) : null
+  const t = useT()
+  const locale = useLocale()
 
   return (
     <div
@@ -863,7 +878,7 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
     >
       <div className="flex items-center gap-2 text-xs text-gray-600">
         <span className="text-lg shrink-0">📄</span>
-        <span className="flex-1 min-w-0 truncate">Scan {formatScanTime(doc.scannedAt)}</span>
+        <span className="flex-1 min-w-0 truncate">{t('kiosk.documents.scan', { when: formatScanTime(doc.scannedAt, t, locale) })}</span>
         {doc.docType && (
           <span className="px-2 py-0.5 rounded-full bg-gray-200 font-semibold shrink-0">
             {doc.docType}
@@ -875,7 +890,7 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
           the page itself, since this is a wall screen. */}
       {doc.hints.length > 0 && (
         <div className="text-sm text-gray-700">
-          <span className="text-gray-500">Ça parle de </span>
+          <span className="text-gray-500">{t('kiosk.documents.about')}</span>
           <span className="font-semibold">{doc.hints.join(' · ')}</span>
         </div>
       )}
@@ -888,13 +903,13 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
               hover:bg-green-600 active:scale-95 transition-all shadow-sm"
           >
             <ColourDot colour={proposedColour} ring />
-            ✅ Ranger dans {doc.proposalSubject}
+            {t('kiosk.documents.fileIn', { subject: doc.proposalSubject })}
           </button>
           <button
             onClick={() => setChoosing(true)}
             className="self-center text-sm text-gray-500 underline py-1"
           >
-            Ce n'est pas ça
+            {t('kiosk.documents.notThat')}
           </button>
         </>
       )}
@@ -902,7 +917,7 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
       {choosing && (
         <>
           <div className="text-sm font-semibold text-gray-700">
-            {doc.proposalSubject ? 'Dans quelle matière ?' : "C'est quelle matière ?"}
+            {doc.proposalSubject ? t('kiosk.documents.whichSubjectThen') : t('kiosk.documents.whichSubject')}
           </div>
           <div className="flex flex-wrap gap-2">
             {choices.map(subject => (
@@ -925,20 +940,20 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
 
       {confirmingDelete ? (
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-gray-200">
-          <span className="text-sm font-semibold text-gray-700">Supprimer ce scan ?</span>
+          <span className="text-sm font-semibold text-gray-700">{t('kiosk.documents.deleteQuestion')}</span>
           <button
             onClick={() => onTrash(doc.id)}
             className="px-4 py-2 rounded-full bg-red-500 text-white text-sm font-bold
               hover:bg-red-600 active:scale-95 transition-all"
           >
-            Oui, supprimer
+            {t('kiosk.documents.yesDelete')}
           </button>
           <button
             onClick={() => setConfirmingDelete(false)}
             className="px-4 py-2 rounded-full bg-gray-100 text-gray-800 text-sm font-semibold
               hover:bg-gray-200 active:scale-95 transition-all"
           >
-            Non
+            {t('kiosk.documents.no')}
           </button>
         </div>
       ) : (
@@ -946,7 +961,7 @@ function DocumentCard({ doc, subjects, colourOf, onFile, onTrash }: {
           onClick={() => setConfirmingDelete(true)}
           className="self-end text-sm text-gray-500 hover:text-red-600 py-2 px-2"
         >
-          🗑️ Supprimer ce scan
+          {t('kiosk.documents.delete')}
         </button>
       )}
     </div>
@@ -958,10 +973,11 @@ function DocumentsStrip({ documents, colourOf, onFile, onTrash }: {
   onFile: (id: string, subject: string) => void
   onTrash: (id: string) => void
 }) {
+  const t = useT()
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 px-2 text-sm font-semibold text-white/80">
-        <span>📄 {documents.items.length > 1 ? 'Documents à ranger' : 'Document à ranger'}</span>
+        <span>{t('kiosk.documents.title', { count: documents.items.length })}</span>
         {!documents.available && <span className="text-xs opacity-75">⚠️</span>}
       </div>
       {documents.items.map(d => (
@@ -1024,16 +1040,17 @@ async function fetchTimetable(childId: string): Promise<TimetableView> {
   }
 }
 
-function lessonTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+function lessonTime(iso: string, locale: string): string {
+  return new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 }
 
-function nextSchoolDayLabel(isoDate: string | null): string {
+function nextSchoolDayLabel(isoDate: string | null, locale: string): string {
   if (!isoDate) return ''
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString(locale, { weekday: 'long' })
 }
 
 function LessonChip({ lesson }: { lesson: LessonItem }) {
+  const locale = useLocale()
   return (
     <div
       className={`flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/95 text-gray-900 text-xs
@@ -1051,7 +1068,7 @@ function LessonChip({ lesson }: { lesson: LessonItem }) {
         {lesson.subject}
       </span>
       {lesson.room && <span className="text-gray-500 truncate max-w-[40%] shrink">{lesson.room}</span>}
-      <span className="text-gray-500 shrink-0">{lessonTime(lesson.start)}</span>
+      <span className="text-gray-500 shrink-0">{lessonTime(lesson.start, locale)}</span>
     </div>
   )
 }
@@ -1064,35 +1081,37 @@ function dayClock(iso: string): string {
 // The school day's span — first lesson's start to last lesson's end, ignoring
 // cancelled lessons (a cancelled first period means a later start). Null when
 // nothing is actually held that day.
-function schoolDaySpan(lessons: LessonItem[]): { start: string; end: string; room: string } | null {
+function schoolDaySpan(lessons: LessonItem[], t: T): { start: string; end: string; room: string } | null {
   const held = lessons.filter(l => !l.canceled)
   if (held.length === 0) return null
   const first = held.reduce((a, l) => (new Date(l.start) < new Date(a.start) ? l : a), held[0])
   const end = held.reduce((a, l) => (new Date(l.end) > new Date(a) ? l.end : a), held[0].end)
-  return { start: dayClock(first.start), end: dayClock(end), room: dayRoom(held, first) }
+  return { start: dayClock(first.start), end: dayClock(end), room: dayRoom(held, first, t) }
 }
 
 // Where to go: the one room when the whole day happens there (typical in
 // primary school), else the first lesson's room — the one that matters when
 // leaving home. `?? ''`: a lesson cached before rooms were read has none.
-function dayRoom(held: LessonItem[], first: LessonItem): string {
+function dayRoom(held: LessonItem[], first: LessonItem, t: T): string {
   const rooms = [...new Set(held.map(l => (l.room ?? '').trim()).filter(Boolean))]
   if (rooms.length === 0) return ''
-  if (rooms.length === 1) return ` en salle ${rooms[0]}`
+  if (rooms.length === 1) return t('kiosk.timetable.inRoom', { room: rooms[0] })
   const firstRoom = (first.room ?? '').trim()
-  return firstRoom ? ` · 1er cours en salle ${firstRoom}` : ''
+  return firstRoom ? t('kiosk.timetable.firstRoom', { room: firstRoom }) : ''
 }
 
 // One big, plain line above the two columns: when does school start and end
 // today? Falls back to the next school day when there is no class today.
 function SchoolDayLine({ timetable }: { timetable: TimetableView }) {
-  const today = schoolDaySpan(timetable.today)
-  const next = schoolDaySpan(timetable.nextSchoolDay)
-  const nextLabel = nextSchoolDayLabel(timetable.nextSchoolDayDate)
+  const t = useT()
+  const locale = useLocale()
+  const today = schoolDaySpan(timetable.today, t)
+  const next = schoolDaySpan(timetable.nextSchoolDay, t)
+  const nextLabel = nextSchoolDayLabel(timetable.nextSchoolDayDate, locale)
   let text: string
-  if (today) text = `Aujourd'hui : ${today.start} – ${today.end}${today.room}`
-  else if (next && nextLabel) text = `Pas cours aujourd'hui · ${nextLabel} : ${next.start} – ${next.end}${next.room}`
-  else text = "Pas cours aujourd'hui"
+  if (today) text = t('kiosk.timetable.today', { start: today.start, end: today.end, room: today.room })
+  else if (next && nextLabel) text = t('kiosk.timetable.nextDay', { day: nextLabel, start: next.start, end: next.end, room: next.room })
+  else text = t('kiosk.timetable.noSchoolToday')
   return (
     <div className="px-3 py-1.5 rounded-xl bg-white/95 text-gray-900 text-lg font-black first-letter:uppercase">
       🏫 {text}
@@ -1101,11 +1120,12 @@ function SchoolDayLine({ timetable }: { timetable: TimetableView }) {
 }
 
 function TimetableColumn({ label, lessons }: { label: string; lessons: LessonItem[] }) {
+  const t = useT()
   return (
     <div className="flex-1 flex flex-col gap-1 min-w-0">
       <div className="text-xs font-bold text-white/80 capitalize px-1">{label}</div>
       {lessons.length === 0 && (
-        <div className="px-2 py-1 rounded-lg bg-white/10 text-white/60 text-xs">Pas cours</div>
+        <div className="px-2 py-1 rounded-lg bg-white/10 text-white/60 text-xs">{t('kiosk.timetable.noSchool')}</div>
       )}
       {lessons.map(l => <LessonChip key={l.id} lesson={l} />)}
     </div>
@@ -1116,17 +1136,19 @@ function TimetableColumn({ label, lessons }: { label: string; lessons: LessonIte
 // reveal further, so this is deliberately just a fast glance — no open state,
 // no panel, nothing to tap.
 function TimetableStrip({ timetable }: { timetable: TimetableView }) {
+  const t = useT()
+  const locale = useLocale()
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 px-2 text-sm font-semibold text-white/80">
-        <span>🗓️ Emploi du temps</span>
+        <span>{t('kiosk.timetable.title')}</span>
         {!timetable.available && <span className="text-xs opacity-75">⚠️</span>}
       </div>
       <SchoolDayLine timetable={timetable} />
       <div className="flex gap-2">
-        <TimetableColumn label="Aujourd'hui" lessons={timetable.today} />
+        <TimetableColumn label={t('kiosk.timetable.todayColumn')} lessons={timetable.today} />
         <TimetableColumn
-          label={nextSchoolDayLabel(timetable.nextSchoolDayDate) || '…'}
+          label={nextSchoolDayLabel(timetable.nextSchoolDayDate, locale) || '…'}
           lessons={timetable.nextSchoolDay}
         />
       </div>
@@ -1225,15 +1247,15 @@ function daysUntil(dueDate: string): number {
   return Math.round((due.getTime() - today.getTime()) / 86_400_000)
 }
 
-function dueLabel(dueDate: string): string {
+function dueLabel(dueDate: string, t: T, locale: string): string {
   const delta = daysUntil(dueDate)
-  if (delta < 0) return 'en retard'
-  if (delta === 0) return "aujourd'hui"
-  if (delta === 1) return 'demain'
+  if (delta < 0) return t('kiosk.homework.late')
+  if (delta === 0) return t('kiosk.homework.today')
+  if (delta === 1) return t('kiosk.homework.tomorrow')
   if (delta < 7) {
-    return new Date(`${dueDate}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })
+    return new Date(`${dueDate}T00:00:00`).toLocaleDateString(locale, { weekday: 'long' })
   }
-  return new Date(`${dueDate}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  return new Date(`${dueDate}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
 }
 
 // Tapping a row does NOT tick it: it opens the item large enough to read properly (see
@@ -1243,6 +1265,8 @@ function HomeworkRow({ item, compact, onSelect }: {
   item: HomeworkItem; compact: boolean; onSelect: (id: string) => void
 }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
+  const locale = useLocale()
   const late = !item.done && daysUntil(item.dueDate) < 0
   return (
     <button
@@ -1271,7 +1295,7 @@ function HomeworkRow({ item, compact, onSelect }: {
         </div>
         <div className="flex flex-col items-end shrink-0 gap-0.5">
           <span className={`text-xs font-semibold ${late ? 'text-red-600' : 'text-gray-500'}`}>
-            {dueLabel(item.dueDate)}
+            {dueLabel(item.dueDate, t, locale)}
           </span>
           {!item.done && item.ahead && (
             <span className="text-xs font-bold text-amber-600">{icon} +{item.coinValue}</span>
@@ -1295,6 +1319,7 @@ function HomeworkStrip({ homework, onOpen, onSelect }: {
   // Work-ahead items only appear here once the child has revealed them, and
   // they stay in the panel — they are deliberately extra, not tonight's list.
   const aheadOutstanding = homework.items.filter(i => !i.done && i.ahead)
+  const t = useT()
 
   return (
     <div className="flex flex-col gap-2">
@@ -1303,12 +1328,12 @@ function HomeworkStrip({ homework, onOpen, onSelect }: {
         className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
           bg-black/20 text-white/80 hover:bg-black/30 active:scale-95 transition-all"
       >
-        <span>📚 Devoirs</span>
+        <span>{t('kiosk.homework.title')}</span>
         {dueNow.length > 0 && (
           <span className="px-1.5 rounded-full bg-white/20 text-xs">{dueNow.length}</span>
         )}
         {!homework.available && <span className="text-xs opacity-75">⚠️</span>}
-        <span className="ml-auto text-xs opacity-75">Tout voir →</span>
+        <span className="ml-auto text-xs opacity-75">{t('kiosk.homework.seeAll')}</span>
       </button>
 
       {dueNow.map(i => (
@@ -1317,13 +1342,13 @@ function HomeworkStrip({ homework, onOpen, onSelect }: {
 
       {dueNow.length === 0 && homework.available && (
         <div className="px-3 py-2 rounded-xl bg-white/15 text-white/80 text-xs">
-          Rien à faire pour demain 🎉
+          {t('kiosk.homework.nothingTomorrow')}
         </div>
       )}
 
       {aheadOutstanding.length > 0 && (
         <button onClick={onOpen} className="text-xs text-white/70 hover:text-white text-left px-2">
-          + {aheadOutstanding.length} en avance…
+          {t('kiosk.homework.aheadCount', { count: aheadOutstanding.length })}
         </button>
       )}
     </div>
@@ -1335,6 +1360,8 @@ function HomeworkPanel({ homework, busy, onClose, onSelect, onRevealMore }: {
   onSelect: (id: string) => void; onRevealMore: () => void
 }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
+  const locale = useLocale()
   // Group by due date so the panel reads as "what's due when", which is how a
   // child (and a parent looking over their shoulder) thinks about homework.
   const groups: { dueDate: string; items: HomeworkItem[] }[] = []
@@ -1349,18 +1376,18 @@ function HomeworkPanel({ homework, busy, onClose, onSelect, onRevealMore }: {
   return (
     <div className="absolute inset-0 z-40 flex flex-col bg-black/70 backdrop-blur-sm p-4 gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-extrabold text-white">📚 Mes devoirs</h2>
+        <h2 className="text-2xl font-extrabold text-white">{t('kiosk.homework.mine')}</h2>
         <button
           onClick={onClose}
           className="px-4 py-2 rounded-xl bg-white/90 text-gray-900 font-bold active:scale-95"
         >
-          ✕ Fermer
+          ✕ {t('kiosk.common.close')}
         </button>
       </div>
 
       {!homework.available && (
         <div className="text-center text-amber-100 text-xs py-1.5 rounded-xl bg-amber-900/60">
-          ⚠️ Les devoirs ne sont pas à jour en ce moment
+          {t('kiosk.homework.notUpToDate')}
         </div>
       )}
 
@@ -1368,7 +1395,7 @@ function HomeworkPanel({ homework, busy, onClose, onSelect, onRevealMore }: {
         {groups.map(group => (
           <div key={group.dueDate} className="flex flex-col gap-2">
             <div className="text-sm font-bold text-white/90 px-1 capitalize">
-              Pour {dueLabel(group.dueDate)}
+              {t('kiosk.homework.dueFor', { when: dueLabel(group.dueDate, t, locale) })}
             </div>
             {group.items.map(i => (
               <HomeworkRow key={i.id} item={i} compact={false} onSelect={onSelect} />
@@ -1377,7 +1404,7 @@ function HomeworkPanel({ homework, busy, onClose, onSelect, onRevealMore }: {
         ))}
 
         {groups.length === 0 && (
-          <div className="text-center text-white/80 py-8">Aucun devoir pour l'instant 🎉</div>
+          <div className="text-center text-white/80 py-8">{t('kiosk.homework.none')}</div>
         )}
 
         {/* The work-ahead offer. Stating the count and the bonus is the whole
@@ -1389,11 +1416,10 @@ function HomeworkPanel({ homework, busy, onClose, onSelect, onRevealMore }: {
             className="w-full px-4 py-3 rounded-2xl font-bold bg-amber-400 text-amber-950
               hover:bg-amber-300 active:scale-95 transition-all disabled:opacity-60"
           >
-            ⭐ Prendre de l'avance : {homework.availableBeyond} devoir
-            {homework.availableBeyond > 1 ? 's' : ''} en plus
+            {t('kiosk.homework.workAhead', { count: homework.availableBeyond })}
             {homework.aheadBonusCoins > 0 && (
               <span className="block text-xs font-semibold opacity-80">
-                +{homework.aheadBonusCoins} {icon} bonus par devoir fait en avance
+                {t('kiosk.homework.aheadBonus', { coins: homework.aheadBonusCoins, icon })}
               </span>
             )}
           </button>
@@ -1409,6 +1435,8 @@ function HomeworkDetail({ item, onClose, onDone }: {
   item: HomeworkItem; onClose: () => void; onDone: (id: string) => void
 }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
+  const locale = useLocale()
   const late = daysUntil(item.dueDate) < 0
 
   useEffect(() => {
@@ -1420,7 +1448,7 @@ function HomeworkDetail({ item, onClose, onDone }: {
   return (
     // Tapping outside the card closes it, which is always safe: nothing is ticked.
     <div
-      role="dialog" aria-modal="true" aria-label={`Devoir de ${item.subject}`}
+      role="dialog" aria-modal="true" aria-label={t('kiosk.homework.dialogLabel', { subject: item.subject })}
       className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
       onClick={onClose}
     >
@@ -1433,12 +1461,12 @@ function HomeworkDetail({ item, onClose, onDone }: {
           <div className="min-w-0">
             <div className="text-2xl font-extrabold break-words">{item.subject}</div>
             <div className={`text-sm font-semibold ${late ? 'text-red-600' : 'text-gray-500'}`}>
-              {late ? 'En retard' : `Pour ${dueLabel(item.dueDate)}`}
+              {late ? t('kiosk.homework.lateTitle') : t('kiosk.homework.dueFor', { when: dueLabel(item.dueDate, t, locale) })}
             </div>
           </div>
           {item.ahead && (
             <span className="shrink-0 px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-              ⭐ En avance
+              {t('kiosk.homework.aheadBadge')}
             </span>
           )}
         </div>
@@ -1446,7 +1474,7 @@ function HomeworkDetail({ item, onClose, onDone }: {
         {/* The whole point of this view: the text at a size a child can actually read, and the
             full text — the rows truncate it to one line. Long notes scroll. */}
         <div className="flex-1 min-h-0 overflow-y-auto text-xl leading-relaxed whitespace-pre-wrap break-words">
-          {item.description || 'Pas de détail pour ce devoir.'}
+          {item.description || t('kiosk.homework.noDetail')}
         </div>
 
         <HomeworkLinkList links={item.links} />
@@ -1457,14 +1485,14 @@ function HomeworkDetail({ item, onClose, onDone }: {
             className="flex-1 px-4 py-4 rounded-xl bg-gray-100 text-gray-800 text-lg font-bold
               hover:bg-gray-200 active:scale-95 transition-all"
           >
-            ✕ Fermer
+            ✕ {t('kiosk.common.close')}
           </button>
           <button
             onClick={() => onDone(item.id)}
             className="flex-[2] px-4 py-4 rounded-xl bg-green-500 text-white text-lg font-extrabold
               hover:bg-green-600 active:scale-95 transition-all shadow-md"
           >
-            ✅ Terminé
+            {t('kiosk.homework.done')}
             {item.coinValue > 0 && <span className="ml-2 font-bold">+{item.coinValue} {icon}</span>}
           </button>
         </div>
@@ -1476,14 +1504,16 @@ function HomeworkDetail({ item, onClose, onDone }: {
 function TaskCard({ task, state, accent, onComplete }: {
   task: Task; state: VisualState; accent: string; onComplete: (id: string) => void
 }) {
+  const t = useT()
+  const locale = useLocale()
   const timeLabel = task.startIso
-    ? new Date(task.startIso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    ? new Date(task.startIso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     : null
 
   // Only ever set while completed — a parent's reset (undo) clears completedAt
   // server-side, so this line simply disappears along with the checkmark.
   const completedLabel = task.completed && task.completedAt
-    ? `terminé à ${new Date(task.completedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    ? t('kiosk.tasks.doneAt', { time: new Date(task.completedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })
     : null
 
   const borderStyle =
@@ -1605,11 +1635,12 @@ function TaskSection({ section, index, nowMinutes, accent, onComplete, registerR
   // Anything earned by finishing this section — its screen-time reward (ADR-0046).
   footer?: React.ReactNode
 }) {
+  const t = useT()
   return (
     <div ref={registerRef} className="flex flex-col gap-2">
       {section.label && (
         <div className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold bg-black/20 text-white/80">
-          <span>{index ? `Liste ${index} - ${section.label}` : section.label}</span>
+          <span>{index ? t('kiosk.tasks.list', { n: index, label: section.label }) : section.label}</span>
         </div>
       )}
       {section.tasks.map(t => (
@@ -1656,6 +1687,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   onSuperHeroStarted: () => void
 }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
+  const locale = useLocale()
   // Read once at mount — the cache this panel was hydrated from, if any.
   // Never re-read afterwards; refresh() below is what keeps it up to date.
   const [initialCache] = useState(() => loadCache<ChildPanelCache>(`child_${childId}`))
@@ -2044,7 +2077,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       {actionError && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full
           bg-red-600 text-white text-sm font-semibold shadow-lg animate-pulse">
-          ⚠️ Ça n'a pas marché, retape dessus !
+          {t('kiosk.tasks.actionFailed')}
         </div>
       )}
       <div className="flex items-center justify-between bg-black/30 rounded-2xl px-4 py-2">
@@ -2066,7 +2099,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
               long as it stays true. */}
           {stale && (
             <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-900/70 text-amber-200">
-              ⚠️ Pas à jour{lastSyncedAt ? ` depuis ${formatSyncTime(lastSyncedAt)}` : ''}
+              {lastSyncedAt ? t('kiosk.tasks.staleSince', { time: formatSyncTime(lastSyncedAt, locale) }) : t('kiosk.tasks.stale')}
             </span>
           )}
         </div>
@@ -2075,7 +2108,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           <div className="flex flex-col items-end">
             <div className="flex items-center gap-1 text-2xl font-bold text-white">{icon} {coins}</div>
             <span className="text-xs text-white/80">
-              <TodaySummary gained={coinsGainedToday} lost={coinsLostToday} /> aujourd'hui
+              <TodaySummary gained={coinsGainedToday} lost={coinsLostToday} /> {t('kiosk.common.today')}
             </span>
           </div>
         )}
@@ -2160,12 +2193,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           parent to fix it. Kept deliberately vague for the child reading it. */}
       {listIssues.length > 0 && (
         <div className="text-center text-amber-100 text-xs py-1.5 rounded-xl bg-amber-900/60">
-          ⚠️ Demande à un parent de vérifier tes tâches
+          {t('kiosk.tasks.askParent')}
         </div>
       )}
 
       <div className="text-center text-white/85 text-xs py-1.5 rounded-xl bg-black/25">
-        {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+        {new Date().toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
         {strictMode && <span className="ml-2 opacity-80">🔒</span>}
       </div>
 
@@ -2173,14 +2206,14 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       {pendingTask && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 z-50">
           <div className="bg-white rounded-3xl p-8 shadow-2xl flex flex-col items-center gap-5 mx-6 text-center">
-            <p className="text-sm font-semibold uppercase tracking-wide text-gray-400">Confirmer la tâche</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-gray-400">{t('kiosk.tasks.confirmTitle')}</p>
             <p className="text-xl font-bold text-gray-800">{pendingTask.summary}</p>
             {confirmReady ? (
-              <p className="text-green-600 font-semibold text-sm">Prêt à confirmer !</p>
+              <p className="text-green-600 font-semibold text-sm">{t('kiosk.tasks.ready')}</p>
             ) : (
               <div className="flex flex-col items-center gap-1">
                 <span className="text-5xl font-extrabold text-blue-500">{countdown}</span>
-                <span className="text-xs text-gray-400">secondes</span>
+                <span className="text-xs text-gray-400">{t('kiosk.tasks.seconds')}</span>
               </div>
             )}
             <button
@@ -2192,13 +2225,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
                   : 'bg-gray-100 text-gray-300 cursor-not-allowed'
               }`}
             >
-              {confirmReady ? '✅ Confirmer' : `Confirmer dans ${countdown}s`}
+              {confirmReady ? t('kiosk.tasks.confirm') : t('kiosk.tasks.confirmIn', { n: countdown })}
             </button>
             <button
               onClick={() => setPendingTask(null)}
               className="text-sm text-gray-400 hover:text-gray-600 transition-colors"
             >
-              Annuler
+              {t('kiosk.tasks.cancel')}
             </button>
           </div>
         </div>
@@ -2493,7 +2526,7 @@ export default function App() {
       {activeCountdowns.map(countdown => {
         const targetChild = children.find(c => c.id === countdown.childId)
         const childLabel = countdown.pool
-          ? children.filter(c => c.coinPool).map(c => c.name).join(' & ') || 'Toute la fratrie'
+          ? children.filter(c => c.coinPool).map(c => c.name).join(' & ') || t('kiosk.countdown.allSiblings')
           : targetChild?.name ?? countdown.childId ?? ''
         const accent = countdown.pool ? '#a855f7' : targetChild?.color ?? '#f97316'
         return countdown.mode ? (

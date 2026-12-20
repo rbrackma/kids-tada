@@ -7,6 +7,7 @@
 
 import { useMemo, useState, type ReactElement } from 'react'
 import qrcode from 'qrcode-generator'
+import { useT } from './i18n'
 
 type LinkKind =
   | 'youtube' | 'dailymotion' | 'vimeo' | 'facebook' | 'instagram' | 'tiktok'
@@ -28,8 +29,15 @@ const RULES: { kind: LinkKind; hosts: RegExp }[] = [
 
 const LABELS: Record<LinkKind, string> = {
   youtube: 'YouTube', dailymotion: 'Dailymotion', vimeo: 'Vimeo', facebook: 'Facebook',
-  instagram: 'Instagram', tiktok: 'TikTok', wikipedia: 'Wikipédia', google: 'Google',
-  web: 'Site web',
+  instagram: 'Instagram', tiktok: 'TikTok', wikipedia: 'Wikipedia', google: 'Google',
+  web: 'Website', // shown through the catalogs instead: see labelOf
+}
+
+type T = ReturnType<typeof useT>
+
+/** A link kind's name: the brand, or "website" in the household language. */
+function labelOf(kind: LinkKind, t: T): string {
+  return kind === 'web' ? t('kiosk.links.web') : LABELS[kind]
 }
 
 export function hostOf(url: string): string {
@@ -138,14 +146,15 @@ function groupByKind(links: string[]): { kind: LinkKind; count: number }[] {
 // `links` is optional on purpose: a kiosk's cached homework can predate the field, and a
 // missing marker is harmless where a throw here blanks the whole screen.
 export function HomeworkLinkBadges({ links = [], size = 14 }: { links?: string[]; size?: number }) {
+  const t = useT()
   if (links.length === 0) return null
   const groups = groupByKind(links)
   const shown = groups.slice(0, MAX_KINDS)
   const shownLinks = shown.length === groups.length ? links.length : shown.reduce((n, g) => n + g.count, 0)
   const hidden = links.length - shownLinks
   const label = links.length === 1
-    ? `Lien : ${LABELS[shown[0].kind]}`
-    : `${links.length} liens : ${groups.map(g => LABELS[g.kind]).join(', ')}`
+    ? t('kiosk.links.one', { name: labelOf(shown[0].kind, t) })
+    : t('kiosk.links.many', { count: links.length, names: groups.map(g => labelOf(g.kind, t)).join(', ') })
 
   return (
     <span className="inline-flex items-center shrink-0" title={label} aria-label={label} role="img">
@@ -174,6 +183,7 @@ export function HomeworkLinkBadges({ links = [], size = 14 }: { links?: string[]
 // The URL goes through `new URL().href` first so it is plain ASCII (percent-encoded path,
 // punycode host): the library's default byte encoding would mangle "é" in a Wikipédia link.
 export function LinkQrCode({ url, size = 200 }: { url: string; size?: number }) {
+  const t = useT()
   const path = useMemo(() => {
     let data = url
     try { data = new URL(url).href } catch { /* keep as typed */ }
@@ -194,11 +204,11 @@ export function LinkQrCode({ url, size = 200 }: { url: string; size?: number }) 
     }
   }, [url])
 
-  if (!path) return <div className="text-sm text-gray-500">Lien trop long pour un QR code.</div>
+  if (!path) return <div className="text-sm text-gray-500">{t('kiosk.links.tooLong')}</div>
   return (
     <svg
       width={size} height={size} viewBox={`0 0 ${path.n} ${path.n}`}
-      shapeRendering="crispEdges" role="img" aria-label={`QR code : ${url}`}
+      shapeRendering="crispEdges" role="img" aria-label={t('kiosk.links.qrLabel', { url })}
       className="rounded-lg bg-white"
     >
       <rect width={path.n} height={path.n} fill="#fff" />
@@ -207,9 +217,9 @@ export function LinkQrCode({ url, size = 200 }: { url: string; size?: number }) 
   )
 }
 
-function linkName(url: string): string {
+function linkName(url: string, t: T): string {
   const kind = linkKind(url)
-  return kind === 'web' ? hostOf(url) || LABELS.web : LABELS[kind]
+  return kind === 'web' ? hostOf(url) || labelOf('web', t) : LABELS[kind]
 }
 
 // The detail view lists each link by site name. Tapping one shows its QR code, big enough
@@ -217,6 +227,7 @@ function linkName(url: string): string {
 // than ten squares; a single link opens straight away, as there is nothing to choose.
 export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
   const [open, setOpen] = useState<string | null>(links.length === 1 ? links[0] : null)
+  const t = useT()
   if (links.length === 0) return null
   // The homework can be re-synced while the dialog is open: drop a link that vanished.
   const shown = open && links.includes(open) ? open : null
@@ -224,9 +235,9 @@ export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-sm font-bold text-gray-500">
-        🔗 {links.length === 1 ? 'Un lien' : `${links.length} liens`} — {shown
-          ? 'scanne le QR code avec un téléphone'
-          : 'touche un lien pour afficher son QR code'}
+        🔗 {t('kiosk.links.listTitle', { count: links.length })} — {shown
+          ? t('kiosk.links.scan')
+          : t('kiosk.links.tap')}
       </div>
       <div className="flex flex-wrap gap-2">
         {links.map(url => {
@@ -242,7 +253,7 @@ export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
                 ${active ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
               <LinkIcon kind={linkKind(url)} size={18} />
-              <span className="truncate">{linkName(url)}</span>
+              <span className="truncate">{linkName(url, t)}</span>
               <QrGlyph />
             </button>
           )
@@ -252,7 +263,7 @@ export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
         <div className="flex items-center gap-4 mt-1">
           <LinkQrCode url={shown} />
           <div className="min-w-0 text-sm text-gray-500 break-all">
-            <div className="font-bold text-gray-700 mb-1">{linkName(shown)}</div>
+            <div className="font-bold text-gray-700 mb-1">{linkName(shown, t)}</div>
             {shown}
           </div>
         </div>

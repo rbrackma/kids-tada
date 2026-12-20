@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useT } from './i18n'
 
 // ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
 //
@@ -80,10 +81,11 @@ export function countdownFromActionResponse(data: { countdown: BackendCountdown 
 export type SuperHeroImages = { stop: string; listen: string }
 export const DEFAULT_SUPER_HERO_IMAGES: SuperHeroImages = { stop: 'super-stop', listen: 'super-listen' }
 const NO_IMAGE = 'none'
+// Under the site's base path: `/` on a kiosk, `/kids-tada/` in the public demo (ADR-0058).
 const IMAGE_FILES: Record<string, string> = {
-  'super-stop': '/super-stop.jpg',
-  'super-listen': '/super-listen.jpg',
-  'super-elephant': '/super-elephant.png',
+  'super-stop': `${import.meta.env.BASE_URL}super-stop.jpg`,
+  'super-listen': `${import.meta.env.BASE_URL}super-listen.jpg`,
+  'super-elephant': `${import.meta.env.BASE_URL}super-elephant.png`,
 }
 
 // Tolerates a config cached before this field existed (or a partial one).
@@ -190,11 +192,12 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
   onTickExtra: (index: number) => void
 }) {
   const now = useNow()
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const isStop = countdown.mode === 'stop'
   const penalty = countdown.penaltyCoins
   const cheatPenalty = penalty * CHEAT_MULTIPLIER
-  const title = isStop ? 'SUPER STOP' : 'SUPER J’ÉCOUTE'
+  const title = isStop ? t('kiosk.superHero.titleStop') : t('kiosk.superHero.titleListen')
 
   const elapsed = (now - new Date(countdown.startedAt).getTime()) / 1000
   const mainRemaining = countdown.durationSeconds - elapsed
@@ -208,22 +211,18 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
   if (resolved) {
     if (countdown.cancelled) return null
     const lost = countdown.appliedPenaltyCoins ?? penalty
+    const params = { child: childLabel, lost, icon, cheat: cheatPenalty }
+    const source = countdown.penaltySource
     const outcome = countdown.acknowledged
       ? {
           className: 'bg-green-600',
-          text: isStop
-            ? `🦸 Bravo ${childLabel}, vrai super-héros ! (Si tu as triché, c’est −${cheatPenalty} ${icon} !)`
-            : `🦸 Mission accomplie ${childLabel} ! Toutes les tâches sont faites.`,
+          text: isStop ? t('kiosk.superHero.wonStop', params) : t('kiosk.superHero.wonListen', params),
         }
       : {
           className: 'bg-red-700',
-          text: {
-            admitted: `Merci d’avoir dit la vérité, ${childLabel} — −${lost} ${icon}`,
-            cheat: `🚨 Triche découverte ! ${childLabel} perd le double : −${lost} ${icon}`,
-            enforced: `⚡ ${childLabel} — pénalité : −${lost} ${icon}`,
-          }[countdown.penaltySource ?? ''] ?? (isStop
-            ? `⏰ ${childLabel} n’a pas répondu à temps — −${lost} ${icon}`
-            : `⏰ Temps écoulé, ${childLabel} — −${lost} ${icon}`),
+          text: source === 'admitted' || source === 'cheat' || source === 'enforced'
+            ? t(`kiosk.superHero.${source}`, params)
+            : isStop ? t('kiosk.superHero.noAnswer', params) : t('kiosk.superHero.timeUp', params),
         }
     return (
       <div className={`flex items-center justify-center gap-3 px-4 py-3 text-center text-white font-bold ${outcome.className}`}>
@@ -255,10 +254,10 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
         </span>
 
         {isStop ? (
-          <FitText text={`✋ Arrête : ${countdown.label}`} className="font-black" />
+          <FitText text={t('kiosk.superHero.stopWhat', { label: countdown.label })} className="font-black" />
         ) : (
           <>
-            <span className="text-base font-bold">Coche ces tâches avant la fin du compte à rebours :</span>
+            <span className="text-base font-bold">{t('kiosk.superHero.tickThese')}</span>
             <div className="flex flex-wrap justify-center gap-2 my-1">
               {tasks.map((t, i) => t.extraIndex !== null && !t.done ? (
                 <button
@@ -289,19 +288,19 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
 
         {isStop && !timeUp && (
           <span className="text-sm text-white/85">
-            Le compte à rebours ne s’arrête pas — tiens bon jusqu’au bout, super-héros !
+            {t('kiosk.superHero.holdOn')}
           </span>
         )}
         {!isStop && (
           <span className="text-sm text-white/85">
-            {timeUp ? `Dernière chance — sinon −${penalty} ${icon}` : `Si tout n’est pas coché à temps : −${penalty} ${icon}`}
+            {timeUp ? t('kiosk.superHero.lastChance', { penalty, icon }) : t('kiosk.superHero.ifNotAll', { penalty, icon })}
           </span>
         )}
 
         {isStop && timeUp && (
           <div className="flex flex-col items-center gap-2 mt-1">
             <span className="text-xl font-bold">
-              As-tu vraiment arrêté « {countdown.label} » pendant tout ce temps ?
+              {t('kiosk.superHero.reallyStopped', { label: countdown.label })}
             </span>
             <div className="flex flex-wrap justify-center gap-3">
               <button
@@ -309,25 +308,25 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
                 onClick={() => press(onAcknowledge)}
                 className="px-6 py-3 rounded-2xl bg-white text-green-700 font-black text-lg shadow-lg active:scale-95 transition-all disabled:opacity-60"
               >
-                🦸 Oui, j’ai vraiment arrêté
+                {t('kiosk.superHero.yes')}
               </button>
               <button
                 disabled={busy}
                 onClick={() => press(onAdmit)}
                 className="px-6 py-3 rounded-2xl bg-white/20 text-white font-bold text-lg border-2 border-white active:scale-95 transition-all disabled:opacity-60"
               >
-                😔 Non, je n’ai pas arrêté (−{penalty} {icon})
+                {t('kiosk.superHero.no', { penalty, icon })}
               </button>
             </div>
             <span className="text-sm text-white/85 tabular-nums">
-              Réponds dans {formatMMSS(answerRemaining)} — sinon −{penalty} {icon}
+              {t('kiosk.superHero.answerWithin', { time: formatMMSS(answerRemaining), penalty, icon })}
             </span>
           </div>
         )}
 
         {isStop && (
           <span className="mt-1 text-sm font-bold px-3 py-1 rounded-full bg-yellow-300 text-red-800">
-            ⚠️ Attention : si tu triches, tu perds le double (−{cheatPenalty} {icon}) !
+            {t('kiosk.superHero.cheatWarning', { cheat: cheatPenalty, icon })}
           </span>
         )}
       </div>
@@ -354,13 +353,14 @@ export function SuperHeroLauncher({ api, child, children, icon, onStarted }: {
   onStarted: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const t = useT()
   return (
     <>
       <button
         onClick={() => setOpen(true)}
         className="w-12 h-12 shrink-0 flex items-center justify-center text-2xl leading-none rounded-full bg-white/15 hover:bg-white/25 active:scale-95"
-        title={`Super stop ou Super j’écoute pour ${child.name}`}
-        aria-label={`Appeler un super-héros pour ${child.name}`}
+        title={t('kiosk.superHero.launcherTitle', { name: child.name })}
+        aria-label={t('kiosk.superHero.launcherLabel', { name: child.name })}
       >
         🦸
       </button>
@@ -385,6 +385,7 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
 }) {
   // Only a pooled child can be widened to "all the siblings": their coins are shared anyway.
   const canWiden = child.coinPool && children.filter(c => c.coinPool).length > 1
+  const t = useT()
   const [target, setTarget] = useState<string>(child.id)
   const [penalty, setPenalty] = useState(DEFAULT_PENALTY)
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES)
@@ -473,7 +474,7 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
       if (!res.ok) throw new Error(String(res.status))
       onStarted()
     } catch {
-      setError('Oups, le super-héros n’a pas pu partir. Réessaie.')
+      setError(t('kiosk.superHero.error'))
       setSending(false)
     }
   }
@@ -492,23 +493,23 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
       >
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-black text-gray-800">
-            🦸 Super-héros pour {target === POOL ? 'toute la fratrie' : child.name}
+            {t('kiosk.superHero.dialogTitle', { who: target === POOL ? t('kiosk.superHero.allSiblingsLower') : child.name })}
           </h2>
-          <button onClick={onClose} className="text-2xl text-gray-400 hover:text-gray-700 px-2" aria-label="Fermer">✕</button>
+          <button onClick={onClose} className="text-2xl text-gray-400 hover:text-gray-700 px-2" aria-label={t('kiosk.common.close')}>✕</button>
         </div>
 
         {/* Who: the child whose 🦸 was tapped, or, for a pooled child, all the siblings */}
         {canWiden && (
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Pour qui ?</span>
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">{t('kiosk.superHero.forWhom')}</span>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setTarget(child.id)} className={chip(target === child.id)}>
                 <span style={target === child.id ? {} : { color: child.color }}>{child.name}</span>
-                <span className="block text-xs font-normal opacity-75">cagnotte familiale</span>
+                <span className="block text-xs font-normal opacity-75">{t('kiosk.superHero.familyPot')}</span>
               </button>
               <button onClick={() => setTarget(POOL)} className={chip(target === POOL)}>
-                👨‍👩‍👧‍👦 Toute la fratrie
-                <span className="block text-xs font-normal opacity-75">cagnotte familiale</span>
+                {t('kiosk.superHero.allSiblings')}
+                <span className="block text-xs font-normal opacity-75">{t('kiosk.superHero.familyPot')}</span>
               </button>
             </div>
           </div>
@@ -517,7 +518,7 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
         {/* Penalty + time limit */}
         <div className="flex flex-wrap gap-6">
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Si ce n’est pas fait</span>
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">{t('kiosk.superHero.ifNotDone')}</span>
             <select
               value={penalty} onChange={e => setPenalty(Number(e.target.value))}
               className="border-2 rounded-xl px-3 py-2 text-lg font-semibold text-red-600"
@@ -526,7 +527,7 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
             </select>
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Temps maximum</span>
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">{t('kiosk.superHero.maxTime')}</span>
             <select
               value={minutes} onChange={e => setMinutes(Number(e.target.value))}
               className="border-2 rounded-xl px-3 py-2 text-lg font-semibold"
@@ -538,10 +539,10 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
 
         {/* Mindset */}
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Quel super-héros ?</span>
+          <span className="text-sm font-bold uppercase tracking-wide text-gray-500">{t('kiosk.superHero.which')}</span>
           <div className="grid grid-cols-2 gap-3">
-            {([['stop', 'Super stop', 'Arrêter quelque chose'],
-               ['listen', 'Super j’écoute', 'Faire des tâches']] as const).map(([m, name, hint]) => {
+            {([['stop', t('kiosk.superHero.stopName'), t('kiosk.superHero.stopHint')],
+               ['listen', t('kiosk.superHero.listenName'), t('kiosk.superHero.listenHint')]] as const).map(([m, name, hint]) => {
               const img = superHeroImageUrl(m, targetImages)
               return (
               <button
@@ -564,35 +565,35 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
 
         {mode === 'stop' && (
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Qu’est-ce qu’il faut arrêter ?</span>
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">{t('kiosk.superHero.whatToStop')}</span>
             <select
               value={stopChoice} onChange={e => setStopChoice(e.target.value)}
               className="border-2 rounded-xl px-3 py-3 text-lg"
             >
-              <option value="">— Choisis —</option>
+              <option value="">{t('kiosk.superHero.choose')}</option>
               {stopLabels.map(l => <option key={l} value={l}>{l}</option>)}
-              <option value="__free__">✏️ Autre chose…</option>
+              <option value="__free__">{t('kiosk.superHero.other')}</option>
             </select>
             {stopChoice === '__free__' && (
               <input
                 autoFocus type="text" value={stopFreeText} onChange={e => setStopFreeText(e.target.value)}
-                placeholder="Ex : Crier dans la maison"
+                placeholder={t('kiosk.superHero.otherPlaceholder')}
                 className="border-2 rounded-xl px-3 py-3 text-lg"
               />
             )}
             {stopLabels.length === 0 && (
-              <span className="text-xs text-gray-400">Astuce : ajoute des choix dans l’admin (Incitations → Super stop).</span>
+              <span className="text-xs text-gray-400">{t('kiosk.superHero.tip')}</span>
             )}
           </div>
         )}
 
         {mode === 'listen' && (
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">Quelles tâches commencer avant la fin ?</span>
+            <span className="text-sm font-bold uppercase tracking-wide text-gray-500">{t('kiosk.superHero.whichTasks')}</span>
             {tasks === null ? (
-              <span className="text-gray-400">Chargement des tâches…</span>
+              <span className="text-gray-400">{t('kiosk.superHero.loading')}</span>
             ) : tasks.length === 0 ? (
-              <span className="text-gray-400">Aucune tâche restante aujourd’hui — ajoute-en une ci-dessous.</span>
+              <span className="text-gray-400">{t('kiosk.superHero.noTasks')}</span>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {tasks.map(t => (
@@ -615,10 +616,10 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
               <input
                 type="text" value={extraDraft} onChange={e => setExtraDraft(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addExtra()}
-                placeholder="Autre tâche (texte libre)"
+                placeholder={t('kiosk.superHero.extraPlaceholder')}
                 className="flex-1 border-2 rounded-xl px-3 py-2 text-lg"
               />
-              <button onClick={addExtra} className="px-4 py-2 rounded-xl bg-gray-100 font-semibold hover:bg-gray-200">+ Ajouter</button>
+              <button onClick={addExtra} className="px-4 py-2 rounded-xl bg-gray-100 font-semibold hover:bg-gray-200">{t('kiosk.superHero.add')}</button>
             </div>
           </div>
         )}
@@ -634,7 +635,7 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
               : 'bg-gray-100 text-gray-300 cursor-not-allowed'
           }`}
         >
-          {sending ? '…' : `🚀 Démarrer (${minutes} min)`}
+          {sending ? '…' : t('kiosk.superHero.start', { minutes })}
         </button>
       </div>
     </div>

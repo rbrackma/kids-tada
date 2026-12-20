@@ -96,17 +96,60 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
   data: Playtime; sectionIndex: Map<string, number>; onClose: () => void
 }) {
   const t = useT()
-  const earnLines = data.earn
+  // Only what can still be earned today, from lists on screen today: one big block each, with
+  // every list to finish as its own bullet, so a child sees at once what to do for more play.
+  const toEarn = data.earn
+    .filter(e => e.status === 'to_earn')
+    .map(e => ({
+      ...e,
+      lists: e.task_lists
+        .map(l => ({ ...l, n: sectionIndex.get(l.id) }))
+        .filter((l): l is { id: string; label: string; n: number } => l.n != null)
+        .sort((x, y) => x.n - y.n),
+    }))
+    .filter(e => e.lists.length > 0)
+  // Already earned today: a quieter line each, under the offer.
+  const earnedLines = data.earn
+    .filter(e => e.status !== 'to_earn')
     .map(e => ({ ...e, lists: listsLine(e.task_lists, sectionIndex, t) }))
     .filter(e => e.lists !== null)
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-md w-full p-6 flex flex-col gap-4" onClick={e => e.stopPropagation()}>
+      <div className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 flex flex-col gap-4" onClick={e => e.stopPropagation()}>
         <div className="flex justify-between items-center">
           <h2 className="text-xl font-bold">🎮 {t('playtime.title')}</h2>
           <button onClick={onClose} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('playtime.close')}>✕</button>
         </div>
+
+        {(toEarn.length > 0 || earnedLines.length > 0) && (
+          <div className="flex flex-col gap-3">
+            {toEarn.length > 0 && <div className="text-xl font-extrabold">⭐ {t('playtime.canEarn')}</div>}
+            {toEarn.map((e, i) => (
+              <div key={i} className="rounded-2xl bg-amber-50 border-2 border-amber-300 px-4 py-3 flex flex-col gap-1.5">
+                <div className="text-2xl font-black text-amber-900">
+                  {e.provider === 'steam' ? '🎮' : '📱'}{' '}
+                  {t(e.provider === 'steam' ? 'playtime.earnSteamTitle' : 'playtime.earnScreenTitle', { time: mins(e.minutes) })}
+                </div>
+                <div className="text-base font-semibold text-amber-900/80">{t('playtime.finishLists')}</div>
+                <ul className="flex flex-col gap-1">
+                  {e.lists.map(l => (
+                    <li key={l.id} className="text-xl font-bold flex gap-2">
+                      <span aria-hidden="true">☐</span>
+                      <span>{t('playtime.listItem', { n: l.n, label: l.label })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {earnedLines.map((e, i) => (
+              <div key={i} className="text-base text-gray-500">
+                ✔️ {t(e.provider === 'steam' ? 'playtime.earnSteam' : 'playtime.earnScreen', { time: mins(e.minutes), lists: e.lists ?? '' })}
+                <span> — {earnedText(e.status, t)}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {data.providers.map(p => (
           <div key={p.provider} className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-col gap-1 text-base">
@@ -137,19 +180,6 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
             )}
           </div>
         ))}
-
-        {earnLines.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <div className="font-bold">{t('playtime.canEarn')}</div>
-            {earnLines.map((e, i) => (
-              <div key={i} className={e.status === 'to_earn' ? 'text-base' : 'text-base text-gray-500'}>
-                {e.status === 'to_earn' ? '⭐' : '✔️'}{' '}
-                {t(e.provider === 'steam' ? 'playtime.earnSteam' : 'playtime.earnScreen', { time: mins(e.minutes), lists: e.lists ?? '' })}
-                {e.status !== 'to_earn' && <span> — {earnedText(e.status, t)}</span>}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   )

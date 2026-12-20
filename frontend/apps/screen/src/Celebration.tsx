@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useT } from './i18n'
 
 // Derived from the page's own origin, not hardcoded — same convention as App.tsx.
 const API = `${window.location.protocol}//${window.location.hostname}:8000`
@@ -36,6 +37,7 @@ type Props = {
 
 export default function Celebration({ childId, visible, onDone, durationMs = 3000 }: Props) {
   const [gif, setGif] = useState<GifEntry | null>(null)
+  const t = useT()
 
   // ChildPanel passes an inline `onDone` (`() => setCelebrating(false)`), a fresh
   // function identity on every one of its re-renders — e.g. when the coin-balance
@@ -85,8 +87,8 @@ export default function Celebration({ childId, visible, onDone, durationMs = 300
         <div className="text-6xl">⭐️</div>
       )}
 
-      <p className="mt-4 text-white text-2xl font-bold drop-shadow">Bravo !</p>
-      <p className="text-white/60 text-sm mt-1">Appuie pour continuer</p>
+      <p className="mt-4 text-white text-2xl font-bold drop-shadow">{t('kiosk.celebration.bravo')}</p>
+      <p className="text-white/60 text-sm mt-1">{t('kiosk.celebration.tapToContinue')}</p>
     </div>
   )
 }

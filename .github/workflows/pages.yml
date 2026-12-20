@@ -1,0 +1,78 @@
+name: Demo on GitHub Pages
+
+# The kiosk with a made-up household, no backend: https://rbrackma.github.io/kids-tada/
+# (ADR-0057, docs/how-to/publish-the-demo.md). `vite build --mode demo` swaps the kiosk's
+# requests for in-browser sample data; the real kiosk build is untouched.
+#
+# - Every pull request that touches the kiosk builds the demo, so it can't silently break.
+# - On main, the demo is also published -- but only once a maintainer has turned Pages on
+#   (Settings -> Pages -> Source: GitHub Actions, which the free plan allows for public
+#   repositories only) AND set the repository variable PAGES_DEMO=true. Until then the
+#   deploy job is skipped, not failed: a private repository stays green.
+
+on:
+  pull_request:
+    paths:
+      - "frontend/apps/screen/**"
+      - "frontend/packages/**"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/pages.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/apps/screen/**"
+      - "frontend/packages/**"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Same Node and pnpm as tests.yml and the kiosk's Dockerfile.
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Build the demo (tsc + vite build --mode demo)
+        working-directory: frontend
+        # Where the site is served: /kids-tada/ on rbrackma.github.io (the default), `/` on a
+        # custom domain. Set with the repository variable PAGES_BASE.
+        env:
+          DEMO_BASE: ${{ vars.PAGES_BASE || '/kids-tada/' }}
+        run: pnpm --filter screen build:demo
+      - name: Upload for Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DEMO == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/apps/screen/dist-demo
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DEMO == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

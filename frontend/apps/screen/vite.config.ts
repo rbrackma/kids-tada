@@ -9,7 +9,14 @@ import legacy from '@vitejs/plugin-legacy'
 // Recent browsers keep loading the modern bundle, unchanged.
 const OLD_DEVICES = ['defaults', 'iOS >= 9', 'Safari >= 9', 'Chrome >= 49', 'Android >= 5']
 
-export default defineConfig({
+// `vite build --mode demo`: the public demo on GitHub Pages (ADR-0058), written to dist-demo/.
+// Served under /kids-tada/ (https://rbrackma.github.io/kids-tada/), or under DEMO_BASE when set:
+// `/` for a custom domain, which Pages serves at the root. Every other mode is the kiosk, unchanged.
+function demoBase(): string {
+  const raw = (process.env.DEMO_BASE ?? '').trim() || '/kids-tada/'
+  return `/${raw.replace(/^\/+|\/+$/g, '')}/`.replace(/^\/\/$/, '/')
+}
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     legacy({
@@ -22,6 +29,7 @@ export default defineConfig({
       additionalLegacyPolyfills: ['whatwg-fetch'],
     }),
   ],
-  build: { cssTarget: ['safari9', 'chrome49'] },
+  build: { cssTarget: ['safari9', 'chrome49'], ...(mode === 'demo' ? { outDir: 'dist-demo' } : {}) },
+  ...(mode === 'demo' ? { base: demoBase() } : {}),
   server: { port: 12345 },
-})
+}))

@@ -70,3 +70,6 @@ scripts/steam_spike.log
 
 # The Schulmanager module's local dev database
 modules/schulmanager/data/
+
+# The public demo build (ADR-0058)
+dist-demo/

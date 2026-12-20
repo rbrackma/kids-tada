@@ -8,8 +8,10 @@
 // after, we stop reloading (no loop) and show a readable message instead of a black screen.
 
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { toLanguage } from '@kids-tada/i18n'
+import { CACHE_PREFIX } from './cachePrefix'
+import { translatorFor } from './i18n'
 
-const CACHE_PREFIX = 'kiosk_cache_'
 const RECOVERY_KEY = 'kiosk_crash_recovered_at'
 // A second crash within this window means clearing the cache did not help.
 const RECOVERY_WINDOW_MS = 60_000
@@ -31,6 +33,18 @@ function recentlyRecovered(): boolean {
   } catch {
     return true // can't remember attempts → don't risk a reload loop
   }
+}
+
+// This screen sits above App, which owns the language: use the one App last cached
+// (saveCache('language')), else the default.
+function cachedTranslator() {
+  let language: unknown
+  try {
+    language = JSON.parse(localStorage.getItem(CACHE_PREFIX + 'language') ?? 'null')?.data
+  } catch {
+    language = null
+  }
+  return translatorFor(toLanguage(language))
 }
 
 type State = { error: Error | null }
@@ -56,16 +70,17 @@ export default class KioskErrorBoundary extends Component<{ children: ReactNode 
 
   render() {
     if (!this.state.error) return this.props.children
+    const t = cachedTranslator()
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center text-white bg-gray-900">
         <div className="text-5xl">😵</div>
-        <div className="text-2xl font-bold">Oups, l'écran a planté</div>
+        <div className="text-2xl font-bold">{t('crash.title')}</div>
         <div className="text-sm text-white/60 max-w-md break-words">{this.state.error.message}</div>
         <button
           onClick={() => { clearKioskCache(); window.location.reload() }}
           className="px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 font-bold"
         >
-          🔄 Recharger
+          {t('crash.reload')}
         </button>
       </div>
     )

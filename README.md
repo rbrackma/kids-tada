@@ -4,6 +4,9 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 
 ## Getting started
 
+**See it first:** the [online demo](https://rbrackma.github.io/kids-tada/) shows the wall screen with a
+made-up household, in your browser, no install ([how it works](docs/how-to/publish-the-demo.md)).
+
 Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
 `http://<host>:12345`, and follow the checklist it shows. The full walkthrough, with what to
 check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
@@ -147,6 +150,7 @@ and the kiosk looks exactly as it did before.
 | Doc | What it covers |
 |---|---|
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google, first child, first list, first tick, where help lives, with a check and a fix at every step |
+| [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |

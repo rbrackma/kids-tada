@@ -56,6 +56,7 @@
 | [0055](0055-schulmanager-online-school-module.md) | Schulmanager Online as a second school module, the German sibling of Pronote | **Accepted** (sample data only) | 2026-12-13 |
 | [0056](0056-first-run-onboarding.md) | First-run onboarding: a Welcome kiosk, a live setup checklist, demo mode, and columns that explain why they are empty | **Accepted** | 2026-12-19 |
 | [0057](0057-old-tablets-legacy-kiosk-build.md) | The kiosk runs on old tablets: a legacy ES5 build and an on-screen start error | **Accepted** | 2026-12-20 |
+| [0058](0058-public-demo-on-github-pages.md) | A public demo of the kiosk on GitHub Pages, with no backend | **Accepted** | 2026-12-20 |
 | [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted** | 2026-12-20 |
 
 ## Format
