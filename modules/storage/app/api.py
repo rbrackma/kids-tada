@@ -124,11 +124,21 @@ def recent_files(
         datetime | None, Query(description="Only changes at or after this time")
     ] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    before: Annotated[
+        datetime | None, Query(description="Only changes before this time (Admin's history)")
+    ] = None,
+    before_id: Annotated[
+        int | None, Query(description="With `before`: the next page after this event")
+    ] = None,
 ) -> list[FileEventOut]:
     """Files added, changed or removed recently, newest first."""
     if since is not None and since.tzinfo is not None:
         since = since.astimezone(UTC).replace(tzinfo=None)
-    events = _service(request).events(child_id=child_id, kind=kind, since=since, limit=limit)
+    if before is not None and before.tzinfo is not None:
+        before = before.astimezone(UTC).replace(tzinfo=None)
+    events = _service(request).events(
+        child_id=child_id, kind=kind, since=since, limit=limit, before=before, before_id=before_id
+    )
     return [_event_out(request, e) for e in events]
 
 

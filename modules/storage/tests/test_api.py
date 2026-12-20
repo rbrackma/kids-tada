@@ -93,6 +93,28 @@ class TestFiles:
         assert future == []
         assert len(past) == 2
 
+    def test_before_pages_through_the_history_without_gaps_or_repeats(self, client, lina):
+        put(lina, "a.docx")
+        scan(client)
+        for n in range(5):  # one scan: the same time, so the id breaks the tie
+            put(lina, f"n{n}.docx")
+        scan(client)
+        everything = client.get("/admin/files").json()
+
+        assert client.get("/admin/files", params={"before": "2000-01-01T00:00:00Z"}).json() == []
+        assert len(client.get("/admin/files", params={"before": "2999-01-01T00:00:00Z"}).json()) == 5
+        seen, last = [], None
+        while True:
+            params = {"limit": 2, "before": "2999-01-01T00:00:00Z"}
+            if last:
+                params = {"limit": 2, "before": last["at"], "before_id": last["id"]}
+            page = client.get("/admin/files", params=params).json()
+            if not page:
+                break
+            seen += page
+            last = page[-1]
+        assert [f["id"] for f in seen] == [f["id"] for f in everything]
+
     @pytest.mark.parametrize(
         "params",
         [{"limit": 0}, {"limit": 501}, {"kind": "exploded"}, {"since": "not a date"}],

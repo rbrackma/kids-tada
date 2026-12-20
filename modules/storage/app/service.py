@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from sqlalchemy import and_, or_
+
 from .children import Child, ChildrenSource
 from .db import NEW, REMOVED, UPDATED, Baseline, Event, Store, WatchedFile
 from .settings import Settings
@@ -221,8 +223,12 @@ class WatchService:
         kind: str | None = None,
         since: datetime | None = None,
         limit: int = 100,
+        before: datetime | None = None,
+        before_id: int | None = None,
     ) -> list[Event]:
-        """Recent changes, newest first. `since` is a naive UTC time."""
+        """Recent changes, newest first. `since` and `before` are naive UTC times. `before`
+        alone: older than that (Admin's history, before today); with `before_id`, the next page
+        after the event at that time with that id."""
         with self._store.session() as db:
             query = db.query(Event)
             if child_id is not None:
@@ -231,6 +237,11 @@ class WatchService:
                 query = query.filter(Event.kind == kind)
             if since is not None:
                 query = query.filter(Event.at >= since)
+            if before is not None:
+                earlier = Event.at < before
+                if before_id is not None:
+                    earlier = or_(earlier, and_(Event.at == before, Event.id < before_id))
+                query = query.filter(earlier)
             return query.order_by(Event.at.desc(), Event.id.desc()).limit(limit).all()
 
     def statuses(self) -> list[ChildStatus]:

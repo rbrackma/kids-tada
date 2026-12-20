@@ -6,6 +6,7 @@ LAN should need to know, and coins are awarded here, where the ledger lives.
 """
 
 from datetime import UTC, date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -220,11 +221,17 @@ def homework_provider() -> HomeworkProviderOut:
 
 @router.get("/homework/completions", response_model=list[HomeworkCompletionOut])
 def list_homework_completions(
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=50, ge=1, le=500),
+    scope: Literal["current", "history"] | None = None,
+    before: datetime | None = None,
+    before_id: str | None = None,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> list[HomeworkCompletionOut]:
-    """Recent completions across all children — the Admin undo list (ADR-0024)."""
-    return [_completion_out(row) for row in list_completions(db, limit)]
+    """Recent completions across all children — the Admin undo list (ADR-0024). `scope=current`
+    is today's; `scope=history` the older ones, paged with `before` / `before_id` (ADR-0053)."""
+    if before is not None and before.tzinfo is not None:
+        before = before.astimezone(UTC).replace(tzinfo=None)  # stored as naive UTC
+    return [_completion_out(row) for row in list_completions(db, limit, scope, before, before_id)]
 
 
 @router.post(

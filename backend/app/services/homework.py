@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -412,11 +413,31 @@ def undo_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, in
     return removed, get_balance(db, child_id), *get_todays_earned(db, child_id)
 
 
-def list_completions(db: Session, limit: int = 50) -> list[HomeworkCompletion]:
-    """Most recent homework completions across all children, for Admin."""
+def list_completions(
+    db: Session, limit: int = 50, scope: str | None = None,
+    before: datetime | None = None, before_id: str | None = None,
+) -> list[HomeworkCompletion]:
+    """Most recent homework completions across all children, for Admin, newest first.
+
+    `scope` "current" (ticked today) or "history" (before today); None, both. `before` /
+    `before_id` continue a page where the last one stopped: its last row's completion time and
+    id, the id breaking ties (ADR-0053). The id is the provider's string, hence the time cursor.
+    """
+    from app.services.coins import start_of_today_utc_naive
+
+    query = db.query(HomeworkCompletion)
+    if scope == "current":
+        query = query.filter(HomeworkCompletion.completed_at >= start_of_today_utc_naive())
+    elif scope == "history":
+        query = query.filter(HomeworkCompletion.completed_at < start_of_today_utc_naive())
+    if before is not None:
+        earlier = HomeworkCompletion.completed_at < before
+        if before_id is not None:
+            earlier = or_(earlier, and_(HomeworkCompletion.completed_at == before,
+                                        HomeworkCompletion.id < before_id))
+        query = query.filter(earlier)
     return (
-        db.query(HomeworkCompletion)
-        .order_by(HomeworkCompletion.completed_at.desc())
+        query.order_by(HomeworkCompletion.completed_at.desc(), HomeworkCompletion.id.desc())
         .limit(limit)
         .all()
     )

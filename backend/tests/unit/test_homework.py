@@ -422,3 +422,29 @@ class TestReEarning:
         assert awarded == 0
         assert provider["posted"] == [("/homework/hw-FRANCAIS-1/completion", {"done": True})]
         assert get_homework(db, "child1").items[0].done is True
+
+
+class TestAdminList:
+    """Admin's undo list: today's ticks open, older ones paged behind « Historique » (ADR-0053)."""
+
+    def add(self, db, id_: str, completed_at):
+        db.add(HomeworkCompletion(id=id_, child_id="child1", subject="MATHS", due_date=TODAY,
+                                  coins_awarded=1, completed_at=completed_at))
+        db.commit()
+
+    def test_today_and_earlier_are_split_and_the_history_pages(self, db, monkeypatch):
+        from datetime import datetime
+
+        midnight = datetime(2026, 9, 11, 0, 0)
+        monkeypatch.setattr("app.services.coins.start_of_today_utc_naive", lambda: midnight)
+        self.add(db, "today", midnight + timedelta(hours=8))
+        for n in range(5):  # two share a time: the id breaks the tie
+            self.add(db, f"old-{n}", midnight - timedelta(days=1 + n // 2 * 2))
+
+        list_ = homework_service.list_completions
+        assert [c.id for c in list_(db, 50, "current")] == ["today"]
+        first = list_(db, 2, "history")
+        assert [c.id for c in first] == ["old-1", "old-0"]
+        rest = list_(db, 50, "history", first[-1].completed_at, first[-1].id)
+        assert [c.id for c in rest] == ["old-3", "old-2", "old-4"]
+        assert len(list_(db, 50)) == 6  # no scope: as before

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { HistoryList } from '../ui'
 
 // Fichiers récents (ADR-0038).
 //
@@ -46,8 +47,22 @@ async function fetchProvider(): Promise<Provider> {
   return res.json()
 }
 
-async function fetchFiles(childId: string | null): Promise<FileEvent[]> {
-  const query = new URLSearchParams({ limit: '100' })
+// Midnight on this device, as an ISO time with its offset: the module compares in UTC.
+function startOfToday(): string {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d.toISOString()
+}
+
+// Today's changes stay open; older ones are paged behind « Historique » (ADR-0053), continuing
+// from the last one shown (its time and id).
+async function fetchFiles(
+  childId: string | null, part: 'today' | 'history', limit = 200, last: FileEvent | null = null,
+): Promise<FileEvent[]> {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (part === 'today') query.set('since', startOfToday())
+  else if (last) { query.set('before', last.at); query.set('before_id', String(last.id)) }
+  else query.set('before', startOfToday())
   if (childId) query.set('child_id', childId)
   const res = await fetch(`${STORAGE_API}/admin/files?${query}`)
   if (!res.ok) throw new Error(`files ${res.status}`)
@@ -82,7 +97,7 @@ export default function StorageManager({ children }: { children: ChildColor[] })
   const colors = Object.fromEntries(children.map(c => [c.id, c.color]))
 
   const reload = useCallback(() => {
-    Promise.all([fetchProvider(), fetchFiles(selected)])
+    Promise.all([fetchProvider(), fetchFiles(selected, 'today')])
       .then(([p, f]) => { setProvider(p); setFiles(f); setReachable('ok') })
       .catch(() => setReachable('down'))
   }, [selected])
@@ -176,48 +191,59 @@ export default function StorageManager({ children }: { children: ChildColor[] })
         ))}
 
         {files.length === 0 ? (
-          <p className="text-sm text-gray-400 py-2">Aucun changement récent.</p>
+          <p className="text-sm text-gray-400 py-2">Aucun changement aujourd'hui.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-gray-100">
-            {files.map(file => {
-              const kind = KIND[file.kind]
-              const dimmed = file.kind === 'removed'
-              return (
-                <li
-                  key={file.id}
-                  className="py-2 flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3"
-                >
-                  {/* On a phone the name gets a line to itself; the details sit below it. */}
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span title={kind.label} className="w-6 text-center shrink-0">{kind.icon}</span>
-                    <span
-                      className="inline-block w-2 h-2 rounded-full shrink-0"
-                      style={{ background: colors[file.child_id] ?? '#9ca3af' }}
-                    />
-                    <span
-                      title={file.path}
-                      className={`min-w-0 flex-1 truncate ${dimmed ? 'text-gray-400 line-through' : 'text-gray-800'}`}
-                    >
-                      {file.name}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-8 text-xs text-gray-500 sm:flex-nowrap sm:pl-0 sm:shrink-0">
-                    {file.folder && (
-                      <span className="bg-gray-100 text-gray-600 rounded-full px-2 py-0.5 whitespace-nowrap">
-                        {file.folder}
-                      </span>
-                    )}
-                    <span className="text-gray-400 whitespace-nowrap sm:w-16 sm:text-right">
-                      {formatSize(file.size)}
-                    </span>
-                    <span className="whitespace-nowrap sm:w-32 sm:text-right">{formatWhen(file.at)}</span>
-                  </div>
-                </li>
-              )
-            })}
+            {files.map(file => <FileRow key={file.id} file={file} colors={colors} />)}
           </ul>
         )}
       </div>
+
+      <HistoryList<FileEvent>
+        label="🕘 Les jours d'avant"
+        fetchPage={(_beforeId, limit, last) => fetchFiles(selected, 'history', limit, last)}
+        getId={f => f.id}
+        renderItem={file => (
+          <ul className="bg-white rounded-xl px-3 shadow">
+            <FileRow file={file} colors={colors} />
+          </ul>
+        )}
+        reloadKey={selected}
+      />
     </section>
+  )
+}
+
+function FileRow({ file, colors }: { file: FileEvent; colors: Record<string, string> }) {
+  const kind = KIND[file.kind]
+  const dimmed = file.kind === 'removed'
+  return (
+    <li className="py-2 flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
+      {/* On a phone the name gets a line to itself; the details sit below it. */}
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        <span title={kind.label} className="w-6 text-center shrink-0">{kind.icon}</span>
+        <span
+          className="inline-block w-2 h-2 rounded-full shrink-0"
+          style={{ background: colors[file.child_id] ?? '#9ca3af' }}
+        />
+        <span
+          title={file.path}
+          className={`min-w-0 flex-1 truncate ${dimmed ? 'text-gray-400 line-through' : 'text-gray-800'}`}
+        >
+          {file.name}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-8 text-xs text-gray-500 sm:flex-nowrap sm:pl-0 sm:shrink-0">
+        {file.folder && (
+          <span className="bg-gray-100 text-gray-600 rounded-full px-2 py-0.5 whitespace-nowrap">
+            {file.folder}
+          </span>
+        )}
+        <span className="text-gray-400 whitespace-nowrap sm:w-16 sm:text-right">
+          {formatSize(file.size)}
+        </span>
+        <span className="whitespace-nowrap sm:w-32 sm:text-right">{formatWhen(file.at)}</span>
+      </div>
+    </li>
   )
 }

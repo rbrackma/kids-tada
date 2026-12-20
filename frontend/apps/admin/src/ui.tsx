@@ -105,9 +105,10 @@ const FIRST_PAGE = 10
 const NEXT_PAGE = 100
 
 export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label = '🕘 Historique' }: {
-  // Newest first, ids below `beforeId` when given, at most `limit`.
-  fetchPage: (beforeId: number | null, limit: number) => Promise<T[]>
-  getId: (item: T) => number
+  // Newest first, ids below `beforeId` when given, at most `limit`. `last` is the last item
+  // shown, for lists whose cursor is not a number id (homework: its time and string id).
+  fetchPage: (beforeId: number | null, limit: number, last: T | null) => Promise<T[]>
+  getId: (item: T) => number | string
   renderItem: (item: T) => ReactNode
   // Change it after an edit on the page: the history reloads from the top.
   reloadKey?: unknown
@@ -121,11 +122,15 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
   const fetchRef = useRef(fetchPage)
   fetchRef.current = fetchPage
 
-  const load = useCallback(async (beforeId: number | null, size: number, append: boolean) => {
+  const getIdRef = useRef(getId)
+  getIdRef.current = getId
+
+  const load = useCallback(async (last: T | null, size: number, append: boolean) => {
     setLoading(true)
     setFailed(false)
     try {
-      const page = await fetchRef.current(beforeId, size + 1)
+      const id = last === null ? null : getIdRef.current(last)
+      const page = await fetchRef.current(typeof id === 'number' ? id : null, size + 1, last)
       setHasMore(page.length > size)
       const shown = page.slice(0, size)
       setItems(prev => (append && prev ? [...prev, ...shown] : shown))
@@ -168,7 +173,7 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
           {loading && <p className="text-xs text-white/50">Chargement…</p>}
           {hasMore && !loading && items && items.length > 0 && (
             <button
-              onClick={() => load(getId(items[items.length - 1]), NEXT_PAGE, true)}
+              onClick={() => load(items[items.length - 1], NEXT_PAGE, true)}
               className="self-start text-sm px-3 py-1 rounded-lg bg-white/15 text-white hover:bg-white/25"
             >
               Afficher {NEXT_PAGE} de plus

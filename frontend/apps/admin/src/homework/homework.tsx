@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API, formatRelativeTime, useRewardUnitIcon } from '../shared'
+import { HistoryList } from '../ui'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
 
@@ -80,8 +81,14 @@ export type HomeworkCompletion = {
   coinsAwarded: number; aheadOfHorizon: boolean; completedAt: string; undoneAt: string | null
 }
 
-export async function fetchHomeworkCompletions(): Promise<HomeworkCompletion[]> {
-  const res = await fetch(`${API}/homework/completions?limit=30`)
+// Today's ticks stay open in the card; older ones are paged behind « Historique » (ADR-0053),
+// continuing from the last one shown (its time and id: homework ids are strings).
+export async function fetchHomeworkCompletions(
+  scope: 'current' | 'history' = 'current', limit = 200, last: HomeworkCompletion | null = null,
+): Promise<HomeworkCompletion[]> {
+  const params = new URLSearchParams({ scope, limit: String(limit) })
+  if (last) { params.set('before', last.completedAt); params.set('before_id', last.id) }
+  const res = await fetch(`${API}/homework/completions?${params}`)
   if (!res.ok) throw new Error(`completions ${res.status}`)
   return (await res.json()).map((c: Record<string, never>) => ({
     id: c['id'], childId: c['child_id'], subject: c['subject'], dueDate: c['due_date'],
@@ -138,56 +145,76 @@ export function SubjectRow({ subject, onSave }: {
   )
 }
 
-export function HomeworkCompletionsCard({ completions, undoing, onUndo }: {
-  completions: HomeworkCompletion[]; undoing: string | null
-  onUndo: (c: HomeworkCompletion) => void
+export function HomeworkCompletionRow({ c, undoing, onUndo }: {
+  c: HomeworkCompletion; undoing: string | null; onUndo: (c: HomeworkCompletion) => void
 }) {
   const icon = useRewardUnitIcon()
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-1">Devoirs cochés</h3>
-      <p className="text-xs text-gray-400 mb-2">
-        Annuler rend les pièces et décoche aussi le devoir dans le module école. Le devoir
-        redevient à faire sur le kiosque.
-      </p>
-      {completions.length === 0 && (
-        <p className="text-sm text-gray-500">Aucun devoir coché pour l'instant.</p>
+    <div className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
+      <span className={`text-sm font-semibold ${c.undoneAt ? 'line-through text-gray-400' : ''}`}>
+        {c.subject}
+      </span>
+      <span className="text-xs text-gray-400">
+        pour le {new Date(`${c.dueDate}T00:00:00`).toLocaleDateString('fr-FR', {
+          day: 'numeric', month: 'short',
+        })}
+      </span>
+      {c.coinsAwarded > 0 && !c.undoneAt && (
+        <span className="text-xs font-semibold text-amber-600">
+          {icon} {c.coinsAwarded}{c.aheadOfHorizon ? ' (avance)' : ''}
+        </span>
       )}
-      {completions.map(c => (
-        <div key={c.id} className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
-          <span className={`text-sm font-semibold ${c.undoneAt ? 'line-through text-gray-400' : ''}`}>
-            {c.subject}
-          </span>
-          <span className="text-xs text-gray-400">
-            pour le {new Date(`${c.dueDate}T00:00:00`).toLocaleDateString('fr-FR', {
-              day: 'numeric', month: 'short',
-            })}
-          </span>
-          {c.coinsAwarded > 0 && !c.undoneAt && (
-            <span className="text-xs font-semibold text-amber-600">
-              {icon} {c.coinsAwarded}{c.aheadOfHorizon ? ' (avance)' : ''}
-            </span>
-          )}
-          <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt)}</span>
-          <span className="ml-auto">
-            {c.undoneAt ? (
-              <span className="text-xs text-gray-400">annulé</span>
-            ) : (
-              <button
-                disabled={undoing === c.id}
-                onClick={() => onUndo(c)}
-                className={`px-3 py-1 rounded-lg text-sm font-semibold ${
-                  undoing === c.id
-                    ? 'bg-gray-100 text-gray-300'
-                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                }`}
-              >
-                ↩ Annuler
-              </button>
-            )}
-          </span>
-        </div>
-      ))}
+      <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt)}</span>
+      <span className="ml-auto">
+        {c.undoneAt ? (
+          <span className="text-xs text-gray-400">annulé</span>
+        ) : (
+          <button
+            disabled={undoing === c.id}
+            onClick={() => onUndo(c)}
+            className={`px-3 py-1 rounded-lg text-sm font-semibold ${
+              undoing === c.id
+                ? 'bg-gray-100 text-gray-300'
+                : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+            }`}
+          >
+            ↩ Annuler
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyKey }: {
+  completions: HomeworkCompletion[]; undoing: string | null
+  onUndo: (c: HomeworkCompletion) => void
+  historyKey: number
+}) {
+  return (
+    <div className="mb-4">
+      <div className="bg-white rounded-2xl px-4 py-3 shadow">
+        <h3 className="text-sm font-semibold text-gray-700 mb-1">Devoirs cochés aujourd'hui</h3>
+        <p className="text-xs text-gray-400 mb-2">
+          Annuler rend les pièces et décoche aussi le devoir dans le module école. Le devoir
+          redevient à faire sur le kiosque. Les jours d'avant sont dans l'historique ci-dessous.
+        </p>
+        {completions.length === 0 && (
+          <p className="text-sm text-gray-500">Aucun devoir coché aujourd'hui.</p>
+        )}
+        {completions.map(c => <HomeworkCompletionRow key={c.id} c={c} undoing={undoing} onUndo={onUndo} />)}
+      </div>
+      <HistoryList<HomeworkCompletion>
+        label="🕘 Devoirs cochés les jours d'avant"
+        fetchPage={(_beforeId, limit, last) => fetchHomeworkCompletions('history', limit, last)}
+        getId={c => c.id}
+        renderItem={c => (
+          <div className="bg-white rounded-xl px-3 shadow">
+            <HomeworkCompletionRow c={c} undoing={undoing} onUndo={onUndo} />
+          </div>
+        )}
+        reloadKey={historyKey}
+      />
     </div>
   )
 }
@@ -201,6 +228,9 @@ export function HomeworkModuleManager() {
   const [yearFilter, setYearFilter] = useState<number | null>(null)
   const [completions, setCompletions] = useState<HomeworkCompletion[]>([])
   const [undoing, setUndoing] = useState<string | null>(null)
+  const [historyKey, setHistoryKey] = useState(0)
+  // Set once and rarely touched again: folded, with the colours themselves in the title bar.
+  const [coloursOpen, setColoursOpen] = useState(false)
 
   const reload = useCallback(() => {
     // Completions come from the backend and must not be lost just because the
@@ -246,6 +276,7 @@ export function HomeworkModuleManager() {
           : "Impossible d'annuler ce devoir.")
       }
       reload()
+      setHistoryKey(k => k + 1)
     } finally {
       setUndoing(null)
     }
@@ -284,7 +315,7 @@ export function HomeworkModuleManager() {
             usually here *because* something went wrong. The undo itself needs
             the module (it un-ticks upstream too) and will say so if it fails. */}
         <HomeworkCompletionsCard
-          completions={completions} undoing={undoing} onUndo={undoCompletion}
+          completions={completions} undoing={undoing} onUndo={undoCompletion} historyKey={historyKey}
         />
       </section>
     )
@@ -370,14 +401,33 @@ export function HomeworkModuleManager() {
       </div>
 
       <HomeworkCompletionsCard
-        completions={completions} undoing={undoing} onUndo={undoCompletion}
+        completions={completions} undoing={undoing} onUndo={undoCompletion} historyKey={historyKey}
       />
 
       {/* Subject colours — what the kiosk renders on each homework card */}
       <div className="bg-white rounded-2xl px-4 py-3 shadow">
-        <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-          <h3 className="text-sm font-semibold text-gray-700">Couleurs par matière</h3>
-          {years.length > 1 && (
+        <div className={`flex items-center justify-between gap-2 flex-wrap ${coloursOpen ? 'mb-2' : ''}`}>
+          <button
+            onClick={() => setColoursOpen(o => !o)}
+            aria-expanded={coloursOpen}
+            className="flex items-center gap-2 flex-wrap text-left min-w-0"
+          >
+            <span className="inline-block w-3 text-gray-500">{coloursOpen ? '▾' : '▸'}</span>
+            <h3 className="text-sm font-semibold text-gray-700">Couleurs par matière</h3>
+            {!coloursOpen && (
+              <span className="flex items-center gap-1 flex-wrap" aria-hidden="true">
+                {shownSubjects.map(s => (
+                  <span
+                    key={s.id}
+                    title={s.displayName || s.name}
+                    className="inline-block w-3.5 h-3.5 rounded-full border border-black/10"
+                    style={{ backgroundColor: s.color }}
+                  />
+                ))}
+              </span>
+            )}
+          </button>
+          {coloursOpen && years.length > 1 && (
             <select
               className="border rounded-lg px-2 py-1 text-sm"
               value={yearFilter ?? ''}
@@ -387,12 +437,12 @@ export function HomeworkModuleManager() {
             </select>
           )}
         </div>
-        {shownSubjects.length === 0 && (
+        {coloursOpen && shownSubjects.length === 0 && (
           <p className="text-sm text-gray-500">
             Aucune matière encore — lance une synchronisation.
           </p>
         )}
-        {shownSubjects.map(s => (
+        {coloursOpen && shownSubjects.map(s => (
           <SubjectRow key={s.id} subject={s} onSave={saveSubject} />
         ))}
       </div>

@@ -244,7 +244,11 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   const attention = modules.filter(m => m.state === 'down' || m.warning).length
   const off = modules.filter(m => m.state === 'off').length
   const core = modules.filter(m => !m.optional)
-  const optional = modules.filter(m => m.optional)
+  // Optional modules that are switched off are folded away: most households never want them,
+  // and a parent who does opens the fold (it says how to switch each one on).
+  const optional = modules.filter(m => m.optional && m.state !== 'off')
+  const optionalOff = modules.filter(m => m.optional && m.state === 'off')
+  const [showOff, setShowOff] = useState(false)
   const memory = useMemory()
   const nas = memory?.byContainer.get(NAS_AVAILABLE)
   const card = (m: ModuleInfo) => (
@@ -319,6 +323,23 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
             {optional.map(card)}
           </div>
         </>
+      )}
+      {optionalOff.length > 0 && (
+        <div className="mt-3">
+          <button
+            onClick={() => setShowOff(o => !o)}
+            aria-expanded={showOff}
+            className="text-sm text-white/80 hover:text-white flex items-center gap-1"
+          >
+            <span className="inline-block w-3">{showOff ? '▾' : '▸'}</span>
+            {' '}Modules optionnels non activés ({optionalOff.length})
+          </button>
+          {showOff && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mt-2">
+              {optionalOff.map(card)}
+            </div>
+          )}
+        </div>
       )}
 
       <p className="mt-3 text-xs text-white/60">
