@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { FoldedList } from '../ui'
 
 // Classement des scans (ADR-0034).
 //
@@ -634,7 +635,8 @@ function RecentDocuments({
         <p className="text-xs text-gray-400">Aucun scan pour l'instant.</p>
       )}
       <div className="flex flex-col divide-y">
-        {docs.map(d => {
+        {/* The latest five open; the rest behind one control (ADR-0053's "current open, rest folded") */}
+        <FoldedList items={docs} visible={5} render={d => {
           const status = STATUS_LABEL[d.status] ?? { text: d.status, className: 'bg-gray-100 text-gray-600' }
           const corrected = d.state === 'filed' && d.filedSubject && d.filedSubject !== d.subject
           return (
@@ -737,7 +739,7 @@ function RecentDocuments({
               </div>
             </details>
           )
-        })}
+        }} />
       </div>
     </div>
   )
@@ -908,7 +910,9 @@ function ClassifySchemaSection() {
 
 // ─── the section ────────────────────────────────────────────────────────────────────
 
-export default function ClassifyManager({ children }: { children: ChildColor[] }) {
+// `sub` picks what shows (ADR-0065): the latest documents, or the rules that sort them. Both stay
+// mounted, so a half-typed rule survives a look at the documents.
+export default function ClassifyManager({ children, sub }: { children: ChildColor[]; sub: 'documents' | 'rules' }) {
   const [rules, setRules] = useState<Rules | null>(null)
   const [courses, setCourses] = useState<Courses | null>(null)
   const [docs, setDocs] = useState<ScanDoc[]>([])
@@ -1052,6 +1056,7 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
         </div>
       )}
 
+      <div className={sub === 'rules' ? '' : 'hidden'}>
       <ChildrenNames
         rules={rules} colors={colors} busy={busy}
         onAdd={(id, alias) => save(addAlias(rules, id, alias))}
@@ -1079,12 +1084,6 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
         />
       )}
 
-      <RecentDocuments
-        docs={docs} rules={rules} colors={colors} busy={busy}
-        onReclassify={reclassify} onRefresh={reload} onAssign={assign}
-        onTrash={id => documentAction(id, 'trash')} onRestore={id => documentAction(id, 'restore')}
-      />
-
       <ClassifySchemaSection />
 
       {rules.customised && (
@@ -1100,6 +1099,15 @@ export default function ClassifyManager({ children }: { children: ChildColor[] }
           ↺ Tout réinitialiser
         </button>
       )}
+      </div>
+
+      <div className={sub === 'documents' ? '' : 'hidden'}>
+        <RecentDocuments
+          docs={docs} rules={rules} colors={colors} busy={busy}
+          onReclassify={reclassify} onRefresh={reload} onAssign={assign}
+          onTrash={id => documentAction(id, 'trash')} onRestore={id => documentAction(id, 'restore')}
+        />
+      </div>
     </section>
   )
 }

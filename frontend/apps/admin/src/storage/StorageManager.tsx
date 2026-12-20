@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { HistoryList } from '../ui'
+import { FoldedList, HistoryList } from '../ui'
 
 // Fichiers récents (ADR-0038).
 //
@@ -194,7 +194,11 @@ export default function StorageManager({ children }: { children: ChildColor[] })
           <p className="text-sm text-gray-400 py-2">Aucun changement aujourd'hui.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-gray-100">
-            {files.map(file => <FileRow key={file.id} file={file} colors={colors} />)}
+            {/* A sync can bring dozens of files in one day: the five latest open, the rest folded. */}
+            <FoldedList
+              as="li" items={files} visible={5}
+              render={file => <FileRow key={file.id} file={file} colors={colors} />}
+            />
           </ul>
         )}
       </div>

@@ -62,6 +62,7 @@
 | [0061](0061-school-holidays-on-the-kiosk.md) | School holidays on the kiosk: one small line until 3 days before school restarts, worked out from the timetable | **Accepted** | 2026-12-20 |
 | [0062](0062-too-old-screen-banner.md) | Screens too old for the kiosk (no flexbox `gap`: before iOS 14.5, Chrome 84) get a red banner with a QR code to the requirements, not a fix | **Accepted** | 2026-12-20 |
 | [0063](0063-lists-managed-in-kids-tada-google-tasks-optional.md) | Task lists managed in Kids-TaDa (child, days as checkboxes, time) or in Google Tasks: one source picked in Admin, a local copy of Google kept always, no sync | **Accepted** | 2026-12-20 |
+| [0065](0065-admin-dashboard-themed-tabs.md) | Admin Dashboard: five main tabs (Famille, Devoirs, Scans, Stockage, Système), each in its own colour, with sub-tabs; a bottom bar on a phone; long lists fold | **Accepted** | 2026-12-20 |
 
 ## Format
 

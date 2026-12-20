@@ -1,7 +1,8 @@
 // Admin's French texts — the reference catalog (ADR-0051). `en.ts` and `de.ts` must have exactly
 // these keys, or `tsc` fails. Keys name a meaning, not a sentence.
 //
-// Migrated so far: the language setting and the database-update banner. The rest of Admin is still written in French in
+// Migrated so far: the language setting, the database-update banner, the lists, and the shell of
+// ADR-0065 (title, links, main tabs and sub-tabs, each tab's header, the modules summary, folds). The rest of Admin is still written in French in
 // the components and moves here one tab per PR (ADR-0051, step 3).
 
 export const fr = {
@@ -127,5 +128,66 @@ export const fr = {
       createFailed: "Google n'a pas pu créer toutes les listes. Celles qui sont créées le restent ; réessaie pour les autres.",
       confirm: 'Repasser à Google Tasks',
     },
+  },
+  shell: {
+    title: 'Kids Tada — Admin Dashboard',
+    links: 'Liens',
+    kiosk: 'Écran kiosque',
+    source: 'Code source',
+    architecture: 'Architecture',
+    specifications: 'Spécifications',
+    mainNav: 'Sections',
+    subNav: 'Sous-sections de {tab}',
+  },
+  tabs: {
+    famille: { label: 'Famille', hint: 'Pièces, incitations, tâches' },
+    devoirs: { label: 'Devoirs', hint: 'Pronote · Schulmanager' },
+    scans: { label: 'Scans', hint: 'Scanner et classement' },
+    stockage: { label: 'Stockage', hint: 'OneDrive · fichiers récents' },
+    systeme: { label: 'Système', hint: 'Modules, langue, réglages' },
+  },
+  subs: {
+    coins: { label: 'Pièces', hint: 'Soldes, ajustements, icône' },
+    incentives: { label: 'Incitations', hint: "Bonus, temps d'écran, récompenses, minuteurs" },
+    gifs: { label: 'GIFs', hint: 'Mots-clés et validation' },
+    tasks: { label: 'Tâches', hint: 'Les tâches du jour' },
+    lists: { label: 'Listes', hint: 'Les listes de tâches, Google ou Kids-TaDa' },
+    school: { label: 'École', hint: 'Connexion, années scolaires, devoirs cochés' },
+    grades: { label: 'Notes', hint: 'Les notes sur le kiosque' },
+    documents: { label: 'Documents', hint: 'Les derniers scans et leur classement' },
+    rules: { label: 'Règles', hint: 'Prénoms, mots par matière, dossiers' },
+    files: { label: 'Fichiers récents', hint: 'Ce qui a changé dans les dossiers' },
+    modules: { label: 'Modules', hint: 'Quels conteneurs tournent' },
+    language: { label: 'Langue', hint: 'La langue de la maison' },
+    settings: { label: 'Réglages', hint: 'Mode strict' },
+    offline: { label: 'Hors ligne', hint: 'Le kiosque sans internet' },
+    debug: { label: 'Debug', hint: 'Remises à zéro' },
+  },
+  intro: {
+    famille: "Le cœur de Kids Tada, toujours actif : les pièces, les incitations (bonus, temps d'écran, récompenses, minuteurs), les GIFs de célébration, les tâches et leurs listes.",
+    devoirs: "Les devoirs, l'emploi du temps et les notes viennent de Pronote ou de Schulmanager, par le module école. Les règles des notes sont gardées par le module principal.",
+    scans: "Le scanner produit un PDF, le classement propose l'enfant et la matière, et l'enfant valide sur le kiosque. Deux conteneurs, qui se partagent un dossier du NAS.",
+    stockage: "Chaque enfant a un dossier synchronisé avec son OneDrive. L'observateur montre ici ce qui y a été ajouté, modifié ou supprimé.",
+    systeme: "L'état de chaque conteneur, la langue de la maison et les réglages qui concernent tout Kids Tada.",
+    off: "Ce module n'est pas activé, il n'y a donc rien à voir ici pour l'instant.",
+    enable: "Pour l'activer : ajoute {profiles} à COMPOSE_PROFILES dans .env, puis",
+    guide: 'Voir le guide',
+    state: { up: 'en marche', down: 'ne répond pas', off: 'non activé', unknown: 'non vérifiable' },
+  },
+  modules: {
+    summary: 'État des modules',
+    running: { one: '{count} en marche', other: '{count} en marche' },
+    attention: { one: '{count} à surveiller', other: '{count} à surveiller' },
+    off: { one: '{count} non activé', other: '{count} non activés' },
+    checked: 'vérifié {when}',
+    check: 'Vérifier',
+    core: 'Toujours présents',
+    optional: { one: '{count} module optionnel activé', other: '{count} modules optionnels activés' },
+    optionalOff: { one: '{count} module optionnel non activé', other: '{count} modules optionnels non activés' },
+    checking: 'Vérification en cours…',
+  },
+  fold: {
+    more: { one: 'Voir 1 de plus', other: 'Voir les {count} autres' },
+    less: 'Replier',
   },
 }

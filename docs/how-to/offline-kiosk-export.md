@@ -20,7 +20,7 @@ kids-tada up — so there is nothing to configure, log into, or get wrong.
 
 ## Generate one
 
-In Admin → **Principal → Système** → **🌴 Pack hors ligne**:
+In Admin → **Système → Hors ligne** → **🌴 Pack hors ligne**:
 
 1. **Combien de jours ?** — how many days the holiday covers. The page shows each day's own
    tasks as that day actually arrives, using the device's own clock.

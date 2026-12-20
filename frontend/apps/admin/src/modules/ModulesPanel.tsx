@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API, formatRelativeTime } from '../shared'
-import { WithFlags } from '../ui'
+import { Fold, WithFlags } from '../ui'
+import { useT } from '../i18n'
 
 // Which containers are running and answering (ADR-0043). One card per container, so a new user
 // sees at a glance what is part of the system, what is switched on, and what is not answering.
@@ -249,33 +250,42 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   // and a parent who does opens the fold (it says how to switch each one on).
   const optional = modules.filter(m => m.optional && m.state !== 'off')
   const optionalOff = modules.filter(m => m.optional && m.state === 'off')
-  const [showOff, setShowOff] = useState(false)
+  const t = useT()
   const memory = useMemory()
   const nas = memory?.byContainer.get(NAS_AVAILABLE)
   const card = (m: ModuleInfo) => (
     <ModuleCard key={m.container} module={m} memory={memory?.byContainer.get(m.container)} memoryDays={memory?.summaryDays ?? 7} />
   )
 
+  // Plain information, not buttons: a coloured dot and a count, no background or border that a
+  // finger would take for something to tap (ADR-0065).
+  const counts: [number, string, string][] = [
+    [running, STATE_STYLE.up.colour, t('modules.running', { count: running })],
+    [attention, STATE_STYLE.down.colour, t('modules.attention', { count: attention })],
+    [off, STATE_STYLE.off.colour, t('modules.off', { count: off })],
+  ]
+
   return (
     <section className="mb-6" aria-label="Modules">
-      <div className="flex flex-wrap items-center gap-3 mb-3">
-        <h2 className="text-lg font-semibold text-white">Modules</h2>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         {modules.length > 0 && (
-          <div className="flex flex-wrap gap-2 text-xs font-semibold">
-            <span className="px-2.5 py-1 rounded-full bg-green-100 text-green-800">{running} en marche</span>
-            {attention > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-red-100 text-red-700">{attention} à surveiller</span>
-            )}
-            {off > 0 && <span className="px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">{off} non activé{off > 1 ? 's' : ''}</span>}
-          </div>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/85">
+            <span className="sr-only">{t('modules.summary')} :</span>
+            {counts.filter(([n], i) => n > 0 || i === 0).map(([, colour, text]) => (
+              <span key={text} className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full" style={{ background: colour }} aria-hidden="true" />
+                {text}
+              </span>
+            ))}
+          </p>
         )}
-        <div className="ml-auto flex items-center gap-2 text-xs text-white/70">
-          {checkedAt && <span>vérifié {formatRelativeTime(checkedAt.toISOString())}</span>}
+        <div className="ml-auto flex items-center gap-2 text-xs text-white/60">
+          {checkedAt && <span>{t('modules.checked', { when: formatRelativeTime(checkedAt.toISOString()) })}</span>}
           <button
             onClick={onRefresh} disabled={refreshing}
-            className="px-2.5 py-1 rounded-full bg-white/15 text-white hover:bg-white/25 disabled:opacity-60"
+            className="px-3 py-1.5 rounded-xl bg-white text-gray-900 font-bold shadow hover:bg-gray-100 active:scale-95 disabled:opacity-60"
           >
-            {refreshing ? '…' : '↻ Vérifier'}
+            {refreshing ? '…' : `↻ ${t('modules.check')}`}
           </button>
         </div>
       </div>
@@ -306,42 +316,36 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
       )}
 
       {modules.length === 0 && !unreachable && (
-        <div className="text-sm text-white/70">Vérification en cours…</div>
+        <div className="text-sm text-white/70">{t('modules.checking')}</div>
       )}
 
       {core.length > 0 && (
         <>
-          <div className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1.5">Toujours présents</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
+          <div className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1.5">{t('modules.core')}</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
             {core.map(card)}
           </div>
         </>
       )}
-      {optional.length > 0 && (
-        <>
-          <div className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1.5">Optionnels</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-            {optional.map(card)}
-          </div>
-        </>
-      )}
-      {optionalOff.length > 0 && (
-        <div className="mt-3">
-          <button
-            onClick={() => setShowOff(o => !o)}
-            aria-expanded={showOff}
-            className="text-sm text-white/80 hover:text-white flex items-center gap-1"
+      {/* Optional modules fold away, the ones switched on as well: their state is in the title. */}
+      <div className="flex flex-col gap-3">
+        {optional.length > 0 && (
+          <Fold
+            title={t('modules.optional', { count: optional.length })}
+            aside={<span className="flex gap-1">{optional.map(m => (
+              <span key={m.container} title={m.title} className="w-2.5 h-2.5 rounded-full"
+                style={{ background: m.warning ? WARNING_COLOUR : STATE_STYLE[m.state].colour }} />
+            ))}</span>}
           >
-            <span className="inline-block w-3">{showOff ? '▾' : '▸'}</span>
-            {' '}Modules optionnels non activés ({optionalOff.length})
-          </button>
-          {showOff && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mt-2">
-              {optionalOff.map(card)}
-            </div>
-          )}
-        </div>
-      )}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">{optional.map(card)}</div>
+          </Fold>
+        )}
+        {optionalOff.length > 0 && (
+          <Fold title={t('modules.optionalOff', { count: optionalOff.length })}>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">{optionalOff.map(card)}</div>
+          </Fold>
+        )}
+      </div>
 
       <p className="mt-3 text-xs text-white/60">
         Démarrer ou arrêter un module depuis cette page n'est pas possible aujourd'hui : il faudrait donner à un

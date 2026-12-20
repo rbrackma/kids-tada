@@ -11,28 +11,32 @@ import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
-import { TabBar } from '../ui'
 
-// The main module (kids-tada-backend): coins, incentives, GIFs, tasks and system settings.
+// The main module (kids-tada-backend), as the sections it gives the Admin: the household's day
+// (coins, incentives, GIFs, tasks, lists) under « Famille », and the settings that concern all of
+// Kids Tada under « Système » (ADR-0065). One hook, so both tabs share its state and its polling.
 
-export const MAIN_SUBS = [
-  { id: 'coins', label: 'Pièces', icon: '🪙', hint: 'Soldes, ajustements, icône' },
-  { id: 'incentives', label: 'Incitations', icon: '🎯', hint: "Bonus, temps d'écran, récompenses, minuteurs" },
-  { id: 'gifs', label: 'GIFs', icon: '🎞️', hint: 'Mots-clés et validation' },
-  { id: 'tasks', label: 'Tâches', icon: '✅', hint: 'Tâches du jour, listes Google' },
-  { id: 'lists', label: 'Listes', icon: '📋', hint: 'Les listes de tâches, Google ou Kids-TaDa' },
-  { id: 'system', label: 'Système', icon: '⚙️', hint: 'Réglages, base de données, debug' },
-] as const
+export const FAMILY_SUBS = ['coins', 'incentives', 'gifs', 'tasks', 'lists'] as const
+export type FamilySub = (typeof FAMILY_SUBS)[number]
+export const MAIN_SYSTEM_SUBS = ['language', 'settings', 'offline', 'debug'] as const
+export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]
 
-export type MainSub = (typeof MAIN_SUBS)[number]['id']
+export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
+  coins: '🪙', incentives: '🎯', gifs: '🎞️', tasks: '✅', lists: '📋',
+  language: '🌐', settings: '⚙️', offline: '🧳', debug: '🐞',
+}
 
-export default function MainModule({ children, sub, onSubChange, onRewardUnitSaved, onLanguageSaved }: {
+export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: {
   children: ChildSummary[]
-  sub: MainSub
-  onSubChange: (sub: MainSub) => void
   onRewardUnitSaved: (unit: string) => void
   onLanguageSaved: (language: Language) => void
-}) {
+}): {
+  family: { id: FamilySub; node: React.ReactNode }[]
+  system: { id: MainSystemSub; node: React.ReactNode }[]
+  // Above the family sub-tabs: a warning about the Google Tasks lists concerns them all.
+  banner: React.ReactNode
+  gifsPending: number
+} {
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
   const [coinsGainedToday, setCoinsGainedToday] = useState<Record<string, number>>({})
@@ -327,7 +331,7 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
   const familyCoinsGainedToday = pooledChildren[0]?.coinsGainedToday ?? 0
   const familyCoinsLostToday = pooledChildren[0]?.coinsLostToday ?? 0
 
-  const sections: { id: MainSub; node: React.ReactNode }[] = [
+  const family: { id: FamilySub; node: React.ReactNode }[] = [
     {
       id: 'coins',
       node: (
@@ -468,53 +472,21 @@ export default function MainModule({ children, sub, onSubChange, onRewardUnitSav
         </>
       ),
     },
-    {
-      id: 'system',
-      node: (
-        <>
-          {/* Settings */}
-          <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
-
-          {/* Household language for the kiosk and Admin (ADR-0051) */}
-          <LanguageSection onSaved={onLanguageSaved} />
-
-          {/* Offline kiosk export (ADR-0045) — a holiday-without-internet package */}
-          <OfflineExportSection children={children} />
-
-          {/* Debug */}
-          <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} />
-        </>
-      ),
-    },
   ]
 
-  const tabs = MAIN_SUBS.map(s => ({
-    ...s,
-    badge: s.id === 'gifs' ? gifStats.pendingCount : undefined,
-  }))
+  const system: { id: MainSystemSub; node: React.ReactNode }[] = [
+    // Household language for the kiosk and Admin (ADR-0051)
+    { id: 'language', node: <LanguageSection onSaved={onLanguageSaved} /> },
+    { id: 'settings', node: <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} /> },
+    // Offline kiosk export (ADR-0045) — a holiday-without-internet package
+    { id: 'offline', node: <OfflineExportSection children={children} /> },
+    { id: 'debug', node: <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} /> },
+  ]
 
-  return (
-    <div>
-      <div className="mb-4 rounded-2xl bg-white/10 px-4 py-3 text-sm text-white/90">
-        <span className="font-bold text-white">Module principal</span>{' '}
-        <code className="font-mono text-xs bg-black/25 px-1.5 py-0.5 rounded">kids-tada-backend</code>
-        <span className="text-white/80">
-          {' '}— le cœur de Kids Tada, toujours actif : il gère les pièces, les incitations (bonus, temps d'écran,
-          récompenses, minuteurs), les GIFs de célébration et les tâches du jour.
-        </span>
-      </div>
-
-      {/* A warning about the Google Tasks lists concerns the whole module, so it sits above the sub-tabs */}
-      <ListComplianceBanner children={children} issuesByChild={listIssuesByChild} />
-
-      <div className="mb-5">
-        <TabBar tabs={tabs} active={sub} onChange={onSubChange} size="sub" label="Sections du module principal" />
-      </div>
-
-      {/* Every section stays mounted (only hidden) so a half-typed form and the polling survive a tab change */}
-      {sections.map(s => (
-        <div key={s.id} className={s.id === sub ? '' : 'hidden'}>{s.node}</div>
-      ))}
-    </div>
-  )
+  return {
+    family,
+    system,
+    banner: <ListComplianceBanner children={children} issuesByChild={listIssuesByChild} />,
+    gifsPending: gifStats.pendingCount,
+  }
 }

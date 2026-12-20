@@ -267,7 +267,7 @@ calls in step 4 above, before trusting it with a real claim.
 
 ## 6. Manage the daily limits from Admin
 
-Admin → Principal → Incitations → **📱 Temps d'écran Family Link** shows, for each child with a
+Admin → Famille → Incitations → **📱 Temps d'écran Family Link** shows, for each child with a
 `FAMILYLINK_CHILD_N_*` block, the same weekly schedule as the Family Link app:
 
 - **Limite quotidienne**: the daily limit on/off switch.
