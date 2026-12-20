@@ -292,59 +292,47 @@ no device to pick.
 ## Renew the cookie (when it expires)
 
 The kiosk's **⚙️** turns orange with **📱⚠️**, and Admin says *Connexion Family Link expirée*.
-Renewing takes about 2 minutes, **on the Windows PC**, in PowerShell, from the repo folder:
+Renewing takes about 2 minutes, on a **computer** (Windows, Mac or Linux) on the home network,
+with [Firefox](https://www.mozilla.org/firefox/) and Python 3.9 or newer installed. From the
+repo folder, with your NAS's address:
 
-1. Close every Edge window, then start one for the export:
-   ```powershell
-   & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9222 --user-data-dir="$env:TEMP\edge-familylink-debug"
-   ```
-2. In that window, sign in at <https://familylink.google.com> with the parent account.
-3. Export the cookie (writes `scripts\live_cookies.txt`):
-   ```powershell
-   python scripts/export_live_cookies.py
-   ```
-4. Send it to the NAS (replace `<nas-ip>`); it prints `{"status":"saved"}`:
-   ```powershell
-   python -c "import json,pathlib,urllib.request; c=pathlib.Path('scripts/live_cookies.txt').read_text(encoding='utf-8'); r=urllib.request.Request('http://<nas-ip>:8004/admin/cookie', data=json.dumps({'cookie': c}).encode(), headers={'Content-Type': 'application/json'}, method='POST'); print(urllib.request.urlopen(r).read().decode())"
-   ```
-5. Delete the file, which opens the whole Google account:
-   ```powershell
-   Remove-Item scripts\live_cookies.txt
-   ```
-6. **Close that Edge window** (don't sign out). From now on the module refreshes the Google
-   session itself every 10 minutes ([ADR-0052](../adr/0052-familylink-session-kept-alive.md));
-   a browser still open on the same session would compete with it.
+```bash
+python scripts/renew_familylink_cookie.py --nas 192.168.1.20
+```
+
+(`python3` on a Mac or Linux.) It does the whole renewal and says what it's doing:
+
+1. It checks that the Family Link module answers on the NAS (port 8004).
+2. It opens Firefox **with an empty profile of its own**. Your everyday Firefox, if it's open,
+   is untouched.
+3. **You sign in** at familylink.google.com in that window, with the parent account, 2-step
+   verification included. Nothing types into Google for you: an automated sign-in is blocked.
+4. Once you're signed in, it reads the cookies from that profile, closes that Firefox
+   **without signing out**, and deletes the profile. From then on only the module holds the
+   session and refreshes it every 10 minutes
+   ([ADR-0052](../adr/0052-familylink-session-kept-alive.md)).
+5. It sends the cookie to the module and asks the module whether Google accepts it:
+   `✅ Done` means it does.
+
+It prints the cookie names only, never their values, and writes nothing to disk but that
+temporary profile. If Firefox isn't found, give its path with `--firefox`. Instead of `--nas`
+you can set `FAMILYLINK_MODULE_URL` (for example `http://192.168.1.20:8004`).
+
+**Why Firefox, not Edge or Chrome:** those tie a Google session to the computer's security chip
+(a *device-bound session*, the `__Secure-1PSIDRTS` cookie). A session copied out of them can't
+prove it still has that chip, so Google ends it about 2 hours later however often the module
+refreshes it: three Edge sessions tested in December 2026 all died at 130 minutes, and Google
+never renewed one. Firefox doesn't bind the session to the device, and Google renewed a Firefox
+session on its very first refresh. Whether that holds for days is what the session journal
+below shows.
 
 To see how long a cookie lasts: Admin → Incitations → Family Link → **🕘 Session Google**
 (the session journal, [ADR-0052](../adr/0052-familylink-session-kept-alive.md)) — each
 session's age, how many times Google *really* renewed it (a new `__Secure-1PSIDTS`), and
 what happened before it ended.
 
-### Renew with Firefox instead (try this first)
-
-A session exported from Edge died about 2 hours after the paste on the NAS (December 2026):
-Google answered every refresh with `SIDCC` cookies only and never a new `__Secure-1PSIDTS`,
-which is what a session tied to the PC's browser looks like. Firefox doesn't tie Google's
-session to the PC, so its export should be refreshable. The journal will say whether it is.
-
-1. In Firefox, open a **private window** (Ctrl+Shift+P) and sign in at
-   <https://familylink.google.com> with the parent account.
-2. Press F12 → **Network** tab, then reload the page (F5). Click the first request to
-   `familylink.google.com` → **Headers** → **Request Headers** → right-click **Cookie** →
-   **Copy Value**.
-3. In PowerShell, from the repo folder, save it and send it (step 4 above):
-   ```powershell
-   Get-Clipboard | Set-Content -Encoding utf8 scripts\live_cookies.txt
-   ```
-   then the `python -c …` command of step 4, then delete the file (step 5).
-4. **Close the private window** without signing out: Firefox forgets the session, Google
-   keeps it, and only the module uses it from then on.
-
-In Admin, the next day: if the journal shows *vraiment renouvelée* above 0 and the
-session still alive, Firefox is the way; if not, its 💡 hint says what it saw.
-
 The kiosk's ⚙️ goes back to normal within a few minutes. It can't be done from a phone:
-Google's cookies can only be exported from a desktop browser. The kiosk only points here.
+Google's cookies can only be read from a desktop browser. The kiosk only points here.
 
 ## Troubleshooting
 
