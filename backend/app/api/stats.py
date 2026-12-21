@@ -1,4 +1,5 @@
-"""Admin's 📊 Stats (ADR-0064, step 2): read-only figures over time, and the same as CSV."""
+"""Admin's 📊 Stats (ADR-0064): read-only figures over time, the same as CSV (step 2), and what
+is feasible at each child's recent pace (step 4)."""
 from __future__ import annotations
 
 import csv
@@ -10,6 +11,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.services import feasible as feasible_service
 from app.services import stats as stats_service
 
 router = APIRouter(tags=["stats"])
@@ -32,6 +34,22 @@ def get_stats(
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> dict:
     return _load(db, who, period, day)
+
+
+@router.get("/stats/feasible")
+def get_feasible(
+    who: str = Query("family", description="A child's id, or `family`"),
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """How long each reward not bought yet takes at the last 8 weeks' pace, holidays left out.
+
+    Apart from /stats because it asks the school module for the timetable: a slow school site
+    must not hold up the other figures.
+    """
+    try:
+        return feasible_service.feasible(db, who)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Unknown child") from None
 
 
 def _cell(value) -> str:

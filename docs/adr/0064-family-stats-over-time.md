@@ -202,5 +202,16 @@ One PR each:
    | All the family, a month (desktop) | Lina, a month (phone) |
    |---|---|
    | ![Steam played and earned](assets/0064/play-time-family-desktop.webp) | ![The same on a phone](assets/0064/play-time-lina-phone.webp) |
-4. **"What is feasible"** for each reward.
+4. **"What is feasible"** for each reward. *Done: a "What is feasible" card in 📊 Stats and
+   `GET /stats/feasible`. The pace is the coins kept per day (earned minus lost, purchases
+   aside) over the last 56 days, yesterday back, from a child's first coin if later. For each
+   reward not bought yet: the time at full price and the time left from today's balance. The
+   family pot adds the pooled children's paces. School holidays come from the timetable with
+   ADR-0061's rule: more than 3 days in a row without a lesson held. Past lessons stay in the
+   school module's database, so the last 8 weeks can be read back. A child without a timetable,
+   or the school module not answering: every day counts, and the card says so.*
+
+   | All the family (desktop) | Lina (phone) |
+   |---|---|
+   | ![What is feasible](assets/0064/feasible-family-desktop.webp) | ![The same on a phone](assets/0064/feasible-lina-phone.webp) |
 5. **The year in review**: the Admin page, then the optional kiosk card.

@@ -156,6 +156,103 @@ function SteamPlayed({ cur, prev, label, minutes, since }: {
   )
 }
 
+type Pace = { child: string; days: number; holiday_days: number; holidays_known: boolean; per_day: number | null }
+type Feasible = {
+  window_days: number
+  paces: Pace[]
+  accounts: {
+    id: string; children: string[]; per_day: number | null; balance: number
+    rewards: { id: number; title: string; owner: string; cost: number; days_full: number | null; days_left: number | null }[]
+  }[]
+}
+
+/** "5 jours", "3 semaines", "4 mois": rounded the way a parent would say it. */
+function useDuration() {
+  const t = useT()
+  return (days: number) => {
+    if (days < 14) return t('stats.feasible.duration.days', { count: days })
+    if (days < 63) return t('stats.feasible.duration.weeks', { count: Math.round(days / 7) })
+    return t('stats.feasible.duration.months', { count: Math.round(days / 30) })
+  }
+}
+
+/** What is feasible: each reward not bought yet, at the last 8 weeks' pace (ADR-0064 step 4). */
+function FeasibleCard({ who, nameOf }: { who: string; nameOf: (id: string) => string }) {
+  const t = useT()
+  const icon = useRewardUnitIcon()
+  const duration = useDuration()
+  const [data, setData] = useState<Feasible | null>(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let live = true
+    setData(null)
+    setError(false)
+    fetch(`${API}/stats/feasible?who=${encodeURIComponent(who)}`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(d => { if (live) setData(d) })
+      .catch(() => { if (live) setError(true) })
+    return () => { live = false }
+  }, [who])
+
+  const unknown = data?.paces.filter(p => !p.holidays_known).map(p => nameOf(p.child)) ?? []
+  const holidayDays = Math.max(0, ...(data?.paces.map(p => p.holiday_days) ?? [0]))
+  return (
+    <div className="md:col-span-2">
+      <Card title={t('stats.feasible.title')}>
+        <p className="text-xs text-gray-500">{t('stats.feasible.intro', { weeks: (data?.window_days ?? 56) / 7 })}</p>
+        {error && <p className="text-sm text-rose-600">{t('stats.feasible.error')}</p>}
+        {!data && !error && <p className="text-sm text-gray-400">{t('stats.loading')}</p>}
+        {data && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {data.accounts.map(a => (
+              <div key={a.id} className="flex flex-col gap-1">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="font-semibold text-gray-800">
+                    {a.id === 'pool' ? `${t('stats.common')} (${a.children.map(nameOf).join(', ')})` : nameOf(a.id)}
+                  </span>
+                  <span className="text-sm text-gray-600">
+                    {a.per_day === null ? t('stats.feasible.noPace') : t('stats.feasible.pace', { pace: a.per_day, icon })}
+                  </span>
+                  <span className="text-xs text-gray-400">· {t('stats.feasible.balance', { count: a.balance, icon })}</span>
+                </div>
+                {a.rewards.length === 0 ? (
+                  <p className="text-xs text-gray-400 italic">{t('stats.feasible.noRewards')}</p>
+                ) : (
+                  <ul className="flex flex-col gap-1 text-sm">
+                    <FoldedList as="li" items={a.rewards} visible={6} render={r => (
+                      <span className="flex flex-col">
+                        <span className="flex gap-2 items-baseline">
+                          <span className="flex-1 min-w-0 text-gray-800">
+                            {r.title}{a.id === 'pool' && r.owner !== 'common' && <span className="text-gray-400"> · {nameOf(r.owner)}</span>}
+                          </span>
+                          <span className="text-gray-500 shrink-0">{r.cost} {icon}</span>
+                          <span className={`shrink-0 text-right font-semibold ${r.days_left === 0 ? 'text-emerald-600' : 'text-gray-800'}`}>
+                            {r.days_left === 0 ? t('stats.feasible.ready')
+                              : r.days_left === null ? '—' : t('stats.feasible.left', { duration: duration(r.days_left) })}
+                          </span>
+                        </span>
+                        {r.days_full !== null && (
+                          <span className="text-xs text-gray-400">{t('stats.feasible.full', { duration: duration(r.days_full) })}</span>
+                        )}
+                      </span>
+                    )} />
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {data && (
+          <p className="text-xs text-gray-400">
+            {holidayDays > 0 && t('stats.feasible.holidaysOut', { count: holidayDays })}{' '}
+            {unknown.length > 0 && t('stats.feasible.holidaysUnknown', { names: unknown.join(', ') })}
+          </p>
+        )}
+      </Card>
+    </div>
+  )
+}
+
 export function StatsSection({ children }: { children: ChildSummary[] }) {
   const t = useT()
   const locale = useLocale()
@@ -293,6 +390,9 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
               })}
             </div>
           </Card>
+
+          {/* What is feasible: not tied to the period, always the last 8 weeks */}
+          <FeasibleCard who={who} nameOf={nameOf} />
 
           {/* 3. What the coins became */}
           <Card title={t('stats.spent.title')}>
