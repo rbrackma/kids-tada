@@ -547,8 +547,13 @@ a `kids-tada-watchtower` service that auto-updates containers when a newer image
 ```bash
 docker compose pull && docker compose up -d   # pull pre-built images (default)
 # or
-docker compose up -d --build                  # build from local source instead
+sudo sh scripts/build-from-source.sh          # build from local source instead
 ```
+
+Build from source with the script, not a bare `--build`: it stamps the branch and commit, so
+Admin shows « build de main (51ed66c) » instead of a release number, and it stops Watchtower,
+which would otherwise swap the build back for GHCR's image within 5 minutes
+([Running `main` before it is released](docs/how-to/deploy-on-synology-nas.md#running-main-before-it-is-released)).
 
 **Watchtower only updates containers that already exist** — the command above (a
 human, once) is what creates and starts all four containers together, including

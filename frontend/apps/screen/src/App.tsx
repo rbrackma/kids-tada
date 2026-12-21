@@ -130,13 +130,22 @@ function formatRelativeTime(iso: string, t: T): string {
   return t('kiosk.deploy.daysAgo', { n: Math.round(hours / 24) })
 }
 
+// A release is "1.138.0" (CI, ADR-0015); anything else was built on the NAS from source
+// (scripts/build-from-source.sh stamps the branch, a plain `--build` "local", older images "dev").
+function formatVersion(version: string, t: T): string {
+  if (/^\d+\.\d+\.\d+$/.test(version)) return `v${version}`
+  if (version === 'local' || version === 'dev') return t('kiosk.deploy.localBuild')
+  return t('kiosk.deploy.builtFrom', { branch: version })
+}
+
 function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
   const t = useT()
   if (!info) return <span className="text-white/40">{label} : —</span>
+  const sha = info.gitSha && info.gitSha !== 'unknown' ? info.gitSha.slice(0, 7) : null
   return (
     <span className="text-white/50">
-      {label} : <span className="font-mono text-white/75">v{info.version}</span>
-      {' '}<span className="font-mono">({info.gitSha.slice(0, 7)})</span>
+      {label} : <span className="font-mono text-white/75">{formatVersion(info.version, t)}</span>
+      {sha && <>{' '}<span className="font-mono">({sha})</span></>}
       {' '}· {t('kiosk.deploy.deployed', { when: formatRelativeTime(info.startedAt, t) })}
     </span>
   )

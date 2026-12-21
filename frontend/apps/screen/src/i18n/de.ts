@@ -218,6 +218,8 @@ export const de: Same<typeof fr> = {
       close: 'Schließen',
     },
     deploy: {
+      builtFrom: 'Build aus {branch}',
+      localBuild: 'lokaler Build',
       justNow: 'gerade eben',
       minutesAgo: 'vor {n} Min.',
       hoursAgo: 'vor {n} Std.',

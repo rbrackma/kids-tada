@@ -8,12 +8,21 @@
 # list and the release notes therefore all show the same word. The one thing that keeps a
 # name short is that the profiles (`scan`, `classify`, `storage`) name a feature, not a container.
 
+# What a locally built image reports as its version (GET /version, Admin's header, the kiosk's
+# footer). CI passes the release number and commit itself (build-and-publish.yml); a build on
+# the NAS gets them from scripts/build-from-source.sh, which reads the branch and commit from
+# git. Without that script a local build says "local" instead of claiming to be a release.
+x-build-args: &build-args
+  VERSION: ${KIDS_TADA_BUILD_VERSION:-local}
+  GIT_SHA: ${KIDS_TADA_BUILD_SHA:-unknown}
+
 services:
   kids-tada-backend:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest
     container_name: kids-tada-backend
     build:
       context: ./backend
+      args: *build-args
     ports:
       - "8000:8000"
     volumes:
@@ -68,6 +77,7 @@ services:
     container_name: kids-tada-school-pronote
     build:
       context: ./modules/pronote
+      args: *build-args
     ports:
       - "8001:8001"
     volumes:
@@ -94,6 +104,7 @@ services:
     profiles: ["schulmanager"]
     build:
       context: ./modules/schulmanager
+      args: *build-args
     ports:
       - "8006:8006"
     volumes:
@@ -122,6 +133,7 @@ services:
     profiles: ["scan"]
     build:
       context: ./modules/scan
+      args: *build-args
     # `privileged` rather than a narrower `devices:` entry, on purpose: the iX500 powers
     # off when its cover closes and gets a NEW /dev/bus/usb node each time it is powered
     # on, and a static device mapping only contains the nodes that existed at start-up.
@@ -172,6 +184,7 @@ services:
     profiles: ["classify"]
     build:
       context: ./modules/classify
+      args: *build-args
     ports:
       - "8002:8002"
     volumes:
@@ -205,6 +218,7 @@ services:
     profiles: ["storage"]
     build:
       context: ./modules/storage
+      args: *build-args
     ports:
       - "8003:8003"
     volumes:
@@ -238,6 +252,7 @@ services:
     profiles: ["familylink"]
     build:
       context: ./modules/familylink
+      args: *build-args
     ports:
       - "8004:8004"
     volumes:
@@ -263,6 +278,7 @@ services:
     profiles: ["steam"]
     build:
       context: ./modules/steam
+      args: *build-args
     ports:
       - "8005:8005"
     volumes:
@@ -283,6 +299,7 @@ services:
     build:
       context: ./frontend
       dockerfile: apps/screen/Dockerfile
+      args: *build-args
     ports:
       - "12345:80"
     restart: unless-stopped
@@ -293,6 +310,7 @@ services:
     build:
       context: .
       dockerfile: frontend/apps/admin/Dockerfile
+      args: *build-args
     ports:
       - "9999:80"
     restart: unless-stopped

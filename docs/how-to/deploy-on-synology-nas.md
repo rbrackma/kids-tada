@@ -567,11 +567,41 @@ Either way, finish with:
 ssh your-user@nas-ip
 cd /volume1/docker/kids-tada
 # ...complete steps 2a-2c above, copying credentials and filling in .env...
-sudo docker compose up -d --build
+sudo sh scripts/build-from-source.sh
 ```
 
-`compose.yml` defines a `build:` alongside every `image:`, so `--build` always builds
-from the local source tree instead of pulling — the rest of this guide (verifying,
-auto-start, updating) works the same way either way. Once you've pushed to `main` and
-CI has published images at least once, switch back to the pull-based flow (step 3) for
-future updates — Watchtower only watches for new *images*, not new commits.
+`compose.yml` defines a `build:` alongside every `image:`, so the script builds from the
+local source tree instead of pulling — the rest of this guide (verifying, auto-start,
+updating) works the same way either way. Once you've pushed to `main` and CI has published
+images at least once, switch back to the pull-based flow (step 3) for future updates —
+Watchtower only watches for new *images*, not new commits.
+
+### Running `main` before it is released
+
+To try what is on `main` (or any branch) before CI publishes it:
+
+```bash
+cd /volume1/docker/kids-tada
+git pull
+sudo sh scripts/build-from-source.sh            # add e.g. --profile scan for an extra service
+```
+
+Admin's header then says **« kids-tada-backend : build de main (51ed66c) · déployé à
+l'instant »** instead of a release number, so you can always tell a local build from a
+release. When the checkout sits exactly on a release tag, it shows that release (`v1.138.0`).
+
+Use the script rather than a bare `docker compose up -d`, which is what makes a `git pull`
+look like it changed nothing:
+
+- **`up -d` without `--build` does not build.** It starts the image already pulled from
+  GHCR, so Admin keeps showing the last release, « déployé à l'instant » included (the
+  container did restart).
+- **A bare `--build` stamps no version.** The images say `build local`: you can tell it
+  is not a release, but not which commit it is.
+- **Watchtower undoes a local build.** Within 5 minutes it sees that the running image is
+  not GHCR's `latest` and puts the release back. The script stops Watchtower and prints how
+  to turn it back on:
+
+  ```bash
+  sudo docker compose pull && sudo docker compose up -d    # back to releases, Watchtower on
+  ```

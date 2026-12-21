@@ -74,12 +74,27 @@ export function formatRelativeTime(iso: string): string {
   return `il y a ${Math.round(hours / 24)} j`
 }
 
+// A release is "1.138.0" (CI, ADR-0015). Anything else was built on the NAS from source:
+// scripts/build-from-source.sh stamps the branch ("main"), a plain `--build` stamps "local",
+// and an image older than that stamps "dev". Never show those as if they were a release.
+export function formatVersion(version: string): string {
+  if (/^\d+\.\d+\.\d+$/.test(version)) return `v${version}`
+  if (version === 'local' || version === 'dev') return 'build local'
+  return `build de ${version}`
+}
+
+// "unknown" when the build was given no commit: say nothing rather than "(unknown)".
+export function shortSha(sha: string | null | undefined): string | null {
+  return sha && sha !== 'unknown' ? sha.slice(0, 7) : null
+}
+
 export function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
   if (!info) return <span className="text-white/40">{label} : —</span>
+  const sha = shortSha(info.gitSha)
   return (
     <span className="text-white/50">
-      {label} : <span className="font-mono text-white/75">v{info.version}</span>
-      {' '}<span className="font-mono">({info.gitSha.slice(0, 7)})</span>
+      {label} : <span className="font-mono text-white/75">{formatVersion(info.version)}</span>
+      {sha && <>{' '}<span className="font-mono">({sha})</span></>}
       {' '}· déployé {formatRelativeTime(info.startedAt)}
     </span>
   )

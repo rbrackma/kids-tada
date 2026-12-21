@@ -222,6 +222,8 @@ export const fr = {
       close: 'Fermer',
     },
     deploy: {
+      builtFrom: 'build de {branch}',
+      localBuild: 'build local',
       justNow: 'à l\'instant',
       minutesAgo: 'il y a {n} min',
       hoursAgo: 'il y a {n} h',

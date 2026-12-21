@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { API, formatRelativeTime } from '../shared'
+import { API, formatRelativeTime, formatVersion, shortSha } from '../shared'
 import { Fold, WithFlags } from '../ui'
 import { useT } from '../i18n'
 
@@ -216,8 +216,8 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
 
       {m.version && (
         <div className="text-[11px] text-gray-500">
-          <span className="font-mono">v{m.version}</span>
-          {m.gitSha && <span className="font-mono"> ({m.gitSha.slice(0, 7)})</span>}
+          <span className="font-mono">{formatVersion(m.version)}</span>
+          {shortSha(m.gitSha) && <span className="font-mono"> ({shortSha(m.gitSha)})</span>}
           {m.startedAt && <> · démarré {formatRelativeTime(m.startedAt)}</>}
         </div>
       )}
