@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocale } from '@kids-tada/i18n'
 import { API, formatRelativeTime, useRewardUnitIcon } from '../shared'
-import { HistoryList } from '../ui'
+import { HistoryList, Rich } from '../ui'
+import { useT, type T } from '../i18n'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
 
@@ -97,16 +99,17 @@ export async function fetchHomeworkCompletions(
   }))
 }
 
-export function syncStatusLabel(status: string): { text: string; className: string } {
-  if (status === 'ok') return { text: 'OK', className: 'bg-green-100 text-green-700' }
-  if (status === 'error') return { text: 'Erreur', className: 'bg-red-100 text-red-700' }
-  return { text: 'Jamais lancé', className: 'bg-gray-100 text-gray-600' }
+export function syncStatusLabel(status: string, t: T): { text: string; className: string } {
+  if (status === 'ok') return { text: t('homework.status.ok'), className: 'bg-green-100 text-green-700' }
+  if (status === 'error') return { text: t('homework.status.error'), className: 'bg-red-100 text-red-700' }
+  return { text: t('homework.status.never'), className: 'bg-gray-100 text-gray-600' }
 }
 
 export function SubjectRow({ subject, onSave }: {
   subject: ModuleSubject
   onSave: (id: number, patch: { color?: string; display_name?: string }) => void
 }) {
+  const t = useT()
   const [color, setColor] = useState(subject.color)
   const [displayName, setDisplayName] = useState(subject.displayName)
 
@@ -121,17 +124,17 @@ export function SubjectRow({ subject, onSave }: {
         className="w-9 h-9 rounded cursor-pointer border"
         value={color}
         onChange={e => setColor(e.target.value)}
-        aria-label={`Couleur ${subject.name}`}
+        aria-label={t('homework.colourOf', { subject: subject.name })}
       />
       <span className="text-sm font-mono text-gray-500 w-20 shrink-0">{color}</span>
       <span className="text-sm font-semibold flex-1 min-w-[8rem]">{subject.name}</span>
       <input
         className="border rounded-lg px-2 py-1 text-sm w-44"
-        placeholder="Nom affiché (optionnel)"
+        placeholder={t('homework.displayName')}
         value={displayName}
         onChange={e => setDisplayName(e.target.value)}
       />
-      <span className="text-xs text-gray-400 w-16 text-right">{subject.homeworkCount} devoirs</span>
+      <span className="text-xs text-gray-400 min-w-[4rem] text-right">{t('homework.count', { count: subject.homeworkCount })}</span>
       <button
         disabled={!dirty}
         onClick={() => onSave(subject.id, { color, display_name: displayName })}
@@ -139,7 +142,7 @@ export function SubjectRow({ subject, onSave }: {
           dirty ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
         }`}
       >
-        Enregistrer
+        {t('common.save')}
       </button>
     </div>
   )
@@ -149,25 +152,27 @@ export function HomeworkCompletionRow({ c, undoing, onUndo }: {
   c: HomeworkCompletion; undoing: string | null; onUndo: (c: HomeworkCompletion) => void
 }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
+  const locale = useLocale()
   return (
     <div className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
       <span className={`text-sm font-semibold ${c.undoneAt ? 'line-through text-gray-400' : ''}`}>
         {c.subject}
       </span>
       <span className="text-xs text-gray-400">
-        pour le {new Date(`${c.dueDate}T00:00:00`).toLocaleDateString('fr-FR', {
-          day: 'numeric', month: 'short',
+        {t('homework.dueOn', {
+          date: new Date(`${c.dueDate}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
         })}
       </span>
       {c.coinsAwarded > 0 && !c.undoneAt && (
         <span className="text-xs font-semibold text-amber-600">
-          {icon} {c.coinsAwarded}{c.aheadOfHorizon ? ' (avance)' : ''}
+          {icon} {c.coinsAwarded}{c.aheadOfHorizon ? ` ${t('homework.ahead')}` : ''}
         </span>
       )}
-      <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt)}</span>
+      <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt, t)}</span>
       <span className="ml-auto">
         {c.undoneAt ? (
-          <span className="text-xs text-gray-400">annulé</span>
+          <span className="text-xs text-gray-400">{t('homework.undone')}</span>
         ) : (
           <button
             disabled={undoing === c.id}
@@ -178,7 +183,7 @@ export function HomeworkCompletionRow({ c, undoing, onUndo }: {
                 : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
             }`}
           >
-            ↩ Annuler
+            ↩ {t('common.undo')}
           </button>
         )}
       </span>
@@ -191,21 +196,21 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyK
   onUndo: (c: HomeworkCompletion) => void
   historyKey: number
 }) {
+  const t = useT()
   return (
     <div className="mb-4">
       <div className="bg-white rounded-2xl px-4 py-3 shadow">
-        <h3 className="text-sm font-semibold text-gray-700 mb-1">Devoirs cochés aujourd'hui</h3>
+        <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('homework.tickedToday')}</h3>
         <p className="text-xs text-gray-400 mb-2">
-          Annuler rend les pièces et décoche aussi le devoir dans le module école. Le devoir
-          redevient à faire sur le kiosque. Les jours d'avant sont dans l'historique ci-dessous.
+          {t('homework.tickedHelp')}
         </p>
         {completions.length === 0 && (
-          <p className="text-sm text-gray-500">Aucun devoir coché aujourd'hui.</p>
+          <p className="text-sm text-gray-500">{t('homework.noneTicked')}</p>
         )}
         {completions.map(c => <HomeworkCompletionRow key={c.id} c={c} undoing={undoing} onUndo={onUndo} />)}
       </div>
       <HistoryList<HomeworkCompletion>
-        label="🕘 Devoirs cochés les jours d'avant"
+        label={`🕘 ${t('homework.tickedBefore')}`}
         fetchPage={(_beforeId, limit, last) => fetchHomeworkCompletions('history', limit, last)}
         getId={c => c.id}
         renderItem={c => (
@@ -220,6 +225,7 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyK
 }
 
 export function HomeworkModuleManager() {
+  const t = useT()
   const [status, setStatus] = useState<SyncStatus[]>([])
   const [subjects, setSubjects] = useState<ModuleSubject[]>([])
   const [years, setYears] = useState<SchoolYear[]>([])
@@ -272,8 +278,8 @@ export function HomeworkModuleManager() {
         // 503 = module down, so the upstream tick could not be cleared. Saying
         // so is better than a silent no-op that looks like it worked.
         window.alert(res.status === 503
-          ? "Le module devoirs est injoignable — réessaie quand il sera de retour."
-          : "Impossible d'annuler ce devoir.")
+          ? t('homework.undoDown')
+          : t('homework.undoFailed'))
       }
       reload()
       setHistoryKey(k => k + 1)
@@ -306,10 +312,15 @@ export function HomeworkModuleManager() {
   if (reachable === 'down') {
     return (
       <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
+        <h2 className="text-lg font-semibold text-white mb-3">📚 {t('homework.title')}</h2>
         <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500 mb-4">
-          Module injoignable sur <code className="font-mono">{HOMEWORK_API}</code>. C'est normal
-          s'il n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">{HOMEWORK_CONTAINER}</code>.
+          <Rich
+            text={t('homework.down')}
+            nodes={{
+              url: <code className="font-mono">{HOMEWORK_API}</code>,
+              container: <code className="font-mono">{HOMEWORK_CONTAINER}</code>,
+            }}
+          />
         </div>
         {/* Still listed while the module is down: a parent looking for undo is
             usually here *because* something went wrong. The undo itself needs
@@ -325,16 +336,15 @@ export function HomeworkModuleManager() {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">📚 Module devoirs</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">📚 {t('homework.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Les devoirs viennent du système de l'école, pas de Google Tasks. Le module garde sa
-        propre base ; ici tu règles les couleurs par matière et les années scolaires.
+        {t('homework.help')}
       </p>
 
       {/* Connection health, per child */}
       <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4 flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-700">Connexion</h3>
+          <h3 className="text-sm font-semibold text-gray-700">{t('homework.connection')}</h3>
           <button
             disabled={syncing}
             onClick={runSync}
@@ -342,14 +352,14 @@ export function HomeworkModuleManager() {
               syncing ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
             }`}
           >
-            {syncing ? 'Synchronisation…' : '🔄 Synchroniser maintenant'}
+            {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
           </button>
         </div>
         {status.length === 0 && (
-          <p className="text-sm text-gray-500">Aucun enfant configuré dans le module.</p>
+          <p className="text-sm text-gray-500">{t('homework.noChild')}</p>
         )}
         {status.map(s => {
-          const label = syncStatusLabel(s.status)
+          const label = syncStatusLabel(s.status, t)
           return (
             <div key={s.childId} className="flex items-center gap-2 flex-wrap text-sm border-t pt-2">
               <span className="font-semibold">{s.name}</span>
@@ -358,11 +368,11 @@ export function HomeworkModuleManager() {
                 {label.text}
               </span>
               <span className="text-xs text-gray-400">
-                {s.homeworkTotal} devoirs
-                {s.pendingSync > 0 && ` · ${s.pendingSync} en attente d'envoi`}
+                {t('homework.count', { count: s.homeworkTotal })}
+                {s.pendingSync > 0 && ` · ${t('homework.pendingSync', { count: s.pendingSync })}`}
               </span>
               <span className="ml-auto text-xs text-gray-400">
-                {s.lastSuccessAt ? `dernière sync ${formatRelativeTime(s.lastSuccessAt)}` : 'jamais'}
+                {s.lastSuccessAt ? t('homework.lastSync', { when: formatRelativeTime(s.lastSuccessAt, t) }) : t('homework.neverSynced')}
               </span>
               {s.status === 'error' && s.detail && (
                 <p className="w-full text-xs text-red-500 font-mono break-all">{s.detail}</p>
@@ -374,8 +384,8 @@ export function HomeworkModuleManager() {
 
       {/* School years */}
       <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-        <h3 className="text-sm font-semibold text-gray-700 mb-2">Années scolaires</h3>
-        {years.length === 0 && <p className="text-sm text-gray-500">Aucune année pour l'instant.</p>}
+        <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('homework.years')}</h3>
+        {years.length === 0 && <p className="text-sm text-gray-500">{t('homework.noYear')}</p>}
         {years.map(y => (
           <div key={y.id} className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
             <input
@@ -383,17 +393,17 @@ export function HomeworkModuleManager() {
               defaultValue={y.label}
               onBlur={e => e.target.value !== y.label && patchYear(y.id, { label: e.target.value })}
             />
-            <span className="text-xs text-gray-400">{y.homeworkCount} devoirs</span>
+            <span className="text-xs text-gray-400">{t('homework.count', { count: y.homeworkCount })}</span>
             {y.isActive ? (
               <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                Année en cours
+                {t('homework.currentYear')}
               </span>
             ) : (
               <button
                 onClick={() => patchYear(y.id, { is_active: true })}
                 className="px-3 py-1 rounded-lg text-sm bg-gray-100 hover:bg-gray-200"
               >
-                Définir comme année en cours
+                {t('homework.makeCurrent')}
               </button>
             )}
           </div>
@@ -413,7 +423,7 @@ export function HomeworkModuleManager() {
             className="flex items-center gap-2 flex-wrap text-left min-w-0"
           >
             <span className="inline-block w-3 text-gray-500">{coloursOpen ? '▾' : '▸'}</span>
-            <h3 className="text-sm font-semibold text-gray-700">Couleurs par matière</h3>
+            <h3 className="text-sm font-semibold text-gray-700">{t('homework.colours')}</h3>
             {!coloursOpen && (
               <span className="flex items-center gap-1 flex-wrap" aria-hidden="true">
                 {shownSubjects.map(s => (
@@ -439,7 +449,7 @@ export function HomeworkModuleManager() {
         </div>
         {coloursOpen && shownSubjects.length === 0 && (
           <p className="text-sm text-gray-500">
-            Aucune matière encore — lance une synchronisation.
+            {t('homework.noSubject')}
           </p>
         )}
         {coloursOpen && shownSubjects.map(s => (
@@ -486,6 +496,7 @@ export function saveGradeSettings(settings: GradeSettings): Promise<Response> {
 }
 
 export function GradeSettingsManager() {
+  const t = useT()
   const [saved, setSaved] = useState<GradeSettings | null>(null)
   const [scaleMax, setScaleMax] = useState(20)
   const [min, setMin] = useState(16)
@@ -510,7 +521,7 @@ export function GradeSettingsManager() {
         const updated = fromBackendGradeSettings(await res.json())
         setSaved(updated)
       } else {
-        window.alert("Plage invalide — vérifie que min ≤ max ≤ note maximale.")
+        window.alert(t('grades.invalid'))
       }
     } finally {
       setSaving(false)
@@ -525,15 +536,13 @@ export function GradeSettingsManager() {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🌟 Notes</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🌟 {t('grades.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Une nouvelle note dans cette plage apparaît tout en haut de l'écran du kiosque ; l'enfant
-        la coche pour gagner une pièce. En dehors de la plage, la note n'est simplement pas
-        montrée — pas de mise en avant inutile des mauvaises notes.
+        {t('grades.help')}
       </p>
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-4">
         <label className="flex items-center gap-3 text-sm">
-          <span className="font-medium text-gray-700 shrink-0">Notée sur</span>
+          <span className="font-medium text-gray-700 shrink-0">{t('grades.outOf')}</span>
           <input
             type="number"
             min={1}
@@ -545,20 +554,20 @@ export function GradeSettingsManager() {
 
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-gray-700">Plage qui rapporte une pièce</span>
+            <span className="font-medium text-gray-700">{t('grades.range')}</span>
             <span className="font-mono text-gray-500">{min} – {max} / {scaleMax}</span>
           </div>
           <input
             type="range" min={0} max={scaleMax} step={0.5}
             value={min}
             onChange={e => onMinChange(Number(e.target.value))}
-            aria-label="Note minimum"
+            aria-label={t('grades.min')}
           />
           <input
             type="range" min={0} max={scaleMax} step={0.5}
             value={max}
             onChange={e => onMaxChange(Number(e.target.value))}
-            aria-label="Note maximum"
+            aria-label={t('grades.max')}
           />
         </div>
 
@@ -569,7 +578,7 @@ export function GradeSettingsManager() {
             dirty && !saving ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
           }`}
         >
-          {saving ? 'Enregistrement…' : 'Enregistrer'}
+          {saving ? t('common.saving') : t('common.save')}
         </button>
       </div>
     </section>

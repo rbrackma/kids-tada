@@ -10,6 +10,7 @@ import { FamilyLinkScheduleManager } from './familylink'
 import { StatsSection } from './stats'
 import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
+import { useT } from '../i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
 
@@ -39,6 +40,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
   banner: React.ReactNode
   gifsPending: number
 } {
+  const t = useT()
   const [tasks, setTasks] = useState<Task[]>([])
   const [coins, setCoins] = useState<Record<string, number>>({})
   const [coinsGainedToday, setCoinsGainedToday] = useState<Record<string, number>>({})
@@ -276,7 +278,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
   }
 
   const handleDeleteReward = (id: number) => {
-    if (!confirm('Supprimer cette récompense ?')) return
+    if (!confirm(t('rewards.confirmDelete'))) return
     deleteRewardRequest(id).then(refreshRewards).catch(() => {})
   }
 
@@ -308,18 +310,12 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
 
   // Debug-only resets (app/api/debug.py) — never used in normal day-to-day use.
   const handleResetTasks = () => {
-    if (!confirm(
-      'Réinitialiser TOUTES les tâches de TOUS les enfants ? (debug)\n\n' +
-      'Elles redeviendront "non complétées". Les pièces déjà gagnées ne seront pas retirées.'
-    )) return
+    if (!confirm(t('debug.confirmTasks'))) return
     fetch(`${API}/debug/reset-tasks`, { method: 'POST' }).then(refreshTasksAndCoins).catch(() => {})
   }
 
   const handleResetCoins = () => {
-    if (!confirm(
-      'Réinitialiser le compteur de pièces de TOUS les enfants à zéro ? (debug)\n\n' +
-      'Cette action est irréversible.'
-    )) return
+    if (!confirm(t('debug.confirmCoins'))) return
     fetch(`${API}/debug/reset-coins`, { method: 'POST' }).then(refreshTasksAndCoins).catch(() => {})
   }
 
@@ -340,7 +336,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
         <>
           {/* Children overview — pooled children share one card (ADR-0013) */}
           <section className="mb-8">
-            <h2 className="text-lg font-semibold text-white mb-3">Solde des pièces</h2>
+            <h2 className="text-lg font-semibold text-white mb-3">{t('coins.balance')}</h2>
             <div className="grid grid-cols-2 gap-4">
               {pooledChildren.length > 0 && (
                 <div
@@ -349,7 +345,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xl font-bold">
-                      👨‍👩‍👧‍👦 Cagnotte familiale
+                      👨‍👩‍👧‍👦 {t('common.familyPot')}
                       <span className="ml-2 text-xs font-normal text-gray-400">
                         ({pooledChildren.map(c => c.name).join(', ')})
                       </span>
@@ -357,7 +353,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
                     <span className="text-2xl font-semibold">{rewardUnitIcon} {familyCoins}</span>
                   </div>
                   <span className="text-xs text-gray-400">
-                    <TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> {rewardUnitIcon} aujourd'hui
+                    <TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> {rewardUnitIcon} {t('common.today')}
                   </span>
                 </div>
               )}

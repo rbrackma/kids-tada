@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
@@ -75,6 +75,9 @@ class ListIssue:
     list_title: str
     reason: str
     suggestion: str
+    # `reason` as a code and its values, for Admin to translate (ADR-0051).
+    code: str = ""
+    params: dict[str, str | int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -214,7 +217,10 @@ class GoogleTasksProvider:
             issue = diagnose_list_title(task_list["title"], child.name)
             if issue is not None:
                 issues.append(
-                    ListIssue(list_title=task_list["title"], reason=issue.reason, suggestion=issue.suggestion)
+                    ListIssue(
+                        list_title=task_list["title"], reason=issue.reason, suggestion=issue.suggestion,
+                        code=issue.code, params=issue.params or {},
+                    )
                 )
         return issues
 

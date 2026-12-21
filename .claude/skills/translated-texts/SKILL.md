@@ -27,18 +27,31 @@ The shared helpers (`LANGUAGES`, `LANGUAGE_NAMES`, `useLocale`, `toLanguage`, `P
 3. In the component: `t('group.key')`, or `t('group.key', { name, date })` for `{name}` /
    `{date}` placeholders. A count-dependent text is a `{ one, other }` object, called with
    `{ count }`.
-4. Dates, times and numbers: `toLocaleDateString(useLocale(), …)`, never a hard-coded `'fr-FR'`.
+4. A sentence with a link, a bold word or a code in it is one key with a `{placeholder}`, filled by
+   `<Rich text={t('…')} nodes={{ link: <a …/> }} />` (Admin, `ui.tsx`). Never glue pieces together:
+   the word order differs per language.
+5. Dates, times and numbers: `toLocaleDateString(useLocale(), …)`, never a hard-coded `'fr-FR'`.
 
 Household data — task titles, homework, grades, children's names, reward titles — is never
 translated. Documentation (`docs/`) stays English only.
 
 ## Text from the backend
 
-Anything a person reads that the backend produces should travel as a code and its params
-(`{code: "steam.sign_in_expiring", params: {days: 3}}`), translated in the frontend from the
-same catalogs. Not migrated yet (ADR-0051, step 4): until then it stays French.
+Anything a person reads that the backend produces travels as a code and its params
+(`{code: "steam_expiring", params: {days: 3}}`), translated in the frontend from the same
+catalogs. Examples: `Note` in `backend/app/services/modules.py` with `noteText` in
+`frontend/apps/admin/src/modules/ModulesPanel.tsx`; `ListIssue` with `issueReason` in
+`main/tasks.tsx`. Add the code next to the existing text rather than replacing it, and show that
+text for a code the screen doesn't know: the kiosk, Admin and backend are not updated at the same
+second.
 
 ## Migration status
 
-Kiosk: the top bar and the ⚙️ Connexions dialog. Admin: the 🌐 Langue section. Everything
-else is still French in the components; move a whole screen at a time, one PR each.
+The kiosk and Admin are done. `node frontend/scripts/check-texts.mjs` (part of
+`python scripts/check.py frontend`, so also of CI) fails on a text written in a component. If it is
+wrong about a line — a value a module stores in French — end the line with `// i18n-ok: why`.
+
+Still text rather than codes: the error `detail` of failed requests, the Steam module's sign-in
+page, the read-me in the offline pack.
+
+Admin addresses (`#homework/school`) are ids, not texts: always English.

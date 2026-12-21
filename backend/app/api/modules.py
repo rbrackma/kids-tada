@@ -15,6 +15,13 @@ from app.services.modules import module_statuses
 router = APIRouter(tags=["modules"])
 
 
+class NoteOut(BaseModel):
+    """A sentence as a code and its values: Admin writes it in the household's language (ADR-0051)."""
+
+    code: str
+    params: dict[str, str | int] = {}
+
+
 class ModuleOut(BaseModel):
     container: str
     title: str
@@ -27,6 +34,9 @@ class ModuleOut(BaseModel):
     detail: str
     # Running, but not doing its job (e.g. the documents switch in .env is empty).
     warning: str
+    # The same two, translatable; the French strings above stay for an older Admin.
+    detail_notes: list[NoteOut] = []
+    warning_note: NoteOut | None = None
     docs: str | None
     version: str | None
     git_sha: str | None

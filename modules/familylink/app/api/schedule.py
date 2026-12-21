@@ -63,9 +63,12 @@ def _save(db: Session, child: str, schedule: dict) -> datetime:
     return now
 
 
-def _out(child: str, schedule: dict, synced_at: datetime, source: str, error: str | None = None) -> dict:
+def _out(child: str, schedule: dict, synced_at: datetime, source: str, exc: FamilyLinkError | None = None) -> dict:
     return {
-        "child": child, "source": source, "error": error,
+        "child": child, "source": source, "error": _error_text(exc) if exc else None,
+        # The same as a code, which Admin writes in the household's language (ADR-0051).
+        "error_code": None if exc is None
+        else "sign_in_expired" if isinstance(exc, FamilyLinkAuthError) else "unreachable",
         "synced_at": synced_at.replace(tzinfo=UTC).isoformat(), **schedule,
     }
 
@@ -91,7 +94,7 @@ def get_schedule(
         row = db.get(ScheduleSnapshot, child)
         if row is None:
             raise HTTPException(status_code=502, detail=_error_text(exc)) from exc
-        return _out(child, json.loads(row.data), row.synced_at, "cache", _error_text(exc))
+        return _out(child, json.loads(row.data), row.synced_at, "cache", exc)
     return _out(child, schedule, _save(db, child, schedule), "live")
 
 

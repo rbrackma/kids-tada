@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { API, ChildSummary } from '../shared'
+import { useLocale } from '@kids-tada/i18n'
+import { API, ChildSummary, dayNames } from '../shared'
+import { useT, type T } from '../i18n'
+import { fr } from '../i18n/fr'
+import { Rich } from '../ui'
 import { AddMinutes, minutesText } from './steam'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
@@ -12,7 +16,7 @@ type Bedtime = { on: boolean; from: string | null; to: string | null; slot?: str
 // school: Family Link's school time (same list as bedtime, told apart by the module).
 type Day = { day: string; slot: string | null; limited: boolean | null; minutes: number | null; bedtime: Bedtime; school?: Bedtime }
 type Schedule = {
-  child: string; source: 'live' | 'cache'; error: string | null; synced_at: string
+  child: string; source: 'live' | 'cache'; error: string | null; error_code?: string | null; synced_at: string
   limits_on: boolean; resets_at: string | null; bedtime_on: boolean | null; days: Day[]
 }
 type Status = { configured_children: string[]; cookie_valid: boolean | null; detail: string }
@@ -32,20 +36,18 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
   return res.json()
 }
 
-const DAY_NAMES: Record<string, string> = {
-  monday: 'Lundi', tuesday: 'Mardi', wednesday: 'Mercredi', thursday: 'Jeudi',
-  friday: 'Vendredi', saturday: 'Samedi', sunday: 'Dimanche',
-}
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 // Bedtime times, every 15 minutes (the current value is always kept in the list).
 const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 const LIMIT_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 130, 150, 180, 210, 240, 300, 360, 480, 600, 720]
 const FAMILY_LINK_URL = 'https://familylink.google.com'
 
-function syncedText(iso: string): string {
-  return new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+function syncedText(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 }
 
 export function FamilyLinkScheduleManager({ children }: { children: ChildSummary[] }) {
+  const t = useT()
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
 
@@ -67,27 +69,24 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">📱 Temps d'écran Family Link</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">📱 {t('familyLink.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Pour chaque jour : de quelle heure à quelle heure l'enfant peut utiliser l'appareil et combien de temps
-        (modifiables ici — Family Link l'enregistre comme une heure de coucher), et le temps scolaire (à changer
-        dans Family Link). Si la connexion à Google est perdue, les derniers réglages connus restent
-        affichés, avec leur date.
+        {t('familyLink.help')}
       </p>
       <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 items-center">
-        {state === 'loading' && <span>Chargement…</span>}
-        {state === 'down' && <span className="text-amber-300">Module Family Link injoignable pour l'instant.</span>}
-        {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ Connecté à Family Link</span>}
+        {state === 'loading' && <span>{t('common.loading')}</span>}
+        {state === 'down' && <span className="text-amber-300">{t('familyLink.down')}</span>}
+        {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ {t('familyLink.connected')}</span>}
         {state === 'ready' && !status?.cookie_valid && (
-          <span className="text-amber-300">⚠️ Connexion Family Link expirée : renouvelle le cookie depuis Firefox (docs/how-to/enable-familylink.md, « Renew with Firefox instead »).</span>
+          <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>
         )}
-        <a className="underline" href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">Ouvrir Family Link ↗</a>
+        <a className="underline" href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
         <button
           onClick={check} disabled={checking}
           className="ml-auto px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 disabled:opacity-60"
-          title="Vérifier à nouveau la connexion à Family Link"
+          title={t('familyLink.checkHelp')}
         >
-          {checking ? '…' : '↻ Vérifier'}
+          {checking ? '…' : `↻ ${t('familyLink.check')}`}
         </button>
       </div>
       {state === 'ready' && <SessionJournal reloadKey={status} />}
@@ -96,7 +95,15 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
   )
 }
 
+// An older module sends no code: its own sentence then, in French.
+function scheduleError(s: Schedule, t: T): string {
+  if (s.error_code === 'sign_in_expired' || s.error_code === 'unreachable') return t(`familyLink.error.${s.error_code}`)
+  return s.error ?? t('familyLink.error.unreachable')
+}
+
 function ChildSchedule({ child }: { child: ChildSummary }) {
+  const t = useT()
+  const locale = useLocale()
   const [saved, setSaved] = useState<Schedule | null>(null)
   const [draft, setDraft] = useState<Schedule | null>(null)
   const [busy, setBusy] = useState(false)
@@ -112,7 +119,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
   if (!draft || !saved) {
     return (
       <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 text-sm text-gray-500">
-        {child.name} — {message ? <span className="text-red-500">{message.text}</span> : 'Chargement…'}
+        {child.name} — {message ? <span className="text-red-500">{message.text}</span> : t('common.loading')}
       </div>
     )
   }
@@ -140,7 +147,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
       limits_on: draft.limits_on,
       days: changes,
     })
-      .then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: 'Enregistré dans Family Link.' }) })
+      .then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: t('familyLink.saved') }) })
       .catch(e => setMessage({ ok: false, text: e.message }))
       .finally(() => setBusy(false))
   }
@@ -149,19 +156,19 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 flex flex-col gap-3 text-sm">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-gray-800">{child.name}</h3>
-        <button className="text-xs text-gray-400 hover:text-gray-600" onClick={load} disabled={busy}>↻ Rafraîchir</button>
+        <button className="text-xs text-gray-400 hover:text-gray-600" onClick={load} disabled={busy}>↻ {t('common.refresh')}</button>
       </div>
 
       <TodayBonus child={child} live={live} />
 
       <div className={`rounded-xl px-3 py-2 text-xs ${live ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-amber-50 text-amber-800 border border-amber-300'}`}>
         {live
-          ? `Synchronisé avec Family Link (${syncedText(saved.synced_at)}).`
-          : `${saved.error ?? 'Family Link ne répond pas.'} Derniers réglages connus, du ${syncedText(saved.synced_at)} : lecture seule.`}
+          ? t('familyLink.synced', { date: syncedText(saved.synced_at, locale) })
+          : t('familyLink.readOnly', { error: scheduleError(saved, t), date: syncedText(saved.synced_at, locale) })}
       </div>
 
       <label className="flex items-center justify-between">
-        <span className="font-medium text-gray-700">Limite quotidienne</span>
+        <span className="font-medium text-gray-700">{t('familyLink.dailyLimit')}</span>
         <input
           type="checkbox" className="w-5 h-5 accent-sky-500" checked={draft.limits_on} disabled={!live}
           onChange={e => setDraft({ ...draft, limits_on: e.target.checked })}
@@ -171,7 +178,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
       <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40'}`}>
         {draft.days.map((d, i) => (
           <div key={d.day} className="py-2 flex flex-wrap items-center gap-2">
-            <span className="w-24 font-medium text-gray-700">{DAY_NAMES[d.day] ?? d.day}</span>
+            <span className="w-24 font-medium text-gray-700">{dayNames(t)[WEEK.indexOf(d.day)] ?? d.day}</span>
             {/* Shown the way a child reads it, like Steam: when they *can* use the device.
                 Family Link stores the opposite — a bedtime per evening, running into the next
                 morning (Monday 21:40 → Tuesday 06:30). So a day's play starts when the
@@ -179,34 +186,34 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
                 changing the start changes yesterday's bedtime end. */}
             <PlayHours days={draft.days} index={i} live={live} onChange={setBedtime} />
             {d.school?.on && d.school.from && d.school.to && (
-              <span className="text-xs text-gray-500">sauf 🏫 école {d.school.from} → {d.school.to}</span>
+              <span className="text-xs text-gray-500">{t('familyLink.exceptSchool', { from: d.school.from, to: d.school.to })}</span>
             )}
-            <span className="text-gray-400 ml-auto">Limite</span>
+            <span className="text-gray-400 ml-auto">{t('limits.limit')}</span>
             {d.minutes === null ? (
-              <span className="text-xs text-gray-500">non lue</span>
+              <span className="text-xs text-gray-500">{t('limits.notRead')}</span>
             ) : (
               <select
                 className="border rounded-lg px-2 py-1" value={d.minutes} disabled={!live || !draft.limits_on}
                 onChange={e => setMinutes(d.day, Number(e.target.value))}
               >
                 {[...new Set([...LIMIT_OPTIONS, d.minutes])].sort((a, b) => a - b)
-                  .map(m => <option key={m} value={m}>{m === 0 ? '0 min (seulement le temps gagné)' : minutesText(m)}</option>)}
+                  .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
               </select>
             )}
           </div>
         ))}
       </div>
 
-      {saved.resets_at && <p className="text-xs text-gray-400">La journée Family Link recommence à {saved.resets_at}.</p>}
+      {saved.resets_at && <p className="text-xs text-gray-400">{t('familyLink.resetsAt', { time: saved.resets_at })}</p>}
 
       <div className="flex items-center gap-2">
         <button
           onClick={save} disabled={!dirty || busy || !live}
           className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 disabled:opacity-40"
         >
-          {busy ? 'Envoi à Family Link…' : 'Enregistrer dans Family Link'}
+          {busy ? t('familyLink.sending') : t('familyLink.save')}
         </button>
-        {dirty && !busy && <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">Annuler</button>}
+        {dirty && !busy && <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">{t('common.cancel')}</button>}
         {message && <span className={`text-xs ${message.ok ? 'text-green-600' : 'text-red-500'}`}>{message.text}</span>}
       </div>
     </div>
@@ -218,6 +225,7 @@ type Device = { id: string; label: string }
 // Extra time today on one device — Family Link's "bonus time", like Steam's "+15 min today".
 // Each press is a grant of its own, kept in the module's log.
 function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
+  const t = useT()
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [device, setDevice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -235,7 +243,7 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
     if (!chosen) return
     setBusy(true); setMessage(null)
     call('/children/' + child.id + '/familylink/bonus', 'POST', { minutes, device_id: chosen.id, device_label: chosen.label })
-      .then(() => setMessage({ ok: true, text: `+${minutesText(minutes)} sur ${chosen.label} pour aujourd'hui.` }))
+      .then(() => setMessage({ ok: true, text: t('familyLink.bonusAdded', { time: minutesText(minutes, t), device: chosen.label }) }))
       .catch(e => setMessage({ ok: false, text: e.message }))
       .finally(() => setBusy(false))
   }
@@ -243,17 +251,17 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
   return (
     <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 text-gray-700">
-        <span className="font-semibold">Temps en plus aujourd'hui</span>
+        <span className="font-semibold">{t('familyLink.bonusTitle')}</span>
         {devices && devices.length > 1 && (
           <select className="border rounded-lg px-2 py-1 text-xs" value={device} onChange={e => setDevice(e.target.value)}>
             {devices.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         )}
-        {devices && devices.length === 1 && <span className="text-xs text-gray-500">sur {devices[0].label}</span>}
+        {devices && devices.length === 1 && <span className="text-xs text-gray-500">{t('familyLink.onDevice', { device: devices[0].label })}</span>}
       </div>
-      {!live && <p className="text-xs text-amber-700">Indisponible tant que la connexion à Family Link est expirée.</p>}
-      {live && devices === null && <p className="text-xs text-gray-500">Chargement des appareils…</p>}
-      {live && devices?.length === 0 && <p className="text-xs text-amber-700">Aucun appareil trouvé pour {child.name} dans Family Link.</p>}
+      {!live && <p className="text-xs text-amber-700">{t('familyLink.bonusUnavailable')}</p>}
+      {live && devices === null && <p className="text-xs text-gray-500">{t('familyLink.loadingDevices')}</p>}
+      {live && devices?.length === 0 && <p className="text-xs text-amber-700">{t('familyLink.noDevice', { name: child.name })}</p>}
       {live && !!devices?.length && <AddMinutes disabled={busy || !device} onAdd={add} />}
       {message && <p className={`text-xs ${message.ok ? 'text-green-700' : 'text-red-600'}`}>{message.text}</p>}
     </div>
@@ -263,12 +271,13 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const crossesMidnight = (b: Bedtime) => !!(b?.on && b.from && b.to && minutesOf(b.from) > minutesOf(b.to))
 
-// "🎮 peut jouer de [06:30] à [21:40]" for one weekday. Start = yesterday evening's bedtime
+// "🎮 can play from [06:30] to [21:40]" for one weekday. Start = yesterday evening's bedtime
 // end, end = this evening's bedtime start. A bedtime that doesn't cross midnight (rare) is
 // shown as Family Link has it, read-only here.
 function PlayHours({ days, index, live, onChange }: {
   days: Day[]; index: number; live: boolean; onChange: (day: string, field: 'from' | 'to', value: string) => void
 }) {
+  const t = useT()
   const today = days[index]
   const yesterday = days[(index + 6) % 7]
   const tonight = today.bedtime
@@ -276,22 +285,25 @@ function PlayHours({ days, index, live, onChange }: {
   const tonightOk = !!(tonight?.on && tonight.from && tonight.to && tonight.slot) && crossesMidnight(tonight)
   const lastNightOk = !!(lastNight?.on && lastNight.slot) && crossesMidnight(lastNight)
 
-  if (!tonight?.on && !lastNight?.on) return <span className="text-xs text-gray-500">🎮 toute la journée (pas de coucher)</span>
+  if (!tonight?.on && !lastNight?.on) return <span className="text-xs text-gray-500">🎮 {t('familyLink.allDay')}</span>
   if ((tonight?.on && !tonightOk) || (lastNight?.on && !lastNightOk)) {
-    return <span className="text-xs text-gray-500">🌙 coucher {tonight?.from ?? '—'} → {tonight?.to ?? '—'} (à changer dans Family Link)</span>
+    return <span className="text-xs text-gray-500">🌙 {t('familyLink.bedtime', { from: tonight?.from ?? '—', to: tonight?.to ?? '—' })}</span>
   }
   const select = (value: string, onPick: (v: string) => void, label: string) => (
     <select className="border rounded px-1 py-0.5" value={value} disabled={!live} aria-label={label}
       onChange={e => onPick(e.target.value)}>
-      {[...new Set([...TIMES, value])].sort().map(t => <option key={t} value={t}>{t}</option>)}
+      {[...new Set([...TIMES, value])].sort().map(time => <option key={time} value={time}>{time}</option>)}
     </select>
   )
   return (
     <span className="flex items-center gap-1 text-xs text-gray-600">
-      🎮 peut jouer de
-      {lastNightOk ? select(lastNight!.to!, v => onChange(yesterday.day, 'to', v), 'Début du jeu') : <span>00:00</span>}
-      à
-      {tonightOk ? select(tonight!.from!, v => onChange(today.day, 'from', v), 'Fin du jeu') : <span>minuit</span>}
+      🎮 <Rich
+        text={t('familyLink.play')}
+        nodes={{
+          from: lastNightOk ? select(lastNight!.to!, v => onChange(yesterday.day, 'to', v), t('familyLink.playStart')) : <span>00:00</span>,
+          to: tonightOk ? select(tonight!.from!, v => onChange(today.day, 'from', v), t('familyLink.playEnd')) : <span>{t('familyLink.midnight')}</span>,
+        }}
+      />
     </span>
   )
 }
@@ -309,47 +321,39 @@ type CookieSessionInfo = {
 }
 type Journal = { check_seconds: number; rotate_seconds: number; sessions: CookieSessionInfo[] }
 
-const EVENT_TEXT: Record<string, string> = {
-  'pasted': '📋 collée',
-  'check-ok': '✓ vérifiée, OK',
-  'check-failed': '✗ refusée par Google à la vérification',
-  'check-error': '… vérification impossible (réseau ?)',
-  'rotated': '🔄 réponse de Google',
-  'unchanged': '· rien à renouveler',
-  'refused': '✗ Google a refusé de la renouveler',
-  'rotate-failed': '… renouvellement impossible (réseau ?)',
-}
-const END_TEXT: Record<string, string> = {
-  'check-failed': 'Google ne l’accepte plus',
-  'rotation-refused': 'Google a refusé de la renouveler',
-  'replaced': 'remplacée par un nouveau collage',
-}
-const SOURCE_TEXT: Record<string, string> = { paste: 'collée', env: 'depuis .env', found: 'déjà là au démarrage' }
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+// The journal's words (an event, an end, a source); one this Admin doesn't know shows as it is.
+const SESSION = fr.familyLink.session
+function word<G extends 'event' | 'end' | 'source'>(group: G, value: string | null, t: T): string {
+  if (value === null || !(value in SESSION[group])) return value ?? ''
+  return t(`familyLink.session.${group}.${value}` as Parameters<T>[0])
 }
 
-function duration(minutes: number): string {
+function when(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
+
+function duration(minutes: number, t: T): string {
   if (minutes < 60) return `${minutes} min`
   const h = Math.floor(minutes / 60), m = minutes % 60
   if (h < 48) return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
-  return `${Math.floor(h / 24)} j ${h % 24} h`
+  return t('time.daysHours', { days: Math.floor(h / 24), hours: h % 24 })
 }
 
 // What the history says about the cause — the hint a parent can act on.
-function diagnosis(s: CookieSessionInfo): string | null {
-  if (!s.refreshable) return "Cet export n'a pas les cookies __Secure-1PSIDTS / 3PSIDTS : le module ne peut pas le renouveler. Exporte depuis Firefox, avec tous les cookies de google.com."
+function diagnosis(s: CookieSessionInfo, t: T): string | null {
+  if (!s.refreshable) return t('familyLink.session.diagnosis.notRefreshable')
   // Seen on the NAS: Google answers every refresh with SIDCC cookies only, never a new
   // __Secure-1PSIDTS — the copy can't be extended and dies ~2 h after the paste.
-  if (s.rotated > 0 && (s.psidts_renewed ?? 0) === 0 && (s.ended_at || s.lasted_minutes >= 30)) return 'Google ne renouvelle jamais __Secure-1PSIDTS pour cette copie (seulement SIDCC) : la session est liée au navigateur du PC d’où elle vient (Edge/Chrome récents sous Windows) et s’arrête quand ce cookie expire, ≈ 2 h après le collage. Exporte depuis Firefox, qui ne lie pas la session au PC.'
-  if (s.end_reason === 'rotation-refused' && s.rotated === 0) return 'Google a refusé dès le premier renouvellement : la session est sans doute liée au PC d’où elle vient (Chrome/Edge récents). Exporte depuis Firefox.'
-  if (s.end_reason === 'check-failed' && s.rotated > 0) return 'Les renouvellements marchaient, puis Google a coupé : souvent une déconnexion du même compte Google sur le PC (ou le navigateur qui reprend la session). Après l’export, ferme ce navigateur sans te déconnecter.'
-  if (s.end_reason === 'check-failed' && s.rotated === 0 && s.unchanged === 0) return 'Aucun renouvellement n’a eu lieu avant la fin : le module tournait-il une version avec le renouvellement (ADR-0052) ?'
+  if (s.rotated > 0 && (s.psidts_renewed ?? 0) === 0 && (s.ended_at || s.lasted_minutes >= 30)) return t('familyLink.session.diagnosis.neverRenewed')
+  if (s.end_reason === 'rotation-refused' && s.rotated === 0) return t('familyLink.session.diagnosis.refusedAtOnce')
+  if (s.end_reason === 'check-failed' && s.rotated > 0) return t('familyLink.session.diagnosis.cutOff')
+  if (s.end_reason === 'check-failed' && s.rotated === 0 && s.unchanged === 0) return t('familyLink.session.diagnosis.noRenewal')
   return null
 }
 
 function SessionJournal({ reloadKey }: { reloadKey: unknown }) {
+  const t = useT()
+  const locale = useLocale()
   const [journal, setJournal] = useState<Journal | null>(null)
   const [open, setOpen] = useState(false)
 
@@ -365,37 +369,39 @@ function SessionJournal({ reloadKey }: { reloadKey: unknown }) {
   return (
     <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-semibold text-white">🕘 Session Google</span>
+        <span className="font-semibold text-white">🕘 {t('familyLink.session.title')}</span>
         {now.ended_at
-          ? <span className="text-amber-300">terminée après {duration(now.lasted_minutes)} — {END_TEXT[now.end_reason ?? ''] ?? now.end_reason}</span>
-          : <span className="text-green-300">active depuis {duration(now.lasted_minutes)}{now.last_ok_at && <> · dernière vérification OK {when(now.last_ok_at)}</>}</span>}
-        <span>vraiment renouvelée {now.psidts_renewed ?? 0} fois (sur {now.rotated} réponses de Google){now.refused ? `, refusée ${now.refused}` : ''}</span>
-        {typical !== null && <span className="text-white/60">· les précédentes ont duré ≈ {duration(typical)}</span>}
+          ? <span className="text-amber-300">{t('familyLink.session.ended', { duration: duration(now.lasted_minutes, t), reason: word('end', now.end_reason, t) })}</span>
+          : <span className="text-green-300">{t('familyLink.session.active', { duration: duration(now.lasted_minutes, t) })}{now.last_ok_at && <> · {t('familyLink.session.lastOk', { when: when(now.last_ok_at, locale) })}</>}</span>}
+        <span>{t('familyLink.session.renewed', { count: now.psidts_renewed ?? 0, total: now.rotated })}{now.refused ? `, ${t('familyLink.session.refused', { count: now.refused })}` : ''}</span>
+        {typical !== null && <span className="text-white/60">· {t('familyLink.session.typical', { duration: duration(typical, t) })}</span>}
         <button onClick={() => setOpen(o => !o)} className="ml-auto underline" aria-expanded={open}>
-          {open ? 'Masquer l’historique' : `Historique (${journal.sessions.length})`}
+          {open ? t('familyLink.session.hide') : t('familyLink.session.show', { count: journal.sessions.length })}
         </button>
       </div>
-      {diagnosis(now) && <p className="text-amber-200">💡 {diagnosis(now)}</p>}
+      {diagnosis(now, t) && <p className="text-amber-200">💡 {diagnosis(now, t)}</p>}
       {open && (
         <div className="flex flex-col gap-2">
           <p className="text-white/60">
-            Vérifiée toutes les {Math.round(journal.check_seconds / 60)} min, renouvelée toutes les {Math.round(journal.rotate_seconds / 60)} min.
-            Noms des cookies seulement, jamais leurs valeurs.
+            {t('familyLink.session.rhythm', {
+              check: Math.round(journal.check_seconds / 60), renew: Math.round(journal.rotate_seconds / 60),
+            })}
           </p>
           {journal.sessions.map(s => (
             <div key={s.id} className="bg-black/20 rounded-lg px-2 py-1.5">
               <div className="flex flex-wrap gap-x-2">
-                <span className="font-semibold text-white">{when(s.started_at)}</span>
-                <span>({SOURCE_TEXT[s.source] ?? s.source}, {s.cookie_count} cookies)</span>
-                <span>— {s.ended_at ? `a duré ${duration(s.lasted_minutes)} : ${END_TEXT[s.end_reason ?? ''] ?? s.end_reason}` : `active depuis ${duration(s.lasted_minutes)}`}</span>
-                <span className="text-white/60">· 🔄 {s.psidts_renewed ?? 0}/{s.rotated} · refusée {s.refused} · erreurs {s.failed}</span>
+                <span className="font-semibold text-white">{when(s.started_at, locale)}</span>
+                <span>({word('source', s.source, t)}, {t('familyLink.session.cookies', { count: s.cookie_count })})</span>
+                <span>— {s.ended_at ? t('familyLink.session.lasted', { duration: duration(s.lasted_minutes, t), reason: word('end', s.end_reason, t) })
+                  : t('familyLink.session.active', { duration: duration(s.lasted_minutes, t) })}</span>
+                <span className="text-white/60">· 🔄 {s.psidts_renewed ?? 0}/{s.rotated} · {t('familyLink.session.refused', { count: s.refused })} · {t('familyLink.session.errors', { count: s.failed })}</span>
               </div>
               <ul className="mt-1 text-white/70">
                 {s.events.map((e, i) => (
-                  <li key={i}>{when(e.at)} — {EVENT_TEXT[e.kind] ?? e.kind}{e.detail ? ` (${e.detail})` : ''}</li>
+                  <li key={i}>{when(e.at, locale)} — {word('event', e.kind, t)}{e.detail ? ` (${e.detail})` : ''}</li>
                 ))}
               </ul>
-              {s !== now && diagnosis(s) && <p className="text-amber-200 mt-1">💡 {diagnosis(s)}</p>}
+              {s !== now && diagnosis(s, t) && <p className="text-amber-200 mt-1">💡 {diagnosis(s, t)}</p>}
             </div>
           ))}
         </div>

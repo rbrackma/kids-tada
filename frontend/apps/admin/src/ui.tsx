@@ -7,18 +7,20 @@ import { useT } from './i18n'
 // small flag after the name says so. Drawn with CSS, not emoji: Windows shows 🇫🇷 as "FR".
 
 const FLAGS = {
-  fr: { name: 'France', stripes: ['#0055A4', '#FFFFFF', '#EF4135'], vertical: true },
-  de: { name: 'Allemagne', stripes: ['#000000', '#DD0000', '#FFCE00'], vertical: false },
+  fr: { stripes: ['#0055A4', '#FFFFFF', '#EF4135'], vertical: true },
+  de: { stripes: ['#000000', '#DD0000', '#FFCE00'], vertical: false },
 } as const
 
 export function Flag({ country }: { country: keyof typeof FLAGS }) {
+  const t = useT()
   const flag = FLAGS[country]
+  const name = t(`common.flags.${country}`)
   const [a, b, c] = flag.stripes
   // One box with three hard-edged bands: no children, so both flags sit on the line alike.
   const bands = `linear-gradient(${flag.vertical ? 'to right' : 'to bottom'}, ${a} 0 33.34%, ${b} 33.34% 66.67%, ${c} 66.67% 100%)`
   return (
     <span
-      role="img" aria-label={flag.name} title={flag.name}
+      role="img" aria-label={name} title={name}
       className="inline-block w-[1.15em] h-[0.8em] align-[-0.08em] ml-[0.3em] rounded-[2px] ring-1 ring-black/15"
       style={{ backgroundImage: bands }}
     />
@@ -37,6 +39,22 @@ export function WithFlags({ text }: { text: string }) {
           {PROVIDER_COUNTRY[part] && <Flag country={PROVIDER_COUNTRY[part]} />}
         </Fragment>
       ))}
+    </>
+  )
+}
+
+// ─── Translated sentences with something inside ─────────────────────────────────
+//
+// `<Rich text={t('x.help')} nodes={{ link: <a …/> }} />`: the text keeps its `{link}` where that
+// language wants it, and the node takes its place. Never glue a sentence together from pieces.
+
+export function Rich({ text, nodes }: { text: string; nodes: Record<string, ReactNode> }) {
+  return (
+    <>
+      {text.split(/(\{\w+\})/).map((part, i) => {
+        const name = /^\{(\w+)\}$/.exec(part)?.[1]
+        return <Fragment key={i}>{name !== undefined && name in nodes ? nodes[name] : part}</Fragment>
+      })}
     </>
   )
 }
@@ -199,7 +217,7 @@ export function SubNav<T extends string>({ tabs, active, onChange, label }: {
   )
 }
 
-// `#devoirs/notes`, in the address bar so a refresh, or a link one parent sends the other, lands
+// `#homework/grades`, in the address bar so a refresh, or a link one parent sends the other, lands
 // on the same place. Each main tab remembers its last sub-tab while the page is open. `legacy`
 // turns an address from before ADR-0065 (`#principal/gifs`) into today's.
 export function useNavRoute<T extends string, S extends string>(
@@ -318,7 +336,7 @@ export function FoldedList<T>({ items, visible = 5, render, as: Wrapper = 'div' 
 const FIRST_PAGE = 10
 const NEXT_PAGE = 100
 
-export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label = '🕘 Historique' }: {
+export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label }: {
   // Newest first, ids below `beforeId` when given, at most `limit`. `last` is the last item
   // shown, for lists whose cursor is not a number id (homework: its time and string id).
   fetchPage: (beforeId: number | null, limit: number, last: T | null) => Promise<T[]>
@@ -326,8 +344,10 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
   renderItem: (item: T) => ReactNode
   // Change it after an edit on the page: the history reloads from the top.
   reloadKey?: unknown
+  // Defaults to « 🕘 Historique ».
   label?: string
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<T[] | null>(null)
   const [hasMore, setHasMore] = useState(false)
@@ -375,23 +395,23 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
         aria-expanded={open}
       >
 <Chevron open={open} />
-        {label}
+        {label ?? `🕘 ${t('history.title')}`}
         {items !== null && <span className="ml-1 text-white/50">({items.length}{hasMore ? '+' : ''})</span>}
       </button>
       {open && (
         <div className="flex flex-col gap-2 mt-2">
           {items?.map(item => <div key={getId(item)}>{renderItem(item)}</div>)}
           {items !== null && items.length === 0 && !loading && (
-            <p className="text-xs text-white/50">Rien d'autre.</p>
+            <p className="text-xs text-white/50">{t('history.empty')}</p>
           )}
-          {failed && <p className="text-xs text-red-300">L'historique n'a pas pu être chargé — réessaie.</p>}
-          {loading && <p className="text-xs text-white/50">Chargement…</p>}
+          {failed && <p className="text-xs text-red-300">{t('history.failed')}</p>}
+          {loading && <p className="text-xs text-white/50">{t('common.loading')}</p>}
           {hasMore && !loading && items && items.length > 0 && (
             <button
               onClick={() => load(items[items.length - 1], NEXT_PAGE, true)}
               className="self-start text-sm px-3 py-1 rounded-lg bg-white/15 text-white hover:bg-white/25"
             >
-              Afficher {NEXT_PAGE} de plus
+              {t('history.more', { count: NEXT_PAGE })}
             </button>
           )}
         </div>

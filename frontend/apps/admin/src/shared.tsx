@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { useT, type T } from './i18n'
 
 // Things every part of the Admin uses: where the backend is, the reward icon, the deployment footer.
 
@@ -8,8 +9,8 @@ export const API = `${window.location.protocol}//${window.location.hostname}:800
 
 // ─── Reward unit icon (admin-configurable: coin/star/heart/poop or custom emoji, ADR-0036) ──────
 //
-// Purely cosmetic — the ledger underneath is always "coins", and every French
-// label keeps saying "pièce(s)". Fetched once via /config (alongside the
+// Purely cosmetic — the ledger underneath is always "coins", and every label
+// keeps saying coins (« pièces », „Münzen“). Fetched once via /config (alongside the
 // children list) and provided through context so the many components that
 // render the currency symbol don't need it threaded through as a prop.
 export const UNIT_ICONS: Record<string, string> = { coin: '🪙', star: '⭐', heart: '❤️', poop: '💩' }
@@ -65,22 +66,36 @@ export async function fetchVersion(url: string): Promise<VersionInfo | null> {
   }
 }
 
-export function formatRelativeTime(iso: string): string {
+export function formatRelativeTime(iso: string, t: T): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return "à l'instant"
-  if (minutes < 60) return `il y a ${minutes} min`
+  if (minutes < 1) return t('time.justNow')
+  if (minutes < 60) return t('time.minutesAgo', { n: minutes })
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `il y a ${hours} h`
-  return `il y a ${Math.round(hours / 24)} j`
+  if (hours < 24) return t('time.hoursAgo', { n: hours })
+  return t('time.daysAgo', { n: Math.round(hours / 24) })
+}
+
+/** The seven days, Monday first, with a capital: « Lundi ». */
+export function dayNames(t: T): string[] {
+  return t('time.dayNames').split(',')
+}
+
+/** A file size: « 1,4 Mo », “1.4 MB”. */
+export function formatBytes(bytes: number, t: T, locale: string): string {
+  const number = (value: number, digits: number) => value.toLocaleString(locale, { maximumFractionDigits: digits })
+  if (bytes < 1024) return `${bytes} ${t('common.bytes.b')}`
+  if (bytes < 1024 ** 2) return `${number(bytes / 1024, 0)} ${t('common.bytes.kb')}`
+  if (bytes < 1024 ** 3) return `${number(bytes / 1024 ** 2, 1)} ${t('common.bytes.mb')}`
+  return `${number(bytes / 1024 ** 3, 1)} ${t('common.bytes.gb')}`
 }
 
 // A release is "1.138.0" (CI, ADR-0015). Anything else was built on the NAS from source:
 // scripts/build-from-source.sh stamps the branch ("main"), a plain `--build` stamps "local",
 // and an image older than that stamps "dev". Never show those as if they were a release.
-export function formatVersion(version: string): string {
+export function formatVersion(version: string, t: T): string {
   if (/^\d+\.\d+\.\d+$/.test(version)) return `v${version}`
-  if (version === 'local' || version === 'dev') return 'build local'
-  return `build de ${version}`
+  if (version === 'local' || version === 'dev') return t('version.localBuild')
+  return t('version.builtFrom', { branch: version })
 }
 
 // "unknown" when the build was given no commit: say nothing rather than "(unknown)".
@@ -89,13 +104,14 @@ export function shortSha(sha: string | null | undefined): string | null {
 }
 
 export function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | null }) {
-  if (!info) return <span className="text-white/40">{label} : —</span>
+  const t = useT()
+  if (!info) return <span className="text-white/40">{label} —</span>
   const sha = shortSha(info.gitSha)
   return (
     <span className="text-white/50">
-      {label} : <span className="font-mono text-white/75">{formatVersion(info.version)}</span>
+      {label} <span className="font-mono text-white/75">{formatVersion(info.version, t)}</span>
       {sha && <>{' '}<span className="font-mono">({sha})</span></>}
-      {' '}· déployé {formatRelativeTime(info.startedAt)}
+      {' '}· {t('version.deployed', { when: formatRelativeTime(info.startedAt, t) })}
     </span>
   )
 }

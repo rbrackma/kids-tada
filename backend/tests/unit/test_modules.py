@@ -219,6 +219,8 @@ class TestRunningButNotDoingItsJob:
         world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": True, "sign_in_days_left": 3}
 
         assert "expire dans 3 jour" in status("kids-tada-steam").warning
+        # The code Admin translates (ADR-0051) travels with the sentence.
+        assert status("kids-tada-steam").warning_note == {"code": "steam_expiring", "params": {"days": 3}}
 
     def test_a_running_steam_module_the_backend_never_calls_says_so(self, world, monkeypatch):
         monkeypatch.setattr(settings, "steam_provider_url", "")
@@ -348,6 +350,8 @@ class TestTheScanner:
                               last_scan={"at": "2026-12-19T13:05:00+00:00", "result": "saved", "pages": 3})
 
         assert "prêt" in result.detail and "3 pages" in result.detail and "19/12 14:05" in result.detail
+        assert [n["code"] for n in result.detail_notes] == ["scanner_ready", "scanner_last_scan"]
+        assert result.detail_notes[1]["params"] == {"time": "19/12 14:05", "result": "saved", "pages": 3}
         assert result.warning == ""
 
     def test_a_failed_scan_is_a_warning(self, world):

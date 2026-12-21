@@ -21,17 +21,19 @@ import StorageManager from './storage/StorageManager'
 // is the state of every container plus the settings that concern all of Kids Tada. Then the
 // optional modules: « Devoirs », and « Documents » (the scans and the OneDrive folders). Those
 // are greyed out while switched off, with the steps to switch them on at the top.
+// The ids are in the address (`#homework/school`), so they are English like the code; the names
+// on screen are translated.
 
 const NAV = {
-  famille: FAMILY_SUBS,
-  systeme: ['modules', ...MAIN_SYSTEM_SUBS],
-  devoirs: ['school', 'grades'],
+  family: FAMILY_SUBS,
+  system: ['modules', ...MAIN_SYSTEM_SUBS],
+  homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
 } as const
 type TabId = keyof typeof NAV
 type SubId = (typeof NAV)[TabId][number]
 
-const TAB_ICONS: Record<TabId, string> = { famille: '👨‍👩‍👧', systeme: '🧩', devoirs: '📚', documents: '📄' }
+const TAB_ICONS: Record<TabId, string> = { family: '👨‍👩‍👧', system: '🧩', homework: '📚', documents: '📄' }
 const MORE_SUB_ICONS: Record<string, string> = {
   school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩',
 }
@@ -41,25 +43,31 @@ const NEEDS: Partial<Record<SubId, FeatureId>> = {
   school: 'homework', grades: 'homework', scans: 'scans', rules: 'scans', files: 'files',
 }
 
+// The tabs' addresses were French at first (`#devoirs/school`): old links and bookmarks still land.
+const FRENCH_TABS: Record<string, TabId> = {
+  famille: 'family', devoirs: 'homework', systeme: 'system',
+}
+
 // Before ADR-0065 the first tab was `#principal`, and the settings were its `system` sub-tab.
 // « Scans » and « Stockage » were two tabs until they became « Documents ».
 function legacyRoute(tab: string, sub: string): { tab: TabId; sub?: SubId } | null {
   if (tab === 'scans') return { tab: 'documents', sub: sub === 'rules' ? 'rules' : 'scans' }
   if (tab === 'stockage') return { tab: 'documents', sub: 'files' }
+  if (tab in FRENCH_TABS) return { tab: FRENCH_TABS[tab], sub: sub as SubId }
   if (tab !== 'principal') return null
-  if (sub === 'system') return { tab: 'systeme', sub: 'language' }
-  return { tab: 'famille', sub: sub as SubId }
+  if (sub === 'system') return { tab: 'system', sub: 'language' }
+  return { tab: 'family', sub: sub as SubId }
 }
 
 // Which containers make up each tab — the dot on the tab is the worst state among them.
 const CONTAINERS: Record<TabId, string[]> = {
-  famille: ['kids-tada-backend'],
-  devoirs: ['kids-tada-school-pronote', 'kids-tada-school-schulmanager'],
+  family: ['kids-tada-backend'],
+  homework: ['kids-tada-school-pronote', 'kids-tada-school-schulmanager'],
   documents: [
     'kids-tada-scanner-scansnap', 'kids-tada-scanner-classifier',
     'kids-tada-storage', 'kids-tada-storage-onedrive-<id>',
   ],
-  systeme: [],
+  system: [],
 }
 
 // The links at the top: the same white, rounded, bold buttons as the kiosk's (ADR-0065).
@@ -147,8 +155,8 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
     label: t(`tabs.${id}.label`),
     hint: t(`tabs.${id}.hint`),
     accent: THEMES[id].accent,
-    dot: healthColour(modules.modules, id === 'systeme' ? modules.modules.map(m => m.container) : CONTAINERS[id]),
-    badge: id === 'famille' ? main.gifsPending : undefined,
+    dot: healthColour(modules.modules, id === 'system' ? modules.modules.map(m => m.container) : CONTAINERS[id]),
+    badge: id === 'family' ? main.gifsPending : undefined,
     inactive: tabOff(id),
   }))
 
@@ -218,20 +226,20 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
         <main>
           <SetupNotice features={needed} modules={modules.modules} />
 
-          <div className={shown('famille')}>
-            {intro('famille')}
+          <div className={shown('family')}>
+            {intro('family')}
             {main.banner}
-            {subNav('famille')}
-            {main.family.map(s => <div key={s.id} className={shown('famille', s.id)}>{s.node}</div>)}
+            {subNav('family')}
+            {main.family.map(s => <div key={s.id} className={shown('family', s.id)}>{s.node}</div>)}
           </div>
 
-          <div className={shown('devoirs')}>
-            {intro('devoirs')}
-            {!tabOff('devoirs') && subNav('devoirs')}
+          <div className={shown('homework')}>
+            {intro('homework')}
+            {!tabOff('homework') && subNav('homework')}
             {/* Homework provider module — its own container, its own admin surface */}
-            <div className={content('devoirs', 'school')}><HomeworkModuleManager /></div>
+            <div className={content('homework', 'school')}><HomeworkModuleManager /></div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
-            <div className={content('devoirs', 'grades')}><GradeSettingsManager /></div>
+            <div className={content('homework', 'grades')}><GradeSettingsManager /></div>
           </div>
 
           <div className={shown('documents')}>
@@ -245,16 +253,16 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
             <div className={content('documents', 'files')}><StorageManager children={children} /></div>
           </div>
 
-          <div className={shown('systeme')}>
-            {intro('systeme')}
-            {subNav('systeme')}
-            <div className={shown('systeme', 'modules')}>
+          <div className={shown('system')}>
+            {intro('system')}
+            {subNav('system')}
+            <div className={shown('system', 'modules')}>
               <ModulesPanel
                 modules={modules.modules} checkedAt={modules.checkedAt}
                 unreachable={modules.unreachable} refreshing={modules.refreshing} onRefresh={modules.refresh}
               />
             </div>
-            {main.system.map(s => <div key={s.id} className={shown('systeme', s.id)}>{s.node}</div>)}
+            {main.system.map(s => <div key={s.id} className={shown('system', s.id)}>{s.node}</div>)}
           </div>
         </main>
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { API, ChildSummary } from '../shared'
+import { useLocale } from '@kids-tada/i18n'
+import { API, ChildSummary, formatBytes } from '../shared'
+import { useT } from '../i18n'
+import { Rich } from '../ui'
 
 // Offline kiosk export (ADR-0045): a self-contained zip a household takes on holiday, with
 // no internet, no Docker, and no credentials of any kind in it — just that period's tasks
@@ -19,15 +22,8 @@ type ExportEntry = {
   days: number; gif_count: number; child_ids: string[]
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`
-  const mb = bytes / (1024 * 1024)
-  if (mb < 1) return `${Math.round(bytes / 1024)} Ko`
-  return `${mb.toFixed(1)} Mo`
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('fr-FR', {
+function formatDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   })
 }
@@ -52,6 +48,8 @@ async function fetchExports(): Promise<ExportEntry[]> {
 }
 
 export default function OfflineExportSection({ children }: { children: ChildSummary[] }) {
+  const t = useT()
+  const locale = useLocale()
   const [days, setDays] = useState(21)
   const [gifCount, setGifCount] = useState(20)
   // Everyone selected by default — deselecting is the exception, not the rule. `children` is
@@ -115,20 +113,20 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.detail || `Échec (${res.status})`)
+        throw new Error(body.detail || `${t('offline.failed')} (${res.status})`)
       }
       const created: ExportEntry = await res.json()
       setJustCreated(created)
       refreshExports()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Échec de la génération')
+      setError(e instanceof Error ? e.message : t('offline.failed'))
     } finally {
       setGenerating(false)
     }
   }
 
   const remove = async (filename: string) => {
-    if (!window.confirm(`Supprimer ${filename} ?`)) return
+    if (!window.confirm(t('offline.confirmDelete', { file: filename }))) return
     await fetch(`${API}/admin/offline-export/${encodeURIComponent(filename)}`, { method: 'DELETE' })
     if (justCreated?.filename === filename) setJustCreated(null)
     refreshExports()
@@ -138,23 +136,21 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🌴 Pack hors ligne</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🌴 {t('offline.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Une page web autonome à emporter en vacances sans internet : les tâches des prochains
-        jours et des GIFs de célébration, sans aucun identifiant ni mot de passe. Pas
-        d'installation, pas de Docker — un simple fichier à ouvrir dans un navigateur.{' '}
+        {t('offline.help')}{' '}
         <a
           href="https://github.com/rbrackma/kids-tada/blob/main/docs/adr/0045-offline-kiosk-export.md"
           target="_blank" rel="noreferrer" className="underline hover:text-white/80"
         >
-          Comment ça marche
+          {t('offline.how')}
         </a>
       </p>
 
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-4">
         <div className="flex flex-wrap gap-6">
           <label className="flex flex-col gap-1 text-sm text-gray-700">
-            Combien de jours ?
+            {t('offline.days')}
             <input
               type="number" min={1} max={60} value={days}
               onChange={e => setDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
@@ -162,7 +158,7 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
             />
           </label>
           <label className="flex flex-col gap-1 text-sm text-gray-700">
-            Combien de GIFs ?
+            {t('offline.gifs')}
             <input
               type="number" min={0} max={300} value={gifCount}
               onChange={e => setGifCount(Math.max(0, Math.min(300, Number(e.target.value) || 0)))}
@@ -170,20 +166,20 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
             />
             {estimate && (
               <span className="text-xs text-gray-400">
-                {estimate.gifs_available} approuvé{estimate.gifs_available > 1 ? 's' : ''} au total
+                {t('offline.approved', { count: estimate.gifs_available })}
               </span>
             )}
           </label>
           <div className="flex flex-col gap-1 text-sm text-gray-700 justify-end">
-            <span className="text-xs text-gray-500">Taille estimée</span>
+            <span className="text-xs text-gray-500">{t('offline.size')}</span>
             <span className="text-lg font-bold text-gray-900">
-              {estimate ? `~${formatBytes(estimate.total_bytes)}` : '…'}
+              {estimate ? `~${formatBytes(estimate.total_bytes, t, locale)}` : '…'}
             </span>
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-gray-500">Pour quels enfants ?</span>
+          <span className="text-xs text-gray-500">{t('offline.who')}</span>
           <div className="flex flex-wrap gap-2">
             {children.map(c => {
               const isOn = selected.has(c.id)
@@ -206,16 +202,15 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
             })}
           </div>
           {selectedIds.length === 0 && (
-            <span className="text-xs text-red-600">Choisis au moins un enfant.</span>
+            <span className="text-xs text-red-600">{t('offline.chooseChild')}</span>
           )}
         </div>
 
         {overAvailable && (
           <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
             {estimate!.gifs_available === 0
-              ? "Aucun GIF n'a encore été approuvé — le pack n'en contiendra pas."
-              : `Seulement ${estimate!.gifs_available} GIF${estimate!.gifs_available > 1 ? 's ont' : ' a'} été `
-                + `approuvé${estimate!.gifs_available > 1 ? 's' : ''} — le pack en contiendra moins que demandé.`}
+              ? t('offline.noGif')
+              : t('offline.fewerGifs', { count: estimate!.gifs_available })}
           </p>
         )}
 
@@ -226,50 +221,51 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
             generating ? 'bg-gray-100 text-gray-400' : 'bg-emerald-500 text-white hover:bg-emerald-600 active:scale-95'
           }`}
         >
-          {generating ? 'Génération…' : '📦 Générer le pack'}
+          {generating ? t('offline.generating') : `📦 ${t('offline.generate')}`}
         </button>
 
         {error && <p className="text-sm text-red-600">⚠️ {error}</p>}
 
         {justCreated && (
           <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900">
-            <p className="font-semibold">Pack généré : {justCreated.filename} ({formatBytes(justCreated.size_bytes)})</p>
+            <p className="font-semibold">{t('offline.created', { file: justCreated.filename, size: formatBytes(justCreated.size_bytes, t, locale) })}</p>
             <a
               href={downloadUrl(justCreated.filename)} download={justCreated.filename}
               className="inline-block mt-2 px-4 py-2 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600"
             >
-              ⬇️ Télécharger
+              ⬇️ {t('offline.download')}
             </a>
             <p className="mt-2 text-xs text-emerald-800">
-              Une copie reste sur le NAS :{' '}
-              <code className="font-mono bg-white/60 px-1 rounded">data/exports/{justCreated.filename}</code>.
-              Décompresse-la où tu veux.
+              <Rich
+                text={t('offline.copyOnNas')}
+                nodes={{ path: <code className="font-mono bg-white/60 px-1 rounded">data/exports/{justCreated.filename}</code> }}
+              />
             </p>
           </div>
         )}
 
         {exports.length > 0 && (
           <div className="pt-3 border-t border-gray-100">
-            <p className="text-xs font-semibold text-gray-500 mb-2">Packs déjà générés</p>
+            <p className="text-xs font-semibold text-gray-500 mb-2">{t('offline.existing')}</p>
             <ul className="flex flex-col gap-2">
               {exports.map(e => (
                 <li key={e.filename} className="flex items-center justify-between gap-3 text-sm">
                   <span className="text-gray-700 truncate">
                     <span className="font-mono text-xs">{e.filename}</span>
-                    {' '}<span className="text-gray-400">· {formatBytes(e.size_bytes)} · {formatDate(e.created_at)}</span>
+                    {' '}<span className="text-gray-400">· {formatBytes(e.size_bytes, t, locale)} · {formatDate(e.created_at, locale)}</span>
                   </span>
                   <span className="shrink-0 flex gap-2">
                     <a
                       href={downloadUrl(e.filename)} download={e.filename}
                       className="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
                     >
-                      Télécharger
+                      {t('offline.download')}
                     </a>
                     <button
                       onClick={() => remove(e.filename)}
                       className="text-xs px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold"
                     >
-                      Supprimer
+                      {t('common.delete')}
                     </button>
                   </span>
                 </li>

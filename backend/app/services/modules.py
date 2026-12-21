@@ -66,6 +66,19 @@ def _profile_on(profile: str) -> Callable[[], bool | None]:
 
 
 @dataclass(frozen=True)
+class Note:
+    """One sentence about a module, as a code and its values: Admin writes it in the household's
+    language (ADR-0051). `text` is the French sentence, for an Admin older than these codes."""
+
+    code: str
+    text: str
+    params: dict[str, str | int] = field(default_factory=dict)
+
+    def out(self) -> dict:
+        return {"code": self.code, "params": self.params}
+
+
+@dataclass(frozen=True)
 class ModuleSpec:
     container: str
     title: str
@@ -78,7 +91,7 @@ class ModuleSpec:
     # URL to GET, or None when the container has no network interface to ask.
     probe: str | None
     # Why nothing can be asked, shown in place of a status.
-    unverifiable: str = ""
+    unverifiable: Note | None = None
     docs: str | None = None
     # Version fields come from this JSON key set when the probe returns them (`version.json`).
     reports_version: bool = False
@@ -112,7 +125,7 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         title="Mises à jour automatiques",
         description="Met les conteneurs à jour dès qu'une nouvelle version est publiée",
         optional=False, profile=None, enabled=lambda: True, probe=None,
-        unverifiable="Pas d'interface réseau : son état se voit avec « docker ps ».",
+        unverifiable=Note("no_network", "Pas d'interface réseau : son état se voit avec « docker ps »."),
         docs="docs/how-to/deploy-on-synology-nas.md",
     ),
     ModuleSpec(
@@ -161,7 +174,9 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         title="Synchronisation OneDrive",
         description="Un moteur par enfant : garde son dossier en phase avec son OneDrive",
         optional=True, profile="storage", enabled=_profile_on("storage"), probe=None,
-        unverifiable="Image tierce sans interface réseau : voir « docker ps » et « docker logs ».",
+        unverifiable=Note(
+            "third_party", "Image tierce sans interface réseau : voir « docker ps » et « docker logs »."
+        ),
         docs="docs/how-to/enable-storage.md",
     ),
     ModuleSpec(
@@ -213,6 +228,9 @@ class ModuleStatus:
     state: str
     detail: str = ""
     warning: str = ""
+    # The same two as codes (`Note.out`), which Admin translates; `detail` can be several sentences.
+    detail_notes: list[dict] = field(default_factory=list)
+    warning_note: dict | None = None
     docs: str | None = None
     version: str | None = None
     git_sha: str | None = None
@@ -247,73 +265,104 @@ def _seconds_since(iso: str | None) -> float | None:
         return None
 
 
-def _info(spec: ModuleSpec, payload: dict) -> str:
-    """One line on what a running module is doing, shown under its green light."""
+def _info(spec: ModuleSpec, payload: dict) -> list[Note]:
+    """What a running module is doing, shown under its green light."""
     if spec.container != "kids-tada-scanner-scansnap":
-        return ""
+        return []
     if payload.get("scanning_since"):
-        now = f"Scan en cours depuis {_local_time(payload['scanning_since'])}."
+        since = _local_time(payload["scanning_since"])
+        now = Note("scanner_scanning", f"Scan en cours depuis {since}.", {"time": since})
     elif payload.get("scanner_connected"):
-        now = "Scanner allumé, prêt : un appui sur son bouton lance le scan."
+        now = Note("scanner_ready", "Scanner allumé, prêt : un appui sur son bouton lance le scan.")
     else:
-        now = "Scanner éteint ou débranché (le ScanSnap s'éteint quand son capot est fermé : c'est normal)."
+        now = Note(
+            "scanner_off",
+            "Scanner éteint ou débranché (le ScanSnap s'éteint quand son capot est fermé : c'est normal).",
+        )
     last = payload.get("last_scan")
     if not isinstance(last, dict):
-        return f"{now} Aucun scan depuis le démarrage du module."
+        return [now, Note("scanner_no_scan", "Aucun scan depuis le démarrage du module.")]
     result = _SCAN_RESULTS.get(last.get("result"), last.get("result") or "?")
     pages = last.get("pages") or 0
     detail = f", {pages} page{'s' if pages != 1 else ''}" if last.get("result") in ("saved", "incomplete") else ""
-    return f"{now} Dernier scan : {_local_time(last.get('at'))}, {result}{detail}."
+    at = _local_time(last.get("at"))
+    return [now, Note(
+        "scanner_last_scan", f"Dernier scan : {at}, {result}{detail}.",
+        {"time": at, "result": str(last.get("result") or "?"), "pages": pages},
+    )]
 
 
-def _warning(spec: ModuleSpec, payload: dict) -> str:
+def _warning(spec: ModuleSpec, payload: dict) -> Note | None:
     """Something that is running but not doing its job — the failures a green light would hide."""
     if spec.container == "kids-tada-scanner-scansnap":
         idle = _seconds_since(payload.get("last_poll"))
         if not payload.get("scanning_since") and idle is not None and idle > SCANNER_STUCK_SECONDS:
-            return (
+            return Note(
+                "scanner_stuck",
                 f"Le module ne surveille plus le bouton du scanner depuis {int(idle // 60)} min : "
-                "redémarre le conteneur kids-tada-scanner-scansnap."
+                "redémarre le conteneur kids-tada-scanner-scansnap.",
+                {"minutes": int(idle // 60)},
             )
         last = payload.get("last_scan")
         if isinstance(last, dict) and last.get("result") == "failed":
-            return (
-                f"Le dernier scan ({_local_time(last.get('at'))}) a échoué : {last.get('message') or 'raison inconnue'}. "
-                "Les journaux : docker logs kids-tada-scanner-scansnap."
+            at, message = _local_time(last.get("at")), last.get("message") or ""
+            return Note(
+                "scan_failed",
+                f"Le dernier scan ({at}) a échoué : {message or 'raison inconnue'}. "
+                "Les journaux : docker logs kids-tada-scanner-scansnap.",
+                {"time": at, "message": message},
             )
     if spec.container == "kids-tada-scanner-classifier":
         if not settings.documents_provider_url:
-            return (
+            return Note(
+                "documents_url_empty",
                 "Le conteneur tourne, mais la bande « Documents à ranger » est désactivée : "
-                "DOCUMENTS_PROVIDER_URL est vide dans .env."
+                "DOCUMENTS_PROVIDER_URL est vide dans .env.",
             )
         if payload.get("scan_dir_exists") is False:
-            return "Le dossier des scans est introuvable depuis ce conteneur."
+            return Note("scan_dir_missing", "Le dossier des scans est introuvable depuis ce conteneur.")
     if spec.container == "kids-tada-storage" and payload.get("root_exists") is False:
-        return "Le dossier synchronisé est introuvable depuis ce conteneur."
+        return Note("storage_root_missing", "Le dossier synchronisé est introuvable depuis ce conteneur.")
     if spec.container == "kids-tada-familylink" and payload.get("cookie_valid") is False:
-        return (
+        return Note(
+            "familylink_expired",
             "Connexion Family Link expirée : les récompenses Family Link attendent dans « À accorder ». "
             "Pour la renouveler (≈ 2 min, sur le PC) : sur le kiosque, touche ⚙️ (en haut) → Family Link → "
-            "« Comment la renouveler ? » — les étapes et un QR code vers le guide pas à pas."
+            "« Comment la renouveler ? » — les étapes et un QR code vers le guide pas à pas.",
         )
     if spec.container == "kids-tada-steam":
         if payload.get("sign_in_valid") is False:
-            return "Connexion Steam expirée : reconnecte-toi (QR code) sur la page /admin/login du module."
+            return Note(
+                "steam_expired",
+                "Connexion Steam expirée : reconnecte-toi (QR code) sur la page /admin/login du module.",
+            )
         days_left = payload.get("sign_in_days_left")
         if isinstance(days_left, int) and days_left <= STEAM_TOKEN_WARN_DAYS:
-            return f"La connexion Steam expire dans {days_left} jour(s) : reconnecte-toi bientôt (QR code)."
+            return Note(
+                "steam_expiring",
+                f"La connexion Steam expire dans {days_left} jour(s) : reconnecte-toi bientôt (QR code).",
+                {"days": days_left},
+            )
         if not settings.steam_provider_url:
-            return "Le conteneur tourne, mais STEAM_PROVIDER_URL est vide dans .env : rien n'est accordé automatiquement."
+            return Note(
+                "steam_url_empty",
+                "Le conteneur tourne, mais STEAM_PROVIDER_URL est vide dans .env : rien n'est accordé automatiquement.",
+            )
     if (
         spec.container == "kids-tada-school-schulmanager"
         and spec.container not in settings.homework_provider_url
     ):
-        return (
+        return Note(
+            "kiosk_reads_pronote",
             "Le conteneur tourne, mais le kiosque lit encore Pronote : mets "
-            "SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006 dans .env."
+            "SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006 dans .env.",
         )
-    return ""
+    return None
+
+
+def _set_detail(status: ModuleStatus, notes: list[Note]) -> None:
+    status.detail = " ".join(n.text for n in notes)
+    status.detail_notes = [n.out() for n in notes]
 
 
 def _status(spec: ModuleSpec, probe: Probe | None) -> ModuleStatus:
@@ -330,11 +379,11 @@ def _status(spec: ModuleSpec, probe: Probe | None) -> ModuleStatus:
 
     if enabled is False:
         status.state = OFF
-        status.detail = "Non activé."
+        _set_detail(status, [Note("not_enabled", "Non activé.")])
         return status
 
     if spec.probe is None:
-        status.detail = spec.unverifiable
+        _set_detail(status, [spec.unverifiable] if spec.unverifiable else [])
         return status
 
     if probe is None:  # cannot happen for a spec with a probe; stay honest if it ever does
@@ -345,15 +394,19 @@ def _status(spec: ModuleSpec, probe: Probe | None) -> ModuleStatus:
             status.version = probe.payload.get("version")
             status.git_sha = probe.payload.get("git_sha")
             status.started_at = probe.payload.get("started_at")
-        status.detail = _info(spec, probe.payload)
-        status.warning = _warning(spec, probe.payload)
+        _set_detail(status, _info(spec, probe.payload))
+        warning = _warning(spec, probe.payload)
+        if warning:
+            status.warning, status.warning_note = warning.text, warning.out()
     elif enabled:
         status.state = DOWN
-        status.detail = f"Activé mais ne répond pas ({probe.error})."
+        _set_detail(status, [Note(
+            "no_answer", f"Activé mais ne répond pas ({probe.error}).", {"error": probe.error},
+        )])
     else:
         # Not known to be switched on (no COMPOSE_PROFILES here), and not answering.
         status.state = OFF
-        status.detail = "Ne répond pas : non activé, ou arrêté."
+        _set_detail(status, [Note("maybe_off", "Ne répond pas : non activé, ou arrêté.")])
     return status
 
 

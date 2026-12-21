@@ -156,6 +156,9 @@ class ListTitleIssue(NamedTuple):
 
     reason: str
     suggestion: str
+    # `reason` as a code and its values, which Admin writes in the household's language (ADR-0051).
+    code: str = ""
+    params: dict[str, str | int] | None = None
 
 
 def _day_code_problems(code: str) -> list[str]:
@@ -217,6 +220,7 @@ def diagnose_list_title(title: str, child_name: str) -> ListTitleIssue | None:
                 "seulement le code des jours au début du titre."
             ),
             suggestion=f"{_DEFAULT_DAY_CODE} - {child_name} - {label}",
+            code="old_time_format",
         )
 
     # Looks like an attempted day-code (letters/dashes only) but not this
@@ -234,6 +238,8 @@ def diagnose_list_title(title: str, child_name: str) -> ListTitleIssue | None:
                 reason=f"Le code des jours « {segments[0]} » n'est pas valide : "
                 + "; ".join(problems) + ".",
                 suggestion=f"{_DEFAULT_DAY_CODE} - {child_name} - {label}",
+                code="day_code_length" if len(segments[0]) != 7 else "day_code_letters",
+                params={"dayCode": segments[0], "length": len(segments[0])},
             )
 
     # Old bare "Childname - Label" convention, or anything else unrecognized.
@@ -245,6 +251,7 @@ def diagnose_list_title(title: str, child_name: str) -> ListTitleIssue | None:
             "la tâche », par exemple « LM-JV-- - Lina - Ranger sa chambre »."
         ),
         suggestion=f"{_DEFAULT_DAY_CODE} - {child_name} - {label}",
+        code="no_day_code",
     )
 
 

@@ -15,14 +15,15 @@ export function SettingsSection({
   strictMode: boolean
   onToggle: (val: boolean) => void
 }) {
+  const t = useT()
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">Paramètres</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">{t('settings.title')}</h2>
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex items-center justify-between">
         <div>
-          <p className="font-medium text-gray-800">Mode strict 🔒</p>
+          <p className="font-medium text-gray-800">{t('settings.strict')} 🔒</p>
           <p className="text-xs text-gray-500 mt-0.5">
-            Impose un délai de 30 secondes avant confirmation d'une tâche sur le kiosque.
+            {t('settings.strictHelp')}
           </p>
         </div>
         <button
@@ -31,7 +32,7 @@ export function SettingsSection({
             strictMode ? 'bg-blue-500' : 'bg-gray-200'
           }`}
           role="switch"
-          aria-checked={strictMode}
+          aria-checked={strictMode} aria-label={t('settings.strict')}
         >
           <span
             className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
@@ -42,7 +43,7 @@ export function SettingsSection({
       </div>
       {strictMode && (
         <p className="text-xs text-blue-400 mt-2 ml-1">
-          ✓ Mode strict activé — le kiosque affichera un compte à rebours de 30 s.
+          ✓ {t('settings.strictOn')}
         </p>
       )}
     </section>
@@ -169,40 +170,40 @@ export function DebugSection({ onResetTasks, onResetCoins }: {
   onResetTasks: () => void
   onResetCoins: () => void
 }) {
+  const t = useT()
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🛠️ Debug</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🛠️ {t('debug.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Outils de réinitialisation — normalement utilisés uniquement pour le débogage,
-        pas dans l'usage quotidien.
+        {t('debug.help')}
       </p>
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="font-medium text-gray-800">Réinitialiser les tâches</p>
+            <p className="font-medium text-gray-800">{t('debug.tasks')}</p>
             <p className="text-xs text-gray-500 mt-0.5">
-              Remet toutes les tâches de tous les enfants à « non complétée ». Les pièces déjà gagnées ne sont pas touchées.
+              {t('debug.tasksHelp')}
             </p>
           </div>
           <button
             onClick={onResetTasks}
             className="shrink-0 text-xs px-3 py-2 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 font-semibold transition-colors"
           >
-            🔄 Réinitialiser
+            🔄 {t('debug.reset')}
           </button>
         </div>
         <div className="flex items-center justify-between gap-4 pt-3 border-t border-gray-100">
           <div>
-            <p className="font-medium text-gray-800">Réinitialiser le compteur de pièces</p>
+            <p className="font-medium text-gray-800">{t('debug.coins')}</p>
             <p className="text-xs text-gray-500 mt-0.5">
-              Remet le solde de pièces de tous les enfants à zéro. L'état des tâches n'est pas touché.
+              {t('debug.coinsHelp')}
             </p>
           </div>
           <button
             onClick={onResetCoins}
             className="shrink-0 text-xs px-3 py-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 font-semibold transition-colors"
           >
-            🔄 Réinitialiser
+            🔄 {t('debug.reset')}
           </button>
         </div>
       </div>
@@ -260,7 +261,6 @@ export function LanguageSection({ onSaved }: { onSaved: (language: Language) => 
         {state === 'saved' && <span className="text-sm text-green-600">{t('language.saved')}</span>}
         {state === 'failed' && <span className="text-sm text-red-600">{t('language.failed')}</span>}
       </div>
-      <p className="text-xs text-white/50 mt-2 ml-1">{t('language.partial')}</p>
     </section>
   )
 }

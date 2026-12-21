@@ -191,6 +191,7 @@ class TestGetTodaysTasks:
 
         assert issues == [{
             "list_title": "Chores", "reason": "bad format", "suggestion": "LMMJVSD - Child 1 - Chores",
+            "code": "", "params": {},
         }]
 
 

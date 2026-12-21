@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
 import { HistoryList } from '../ui'
+import { useT, type T } from '../i18n'
 
 // Incentives: coin bonuses, Super stop / Super j'écoute countdowns and the rewards catalogue.
 
@@ -56,6 +57,7 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
   onCreate: (childId: string, amount: number, timeBand: string, message: string) => void
   onRevoke: (bonusId: number) => void | Promise<unknown>
 }) {
+  const t = useT()
   const icon = useRewardUnitIcon()
   // Bumped after a change, so the folded history shows it (ADR-0053).
   const [historyVersion, setHistoryVersion] = useState(0)
@@ -74,8 +76,8 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
   const submit = () => {
     const value = Number(amount)
-    if (!childId) { setError('Choisis un enfant.'); return }
-    if (!Number.isInteger(value) || value <= 0) { setError('Le nombre de pièces doit être un entier positif.'); return }
+    if (!childId) { setError(t('common.chooseChild')); return }
+    if (!Number.isInteger(value) || value <= 0) { setError(t('common.positiveCoins')); return }
     onCreate(childId, value, timeBand, message.trim())
     setAmount('')
     setMessage('')
@@ -97,15 +99,15 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
           {b.message && <span className="text-gray-400 italic"> — {b.message}</span>}
         </span>
         <span className="text-xs text-gray-400 italic">
-          {b.revoked ? 'révoqué' : b.claimed ? 'réclamé ✓' : 'en attente'}
+          {b.revoked ? t('bonuses.revoked') : b.claimed ? `${t('bonuses.claimed')} ✓` : t('common.waiting')}
         </span>
         {!b.revoked && (
           <button
             onClick={() => revoke(b.id)}
             className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
-            title="Annuler ce bonus — si déjà réclamé, les pièces seront retirées"
+            title={t('bonuses.revokeHelp')}
           >
-            ✕ Révoquer
+            ✕ {t('bonuses.revoke')}
           </button>
         )}
       </div>
@@ -114,10 +116,9 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🎁 Bonus de pièces</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🎁 {t('bonuses.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Offre des pièces supplémentaires à un enfant — il devra taper sur la carte spéciale
-        au bon moment de la journée pour les recevoir.
+        {t('bonuses.help')}
       </p>
 
       <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
@@ -133,7 +134,7 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
           <input
             type="number" min={1}
             className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder={`${icon} nombre`}
+            placeholder={`${icon} ${t('common.amount')}`}
             value={amount}
             onChange={e => setAmount(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
@@ -143,14 +144,14 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
             value={timeBand}
             onChange={e => setTimeBand(e.target.value)}
           >
-            {BONUS_TIME_OPTIONS.map(t => (
-              <option key={t} value={t}>{t}</option>
+            {BONUS_TIME_OPTIONS.map(time => (
+              <option key={time} value={time}>{time}</option>
             ))}
           </select>
           <input
             type="text"
             className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
-            placeholder="Pourquoi ? (facultatif)"
+            placeholder={t('common.whyOptional')}
             value={message}
             onChange={e => setMessage(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
@@ -159,7 +160,7 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
             onClick={submit}
             className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
           >
-            + Valider
+            + {t('bonuses.submit')}
           </button>
         </div>
       </div>
@@ -271,28 +272,24 @@ export const DEFAULT_COUNTDOWN_MINUTES = 15
 export const PENALTY_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1)
 export const DEFAULT_PENALTY = 3
 
-export function countdownStatusLabel(c: Countdown): { text: string; className: string } {
+export function countdownStatusLabel(c: Countdown, t: T): { text: string; className: string } {
   if (c.penaltyApplied) {
     const coins = c.appliedPenaltyCoins ?? c.penaltyCoins
-    const text = {
-      enforced: `pénalité forcée (−${coins})`,
-      cheat: `triche ×2 (−${coins})`,
-      admitted: `a avoué (−${coins})`,
-    }[c.penaltySource ?? ''] ?? `temps écoulé (−${coins})`
-    return { text, className: 'bg-red-50 text-red-600' }
+    const why = (['enforced', 'cheat', 'admitted'] as const).find(s => s === c.penaltySource) ?? 'timeout'
+    return { text: t(`superHeroes.status.${why}`, { coins }), className: 'bg-red-50 text-red-600' }
   }
-  if (c.cancelled) return { text: 'annulée', className: 'bg-gray-100 text-gray-500' }
-  if (c.superseded) return { text: 'remplacée', className: 'bg-gray-100 text-gray-500' }
+  if (c.cancelled) return { text: t('superHeroes.status.cancelled'), className: 'bg-gray-100 text-gray-500' }
+  if (c.superseded) return { text: t('superHeroes.status.superseded'), className: 'bg-gray-100 text-gray-500' }
   if (c.acknowledged) {
     return {
-      text: c.mode === 'stop' ? 'a dit « oui, j’ai arrêté » ✓' : c.mode === 'listen' ? 'tâches faites ✓' : 'acquittée ✓',
+      text: t(`superHeroes.status.${c.mode === 'stop' ? 'saidStopped' : c.mode === 'listen' ? 'tasksDone' : 'acknowledged'}`),
       className: 'bg-green-50 text-green-700',
     }
   }
-  return { text: 'en cours', className: 'bg-amber-50 text-amber-700 animate-pulse' }
+  return { text: t('superHeroes.status.running'), className: 'bg-amber-50 text-amber-700 animate-pulse' }
 }
 
-const MODE_BADGE: Record<string, string> = { stop: '✋ Super stop', listen: '👂 Super j’écoute' }
+const MODE_ICON = { stop: '✋', listen: '👂' } as const
 
 // Which children get a 🦸 in their kiosk header. A child switched off here
 // has no 🦸 and can't be targeted from the kiosk (and the
@@ -301,10 +298,11 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
   children: ChildSummary[]
   onToggle: (childId: string, enabled: boolean) => void
 }) {
+  const t = useT()
   if (children.length === 0) return null
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
-      <h3 className="text-sm font-semibold text-gray-800">🦸 Qui a son bouton 🦸 sur le kiosque ?</h3>
+      <h3 className="text-sm font-semibold text-gray-800">🦸 {t('superHeroes.whoTitle')}</h3>
       <div className="flex flex-wrap gap-2">
         {children.map(c => (
           <label
@@ -318,7 +316,7 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
               onChange={e => onToggle(c.id, e.target.checked)}
             />
             <span className="font-semibold" style={c.superHeroEnabled ? { color: c.color } : {}}>{c.name}</span>
-            {!c.superHeroEnabled && <span className="text-xs">désactivé</span>}
+            {!c.superHeroEnabled && <span className="text-xs">{t('superHeroes.disabled')}</span>}
           </label>
         ))}
       </div>
@@ -328,19 +326,19 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
 
 // Which picture each child's superheroes show on the kiosk — or none at all
 // (text-only banner), e.g. for an older child who finds the pictures babyish.
-const SUPER_HERO_IMAGE_CHOICES: Record<keyof SuperHeroImages, { id: string; file: string; name: string }[]> = {
-  stop: [{ id: 'super-stop', file: '/super-heroes/super-stop.jpg', name: 'Super stop' }],
+const SUPER_HERO_IMAGE_CHOICES: Record<keyof SuperHeroImages, { id: string; file: string; name: 'stop' | 'listen' | 'elephant' }[]> = {
+  stop: [{ id: 'super-stop', file: '/super-heroes/super-stop.jpg', name: 'stop' }],
   listen: [
-    { id: 'super-listen', file: '/super-heroes/super-listen.jpg', name: 'Super j’écoute' },
-    { id: 'super-elephant', file: '/super-heroes/super-elephant.png', name: 'Éléphant' },
+    { id: 'super-listen', file: '/super-heroes/super-listen.jpg', name: 'listen' },
+    { id: 'super-elephant', file: '/super-heroes/super-elephant.png', name: 'elephant' },
   ],
 }
-const SUPER_HERO_MODE_LABEL: Record<keyof SuperHeroImages, string> = { stop: '✋ Super stop', listen: '👂 Super j’écoute' }
 
 function SuperHeroImagesEditor({ children, onSet }: {
   children: ChildSummary[]
   onSet: (childId: string, mode: keyof SuperHeroImages, image: string, previous: string) => void
 }) {
+  const t = useT()
   if (children.length === 0) return null
   const tile = (active: boolean) =>
     `flex flex-col items-center justify-center gap-1 w-24 h-24 p-1 rounded-xl border-2 text-xs transition-all ${
@@ -349,8 +347,8 @@ function SuperHeroImagesEditor({ children, onSet }: {
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-3 mb-4">
       <div>
-        <h3 className="text-sm font-semibold text-gray-800">🖼️ Image des super-héros sur le kiosque</h3>
-        <p className="text-xs text-gray-500">Par enfant — « Texte seul » affiche le compte à rebours sans image.</p>
+        <h3 className="text-sm font-semibold text-gray-800">🖼️ {t('superHeroes.imagesTitle')}</h3>
+        <p className="text-xs text-gray-500">{t('superHeroes.imagesHelp')}</p>
       </div>
       {children.map(c => (
         <div key={c.id} className="flex flex-col gap-2 border-t border-gray-100 pt-2 first:border-t-0 first:pt-0">
@@ -360,16 +358,16 @@ function SuperHeroImagesEditor({ children, onSet }: {
               const current = c.superHeroImages[mode]
               return (
                 <div key={mode} className="flex flex-col gap-1">
-                  <span className="text-xs text-gray-500">{SUPER_HERO_MODE_LABEL[mode]}</span>
+                  <span className="text-xs text-gray-500">{MODE_ICON[mode]} {t(`superHeroes.${mode}`)}</span>
                   <div className="flex flex-wrap gap-2">
                     {SUPER_HERO_IMAGE_CHOICES[mode].map(img => (
                       <button
-                        key={img.id} type="button" title={img.name}
+                        key={img.id} type="button" title={t(`superHeroes.${img.name}`)}
                         onClick={() => current !== img.id && onSet(c.id, mode, img.id, current)}
                         className={tile(current === img.id)}
                       >
-                        <img src={img.file} alt={img.name} className="max-h-16 max-w-full object-contain" />
-                        <span className="text-gray-600 truncate max-w-full">{img.name}</span>
+                        <img src={img.file} alt={t(`superHeroes.${img.name}`)} className="max-h-16 max-w-full object-contain" />
+                        <span className="text-gray-600 truncate max-w-full">{t(`superHeroes.${img.name}`)}</span>
                       </button>
                     ))}
                     <button
@@ -378,7 +376,7 @@ function SuperHeroImagesEditor({ children, onSet }: {
                       className={tile(current === 'none')}
                     >
                       <span className="text-2xl font-black text-gray-400">Aa</span>
-                      <span className="text-gray-600">Texte seul</span>
+                      <span className="text-gray-600">{t('superHeroes.textOnly')}</span>
                     </button>
                   </div>
                 </div>
@@ -397,6 +395,7 @@ function StopOptionsEditor({ children, options, onAdd, onDelete }: {
   onAdd: (childId: string, label: string) => void
   onDelete: (id: number) => void
 }) {
+  const t = useT()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const add = (childId: string) => {
     const label = (drafts[childId] ?? '').trim()
@@ -406,9 +405,9 @@ function StopOptionsEditor({ children, options, onAdd, onDelete }: {
   }
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <h3 className="text-sm font-semibold text-gray-800 mb-1">✋ Choses à arrêter (proposées sur le kiosque)</h3>
+      <h3 className="text-sm font-semibold text-gray-800 mb-1">✋ {t('superHeroes.optionsTitle')}</h3>
       <p className="text-xs text-gray-500 mb-2">
-        Le kiosque propose ces choix en un clic pour un Super stop — un texte libre reste possible là-bas.
+        {t('superHeroes.optionsHelp')}
       </p>
       <div className="flex flex-col gap-3">
         {children.map(child => (
@@ -418,13 +417,13 @@ function StopOptionsEditor({ children, options, onAdd, onDelete }: {
               {options.filter(o => o.childId === child.id).map(o => (
                 <span key={o.id} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700">
                   {o.label}
-                  <button onClick={() => onDelete(o.id)} className="text-gray-400 hover:text-red-500" title="Retirer">✕</button>
+                  <button onClick={() => onDelete(o.id)} className="text-gray-400 hover:text-red-500" title={t('common.remove')}>✕</button>
                 </span>
               ))}
               <input
                 type="text"
                 className="border rounded-lg px-2 py-1 text-xs min-w-[10rem]"
-                placeholder="Ex : La tablette"
+                placeholder={t('superHeroes.optionPlaceholder')}
                 value={drafts[child.id] ?? ''}
                 onChange={e => setDrafts(d => ({ ...d, [child.id]: e.target.value }))}
                 onKeyDown={e => e.key === 'Enter' && add(child.id)}
@@ -433,7 +432,7 @@ function StopOptionsEditor({ children, options, onAdd, onDelete }: {
                 onClick={() => add(child.id)}
                 className="text-xs px-2 py-1 rounded-lg bg-orange-500 text-white font-semibold hover:bg-orange-600"
               >
-                + Ajouter
+                + {t('common.add')}
               </button>
             </div>
           </div>
@@ -459,12 +458,13 @@ export function CountdownManager({
   onToggleSuperHero: (childId: string, enabled: boolean) => void
   onSetSuperHeroImage: (childId: string, mode: keyof SuperHeroImages, image: string, previous: string) => void
 }) {
+  const t = useT()
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
   const individual = children.filter(c => !c.coinPool)
   const targets = [
     ...individual.map(c => ({ value: c.id, label: c.name })),
-    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: '👨‍👩‍👧‍👦 Cagnotte familiale' }] : []),
+    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}` }] : []),
   ]
 
   const [target, setTarget] = useState(targets[0]?.value ?? '')
@@ -481,8 +481,8 @@ export function CountdownManager({
   const suggestions = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
 
   const submit = () => {
-    if (!target) { setError('Choisis un enfant ou la cagnotte.'); return }
-    if (!label.trim()) { setError('Dis ce que l’enfant doit arrêter.'); return }
+    if (!target) { setError(t('common.chooseTarget')); return }
+    if (!label.trim()) { setError(t('superHeroes.whatMissing')); return }
     setError('')
     onStart(target, label.trim(), minutes, penaltyCoins)
     setLabel('')
@@ -501,7 +501,7 @@ export function CountdownManager({
 
   const countdownRow = (c: Countdown) => {
     const child = findChild(c.childId)
-    const status = countdownStatusLabel(c)
+    const status = countdownStatusLabel(c, t)
     const running = !c.acknowledged && !c.penaltyApplied && !c.cancelled && !c.superseded
     const canEnforce = !c.penaltyApplied && !c.cancelled && !c.superseded
     const currentMinutes = Math.round(c.durationSeconds / 60)
@@ -511,15 +511,15 @@ export function CountdownManager({
       <div key={c.id} className="flex flex-col gap-2 bg-white rounded-2xl px-4 py-3 shadow">
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm font-semibold" style={{ color: c.pool ? '#a855f7' : child?.color }}>
-            {c.pool ? '👨‍👩‍👧‍👦 Cagnotte' : child?.name ?? c.childId}
+            {c.pool ? `👨‍👩‍👧‍👦 ${t('superHeroes.pot')}` : child?.name ?? c.childId}
           </span>
           {c.mode && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
-              {MODE_BADGE[c.mode]}
+              {MODE_ICON[c.mode]} {t(`superHeroes.${c.mode}`)}
             </span>
           )}
           {c.source === 'kiosk' && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">depuis le kiosque</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{t('superHeroes.fromKiosk')}</span>
           )}
           <span className="flex-1 text-sm text-gray-700 min-w-[10rem]">
             {c.label}
@@ -530,9 +530,9 @@ export function CountdownManager({
 
         {(c.listenTasks.length > 0 || c.extraTasks.length > 0) && (
           <ul className="flex flex-wrap gap-2">
-            {[...c.listenTasks.map(t => ({ label: t.summary, done: t.done })), ...c.extraTasks].map((t, i) => (
-              <li key={i} className={`text-xs px-2 py-1 rounded-full ${t.done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                {t.done ? '✅' : '⬜'} {t.label}
+            {[...c.listenTasks.map(l => ({ label: l.summary, done: l.done })), ...c.extraTasks].map((item, i) => (
+              <li key={i} className={`text-xs px-2 py-1 rounded-full ${item.done ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                {item.done ? '✅' : '⬜'} {item.label}
               </li>
             ))}
           </ul>
@@ -542,7 +542,7 @@ export function CountdownManager({
           <div className="flex items-center gap-2 flex-wrap">
             {running && (
               <>
-                <label className="text-xs text-gray-500">Durée</label>
+                <label className="text-xs text-gray-500">{t('superHeroes.duration')}</label>
                 <select
                   className="border rounded-lg px-2 py-1 text-xs"
                   value={currentMinutes}
@@ -550,7 +550,7 @@ export function CountdownManager({
                 >
                   {minuteChoices.map(m => <option key={m} value={m}>{m} min</option>)}
                 </select>
-                <label className="text-xs text-gray-500">Pénalité</label>
+                <label className="text-xs text-gray-500">{t('superHeroes.penalty')}</label>
                 <select
                   className="border rounded-lg px-2 py-1 text-xs"
                   value={c.penaltyCoins}
@@ -562,7 +562,7 @@ export function CountdownManager({
                   onClick={() => cancel(c.id)}
                   className="text-xs px-3 py-1 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
                 >
-                  ✕ Annuler
+                  ✕ {t('common.cancel')}
                 </button>
               </>
             )}
@@ -570,18 +570,18 @@ export function CountdownManager({
               <button
                 onClick={() => enforce(c.id, false)}
                 className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold transition-colors"
-                title="Applique la perte de pièces maintenant, même si déjà acquitté"
+                title={t('superHeroes.enforceHelp')}
               >
-                ⚡ Forcer la pénalité (−{c.penaltyCoins})
+                ⚡ {t('superHeroes.enforce', { coins: c.penaltyCoins })}
               </button>
             )}
             {canEnforce && c.mode && (
               <button
                 onClick={() => enforce(c.id, true)}
                 className="text-xs px-3 py-1 rounded-lg bg-red-600 text-white hover:bg-red-700 font-semibold transition-colors"
-                title="L’enfant a triché : pénalité doublée"
+                title={t('superHeroes.cheatHelp')}
               >
-                🚨 Triche ! (−{c.penaltyCoins * 2})
+                🚨 {t('superHeroes.cheat', { coins: c.penaltyCoins * 2 })}
               </button>
             )}
           </div>
@@ -592,11 +592,9 @@ export function CountdownManager({
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🦸 Super stop &amp; Super j’écoute</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🦸 {t('superHeroes.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Les super-héros se lancent surtout depuis le kiosque (le 🦸 à côté du nom de chaque enfant). Ici tu peux
-        ajuster ceux en cours, les annuler, forcer la pénalité, ou appliquer la pénalité de triche (×2) si
-        l’enfant a dit « oui, j’ai arrêté » sans vraiment arrêter. Plusieurs peuvent tourner en même temps.
+        {t('superHeroes.help')}
       </p>
 
       <SuperHeroChildrenEditor children={children} onToggle={onToggleSuperHero} />
@@ -606,17 +604,17 @@ export function CountdownManager({
       <StopOptionsEditor children={children} options={stopOptions} onAdd={onAddOption} onDelete={onDeleteOption} />
 
       <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
-        <h3 className="text-sm font-semibold text-gray-800">✋ Lancer un Super stop d’ici</h3>
+        <h3 className="text-sm font-semibold text-gray-800">✋ {t('superHeroes.startTitle')}</h3>
         {error && <p className="text-red-500 text-xs">{error}</p>}
         <div className="flex gap-2 flex-wrap items-center">
           <select className="border rounded-lg px-2 py-2 text-sm" value={target} onChange={e => setTarget(e.target.value)}>
-            {targets.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {targets.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <input
             type="text"
             list="super-stop-suggestions"
             className="flex-1 min-w-[12rem] border rounded-lg px-3 py-2 text-sm"
-            placeholder="Ce qu’il faut arrêter — ex : La tablette"
+            placeholder={t('superHeroes.whatPlaceholder')}
             value={label}
             onChange={e => setLabel(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && submit()}
@@ -634,7 +632,7 @@ export function CountdownManager({
             onClick={submit}
             className="px-4 py-2 bg-orange-500 text-white rounded-xl text-sm font-semibold hover:bg-orange-600 active:scale-95 transition-all"
           >
-            ▶ Lancer
+            ▶ {t('superHeroes.start')}
           </button>
         </div>
       </div>
@@ -752,6 +750,7 @@ export function OwnerRewardList({
   onRedeem: (id: number) => void
   onUndoRedeem: (id: number) => void
 }) {
+  const t = useT()
   const icon = useRewardUnitIcon()
   const [form, setForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -763,9 +762,9 @@ export function OwnerRewardList({
   const kioskRewardId = sorted.find(r => !r.redeemed)?.id
 
   const validate = (f: RewardFormState): string => {
-    if (!f.title.trim()) return 'Le nom est requis.'
+    if (!f.title.trim()) return t('rewards.nameMissing')
     const cost = Number(f.coinCost)
-    if (!Number.isInteger(cost) || cost < 1) return 'Le coût doit être un entier ≥ 1.'
+    if (!Number.isInteger(cost) || cost < 1) return t('rewards.costInvalid')
     return ''
   }
 
@@ -801,13 +800,13 @@ export function OwnerRewardList({
         {sorted.map((r, i) => (
           <div
             key={r.id}
-            className={`flex items-center gap-2 bg-white rounded-2xl px-4 py-3 shadow ${r.redeemed ? 'opacity-50' : ''}`}
+            className={`flex flex-wrap items-center gap-2 bg-white rounded-2xl px-4 py-3 shadow ${r.redeemed ? 'opacity-50' : ''}`}
           >
             <span className="w-5 shrink-0 text-center font-bold text-gray-400">{i + 1}</span>
             {editingId === r.id ? (
               <>
                 <input
-                  className="flex-1 border rounded-lg px-2 py-1 text-sm"
+                  className="flex-1 min-w-[8rem] border rounded-lg px-2 py-1 text-sm"
                   value={editForm.title}
                   onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))}
                 />
@@ -818,17 +817,17 @@ export function OwnerRewardList({
                   onChange={e => setEditForm(f => ({ ...f, coinCost: e.target.value }))}
                 />
                 <span className="text-gray-400 text-sm">{icon}</span>
-                <button onClick={submitEdit} className="shrink-0 text-green-600 font-semibold text-sm hover:underline">Sauver</button>
-                <button onClick={cancelEdit} className="shrink-0 text-gray-400 text-sm hover:underline">Annuler</button>
+                <button onClick={submitEdit} className="shrink-0 text-green-600 font-semibold text-sm hover:underline">{t('common.save')}</button>
+                <button onClick={cancelEdit} className="shrink-0 text-gray-400 text-sm hover:underline">{t('common.cancel')}</button>
               </>
             ) : (
               <>
                 {r.id === kioskRewardId && (
                   <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">
-                    📺 sur le kiosque
+                    📺 {t('rewards.onKiosk')}
                   </span>
                 )}
-                <span className={`flex-1 text-sm font-medium truncate ${r.redeemed ? 'line-through text-gray-400' : 'text-gray-800'}`}>
+                <span className={`flex-1 min-w-[8rem] text-sm font-medium truncate ${r.redeemed ? 'line-through text-gray-400' : 'text-gray-800'}`}>
                   {r.title}
                 </span>
                 <span
@@ -844,30 +843,30 @@ export function OwnerRewardList({
                   <button
                     onClick={() => onUndoRedeem(r.id)}
                     className="shrink-0 text-xs px-3 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-semibold transition-colors"
-                    title="Rendre les pièces et remettre la récompense à sa place"
+                    title={t('rewards.undoHelp')}
                   >
-                    ↩ Annuler
+                    ↩ {t('common.undo')}
                   </button>
                 ) : (
                   <>
                     <button
                       onClick={() => onMove(r.id, 'up')} disabled={i === 0}
                       className="shrink-0 text-gray-400 hover:text-gray-700 disabled:opacity-25 disabled:hover:text-gray-400 px-1"
-                      title="Monter"
+                      title={t('rewards.up')}
                     >▲</button>
                     <button
                       onClick={() => onMove(r.id, 'down')} disabled={i === sorted.length - 1}
                       className="shrink-0 text-gray-400 hover:text-gray-700 disabled:opacity-25 disabled:hover:text-gray-400 px-1"
-                      title="Descendre"
+                      title={t('rewards.down')}
                     >▼</button>
-                    <button onClick={() => startEdit(r)} className="shrink-0 text-blue-500 text-xs hover:underline">Modifier</button>
-                    <button onClick={() => onDelete(r.id)} className="shrink-0 text-red-400 text-xs hover:underline">Suppr.</button>
+                    <button onClick={() => startEdit(r)} className="shrink-0 text-blue-500 text-xs hover:underline">{t('rewards.edit')}</button>
+                    <button onClick={() => onDelete(r.id)} className="shrink-0 text-red-400 text-xs hover:underline">{t('common.delete')}</button>
                     <button
                       onClick={() => onRedeem(r.id)}
                       className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-purple-500 text-white hover:bg-purple-600 active:scale-95 font-semibold transition-all"
-                      title="Marque cette récompense comme utilisée et débite les pièces"
+                      title={t('rewards.useHelp')}
                     >
-                      {icon} Utiliser
+                      {icon} {t('rewards.use')}
                     </button>
                   </>
                 )}
@@ -876,16 +875,16 @@ export function OwnerRewardList({
           </div>
         ))}
         {sorted.length === 0 && (
-          <p className="text-white/40 text-xs italic">Aucune récompense pour l'instant.</p>
+          <p className="text-white/40 text-xs italic">{t('rewards.empty')}</p>
         )}
       </div>
 
       <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
         {error && <p className="text-red-500 text-xs">{error}</p>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
-            className="flex-1 border rounded-lg px-3 py-2 text-sm"
-            placeholder="Nouvelle récompense"
+            className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
+            placeholder={t('rewards.newPlaceholder')}
             value={form.title}
             onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
             onKeyDown={e => e.key === 'Enter' && submitNew()}
@@ -902,7 +901,7 @@ export function OwnerRewardList({
             onClick={submitNew}
             className="px-4 py-2 bg-blue-500 text-white rounded-xl text-sm font-semibold hover:bg-blue-600 active:scale-95 transition-all"
           >
-            + Ajouter
+            + {t('common.add')}
           </button>
         </div>
       </div>
@@ -922,16 +921,14 @@ export function RewardsManager({
   onRedeem: (id: number) => void
   onUndoRedeem: (id: number) => void
 }) {
+  const t = useT()
   const hasPool = children.some(c => c.coinPool)
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-1">🎯 Récompenses</h2>
+      <h2 className="text-lg font-semibold text-white mb-1">🎯 {t('rewards.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Liste numérotée par enfant (ou pour la cagnotte familiale) — la récompense n°1 non
-        utilisée est celle affichée en haut de l'écran du kiosque, et passe au vert dès que
-        l'enfant a assez de pièces. « Utiliser » débite les pièces et grise la ligne sans la
-        supprimer — « Annuler » rend les pièces et la remet à sa place.
+        {t('rewards.help')}
       </p>
       {children.map(child => (
         <OwnerRewardList
@@ -947,7 +944,7 @@ export function RewardsManager({
       {hasPool && (
         <OwnerRewardList
           ownerId={COMMON_BUCKET_ID}
-          ownerLabel="👨‍👩‍👧‍👦 Cagnotte familiale"
+          ownerLabel={`👨‍👩‍👧‍👦 ${t('common.familyPot')}`}
           ownerColor="#a855f7"
           rewards={rewardsByOwner[COMMON_BUCKET_ID] ?? []}
           onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete}

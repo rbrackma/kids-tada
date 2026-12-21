@@ -101,6 +101,16 @@ languages, but never in a broken state: an untranslated screen stays in French.
   `/config`), Admin → Système → 🌐 Langue, and the kiosk's top bar and ⚙️ Connexions dialog in
   three languages. The checklist for new texts is the `translated-texts` skill
   (`.claude/skills/translated-texts/SKILL.md`). Still to come in step 1: ADR-0050's help.
+- **Step 2:** the rest of the kiosk.
+- **Step 3 (2026-12-21):** all of Admin, in one go rather than one tab per PR, together with
+  English addresses (ADR-0065). `frontend/scripts/check-texts.mjs`, part of
+  `scripts/check.py frontend`, now refuses a text written in a component: the type-check only
+  sees keys, so a sentence that never reached a catalog used to stay French unnoticed.
+- **Step 4, part one (2026-12-21):** codes next to the French text for the modules panel
+  (`detail_notes`, `warning_note`), the Google Tasks list warnings (`code`, `params`) and Family
+  Link's schedule (`error_code`). Fields are added, none removed, so an older screen still works.
+  Still text: the error `detail` of failed requests, the Steam module's own sign-in page, and
+  the read-me inside the offline pack.
 
 ## Consequences
 

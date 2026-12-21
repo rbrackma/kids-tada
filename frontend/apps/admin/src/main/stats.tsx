@@ -424,7 +424,7 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
                 <FoldedList as="li" items={cur.bonuses.messages} visible={3} render={m => (
                   <span className="flex gap-2">
                     <span className="text-gray-400 w-16 shrink-0">{fmt(m.date, { day: 'numeric', month: 'short' })}</span>
-                    <span className="flex-1 text-gray-700 italic">« {m.message} »{who === 'family' && <span className="not-italic text-gray-400"> · {nameOf(m.child)}</span>}</span>
+                    <span className="flex-1 text-gray-700 italic">{t('screenTime.quoted', { name: m.message })}{who === 'family' && <span className="not-italic text-gray-400"> · {nameOf(m.child)}</span>}</span>
                     <span className="font-semibold">+{m.coins}</span>
                   </span>
                 )} />

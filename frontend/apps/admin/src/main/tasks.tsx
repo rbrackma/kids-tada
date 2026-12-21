@@ -1,4 +1,7 @@
+import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, useRewardUnitIcon } from '../shared'
+import { useT, type T } from '../i18n'
+import { Rich } from '../ui'
 
 // Today's tasks and the Google Tasks list-title warnings — read from the main module's task endpoints.
 
@@ -18,14 +21,21 @@ export type Task = {
 // A Google Tasks list whose title doesn't follow the "DAYCODE - Childname -
 // Label" convention (ADR-0019) — still matched and shown (backward-compatible
 // fallback matching), but flagged so a parent knows what to rename it to.
-export type ListIssue = { listTitle: string; reason: string; suggestion: string }
+// `reason` is the backend's own French; `code` + `params` is the same thing to translate (ADR-0051).
+export type ListIssue = {
+  listTitle: string; reason: string; suggestion: string
+  code: string; params: Record<string, string | number>
+}
 
 // GET /children/{id}/tasks response shape (see backend/app/schemas/__init__.py)
 export type BackendTask = {
   id: string; summary: string; completed: boolean
   start_iso: string | null; section_label: string | null; section_id: string | null
 }
-export type BackendListIssue = { list_title: string; reason: string; suggestion: string }
+export type BackendListIssue = {
+  list_title: string; reason: string; suggestion: string
+  code?: string; params?: Record<string, string | number> | null
+}
 
 export async function fetchTasksForChild(
   childId: string
@@ -51,6 +61,7 @@ export async function fetchTasksForChild(
     coinsLostToday: data.coins_lost_today,
     listIssues: data.list_issues.map(i => ({
       listTitle: i.list_title, reason: i.reason, suggestion: i.suggestion,
+      code: i.code ?? '', params: i.params ?? {},
     })),
   }
 }
@@ -107,13 +118,15 @@ export function TodaysTasks({
   children: ChildSummary[]
   onUndo: (task: Task) => void
 }) {
+  const t = useT()
+  const locale = useLocale()
   const icon = useRewardUnitIcon()
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">Tâches du jour</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">{t('tasks.title')}</h2>
       <div className="flex flex-col gap-4">
         {children.map(child => {
-          const childTasks = tasks.filter(t => t.childId === child.id)
+          const childTasks = tasks.filter(task => task.childId === child.id)
           if (childTasks.length === 0) return null
           const sections = buildTaskSections(childTasks)
           return (
@@ -130,7 +143,7 @@ export function TodaysTasks({
                   )}
                   {section.tasks.map(task => {
                     const timeLabel = task.startIso
-                      ? new Date(task.startIso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+                      ? new Date(task.startIso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
                       : null
                     return (
                       <div
@@ -151,12 +164,12 @@ export function TodaysTasks({
                           <button
                             onClick={() => onUndo(task)}
                             className="text-xs px-3 py-1 rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200 font-semibold transition-colors shrink-0"
-                            title="Annuler cette complétion — reprend la pièce gagnée (ADR-0014)"
+                            title={t('tasks.undoHelp')}
                           >
-                            ↩ Annuler
+                            ↩ {t('common.undo')}
                           </button>
                         ) : (
-                          <span className="text-xs text-gray-400 italic shrink-0">en attente</span>
+                          <span className="text-xs text-gray-400 italic shrink-0">{t('common.waiting')}</span>
                         )}
                       </div>
                     )
@@ -177,10 +190,19 @@ export function TodaysTasks({
 // what to rename it to. Non-compliant lists still work (backward-compatible
 // fallback matching) — this is a nudge, not an outage.
 
+const ISSUE_CODES = ['old_time_format', 'day_code_length', 'day_code_letters', 'no_day_code'] as const
+
+// An older backend sends no code: its own sentence then, in French.
+function issueReason(issue: ListIssue, t: T): string {
+  const code = ISSUE_CODES.find(c => c === issue.code)
+  return code ? t(`tasks.compliance.reason.${code}`, issue.params) : issue.reason
+}
+
 export function ListComplianceBanner({ children, issuesByChild }: {
   children: ChildSummary[]
   issuesByChild: Record<string, ListIssue[]>
 }) {
+  const t = useT()
   const entries = children
     .map(child => ({ child, issues: issuesByChild[child.id] ?? [] }))
     .filter(e => e.issues.length > 0)
@@ -189,15 +211,17 @@ export function ListComplianceBanner({ children, issuesByChild }: {
   return (
     <div className="mb-6 rounded-2xl p-4 shadow bg-amber-50 border-2 border-amber-400 flex flex-col gap-3">
       <h2 className="text-base font-bold text-amber-900">
-        ⚠️ Certaines listes Google Tasks ne sont pas au bon format
+        ⚠️ {t('tasks.compliance.title')}
       </h2>
       <p className="text-xs text-amber-800">
-        Elles fonctionnent encore (l'ancien format reste reconnu), mais pour profiter des jours
-        actifs par liste, renommez-les comme indiqué ci-dessous. Format attendu :{' '}
-        <code className="bg-amber-100 px-1 rounded">CODEJOURS - Prénom - Nom de la tâche</code>,
-        par exemple <code className="bg-amber-100 px-1 rounded">LM-JV-- - Lina - Ranger sa chambre</code>{' '}
-        (une lettre par jour de Lundi à Dimanche : L/M/M/J/V/S/D en français ou M/T/W/T/F/S/S en
-        anglais, <code className="bg-amber-100 px-1 rounded">-</code> pour un jour inactif).
+        <Rich
+          text={t('tasks.compliance.help')}
+          nodes={{
+            format: <code className="bg-amber-100 px-1 rounded">{t('tasks.compliance.format')}</code>,
+            example: <code className="bg-amber-100 px-1 rounded">{t('tasks.compliance.example')}</code>,
+            dash: <code className="bg-amber-100 px-1 rounded">-</code>,
+          }}
+        />
       </p>
       <div className="flex flex-col gap-3">
         {entries.map(({ child, issues }) => (
@@ -208,11 +232,11 @@ export function ListComplianceBanner({ children, issuesByChild }: {
             {issues.map((issue, i) => (
               <div key={i} className="bg-white rounded-xl px-3 py-2 text-xs flex flex-col gap-1">
                 <div>
-                  Liste actuelle : <code className="bg-gray-100 px-1 rounded">{issue.listTitle}</code>
+                  {t('tasks.compliance.current')} <code className="bg-gray-100 px-1 rounded">{issue.listTitle}</code>
                 </div>
-                <div className="text-amber-800">{issue.reason}</div>
+                <div className="text-amber-800">{issueReason(issue, t)}</div>
                 <div>
-                  Renommez-la en :{' '}
+                  {t('tasks.compliance.renameTo')}{' '}
                   <code className="bg-green-100 px-1 rounded font-semibold">{issue.suggestion}</code>
                 </div>
               </div>

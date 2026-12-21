@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
+import { useT } from '../i18n'
 
 // Celebration GIFs: the Giphy search words and the parent's keep-or-discard review.
 
@@ -95,6 +96,7 @@ export function GifDownloadButton({ child, onDownloaded }: {
   child: ChildSummary
   onDownloaded: () => void
 }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -103,10 +105,10 @@ export function GifDownloadButton({ child, onDownloaded }: {
     setMessage('')
     triggerGifDownload(child.id)
       .then(result => {
-        setMessage(result.downloaded > 0 ? `✅ ${result.downloaded} nouveau(x)` : 'Aucun nouveau GIF trouvé')
+        setMessage(result.downloaded > 0 ? `✅ ${t('gifs.downloaded', { count: result.downloaded })}` : t('gifs.noneFound'))
         onDownloaded()
       })
-      .catch(err => setMessage(`❌ ${err instanceof Error ? err.message : 'Échec'}`))
+      .catch(err => setMessage(`❌ ${err instanceof Error ? err.message : t('gifs.downloadFailed')}`))
       .finally(() => setBusy(false))
   }
 
@@ -118,7 +120,7 @@ export function GifDownloadButton({ child, onDownloaded }: {
         disabled={busy}
         className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-purple-500 text-white hover:bg-purple-600 active:scale-95 transition-all font-semibold disabled:opacity-50"
       >
-        {busy ? '⏳ Téléchargement…' : '📥 Télécharger maintenant'}
+        {busy ? `⏳ ${t('gifs.downloading')}` : `📥 ${t('gifs.downloadNow')}`}
       </button>
       {message && <span className="text-xs text-gray-400 truncate">{message}</span>}
     </div>
@@ -132,6 +134,7 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
   timezone: string
   onDecided: () => void
 }) {
+  const t = useT()
   const [loaded, setLoaded] = useState(false)
   const [gifs, setGifs] = useState<GifCandidate[]>([])
 
@@ -153,7 +156,7 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">
-        🎬 GIFs à valider{' '}
+        🎬 {t('gifs.pendingTitle')}{' '}
         {pendingCount > 0 && (
           <span className="ml-1 bg-orange-400 text-white text-xs font-bold px-2 py-0.5 rounded-full">
             {pendingCount}
@@ -161,8 +164,7 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
         )}
       </h2>
       <p className="text-xs text-white/50 mb-3">
-        De nouveaux GIFs sont téléchargés automatiquement chaque jour à{' '}
-        {String(dailyDownloadHour).padStart(2, '0')}:00 ({timezone}), ou tout de suite avec le bouton ci-dessous.
+        {t('gifs.pendingHelp', { time: `${String(dailyDownloadHour).padStart(2, '0')}:00`, timezone })}
       </p>
       <div className="flex flex-wrap gap-2 mb-4">
         {children.map(child => (
@@ -174,10 +176,10 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
           onClick={load}
           className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
         >
-          📥 Charger les GIFs à valider
+          📥 {t('gifs.loadPending')}
         </button>
       ) : gifs.length === 0 ? (
-        <p className="text-white/50 text-sm">Aucun GIF en attente de validation.</p>
+        <p className="text-white/50 text-sm">{t('gifs.nonePending')}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {gifs.map(g => (
@@ -191,13 +193,13 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
                   onClick={() => decide(g.id, 'keep')}
                   className="flex-1 py-1.5 rounded-lg bg-green-500 text-white text-xs font-semibold hover:bg-green-600 active:scale-95 transition-all"
                 >
-                  ✅ Garder
+                  ✅ {t('gifs.keep')}
                 </button>
                 <button
                   onClick={() => decide(g.id, 'discard')}
                   className="flex-1 py-1.5 rounded-lg bg-red-400 text-white text-xs font-semibold hover:bg-red-500 active:scale-95 transition-all"
                 >
-                  ❌ Ignorer
+                  ❌ {t('gifs.discard')}
                 </button>
               </>}
             />
@@ -214,6 +216,7 @@ export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onD
   giphyMaxKeptOnDisk: number
   onDecided: () => void
 }) {
+  const t = useT()
   const [loaded, setLoaded] = useState(false)
   const [gifs, setGifs] = useState<ApprovedGif[]>([])
 
@@ -228,23 +231,23 @@ export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onD
   return (
     <section className="mb-8">
       <h2 className="text-lg font-semibold text-white mb-3">
-        🗂️ GIFs gardés{' '}
+        🗂️ {t('gifs.keptTitle')}{' '}
         <span className="ml-1 text-xs font-normal text-white/50">
           ({approvedCount} / {giphyMaxKeptOnDisk})
         </span>
       </h2>
       <p className="text-xs text-white/50 mb-3">
-        Retire un GIF déjà gardé pour libérer de la place — utile si la limite sur disque est atteinte.
+        {t('gifs.keptHelp')}
       </p>
       {!loaded ? (
         <button
           onClick={load}
           className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
         >
-          🗂️ Charger les GIFs gardés
+          🗂️ {t('gifs.loadKept')}
         </button>
       ) : gifs.length === 0 ? (
-        <p className="text-white/50 text-sm">Aucun GIF gardé pour l'instant.</p>
+        <p className="text-white/50 text-sm">{t('gifs.noneKept')}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {gifs.map(g => (
@@ -258,7 +261,7 @@ export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onD
                   onClick={() => retire(g.id)}
                   className="flex-1 py-1.5 rounded-lg bg-red-400 text-white text-xs font-semibold hover:bg-red-500 active:scale-95 transition-all"
                 >
-                  ❌ Retirer
+                  ❌ {t('common.remove')}
                 </button>
               }
             />
@@ -306,6 +309,7 @@ export function GiphyKeywordsRow({ child, data, onSave, onReset }: {
   onSave: (childId: string, text: string) => void
   onReset: (childId: string) => void
 }) {
+  const t = useT()
   const [text, setText] = useState('')
 
   // data arrives async after the initial per-child fetch — sync the input once
@@ -317,7 +321,7 @@ export function GiphyKeywordsRow({ child, data, onSave, onReset }: {
   if (!data) return null
 
   return (
-    <div className="flex items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
+    <div className="flex flex-wrap items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
       <span
         className="text-sm font-semibold w-20 shrink-0 truncate"
         style={{ color: child.color }}
@@ -326,8 +330,8 @@ export function GiphyKeywordsRow({ child, data, onSave, onReset }: {
       </span>
       <input
         type="text"
-        className="flex-1 border rounded-lg px-3 py-2 text-sm"
-        placeholder="mots-clés séparés par des espaces"
+        className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
+        placeholder={t('gifs.keywordsPlaceholder')}
         value={text}
         onChange={e => setText(e.target.value)}
         onKeyDown={e => e.key === 'Enter' && onSave(child.id, text)}
@@ -336,15 +340,15 @@ export function GiphyKeywordsRow({ child, data, onSave, onReset }: {
         onClick={() => onSave(child.id, text)}
         className="shrink-0 text-xs px-3 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold transition-colors"
       >
-        💾 Sauver
+        💾 {t('common.save')}
       </button>
       {data.isOverride && (
         <button
           onClick={() => onReset(child.id)}
           className="shrink-0 text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
-          title="Revenir aux mots-clés définis dans .env"
+          title={t('gifs.resetKeywordsHelp')}
         >
-          ↺ Défaut
+          ↺ {t('gifs.resetKeywords')}
         </button>
       )}
     </div>
@@ -357,13 +361,12 @@ export function GiphyKeywordsManager({ children, keywordsByChild, onSave, onRese
   onSave: (childId: string, text: string) => void
   onReset: (childId: string) => void
 }) {
+  const t = useT()
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🔎 Mots-clés Giphy</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🔎 {t('gifs.keywordsTitle')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Mots-clés utilisés pour chercher les GIFs de célébration de chaque enfant.
-        Une modification ici est enregistrée en base de données et survit à un
-        redémarrage du serveur — contrairement à .env, qui n'est relu qu'au démarrage.
+        {t('gifs.keywordsHelp')}
       </p>
       <div className="flex flex-col gap-2">
         {children.map(child => (

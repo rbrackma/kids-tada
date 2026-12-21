@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocale } from '@kids-tada/i18n'
 import { FoldedList, HistoryList } from '../ui'
+import { formatBytes } from '../shared'
+import { useT, type T } from '../i18n'
 
 // Fichiers récents (ADR-0038).
 //
@@ -35,11 +38,7 @@ type FileEvent = {
 }
 type ChildColor = { id: string; color: string }
 
-const KIND: Record<Kind, { icon: string; label: string }> = {
-  new: { icon: '🆕', label: 'Nouveau' },
-  updated: { icon: '✏️', label: 'Modifié' },
-  removed: { icon: '🗑️', label: 'Supprimé' },
-}
+const KIND_ICON: Record<Kind, string> = { new: '🆕', updated: '✏️', removed: '🗑️' }
 
 async function fetchProvider(): Promise<Provider> {
   const res = await fetch(`${STORAGE_API}/admin/provider`)
@@ -69,25 +68,19 @@ async function fetchFiles(
   return res.json()
 }
 
-function formatSize(bytes: number | null): string {
-  if (bytes === null) return ''
-  if (bytes < 1024) return `${bytes} o`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`
-}
-
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, t: T, locale: string): string {
   const then = new Date(iso)
   const now = new Date()
-  const time = then.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const time = then.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const days = Math.round((startOfDay(now) - startOfDay(then)) / 86_400_000)
-  if (days === 0) return `aujourd'hui ${time}`
-  if (days === 1) return `hier ${time}`
-  return `${then.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${time}`
+  if (days === 0) return `${t('common.today')} ${time}`
+  if (days === 1) return `${t('common.yesterday')} ${time}`
+  return `${then.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${time}`
 }
 
 export default function StorageManager({ children }: { children: ChildColor[] }) {
+  const t = useT()
   const [provider, setProvider] = useState<Provider | null>(null)
   const [files, setFiles] = useState<FileEvent[]>([])
   const [reachable, setReachable] = useState<'checking' | 'ok' | 'down'>('checking')
@@ -125,10 +118,9 @@ export default function StorageManager({ children }: { children: ChildColor[] })
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">☁️ Fichiers récents</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">☁️ {t('storage.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Fichiers ajoutés, modifiés ou supprimés dans le dossier de chaque enfant (celui que la
-        synchronisation OneDrive garde à jour). Lecture seule : rien ici ne modifie un fichier.
+        {t('storage.help')}
       </p>
 
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
@@ -141,14 +133,14 @@ export default function StorageManager({ children }: { children: ChildColor[] })
                 : 'bg-white border-gray-200 text-gray-600 hover:border-blue-300'
             }`}
           >
-            Tous
+            {t('storage.all')}
           </button>
           {provider.children.map(child => (
             <button
               key={child.id}
               onClick={() => setSelected(child.id)}
               disabled={!child.exists}
-              title={child.exists ? undefined : `Dossier « ${child.folder} » introuvable`}
+              title={child.exists ? undefined : t('storage.folderMissing', { folder: child.folder })}
               className={`text-xs px-3 py-1.5 rounded-full border flex items-center gap-1.5 ${
                 selected === child.id
                   ? 'bg-blue-500 border-blue-500 text-white'
@@ -167,31 +159,29 @@ export default function StorageManager({ children }: { children: ChildColor[] })
             disabled={busy}
             className="ml-auto text-xs px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold"
           >
-            {busy ? 'Analyse…' : '🔄 Actualiser'}
+            {busy ? t('storage.scanning') : `🔄 ${t('common.refresh')}`}
           </button>
         </div>
 
         {watched.length === 0 && (
           <p className="text-xs text-gray-500">
-            Aucun dossier d'enfant trouvé dans le partage. Il en faut un par enfant, nommé comme
-            son prénom affiché sur le kiosque
-            {provider.children[0] ? ` (par exemple « ${provider.children[0].folder} »)` : ''}.
+            {t('storage.noFolder')}
+            {provider.children[0] && ` ${t('storage.folderExample', { folder: provider.children[0].folder })}`}
           </p>
         )}
         {watched.filter(c => !c.baselined).map(c => (
           <p key={c.id} className="text-xs text-gray-500">
-            {c.name} : dossier en cours d'observation — ce qui s'y trouve déjà n'est pas signalé
-            comme nouveau.
+            {t('storage.observing', { name: c.name })}
           </p>
         ))}
         {watched.filter(c => c.truncated).map(c => (
           <p key={c.id} className="text-xs text-amber-600">
-            {c.name} : le dossier contient trop de fichiers, seuls les premiers sont suivis.
+            {t('storage.truncated', { name: c.name })}
           </p>
         ))}
 
         {files.length === 0 ? (
-          <p className="text-sm text-gray-400 py-2">Aucun changement aujourd'hui.</p>
+          <p className="text-sm text-gray-400 py-2">{t('storage.noChange')}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-gray-100">
             {/* A sync can bring dozens of files in one day: the five latest open, the rest folded. */}
@@ -204,7 +194,7 @@ export default function StorageManager({ children }: { children: ChildColor[] })
       </div>
 
       <HistoryList<FileEvent>
-        label="🕘 Les jours d'avant"
+        label={`🕘 ${t('storage.before')}`}
         fetchPage={(_beforeId, limit, last) => fetchFiles(selected, 'history', limit, last)}
         getId={f => f.id}
         renderItem={file => (
@@ -219,13 +209,14 @@ export default function StorageManager({ children }: { children: ChildColor[] })
 }
 
 function FileRow({ file, colors }: { file: FileEvent; colors: Record<string, string> }) {
-  const kind = KIND[file.kind]
+  const t = useT()
+  const locale = useLocale()
   const dimmed = file.kind === 'removed'
   return (
     <li className="py-2 flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
       {/* On a phone the name gets a line to itself; the details sit below it. */}
       <div className="flex items-center gap-2 min-w-0 flex-1">
-        <span title={kind.label} className="w-6 text-center shrink-0">{kind.icon}</span>
+        <span title={t(`storage.kind.${file.kind}`)} className="w-6 text-center shrink-0">{KIND_ICON[file.kind]}</span>
         <span
           className="inline-block w-2 h-2 rounded-full shrink-0"
           style={{ background: colors[file.child_id] ?? '#9ca3af' }}
@@ -244,9 +235,9 @@ function FileRow({ file, colors }: { file: FileEvent; colors: Record<string, str
           </span>
         )}
         <span className="text-gray-400 whitespace-nowrap sm:w-16 sm:text-right">
-          {formatSize(file.size)}
+          {file.size === null ? '' : formatBytes(file.size, t, locale)}
         </span>
-        <span className="whitespace-nowrap sm:w-32 sm:text-right">{formatWhen(file.at)}</span>
+        <span className="whitespace-nowrap sm:w-32 sm:text-right">{formatWhen(file.at, t, locale)}</span>
       </div>
     </li>
   )

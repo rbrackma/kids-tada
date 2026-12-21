@@ -56,9 +56,12 @@ Before (Principal, desktop and phone):
   so a problem is still visible from every page.
 - Every tab and sub-tab stays **mounted and hidden** (as before): forms keep what was typed and
   modules keep polling.
-- The address is `#tab/sub` (`#devoirs/grades`). Each main tab **remembers its last sub-tab**
-  while the page is open. Old addresses still work: `#principal/gifs` → `#famille/gifs`,
-  `#principal/system` → `#systeme/language`.
+- The address is `#tab/sub`, **in English whatever the household language** — the tabs are
+  `family`, `system`, `homework` and `documents` (`#homework/grades`), so a link means the same
+  for everyone. Each main tab **remembers its last sub-tab** while the page is open. Old
+  addresses still work and are rewritten once: `#devoirs/school` → `#homework/school` (the tabs'
+  addresses were French until 2026-12-21), `#principal/gifs` → `#family/gifs`,
+  `#principal/system` → `#system/language`.
 
 ### 2. Desktop: a row of tabs. Phone: a bottom bar.
 

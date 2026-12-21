@@ -104,7 +104,10 @@ def get_todays_tasks(
     # The day's count per list, for the family stats (ADR-0064): never in the way of the answer.
     stats_records.record_task_day_counts_best_effort(db, child_id, today, tasks)
     issues = [
-        {"list_title": issue.list_title, "reason": issue.reason, "suggestion": issue.suggestion}
+        {
+            "list_title": issue.list_title, "reason": issue.reason, "suggestion": issue.suggestion,
+            "code": issue.code, "params": issue.params,
+        }
         for issue in provider.diagnostics(child)
     ]
     return tasks, get_balance(db, child_id), *get_todays_earned(db, child_id), issues, _setup_if_empty(

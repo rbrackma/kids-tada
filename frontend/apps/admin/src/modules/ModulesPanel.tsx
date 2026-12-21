@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { API, formatRelativeTime, formatVersion, shortSha } from '../shared'
-import { Fold, WithFlags } from '../ui'
-import { useT } from '../i18n'
+import { useLocale } from '@kids-tada/i18n'
+import { API, formatBytes, formatRelativeTime, formatVersion, shortSha } from '../shared'
+import { Fold, Rich, WithFlags } from '../ui'
+import { useT, type T } from '../i18n'
+import { fr } from '../i18n/fr'
 
 // Which containers are running and answering (ADR-0043). One card per container, so a new user
 // sees at a glance what is part of the system, what is switched on, and what is not answering.
@@ -9,15 +11,20 @@ import { useT } from '../i18n'
 
 export type ModuleState = 'up' | 'down' | 'off' | 'unknown'
 
+// What the backend says about a module, as a code to translate (ADR-0051).
+type Note = { code: string; params: Record<string, string | number> }
+
 export type ModuleInfo = {
   container: string; title: string; description: string; optional: boolean
   profile: string | null; state: ModuleState; detail: string; warning: string
+  detailNotes: Note[]; warningNote: Note | null
   docs: string | null; version: string | null; gitSha: string | null; startedAt: string | null
 }
 
 type BackendModule = {
   container: string; title: string; description: string; optional: boolean
   profile: string | null; state: ModuleState; detail: string; warning: string
+  detail_notes?: Note[]; warning_note?: Note | null
   docs: string | null; version: string | null; git_sha: string | null; started_at: string | null
 }
 
@@ -41,7 +48,8 @@ export function useModules(): {
       .then((data: { checked_at: string; modules: BackendModule[] }) => {
         setModules(data.modules.map(m => ({
           container: m.container, title: m.title, description: m.description, optional: m.optional,
-          profile: m.profile, state: m.state, detail: m.detail, warning: m.warning, docs: m.docs,
+          profile: m.profile, state: m.state, detail: m.detail, warning: m.warning,
+          detailNotes: m.detail_notes ?? [], warningNote: m.warning_note ?? null, docs: m.docs,
           version: m.version, gitSha: m.git_sha, startedAt: m.started_at,
         })))
         setCheckedAt(new Date(data.checked_at))
@@ -107,9 +115,8 @@ export function useMemory(): MemoryReport | null {
   return report
 }
 
-function mib(value: number | null): string {
-  if (value === null) return '—'
-  return value >= 1024 ? `${(value / 1024).toFixed(1).replace('.', ',')} Go` : `${value} Mo`
+function mib(value: number | null, t: T, locale: string): string {
+  return value === null ? '—' : formatBytes(value * 1024 ** 2, t, locale)
 }
 
 // The highest reading of each day, as a small line: a slow climb shows here long before it hurts.
@@ -129,25 +136,31 @@ function Sparkline({ points, title }: { points: [string, number][]; title: strin
 }
 
 function MemoryLine({ memory, days }: { memory: MemoryInfo; days: number }) {
+  const t = useT()
+  const locale = useLocale()
   return (
     <div className="flex items-center gap-2 text-[11px] text-gray-600">
       <span className="flex-1">
-        🧠 <span className="font-semibold">{mib(memory.latestMib)}</span>
-        <span className="text-gray-400"> · habituel {mib(memory.typicalMib)} · max {days} j {mib(memory.highestMib)}</span>
+        🧠 <span className="font-semibold">{mib(memory.latestMib, t, locale)}</span>
+        <span className="text-gray-400"> · {t('modulePanel.memoryUsual', {
+          typical: mib(memory.typicalMib, t, locale), days, highest: mib(memory.highestMib, t, locale),
+        })}</span>
       </span>
       <Sparkline
         points={memory.dailyMax}
-        title={`Mémoire, maximum de chaque jour : ${memory.dailyMax.map(([d, v]) => `${d.slice(5)} ${v} Mo`).join(', ')}`}
+        title={t('modulePanel.memoryChart', {
+          values: memory.dailyMax.map(([d, v]) => `${d.slice(5)} ${mib(v, t, locale)}`).join(', '),
+        })}
       />
     </div>
   )
 }
 
-const STATE_STYLE: Record<ModuleState, { label: string; colour: string; text: string }> = {
-  up: { label: 'En marche', colour: '#16a34a', text: 'text-green-700' },
-  down: { label: 'Ne répond pas', colour: '#dc2626', text: 'text-red-700' },
-  off: { label: 'Non activé', colour: '#9ca3af', text: 'text-gray-500' },
-  unknown: { label: 'Non vérifiable', colour: '#64748b', text: 'text-slate-600' },
+const STATE_STYLE: Record<ModuleState, { colour: string; ink: string }> = {
+  up: { colour: '#16a34a', ink: 'text-green-700' },
+  down: { colour: '#dc2626', ink: 'text-red-700' },
+  off: { colour: '#9ca3af', ink: 'text-gray-500' },
+  unknown: { colour: '#64748b', ink: 'text-slate-600' },
 }
 const WARNING_COLOUR = '#f59e0b'
 
@@ -165,20 +178,83 @@ export function healthColour(modules: ModuleInfo[], containers: string[]): strin
 
 const REPO = 'https://github.com/rbrackma/kids-tada/blob/main/'
 
+// ─── Texts by code ────────────────────────────────────────────────────────────────
+//
+// The backend names each container and what it noticed; the wording is here, in the household
+// language. A container or a code this Admin doesn't know yet shows the backend's own text.
+
+const ABOUT_BY_CONTAINER: Record<string, keyof typeof fr.modulePanel.about> = {
+  'kids-tada-backend': 'backend',
+  'kids-tada-kiosk-ui': 'kiosk',
+  'kids-tada-admin-ui': 'admin',
+  'kids-tada-watchtower': 'watchtower',
+  'kids-tada-school-pronote': 'pronote',
+  'kids-tada-school-schulmanager': 'schulmanager',
+  'kids-tada-scanner-scansnap': 'scanner',
+  'kids-tada-scanner-classifier': 'classifier',
+  'kids-tada-storage': 'storage',
+  'kids-tada-storage-onedrive-<id>': 'onedrive',
+  'kids-tada-familylink': 'familylink',
+  'kids-tada-steam': 'steam',
+}
+
+function moduleTitle(m: ModuleInfo, t: T): string {
+  const about = ABOUT_BY_CONTAINER[m.container]
+  return about ? t(`modulePanel.about.${about}.title`) : m.title
+}
+
+function moduleDescription(m: ModuleInfo, t: T): string {
+  const about = ABOUT_BY_CONTAINER[m.container]
+  return about ? t(`modulePanel.about.${about}.text`) : m.description
+}
+
+const isOneOf = <O extends object>(options: O, key: unknown): key is keyof O & string =>
+  typeof key === 'string' && key in options
+
+function noteText({ code, params }: Note, t: T): string | null {
+  if (!isOneOf(fr.modulePanel.note, code)) return null
+  if (code === 'scanner_last_scan') {
+    const result = isOneOf(fr.modulePanel.scanResult, params.result)
+      ? t(`modulePanel.scanResult.${params.result}`, { count: Number(params.pages ?? 0) })
+      : String(params.result ?? '')
+    return t(`modulePanel.note.${code}`, { ...params, result })
+  }
+  if (code === 'scan_failed') {
+    return t(`modulePanel.note.${code}`, { ...params, message: params.message || t('modulePanel.unknownReason') })
+  }
+  return t(`modulePanel.note.${code}`, { ...params, count: Number(params.days ?? 0) })
+}
+
+function moduleDetail(m: ModuleInfo, t: T): string {
+  const texts = m.detailNotes.map(note => noteText(note, t))
+  return texts.length > 0 && texts.every(text => text !== null) ? texts.join(' ') : m.detail
+}
+
+function moduleWarning(m: ModuleInfo, t: T): string {
+  return (m.warningNote && noteText(m.warningNote, t)) ?? m.warning
+}
+
 function Commands({ module: m }: { module: ModuleInfo }) {
+  const t = useT()
   const name = m.container
   return (
     <div className="mt-2 pt-2 border-t border-gray-100 flex flex-col gap-1.5 text-xs text-gray-600">
       {m.state === 'off' && (
         <p>
           {m.profile
-            ? <>Pour l'activer : ajoute <code className="font-mono">{m.profile}</code> à{' '}
-                <code className="font-mono">COMPOSE_PROFILES</code> dans <code className="font-mono">.env</code>, puis
-                {' '}<code className="font-mono select-all">sudo docker compose up -d</code>.</>
-            : <>Ce module n'est pas configuré dans <code className="font-mono">.env</code>.</>}
+            ? <Rich
+                text={t('modulePanel.enable')}
+                nodes={{
+                  profile: <code className="font-mono">{m.profile}</code>,
+                  variable: <code className="font-mono">COMPOSE_PROFILES</code>,
+                  file: <code className="font-mono">.env</code>,
+                  command: <code className="font-mono select-all">sudo docker compose up -d</code>,
+                }}
+              />
+            : <Rich text={t('modulePanel.notConfigured')} nodes={{ file: <code className="font-mono">.env</code> }} />}
         </p>
       )}
-      <p className="font-semibold text-gray-700">Sur le NAS (SSH) :</p>
+      <p className="font-semibold text-gray-700">{t('modulePanel.onNas')}</p>
       {['stop', 'start', 'restart', 'logs --tail 50'].map(verb => (
         <code key={verb} className="block font-mono bg-gray-100 rounded px-2 py-1 select-all break-all">
           sudo docker compose {verb} {name}
@@ -189,7 +265,7 @@ function Commands({ module: m }: { module: ModuleInfo }) {
           href={`${REPO}${m.docs}`} target="_blank" rel="noreferrer"
           className="text-blue-600 hover:underline self-start"
         >
-          Guide de ce module →
+          {t('modulePanel.guide')} →
         </a>
       )}
     </div>
@@ -198,7 +274,9 @@ function Commands({ module: m }: { module: ModuleInfo }) {
 
 function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; memory?: MemoryInfo; memoryDays: number }) {
   const [open, setOpen] = useState(false)
+  const t = useT()
   const style = STATE_STYLE[m.state]
+  const detail = moduleDetail(m, t)
   return (
     <div
       className={`rounded-xl bg-white p-3 shadow flex flex-col gap-1 ${m.state === 'off' ? 'opacity-70' : ''}`}
@@ -206,25 +284,25 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-sm text-gray-900"><WithFlags text={m.title} /></div>
+          <div className="font-bold text-sm text-gray-900"><WithFlags text={moduleTitle(m, t)} /></div>
           <div className="font-mono text-[11px] text-gray-500 break-all">{m.container}</div>
         </div>
-        <span className={`shrink-0 text-xs font-semibold ${style.text}`}>{style.label}</span>
+        <span className={`shrink-0 text-xs font-semibold ${style.ink}`}>{t(`modulePanel.state.${m.state}`)}</span>
       </div>
 
-      <div className="text-xs text-gray-600">{m.description}</div>
+      <div className="text-xs text-gray-600">{moduleDescription(m, t)}</div>
 
       {m.version && (
         <div className="text-[11px] text-gray-500">
-          <span className="font-mono">{formatVersion(m.version)}</span>
+          <span className="font-mono">{formatVersion(m.version, t)}</span>
           {shortSha(m.gitSha) && <span className="font-mono"> ({shortSha(m.gitSha)})</span>}
-          {m.startedAt && <> · démarré {formatRelativeTime(m.startedAt)}</>}
+          {m.startedAt && <> · {t('version.started', { when: formatRelativeTime(m.startedAt, t) })}</>}
         </div>
       )}
       {memory && m.state !== 'off' && <MemoryLine memory={memory} days={memoryDays} />}
-      {m.detail && <div className="text-xs text-gray-500">{m.detail}</div>}
+      {detail && <div className="text-xs text-gray-500">{detail}</div>}
       {m.warning && (
-        <div className="text-xs rounded-md bg-amber-50 text-amber-800 px-2 py-1">⚠️ {m.warning}</div>
+        <div className="text-xs rounded-md bg-amber-50 text-amber-800 px-2 py-1">⚠️ {moduleWarning(m, t)}</div>
       )}
 
       <button
@@ -232,7 +310,7 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
         className="self-start mt-1 text-[11px] font-semibold text-blue-600 hover:underline"
         aria-expanded={open}
       >
-        {open ? '▾ Masquer' : m.state === 'off' ? '▸ Comment l’activer' : '▸ Arrêter / démarrer'}
+        {open ? `▾ ${t('modulePanel.hide')}` : `▸ ${t(m.state === 'off' ? 'modulePanel.howToEnable' : 'modulePanel.stopStart')}`}
       </button>
       {open && <Commands module={m} />}
     </div>
@@ -251,6 +329,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   const optional = modules.filter(m => m.optional && m.state !== 'off')
   const optionalOff = modules.filter(m => m.optional && m.state === 'off')
   const t = useT()
+  const locale = useLocale()
   const memory = useMemory()
   const nas = memory?.byContainer.get(NAS_AVAILABLE)
   const card = (m: ModuleInfo) => (
@@ -266,11 +345,11 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   ]
 
   return (
-    <section className="mb-6" aria-label="Modules">
+    <section className="mb-6" aria-label={t('modules.summary')}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
         {modules.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/85">
-            <span className="sr-only">{t('modules.summary')} :</span>
+            <span className="sr-only">{t('modules.summary')}</span>
             {counts.filter(([n], i) => n > 0 || i === 0).map(([, colour, text]) => (
               <span key={text} className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full" style={{ background: colour }} aria-hidden="true" />
@@ -280,7 +359,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
           </p>
         )}
         <div className="ml-auto flex items-center gap-2 text-xs text-white/60">
-          {checkedAt && <span>{t('modules.checked', { when: formatRelativeTime(checkedAt.toISOString()) })}</span>}
+          {checkedAt && <span>{t('modules.checked', { when: formatRelativeTime(checkedAt.toISOString(), t) })}</span>}
           <button
             onClick={onRefresh} disabled={refreshing}
             className="px-3 py-1.5 rounded-xl bg-white text-gray-900 font-bold shadow hover:bg-gray-100 active:scale-95 disabled:opacity-60"
@@ -292,8 +371,8 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
 
       {unreachable && (
         <div className="mb-3 rounded-xl bg-red-100 text-red-800 text-sm px-3 py-2">
-          Le module principal (<code className="font-mono">kids-tada-backend</code>) ne répond pas : impossible de
-          vérifier les autres modules{modules.length > 0 ? ' — l’état affiché est le dernier connu.' : '.'}
+          <Rich text={t('modulePanel.backendDown')} nodes={{ backend: <code className="font-mono">kids-tada-backend</code> }} />
+          {modules.length > 0 && ` ${t('modulePanel.lastKnown')}`}
           {' '}<code className="font-mono select-all">sudo docker compose logs --tail 50 kids-tada-backend</code>
         </div>
       )}
@@ -301,16 +380,21 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
       {nas && (
         <div className="mb-3 rounded-xl bg-white/10 text-white text-xs px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
-            🧠 Mémoire disponible sur le NAS : <span className="font-semibold">{mib(nas.latestMib)}</span>
-            <span className="text-white/60"> · au plus bas sur {memory!.summaryDays} j : {mib(nas.lowestMib)}</span>
+            🧠 {t('modulePanel.nasMemory')} <span className="font-semibold">{mib(nas.latestMib, t, locale)}</span>
+            <span className="text-white/60"> · {t('modulePanel.nasLowest', { days: memory!.summaryDays, lowest: mib(nas.lowestMib, t, locale) })}</span>
           </span>
           <span className="text-white/60">
-            Mesuré toutes les {Math.round(memory!.sampleSeconds / 60)} min, gardé {memory!.keepDays} j — pour l’instant
-            sans alerte : ces chiffres serviront à choisir les seuils (
-            <a
-              href={`${REPO}docs/adr/0054-memory-measured-before-alerts.md`} target="_blank" rel="noreferrer"
-              className="underline hover:text-white"
-            >ADR-0054</a>).
+            <Rich
+              text={t('modulePanel.measured', { minutes: Math.round(memory!.sampleSeconds / 60), days: memory!.keepDays })}
+              nodes={{
+                link: (
+                  <a
+                    href={`${REPO}docs/adr/0054-memory-measured-before-alerts.md`} target="_blank" rel="noreferrer"
+                    className="underline hover:text-white"
+                  >ADR-0054</a>
+                ),
+              }}
+            />
           </span>
         </div>
       )}
@@ -333,7 +417,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
           <Fold
             title={t('modules.optional', { count: optional.length })}
             aside={<span className="flex gap-1">{optional.map(m => (
-              <span key={m.container} title={m.title} className="w-2.5 h-2.5 rounded-full"
+              <span key={m.container} title={moduleTitle(m, t)} className="w-2.5 h-2.5 rounded-full"
                 style={{ background: m.warning ? WARNING_COLOUR : STATE_STYLE[m.state].colour }} />
             ))}</span>}
           >
@@ -348,13 +432,17 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
       </div>
 
       <p className="mt-3 text-xs text-white/60">
-        Démarrer ou arrêter un module depuis cette page n'est pas possible aujourd'hui : il faudrait donner à un
-        conteneur le contrôle de Docker (voir{' '}
-        <a
-          href={`${REPO}docs/adr/0043-admin-modules-panel-and-tabs.md`} target="_blank" rel="noreferrer"
-          className="underline hover:text-white"
-        >ADR-0043</a>
-        ). Sous chaque carte, les commandes à taper sur le NAS.
+        <Rich
+          text={t('modulePanel.noControl')}
+          nodes={{
+            link: (
+              <a
+                href={`${REPO}docs/adr/0043-admin-modules-panel-and-tabs.md`} target="_blank" rel="noreferrer"
+                className="underline hover:text-white"
+              >ADR-0043</a>
+            ),
+          }}
+        />
       </p>
     </section>
   )

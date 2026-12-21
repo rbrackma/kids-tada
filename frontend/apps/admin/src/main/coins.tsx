@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API, ChildSummary, UNIT_ICONS, useRewardUnitIcon } from '../shared'
+import { useT } from '../i18n'
+import type { fr } from '../i18n/fr'
 
 // Coins: balances, direct adjustments, and the reward icon (coin, star, heart, poop or any custom emoji).
 
@@ -17,12 +19,13 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
   children: ChildSummary[]
   onAdjust: (childId: string, amount: number, reason: string, when: 'today' | 'yesterday') => Promise<void>
 }) {
+  const t = useT()
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
   const individual = children.filter(c => !c.coinPool)
   const targets = [
     ...individual.map(c => ({ value: c.id, label: c.name })),
-    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: '👨‍👩‍👧‍👦 Cagnotte familiale' }] : []),
+    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}` }] : []),
   ]
 
   const [target, setTarget] = useState(targets[0]?.value ?? '')
@@ -40,28 +43,26 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
 
   const submit = (sign: 1 | -1) => {
     const value = Number(amount)
-    if (!target) { setError('Choisis un enfant ou la cagnotte.'); return }
-    if (!Number.isInteger(value) || value <= 0) { setError('Le nombre de pièces doit être un entier positif.'); return }
+    if (!target) { setError(t('common.chooseTarget')); return }
+    if (!Number.isInteger(value) || value <= 0) { setError(t('common.positiveCoins')); return }
     const resolvedChildId = target === POOL_TARGET ? pooled[0]?.id : target
-    if (!resolvedChildId) { setError('Choisis un enfant ou la cagnotte.'); return }
+    if (!resolvedChildId) { setError(t('common.chooseTarget')); return }
     setError('')
     onAdjust(resolvedChildId, value * sign, reason.trim(), when)
       .then(() => {
-        setStatus(`${sign > 0 ? '+' : '−'}${value} ${icon} appliqué`)
+        setStatus(t('coins.applied', { amount: `${sign > 0 ? '+' : '−'}${value}`, icon }))
         setAmount('')
         setReason('')
         window.setTimeout(() => setStatus(''), 3000)
       })
-      .catch(() => setError("Ça n'a pas marché — réessaie."))
+      .catch(() => setError(t('common.failed')))
   }
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">{icon} Ajuster les pièces</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">{icon} {t('coins.adjustTitle')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Ajoute ou retire des pièces immédiatement, sans que l'enfant ait besoin de taper dessus —
-        pour corriger une erreur ou appliquer une conséquence. « Hier » écarte l'ajustement du
-        compteur « aujourd'hui » du kiosque.
+        {t('coins.adjustHelp')}
       </p>
 
       <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
@@ -73,12 +74,12 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
             value={target}
             onChange={e => setTarget(e.target.value)}
           >
-            {targets.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {targets.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <input
             type="number" min={1}
             className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder={`${icon} nombre`}
+            placeholder={`${icon} ${t('common.amount')}`}
             value={amount}
             onChange={e => setAmount(e.target.value)}
           />
@@ -86,15 +87,15 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
             className="border rounded-lg px-2 py-2 text-sm"
             value={when}
             onChange={e => setWhen(e.target.value as 'today' | 'yesterday')}
-            title="Aujourd'hui compte dans le total du jour affiché au kiosque ; Hier ne le change pas"
+            title={t('coins.whenHelp')}
           >
-            <option value="today">Aujourd'hui</option>
-            <option value="yesterday">Hier</option>
+            <option value="today">{t('coins.today')}</option>
+            <option value="yesterday">{t('coins.yesterday')}</option>
           </select>
           <input
             type="text"
             className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
-            placeholder="Pourquoi ? (facultatif)"
+            placeholder={t('common.whyOptional')}
             value={reason}
             onChange={e => setReason(e.target.value)}
           />
@@ -102,13 +103,13 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
             onClick={() => submit(-1)}
             className="px-4 py-2 bg-red-500 text-white rounded-xl text-sm font-semibold hover:bg-red-600 active:scale-95 transition-all"
           >
-            − Retirer
+            − {t('coins.remove')}
           </button>
           <button
             onClick={() => submit(1)}
             className="px-4 py-2 bg-green-500 text-white rounded-xl text-sm font-semibold hover:bg-green-600 active:scale-95 transition-all"
           >
-            + Ajouter
+            + {t('common.add')}
           </button>
         </div>
       </div>
@@ -127,6 +128,7 @@ export function TodaySummary({ gained, lost }: { gained: number; lost: number })
 
 export function ChildCard({ child }: { child: ChildSummary }) {
   const icon = useRewardUnitIcon()
+  const t = useT()
   return (
     <div
       className="rounded-2xl p-5 shadow flex flex-col gap-2"
@@ -137,7 +139,7 @@ export function ChildCard({ child }: { child: ChildSummary }) {
         <span className="text-2xl font-semibold">{icon} {child.coins}</span>
       </div>
       <span className="text-xs text-gray-400">
-        <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> {icon} aujourd'hui
+        <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> {icon} {t('common.today')}
       </span>
     </div>
   )
@@ -146,18 +148,18 @@ export function ChildCard({ child }: { child: ChildSummary }) {
 // ─── Reward unit icon (ADR-0036) ────────────────────────────────────────────
 //
 // Which glyph the kiosk and Admin render for the reward currency — cosmetic
-// only, no effect on coin math or on any of the French "pièce(s)" copy.
+// only, no effect on coin math or on any text that says coins.
 
 // A custom unit is stored as the emoji itself (the backend validates it), so
 // any saved value that isn't a preset key means "custom".
 const CUSTOM_UNIT = 'custom'
 
-export const REWARD_UNIT_OPTIONS: { value: string; label: string }[] = [
-  { value: 'coin', label: '🪙 Pièces' },
-  { value: 'star', label: '⭐ Étoiles' },
-  { value: 'heart', label: '❤️ Cœurs' },
-  { value: 'poop', label: '💩 Cacas' },
-  { value: CUSTOM_UNIT, label: '✏️ Personnalisé…' },
+export const REWARD_UNIT_OPTIONS: { value: string; icon: string; name: keyof typeof fr.coins.unit }[] = [
+  { value: 'coin', icon: '🪙', name: 'coin' },
+  { value: 'star', icon: '⭐', name: 'star' },
+  { value: 'heart', icon: '❤️', name: 'heart' },
+  { value: 'poop', icon: '💩', name: 'poop' },
+  { value: CUSTOM_UNIT, icon: '✏️', name: 'custom' },
 ]
 
 export async function fetchRewardUnit(): Promise<string> {
@@ -175,6 +177,7 @@ export function saveRewardUnit(unit: string): Promise<Response> {
 }
 
 export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void }) {
+  const t = useT()
   const [saved, setSaved] = useState<string | null>(null)
   const [choice, setChoice] = useState('coin')
   const [custom, setCustom] = useState('')
@@ -201,9 +204,9 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
         load(updated)
         onSaved(updated)
       } else if (res.status === 422) {
-        window.alert('Mets un seul emoji (pas de lettres ni de chiffres).')
+        window.alert(t('coins.unit.oneEmoji'))
       } else {
-        window.alert("Ça n'a pas marché — réessaie.")
+        window.alert(t('common.failed'))
       }
     } finally {
       setSaving(false)
@@ -212,10 +215,9 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🪙 Unité de récompense</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🪙 {t('coins.unit.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Le symbole affiché partout sur le kiosque et dans Admin à la place des pièces.
-        « Personnalisé » accepte n'importe quel emoji.
+        {t('coins.unit.help')}
       </p>
       <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-wrap items-center gap-3">
         <select
@@ -223,7 +225,7 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
           value={choice}
           onChange={e => setChoice(e.target.value)}
         >
-          {REWARD_UNIT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {REWARD_UNIT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.icon} {t(`coins.unit.${o.name}`)}</option>)}
         </select>
         {choice === CUSTOM_UNIT && (
           <input
@@ -232,7 +234,7 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
             onChange={e => setCustom(e.target.value)}
             placeholder="🦄"
             maxLength={16}
-            aria-label="Emoji personnalisé"
+            aria-label={t('coins.unit.customLabel')}
           />
         )}
         <button
@@ -242,7 +244,7 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
             dirty && !saving ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
           }`}
         >
-          {saving ? 'Enregistrement…' : 'Enregistrer'}
+          {saving ? t('common.saving') : t('common.save')}
         </button>
       </div>
     </section>

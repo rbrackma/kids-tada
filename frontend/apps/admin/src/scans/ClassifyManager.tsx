@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FoldedList } from '../ui'
+import { useLocale } from '@kids-tada/i18n'
+import { FoldedList, Rich } from '../ui'
+import { useT, type T } from '../i18n'
+import { fr } from '../i18n/fr'
 
 // Classement des scans (ADR-0034).
 //
@@ -87,7 +90,7 @@ async function fetchDocuments(): Promise<ScanDoc[]> {
 
 type SaveResult = { ok: true; rules: Rules; reclassified: Reclassified } | { ok: false; error: string }
 
-async function sendRules(method: 'PUT' | 'DELETE', body?: Overrides): Promise<SaveResult> {
+async function sendRules(t: T, method: 'PUT' | 'DELETE', body?: Overrides): Promise<SaveResult> {
   try {
     const res = await fetch(`${CLASSIFY_API}/admin/rules`, {
       method,
@@ -96,32 +99,34 @@ async function sendRules(method: 'PUT' | 'DELETE', body?: Overrides): Promise<Sa
     })
     if (!res.ok) {
       // A 422 carries the reason in plain words ("subject name 'Autre' is reserved…").
-      let detail = `Erreur ${res.status}`
+      let detail = t('scans.errorCode', { code: res.status })
       try {
         const data = await res.json()
         if (typeof data.detail === 'string') detail = data.detail
-        else if (Array.isArray(data.detail)) detail = 'Valeur non valide (trop longue ou vide ?)'
+        else if (Array.isArray(data.detail)) detail = t('scans.invalidValue')
       } catch { /* keep the status text */ }
       return { ok: false, error: detail }
     }
     const data = await res.json()
     return { ok: true, rules: data.rules, reclassified: data.reclassified }
   } catch {
-    return { ok: false, error: "Le module de classement est injoignable." }
+    return { ok: false, error: t('scans.unreachable') }
   }
 }
 
-async function assignChild(docId: string, childId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+async function assignChild(
+  t: T, docId: string, childId: string | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const res = await fetch(`${CLASSIFY_API}/admin/documents/${docId}/child`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ child_id: childId }),
     })
-    if (!res.ok) return { ok: false, error: `Erreur ${res.status}` }
+    if (!res.ok) return { ok: false, error: t('scans.errorCode', { code: res.status }) }
     return { ok: true }
   } catch {
-    return { ok: false, error: "Le module de classement est injoignable." }
+    return { ok: false, error: t('scans.unreachable') }
   }
 }
 
@@ -131,12 +136,12 @@ type DocumentActionResult = { ok: true } | { ok: false; error: string }
 
 // Delete goes to a trash and restore takes it back: nothing here erases a file.
 async function postDocumentAction(
-  docId: string, action: 'trash' | 'restore'
+  t: T, docId: string, action: 'trash' | 'restore'
 ): Promise<DocumentActionResult> {
   try {
     const res = await fetch(`${CLASSIFY_API}/admin/documents/${docId}/${action}`, { method: 'POST' })
     if (!res.ok) {
-      let detail = `Erreur ${res.status}`
+      let detail = t('scans.errorCode', { code: res.status })
       try {
         const data = await res.json()
         if (typeof data.detail === 'string') detail = data.detail
@@ -145,7 +150,7 @@ async function postDocumentAction(
     }
     return { ok: true }
   } catch {
-    return { ok: false, error: "Le module de classement est injoignable." }
+    return { ok: false, error: t('scans.unreachable') }
   }
 }
 
@@ -163,7 +168,7 @@ async function fetchCourses(): Promise<Courses> {
   return res.json()
 }
 
-async function sendCourses(method: 'PUT' | 'DELETE', children?: CourseEdits): Promise<CourseSave> {
+async function sendCourses(t: T, method: 'PUT' | 'DELETE', children?: CourseEdits): Promise<CourseSave> {
   try {
     const res = await fetch(`${CLASSIFY_API}/admin/courses`, {
       method,
@@ -171,7 +176,7 @@ async function sendCourses(method: 'PUT' | 'DELETE', children?: CourseEdits): Pr
       body: children ? JSON.stringify({ children }) : undefined,
     })
     if (!res.ok) {
-      let detail = `Erreur ${res.status}`
+      let detail = t('scans.errorCode', { code: res.status })
       try {
         const data = await res.json()
         if (typeof data.detail === 'string') detail = data.detail
@@ -181,7 +186,7 @@ async function sendCourses(method: 'PUT' | 'DELETE', children?: CourseEdits): Pr
     const data = await res.json()
     return { ok: true, courses: data.courses, reclassified: data.reclassified }
   } catch {
-    return { ok: false, error: "Le module de classement est injoignable." }
+    return { ok: false, error: t('scans.unreachable') }
   }
 }
 
@@ -327,22 +332,57 @@ function setForced(rules: Rules, childId: string, forced: boolean): Rules {
 
 // ─── small pieces ───────────────────────────────────────────────────────────────────
 
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, locale: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
-const STATUS_LABEL: Record<string, { text: string; className: string }> = {
-  ready: { text: 'Prêt', className: 'bg-green-100 text-green-700' },
-  needs_child: { text: 'Enfant inconnu', className: 'bg-amber-100 text-amber-700' },
-  needs_subject: { text: 'Matière inconnue', className: 'bg-amber-100 text-amber-700' },
-  needs_review: { text: 'À vérifier', className: 'bg-red-100 text-red-700' },
-  no_text: { text: 'Aucun texte lu', className: 'bg-gray-100 text-gray-600' },
+const STATUS_CLASS: Record<keyof typeof fr.scans.docs.status, string> = {
+  ready: 'bg-green-100 text-green-700',
+  needs_child: 'bg-amber-100 text-amber-700',
+  needs_subject: 'bg-amber-100 text-amber-700',
+  needs_review: 'bg-red-100 text-red-700',
+  no_text: 'bg-gray-100 text-gray-600',
 }
 
-const STATE_LABEL: Record<string, string> = {
-  pending: 'En attente', filed: 'Rangé', gone: 'Disparu', trashed: 'Corbeille',
+const isOneOf = <O extends object>(options: O, key: string): key is keyof O & string => key in options
+
+function statusLabel(status: string, t: T): { text: string; className: string } {
+  return isOneOf(STATUS_CLASS, status)
+    ? { text: t(`scans.docs.status.${status}`), className: STATUS_CLASS[status] }
+    : { text: status, className: 'bg-gray-100 text-gray-600' }
+}
+
+function stateLabel(state: string, t: T): string {
+  return isOneOf(fr.scans.docs.state, state) ? t(`scans.docs.state.${state}`) : state
+}
+
+// The module stores a document's type and its reasons as text, French and English mixed
+// (modules/classify/app/taxonomy.py and classifier.py). The words it matched stay as they are in
+// the document; the phrases around them are translated here.
+const DOC_TYPE: Record<string, keyof typeof fr.scans.docs.type> = {
+  'Corrigé': 'correction', 'Contrôle': 'test', 'Leçon': 'lesson', 'Exercices': 'exercises', // i18n-ok: stored values
+}
+
+function docTypeLabel(type: string, t: T): string {
+  return DOC_TYPE[type] ? t(`scans.docs.type.${DOC_TYPE[type]}`) : type
+}
+
+function languageName(code: string, locale: string): string {
+  // Missing on older browsers: the code itself then.
+  return typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(locale, { type: 'language' }).of(code) ?? code : code
+}
+
+function reasonText(reason: string, t: T, locale: string, children: ChildRules[]): string {
+  const withNames = (ids: string) => children.reduce((text, c) => text.replace(new RegExp(`\\b${c.id}\\b`), c.name), ids)
+  return reason
+    .replace(/\(en-tête\)/g, t('scans.docs.reason.header')) // i18n-ok: stored value
+    .replace(/\(reversed\)/g, t('scans.docs.reason.reversed'))
+    .replace('règle : toujours assigné à cet enfant', t('scans.docs.reason.forced')) // i18n-ok: stored value
+    .replace(/text mostly in (\w+)/, (_, code: string) => t('scans.docs.reason.language', { language: languageName(code, locale) }))
+    .replace(/^child ambiguous: (.+)$/, (_, ids: string) => `${t('scans.docs.reason.ambiguous')}: ${withNames(ids)}`)
+    .replace(/^child ([^:]+)/, (_, id: string) => t('scans.docs.reason.child', { name: withNames(id) }))
 }
 
 function AddInput({ placeholder, buttonLabel, onAdd, disabled }: {
@@ -380,12 +420,13 @@ function AddInput({ placeholder, buttonLabel, onAdd, disabled }: {
 function Chip({ word, onRemove, onRestore, disabled }: {
   word: Word; disabled: boolean; onRemove: () => void; onRestore: () => void
 }) {
+  const t = useT()
   if (word.removed) {
     return (
       <button
         disabled={disabled}
         onClick={onRestore}
-        title="Retiré — cliquer pour le remettre"
+        title={t('scans.words.restore')}
         className="text-xs px-2.5 py-1 rounded-full bg-gray-100 text-gray-400 line-through hover:bg-gray-200"
       >
         {word.word} ↺
@@ -399,7 +440,7 @@ function Chip({ word, onRemove, onRestore, disabled }: {
       <button
         disabled={disabled}
         onClick={onRemove}
-        title={word.source === 'custom' ? 'Supprimer ce mot' : 'Retirer ce mot (il pourra être remis)'}
+        title={word.source === 'custom' ? t('scans.words.deleteWord') : t('scans.words.removeWord')}
         className="font-bold opacity-60 hover:opacity-100 px-0.5"
       >
         ×
@@ -415,18 +456,17 @@ function ChildrenNames({ rules, colors, busy, onAdd, onRemove, onForce }: {
   onAdd: (childId: string, alias: string) => void; onRemove: (childId: string, alias: string) => void
   onForce: (childId: string, forced: boolean) => void
 }) {
+  const t = useT()
   const hasForced = rules.children.some(c => c.forced)
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-1">Prénoms et surnoms</h3>
+      <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('scans.names.title')}</h3>
       <p className="text-xs text-gray-500 mb-3">
-        Un document est rangé chez un enfant quand son nom y figure. Le prénom affiché sur le
-        kiosque est déjà reconnu ; ajoute ici les surnoms, ou le nom complet
-        (« Lina Martin ») pour mieux distinguer deux enfants.
+        {t('scans.names.help')}
       </p>
       {rules.children.length === 0 && (
         <p className="text-xs text-gray-400">
-          Aucun enfant connu : le module les demande au backend, qui ne lui a pas répondu.
+          {t('scans.names.noChild')}
         </p>
       )}
       <div className="flex flex-col gap-3">
@@ -442,18 +482,18 @@ function ChildrenNames({ rules, colors, busy, onAdd, onRemove, onForce }: {
                   <button
                     disabled={busy}
                     onClick={() => onRemove(child.id, alias)}
-                    title="Supprimer ce surnom"
+                    title={t('scans.names.delete')}
                     className="font-bold opacity-60 hover:opacity-100 px-0.5"
                   >
                     ×
                   </button>
                 </span>
               ))}
-              {child.aliases.length === 0 && <span className="text-xs text-gray-400">aucun surnom</span>}
+              {child.aliases.length === 0 && <span className="text-xs text-gray-400">{t('scans.names.none')}</span>}
             </div>
             <AddInput
-              placeholder={`Surnom ou nom complet de ${child.name}`}
-              buttonLabel="＋ Ajouter"
+              placeholder={t('scans.names.placeholder', { name: child.name })}
+              buttonLabel={`＋ ${t('common.add')}`}
               disabled={busy}
               onAdd={value => onAdd(child.id, value)}
             />
@@ -466,8 +506,8 @@ function ChildrenNames({ rules, colors, busy, onAdd, onRemove, onForce }: {
                 onChange={e => onForce(child.id, e.target.checked)}
               />
               <span>
-                Règle stricte : tout scan est rangé chez {child.name}, sans regarder le nom
-                {hasForced && !child.forced && ' (déjà active pour un autre enfant)'}
+                {t('scans.names.forced', { name: child.name })}
+                {hasForced && !child.forced && ` ${t('scans.names.forcedElsewhere')}`}
               </span>
             </label>
           </div>
@@ -483,6 +523,7 @@ function WordGroup({ title, hint, kind, subject, busy, onAdd, onRemove, onRestor
   onRemove: (kind: WordKind, word: string) => void
   onRestore: (kind: WordKind, word: string) => void
 }) {
+  const t = useT()
   return (
     <div className="mb-3">
       <div className="text-xs font-semibold text-gray-700">{title}</div>
@@ -497,9 +538,9 @@ function WordGroup({ title, hint, kind, subject, busy, onAdd, onRemove, onRestor
             onRestore={() => onRestore(kind, w.word)}
           />
         ))}
-        {subject[kind].length === 0 && <span className="text-xs text-gray-400">aucun</span>}
+        {subject[kind].length === 0 && <span className="text-xs text-gray-400">{t('scans.none')}</span>}
       </div>
-      <AddInput placeholder="Ajouter un mot ou une expression" buttonLabel="＋ Ajouter" disabled={busy} onAdd={word => onAdd(kind, word)} />
+      <AddInput placeholder={t('scans.words.addPlaceholder')} buttonLabel={`＋ ${t('common.add')}`} disabled={busy} onAdd={word => onAdd(kind, word)} />
     </div>
   )
 }
@@ -510,6 +551,7 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
   onCreate: (name: string, firstWord: string) => void
   onReset: (subject: string) => void
 }) {
+  const t = useT()
   const [selected, setSelected] = useState<string>(rules.subjects[0]?.name ?? '')
   const [newName, setNewName] = useState('')
   const [newWord, setNewWord] = useState('')
@@ -520,11 +562,12 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
 
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-1">Mots par matière</h3>
+      <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('scans.words.title')}</h3>
       <p className="text-xs text-gray-500 mb-3">
-        Le classement compte les mots trouvés dans le document : un <b>mot fort</b> (le nom de la
-        matière) pèse trois fois plus qu'un <b>mot-clé</b>, et un mot dans les premières lignes
-        compte double. Retire un mot qui induit en erreur, ajoute ceux de tes documents.
+        <Rich
+          text={t('scans.words.help')}
+          nodes={{ strong: <b>{t('scans.words.strongWord')}</b>, keyword: <b>{t('scans.words.keyword')}</b> }}
+        />
       </p>
 
       <div className="flex items-center gap-2 mb-3">
@@ -535,7 +578,7 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
         >
           {rules.subjects.map(s => (
             <option key={s.name} value={s.name}>
-              {s.name}{s.customised ? ' ✎' : ''}{s.builtin ? '' : ' (à toi)'}
+              {s.name}{s.customised ? ' ✎' : ''}{s.builtin ? '' : ` ${t('scans.words.yours')}`}
             </option>
           ))}
         </select>
@@ -544,38 +587,38 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
             disabled={busy}
             onClick={() => onReset(subject.name)}
             className="shrink-0 text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold"
-            title={subject.builtin ? 'Revenir aux mots par défaut de cette matière' : 'Supprimer cette matière'}
+            title={subject.builtin ? t('scans.words.resetHelp') : t('scans.words.deleteHelp')}
           >
-            {subject.builtin ? '↺ Défaut' : '🗑 Supprimer'}
+            {subject.builtin ? `↺ ${t('scans.words.reset')}` : `🗑 ${t('common.delete')}`}
           </button>
         )}
       </div>
 
       <WordGroup
-        title="Mots forts" hint="Le nom de la matière et ses abréviations" kind="strong" subject={subject} busy={busy}
+        title={t('scans.words.strong')} hint={t('scans.words.strongHint')} kind="strong" subject={subject} busy={busy}
         onAdd={(kind, word) => onEdit(addWord(rules, subject.name, kind, word))}
         onRemove={(kind, word) => onEdit(removeWord(rules, subject.name, kind, word))}
         onRestore={(kind, word) => onEdit(restoreWord(rules, subject.name, kind, word))}
       />
       <WordGroup
-        title="Mots-clés" hint="Le vocabulaire typique de la matière" kind="keywords" subject={subject} busy={busy}
+        title={t('scans.words.keywords')} hint={t('scans.words.keywordsHint')} kind="keywords" subject={subject} busy={busy}
         onAdd={(kind, word) => onEdit(addWord(rules, subject.name, kind, word))}
         onRemove={(kind, word) => onEdit(removeWord(rules, subject.name, kind, word))}
         onRestore={(kind, word) => onEdit(restoreWord(rules, subject.name, kind, word))}
       />
 
       <div className="border-t pt-3 mt-1">
-        <div className="text-xs font-semibold text-gray-700 mb-1">Nouvelle matière</div>
+        <div className="text-xs font-semibold text-gray-700 mb-1">{t('scans.words.newTitle')}</div>
         <p className="text-xs text-gray-400 mb-2">
-          Elle devient un dossier et apparaît dans la liste proposée aux enfants.
+          {t('scans.words.newHelp')}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
-            type="text" className="flex-1 min-w-[8rem] border rounded-lg px-3 py-1.5 text-sm" placeholder="Nom (ex. Chorale)"
+            type="text" className="flex-1 min-w-[8rem] border rounded-lg px-3 py-1.5 text-sm" placeholder={t('scans.words.newName')}
             value={newName} disabled={busy} onChange={e => setNewName(e.target.value)}
           />
           <input
-            type="text" className="flex-1 min-w-[8rem] border rounded-lg px-3 py-1.5 text-sm" placeholder="Un premier mot fort"
+            type="text" className="flex-1 min-w-[8rem] border rounded-lg px-3 py-1.5 text-sm" placeholder={t('scans.words.newWord')}
             value={newWord} disabled={busy} onChange={e => setNewWord(e.target.value)}
           />
           <button
@@ -584,7 +627,7 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
             className="shrink-0 text-xs px-3 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold
               disabled:bg-gray-200 disabled:text-gray-400"
           >
-            ＋ Créer
+            ＋ {t('scans.words.create')}
           </button>
         </div>
       </div>
@@ -600,71 +643,71 @@ function RecentDocuments({
   onAssign: (docId: string, childId: string | null) => void
   onTrash: (docId: string) => void; onRestore: (docId: string) => void
 }) {
+  const t = useT()
+  const locale = useLocale()
   const nameOf = (id: string | null) => rules.children.find(c => c.id === id)?.name ?? id
   const pending = docs.filter(d => d.state === 'pending').length
 
   return (
     <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
       <div className="flex items-center justify-between gap-2 mb-1">
-        <h3 className="text-sm font-semibold text-gray-700">Derniers documents</h3>
+        <h3 className="text-sm font-semibold text-gray-700">{t('scans.docs.title')}</h3>
         <div className="flex gap-2">
           <button
             disabled={busy || pending === 0}
             onClick={onReclassify}
-            title="Refaire le classement des documents en attente avec les règles actuelles"
+            title={t('scans.docs.reclassifyHelp')}
             className="text-xs px-3 py-1.5 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold
               disabled:bg-gray-200 disabled:text-gray-400"
           >
-            🔄 Reclasser ({pending})
+            🔄 {t('scans.docs.reclassify', { count: pending })}
           </button>
           <button
             disabled={busy}
             onClick={onRefresh}
             className="text-xs px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold"
           >
-            Actualiser
+            {t('scans.docs.refresh')}
           </button>
         </div>
       </div>
       <p className="text-xs text-gray-500 mb-3">
-        Ce que le classement a décidé pour chaque scan, et pourquoi. Enregistrer une règle reclasse
-        déjà les documents en attente ; les documents rangés ne sont jamais touchés. Un scan
-        supprimé va à la corbeille : il peut être restauré ici jusqu'à son effacement définitif.
+        {t('scans.docs.help')}
       </p>
       {docs.length === 0 && (
-        <p className="text-xs text-gray-400">Aucun scan pour l'instant.</p>
+        <p className="text-xs text-gray-400">{t('scans.docs.empty')}</p>
       )}
       <div className="flex flex-col divide-y">
         {/* The latest five open; the rest behind one control (ADR-0053's "current open, rest folded") */}
         <FoldedList items={docs} visible={5} render={d => {
-          const status = STATUS_LABEL[d.status] ?? { text: d.status, className: 'bg-gray-100 text-gray-600' }
+          const status = statusLabel(d.status, t)
           const corrected = d.state === 'filed' && d.filedSubject && d.filedSubject !== d.subject
           return (
             <details key={d.id} className="py-2">
               <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 cursor-pointer text-sm list-none">
-                <span className="text-xs text-gray-500 w-24 shrink-0">{formatWhen(d.scannedAt)}</span>
+                <span className="text-xs text-gray-500 w-24 shrink-0">{formatWhen(d.scannedAt, locale)}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${status.className}`}>{status.text}</span>
                 {d.childId
                   ? <span className="text-sm font-semibold" style={{ color: colors[d.childId] }}>{nameOf(d.childId)}</span>
-                  : <span className="text-xs text-gray-400">aucun enfant</span>}
+                  : <span className="text-xs text-gray-400">{t('scans.docs.noChild')}</span>}
                 <span className="text-gray-800">{d.subject ?? '—'}</span>
                 {d.subject && <span className="text-xs text-gray-400">{Math.round(d.confidence * 100)} %</span>}
-                {d.docType && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{d.docType}</span>}
-                <span className="ml-auto text-xs text-gray-400">{STATE_LABEL[d.state] ?? d.state}</span>
+                {d.docType && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{docTypeLabel(d.docType, t)}</span>}
+                <span className="ml-auto text-xs text-gray-400">{stateLabel(d.state, t)}</span>
                 {d.state === 'pending' && (
                   <button
                     disabled={busy}
                     onClick={e => {
                       e.preventDefault()
                       e.stopPropagation()
-                      if (window.confirm('Supprimer ce scan ? Il va à la corbeille : tu pourras le restaurer.')) {
+                      if (window.confirm(t('scans.docs.confirmTrash'))) {
                         onTrash(d.id)
                       }
                     }}
-                    title="Supprimer (va à la corbeille)"
+                    title={t('scans.docs.trashHelp')}
                     className="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-40"
                   >
-                    🗑️ Supprimer
+                    🗑️ {t('common.delete')}
                   </button>
                 )}
                 {d.state === 'trashed' && (
@@ -677,7 +720,7 @@ function RecentDocuments({
                     }}
                     className="text-xs px-2 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40"
                   >
-                    ↩ Restaurer
+                    ↩ {t('scans.docs.restore')}
                   </button>
                 )}
               </summary>
@@ -685,51 +728,52 @@ function RecentDocuments({
                 <div className="font-mono text-gray-400">{d.filename}</div>
                 {d.state === 'filed' && d.filedPath && (
                   <div>
-                    Rangé dans <b>{d.filedSubject}</b>
-                    {corrected ? <> — <span className="text-amber-700">corrigé, proposé : {d.subject ?? 'rien'}</span></> : ' — proposition acceptée'}
+                    <Rich text={t('scans.docs.filedIn')} nodes={{ subject: <b>{d.filedSubject}</b> }} />
+                    {corrected
+                      ? <> — <span className="text-amber-700">
+                          {t('scans.docs.corrected', { subject: d.subject ?? t('scans.docs.nothing') })}
+                        </span></>
+                      : ` — ${t('scans.docs.accepted')}`}
                     <div className="font-mono text-gray-400">{d.filedPath}</div>
                   </div>
                 )}
-                {d.reasons.length === 0 && <div className="text-gray-400">Aucun mot reconnu.</div>}
-                {d.reasons.map(reason => <div key={reason}>• {reason}</div>)}
-                {d.alternatives.length > 0 && <div>Aussi envisagé : {d.alternatives.join(', ')}</div>}
+                {d.reasons.length === 0 && <div className="text-gray-400">{t('scans.docs.noWord')}</div>}
+                {d.reasons.map(reason => <div key={reason}>• {reasonText(reason, t, locale, rules.children)}</div>)}
+                {d.alternatives.length > 0 && <div>{t('scans.docs.alternatives', { subjects: d.alternatives.join(', ') })}</div>}
                 {d.state === 'filed' && (
                   <div className="flex flex-wrap items-center gap-2 mt-1">
                     <button
                       disabled={busy}
                       onClick={() => {
-                        if (window.confirm(
-                          'Supprimer ce document rangé ? Il quitte le dossier de l\'enfant, donc aussi son OneDrive '
-                          + '(dans la corbeille OneDrive). Une copie reste dans la corbeille ici : tu pourras le restaurer.'
-                        )) onTrash(d.id)
+                        if (window.confirm(t('scans.docs.confirmTrashFiled'))) onTrash(d.id)
                       }}
                       className="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-40"
                     >
-                      🗑️ Supprimer ce document rangé
+                      🗑️ {t('scans.docs.trashFiled')}
                     </button>
-                    <span className="text-gray-400">Il sera aussi retiré du OneDrive de l'enfant.</span>
+                    <span className="text-gray-400">{t('scans.docs.trashFiledNote')}</span>
                   </div>
                 )}
                 {d.state === 'trashed' && (
                   <div>
-                    Supprimé {d.trashedAt ? formatWhen(d.trashedAt) : ''}
+                    {t('scans.docs.trashedAt', { date: d.trashedAt ? formatWhen(d.trashedAt, locale) : '' })}
                     {' — '}
                     {d.purgeAt
-                      ? <>effacé définitivement le {formatWhen(d.purgeAt)}</>
-                      : 'conservé dans la corbeille sans limite'}
-                    {d.filedPath && <div className="font-mono text-gray-400">Retournera dans : {d.filedPath}</div>}
+                      ? t('scans.docs.purgeAt', { date: formatWhen(d.purgeAt, locale) })
+                      : t('scans.docs.keptForever')}
+                    {d.filedPath && <div className="font-mono text-gray-400">{t('scans.docs.returnsTo', { path: d.filedPath })}</div>}
                   </div>
                 )}
                 {d.state === 'pending' && (
                   <div className="flex items-center gap-2 mt-1">
-                    <span>Assigner à :</span>
+                    <span>{t('scans.docs.assignTo')}</span>
                     <select
                       className="border rounded-lg px-2 py-1 text-xs text-gray-700"
                       value={d.childId ?? ''}
                       disabled={busy}
                       onChange={e => onAssign(d.id, e.target.value || null)}
                     >
-                      <option value="">— aucun enfant —</option>
+                      <option value="">— {t('scans.docs.noChild')} —</option>
                       {rules.children.map(c => (
                         <option key={c.id} value={c.id}>{c.name}</option>
                       ))}
@@ -754,14 +798,13 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
   onToggle: (childId: string, subject: string, folder: string) => void
   onReset: () => void
 }) {
+  const t = useT()
   const edited = courses.children.some(c => c.subjects.some(s => s.override))
   return (
     <div className="bg-white rounded-2xl px-4 py-4 shadow mb-4 flex flex-col gap-3">
-      <h3 className="text-sm font-semibold text-gray-700">📁 Dossiers par matière</h3>
+      <h3 className="text-sm font-semibold text-gray-700">📁 {t('scans.folders.title')}</h3>
       <p className="text-xs text-gray-500">
-        Le module classe chaque scan dans un dossier existant de l'enfant, jamais dans un dossier
-        qu'il inventerait. Ici tu vois quelle matière va dans quel dossier (déduit des noms) et tu
-        peux corriger. Deux dossiers pour une même matière : rien n'est proposé, l'enfant choisit.
+        {t('scans.folders.help')}
       </p>
       {courses.children.map(child => {
         const unmatched = child.subjects.filter(s => s.effective.length === 0).length
@@ -775,14 +818,13 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
               {child.name}
               <span className="text-xs text-gray-400 font-normal">
                 {child.folders.length === 0
-                  ? 'aucun dossier pour le moment'
-                  : `${child.folders.length} dossier${child.folders.length > 1 ? 's' : ''}`}
+                  ? t('scans.folders.noneYet')
+                  : t('scans.folders.count', { count: child.folders.length })}
               </span>
             </summary>
             {child.folders.length === 0 ? (
               <p className="px-3 pb-3 text-xs text-gray-500">
-                Aucun sous-dossier n'existe encore pour cet enfant : il ne pourra ranger que dans
-                « Autre ». Crée les dossiers (sur le PC ou le NAS) ou attends la synchronisation.
+                {t('scans.folders.noneHelp')}
               </p>
             ) : (
               <div className="px-3 pb-3 flex flex-col gap-2">
@@ -790,7 +832,7 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
                   <div key={s.name} className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-gray-600 w-40 shrink-0">
                       {s.name}
-                      {s.override && <span className="ml-1 text-blue-500" title="Modifié à la main">✎</span>}
+                      {s.override && <span className="ml-1 text-blue-500" title={t('scans.folders.edited')}>✎</span>}
                     </span>
                     {child.folders.map(folder => {
                       const on = s.effective.includes(folder)
@@ -810,14 +852,13 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
                       )
                     })}
                     {s.effective.length === 0 && (
-                      <span className="text-xs text-gray-400 italic">aucun dossier</span>
+                      <span className="text-xs text-gray-400 italic">{t('scans.folders.none')}</span>
                     )}
                   </div>
                 ))}
                 {unmatched > 0 && (
                   <p className="text-xs text-gray-400 mt-1">
-                    {unmatched} matière{unmatched > 1 ? 's' : ''} sans dossier : l'enfant choisira
-                    lui-même pour ces documents.
+                    {t('scans.folders.unmatched', { count: unmatched })}
                   </p>
                 )}
               </div>
@@ -831,7 +872,7 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
           onClick={onReset}
           className="text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold self-start"
         >
-          ↺ Revenir aux suggestions
+          ↺ {t('scans.folders.reset')}
         </button>
       )}
     </div>
@@ -839,6 +880,7 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
 }
 
 function ClassifySchemaSection() {
+  const t = useT()
   const [status, setStatus] = useState<SchemaStatus | null>(null)
   const [applying, setApplying] = useState(false)
 
@@ -849,14 +891,11 @@ function ClassifySchemaSection() {
   useEffect(() => { reload() }, [reload])
 
   const apply = async () => {
-    if (!window.confirm(
-      "Mettre à jour la base du module de classement ?\n\n" +
-      "Seules des colonnes seront ajoutées — rien n'est supprimé ni modifié."
-    )) return
+    if (!window.confirm(t('scans.database.confirm'))) return
     setApplying(true)
     try {
       const res = await fetch(`${CLASSIFY_API}/admin/schema/upgrade`, { method: 'POST' })
-      if (!res.ok) window.alert("La mise à jour a échoué — regarde les logs du module.")
+      if (!res.ok) window.alert(t('scans.database.failed'))
       reload()
     } finally {
       setApplying(false)
@@ -867,19 +906,16 @@ function ClassifySchemaSection() {
 
   return (
     <div className="bg-white rounded-2xl px-4 py-4 shadow mb-4 flex flex-col gap-3">
-      <h3 className="text-sm font-semibold text-gray-700">🗄️ Base du module de classement</h3>
+      <h3 className="text-sm font-semibold text-gray-700">🗄️ {t('scans.database.title')}</h3>
       {status.pending.length > 0 && (
         <>
           <p className="text-xs text-gray-500">
-            La base est en retard sur le code : {status.pending.length} colonne
-            {status.pending.length > 1 ? 's' : ''} manquante
-            {status.pending.length > 1 ? 's' : ''}. Cela arrive après une mise à jour
-            qui ajoute un champ.
+            {t('scans.database.behind', { count: status.pending.length })}
           </p>
           <ul className="text-xs font-mono text-gray-500 bg-gray-50 rounded-lg p-2">
             {status.pending.map(p => (
               <li key={`${p.table}.${p.column}`}>
-                ALTER TABLE {p.table} ADD COLUMN {p.definition}
+                <code>ALTER TABLE {p.table} ADD COLUMN {p.definition}</code>
               </li>
             ))}
           </ul>
@@ -890,13 +926,13 @@ function ClassifySchemaSection() {
               applying ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
             }`}
           >
-            {applying ? 'Mise à jour…' : 'Mettre à jour la base'}
+            {applying ? t('database.working') : t('scans.database.update')}
           </button>
         </>
       )}
       {status.blocked.length > 0 && (
         <div className="text-xs text-red-600">
-          <p className="font-semibold">Intervention manuelle nécessaire :</p>
+          <p className="font-semibold">{t('database.manualTitle')}</p>
           <ul className="font-mono mt-1">
             {status.blocked.map(b => (
               <li key={`${b.table}.${b.column}`}>{b.table}.{b.column} — {b.reason}</li>
@@ -913,6 +949,7 @@ function ClassifySchemaSection() {
 // `sub` picks what shows (ADR-0065): the latest documents, or the rules that sort them. Both stay
 // mounted, so a half-typed rule survives a look at the documents.
 export default function ClassifyManager({ children, sub }: { children: ChildColor[]; sub: 'documents' | 'rules' }) {
+  const t = useT()
   const [rules, setRules] = useState<Rules | null>(null)
   const [courses, setCourses] = useState<Courses | null>(null)
   const [docs, setDocs] = useState<ScanDoc[]>([])
@@ -931,10 +968,8 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
 
   useEffect(() => { reload() }, [reload])
 
-  const describe = (r: Reclassified) =>
-    r.checked === 0
-      ? 'Règles enregistrées.'
-      : `Règles enregistrées — ${r.checked} document(s) en attente revu(s), ${r.changed} modifié(s).`
+  const reviewed = (r: Reclassified) => t('scans.reviewed', { count: r.checked, changed: r.changed })
+  const describe = (saved: string, r: Reclassified) => (r.checked === 0 ? saved : `${saved} ${reviewed(r)}`)
 
   const apply = async (send: () => Promise<SaveResult>) => {
     setBusy(true)
@@ -942,7 +977,7 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
     const result = await send()
     if (result.ok) {
       setRules(result.rules)
-      setMessage({ kind: 'ok', text: describe(result.reclassified) })
+      setMessage({ kind: 'ok', text: describe(t('scans.rulesSaved'), result.reclassified) })
       fetchDocuments().then(setDocs).catch(() => undefined)
     } else {
       setMessage({ kind: 'error', text: result.error })
@@ -951,7 +986,7 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
     setBusy(false)
   }
 
-  const save = (next: Rules) => apply(() => sendRules('PUT', toOverrides(next)))
+  const save = (next: Rules) => apply(() => sendRules(t, 'PUT', toOverrides(next)))
 
   const applyCourses = async (send: () => Promise<CourseSave>) => {
     setBusy(true)
@@ -959,13 +994,7 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
     const result = await send()
     if (result.ok) {
       setCourses(result.courses)
-      const r = result.reclassified
-      setMessage({
-        kind: 'ok',
-        text: r.checked === 0
-          ? 'Dossiers enregistrés.'
-          : `Dossiers enregistrés — ${r.checked} document(s) en attente revu(s), ${r.changed} modifié(s).`,
-      })
+      setMessage({ kind: 'ok', text: describe(t('scans.foldersSaved'), result.reclassified) })
       fetchDocuments().then(setDocs).catch(() => undefined)
     } else {
       setMessage({ kind: 'error', text: result.error })
@@ -977,7 +1006,7 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
   const assign = async (docId: string, childId: string | null) => {
     setBusy(true)
     setMessage(null)
-    const result = await assignChild(docId, childId)
+    const result = await assignChild(t, docId, childId)
     if (result.ok) {
       setDocs(await fetchDocuments())
     } else {
@@ -989,11 +1018,11 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
   const documentAction = async (docId: string, action: 'trash' | 'restore') => {
     setBusy(true)
     setMessage(null)
-    const result = await postDocumentAction(docId, action)
+    const result = await postDocumentAction(t, docId, action)
     if (result.ok) {
       setMessage({
         kind: 'ok',
-        text: action === 'trash' ? 'Scan supprimé : il est dans la corbeille.' : 'Scan restauré.',
+        text: action === 'trash' ? t('scans.trashed') : t('scans.restored'),
       })
       setDocs(await fetchDocuments())
     } else {
@@ -1009,10 +1038,10 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
       const res = await fetch(`${CLASSIFY_API}/admin/documents/reclassify`, { method: 'POST' })
       if (!res.ok) throw new Error(String(res.status))
       const r: Reclassified = await res.json()
-      setMessage({ kind: 'ok', text: `${r.checked} document(s) en attente revu(s), ${r.changed} modifié(s).` })
+      setMessage({ kind: 'ok', text: reviewed(r) })
       setDocs(await fetchDocuments())
     } catch {
-      setMessage({ kind: 'error', text: 'Le reclassement a échoué.' })
+      setMessage({ kind: 'error', text: t('scans.reclassifyFailed') })
     }
     setBusy(false)
   }
@@ -1020,11 +1049,16 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
   if (reachable === 'down') {
     return (
       <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">🗂️ Classement des scans</h2>
+        <h2 className="text-lg font-semibold text-white mb-3">🗂️ {t('scans.title')}</h2>
         <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500">
-          Module injoignable sur <code className="font-mono">{CLASSIFY_API}</code>. C'est normal s'il
-          n'est pas déployé ; sinon vérifie le conteneur <code className="font-mono">kids-tada-scanner-classifier</code>
-          {' '}(<code className="font-mono">COMPOSE_PROFILES=scan,classify</code>).
+          <Rich
+            text={t('scans.down')}
+            nodes={{
+              url: <code className="font-mono">{CLASSIFY_API}</code>,
+              container: <code className="font-mono">kids-tada-scanner-classifier</code>,
+              profiles: <code className="font-mono">COMPOSE_PROFILES=scan,classify</code>,
+            }}
+          />
         </div>
       </section>
     )
@@ -1033,19 +1067,17 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
   if (!rules) {
     return (
       <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">🗂️ Classement des scans</h2>
-        <div className="text-sm text-white/50">Chargement…</div>
+        <h2 className="text-lg font-semibold text-white mb-3">🗂️ {t('scans.title')}</h2>
+        <div className="text-sm text-white/50">{t('common.loading')}</div>
       </section>
     )
   }
 
   return (
     <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🗂️ Classement des scans</h2>
+      <h2 className="text-lg font-semibold text-white mb-3">🗂️ {t('scans.title')}</h2>
       <p className="text-xs text-white/50 mb-3">
-        Pour chaque scan, le module propose un enfant et une matière ; l'enfant accepte ou corrige
-        sur le kiosque. Ici tu règles comment il décide. Les modifications sont enregistrées dans sa
-        base et s'appliquent tout de suite aux documents en attente.
+        {t('scans.help')}
       </p>
 
       {message && (
@@ -1075,10 +1107,10 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
         <CourseFolders
           courses={courses} colors={colors} busy={busy}
           onToggle={(childId, subject, folder) =>
-            applyCourses(() => sendCourses('PUT', toggleFolder(courses, childId, subject, folder)))}
+            applyCourses(() => sendCourses(t, 'PUT', toggleFolder(courses, childId, subject, folder)))}
           onReset={() => {
-            if (window.confirm('Revenir aux dossiers suggérés pour toutes les matières ?')) {
-              applyCourses(() => sendCourses('DELETE'))
+            if (window.confirm(t('scans.confirmResetFolders'))) {
+              applyCourses(() => sendCourses(t, 'DELETE'))
             }
           }}
         />
@@ -1090,13 +1122,13 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
         <button
           disabled={busy}
           onClick={() => {
-            if (window.confirm('Effacer toutes tes modifications et revenir aux règles par défaut ?')) {
-              apply(() => sendRules('DELETE'))
+            if (window.confirm(t('scans.confirmResetAll'))) {
+              apply(() => sendRules(t, 'DELETE'))
             }
           }}
           className="text-xs px-3 py-2 rounded-lg bg-white/10 text-white/70 hover:bg-white/20 font-semibold"
         >
-          ↺ Tout réinitialiser
+          ↺ {t('scans.resetAll')}
         </button>
       )}
       </div>

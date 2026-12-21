@@ -305,6 +305,8 @@ class TestListCompliance:
                 "la tâche », par exemple « LM-JV-- - Lina - Ranger sa chambre »."
             ),
             "suggestion": "LMMJVSD - Child 1 - Home",
+            "code": "no_day_code",
+            "params": {},
         }]
 
     def test_compliant_list_has_no_issues(self, client, mocked_children):

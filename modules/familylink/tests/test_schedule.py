@@ -130,6 +130,7 @@ def test_when_google_is_unreachable_the_last_known_schedule_is_shown(api, google
     google.down = True
     body = api.get("/people/child1/schedule").json()
     assert body["source"] == "cache" and "expirée" in body["error"] and body["days"][0]["minutes"] == 20
+    assert body["error_code"] == "sign_in_expired"
 
 
 def test_nothing_stored_and_google_down_is_a_502(api, google):

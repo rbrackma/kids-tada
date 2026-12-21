@@ -30,6 +30,9 @@ class ListIssueOut(BaseModel):
     list_title: str
     reason: str
     suggestion: str
+    # `reason` as a code and its values, for Admin to translate (ADR-0051).
+    code: str = ""
+    params: dict[str, str | int] = {}
 
 
 class TaskSetupOut(BaseModel):
