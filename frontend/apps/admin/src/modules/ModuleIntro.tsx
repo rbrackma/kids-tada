@@ -3,24 +3,18 @@ import { WithFlags } from '../ui'
 import { ModuleInfo } from './ModulesPanel'
 
 // The top of every main tab (ADR-0065): its icon and name in the tab's colour, what it is, which
-// containers make it up and whether they are on. A new user opening "Scans" for the first time
-// learns here that it needs two containers, and that neither is running yet, without reading a
-// guide first. The states are plain text with a dot: information, not buttons.
+// containers make it up and whether they are on. The states are plain text with a dot:
+// information, not buttons. How to switch a module on is SetupNotice's job, above this.
 
 const STATE_DOT: Record<ModuleInfo['state'], string> = {
   up: '#16a34a', down: '#dc2626', off: '#9ca3af', unknown: '#64748b',
 }
-
-const REPO = 'https://github.com/rbrackma/kids-tada/blob/main/'
 
 export default function ModuleIntro({ icon, title, description, containers, modules }: {
   icon: string; title: string; description: string; containers: string[]; modules: ModuleInfo[]
 }) {
   const t = useT()
   const mine = containers.map(name => modules.find(m => m.container === name)).filter((m): m is ModuleInfo => !!m)
-  const allOff = mine.length > 0 && mine.every(m => m.state === 'off')
-  const docs = mine.find(m => m.docs)?.docs
-  const profiles = [...new Set(mine.map(m => m.profile).filter((p): p is string => !!p))]
 
   return (
     <header className="mb-4">
@@ -47,22 +41,6 @@ export default function ModuleIntro({ icon, title, description, containers, modu
         </div>
       </div>
       <p className="mt-2 text-sm text-white/80 max-w-4xl"><WithFlags text={description} /></p>
-      {allOff && (
-        <p className="mt-3 rounded-2xl bg-black/25 ring-1 ring-white/10 px-4 py-3 text-sm text-white/90">
-          {t('intro.off')}
-          {profiles.length > 0 && (
-            <>
-              {' '}{t('intro.enable', { profiles: profiles.join(',') })}{' '}
-              <code className="font-mono select-all">sudo docker compose up -d</code>.
-            </>
-          )}
-          {docs && (
-            <>
-              {' '}<a href={`${REPO}${docs}`} target="_blank" rel="noreferrer" className="underline">{t('intro.guide')}</a>.
-            </>
-          )}
-        </p>
-      )}
     </header>
   )
 }

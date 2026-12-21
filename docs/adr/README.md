@@ -63,7 +63,7 @@
 | [0062](0062-too-old-screen-banner.md) | Screens too old for the kiosk (no flexbox `gap`: before iOS 14.5, Chrome 84) get a red banner with a QR code to the requirements, not a fix | **Accepted** | 2026-12-20 |
 | [0063](0063-lists-managed-in-kids-tada-google-tasks-optional.md) | Task lists managed in Kids-TaDa (child, days as checkboxes, time) or in Google Tasks: one source picked in Admin, a local copy of Google kept always, no sync | **Accepted** | 2026-12-20 |
 | [0064](0064-family-stats-over-time.md) | Family stats over time in Admin (coins earned and spent, coin rate, what is feasible, screen time earned and used, countdowns) and a yearly "how was your year"; functional only | Accepted | 2026-12-20 |
-| [0065](0065-admin-dashboard-themed-tabs.md) | Admin Dashboard: five main tabs (Famille, Devoirs, Scans, Stockage, Système), each in its own colour, with sub-tabs; a bottom bar on a phone; long lists fold | **Accepted** | 2026-12-20 |
+| [0065](0065-admin-dashboard-themed-tabs.md) | Admin Dashboard: four main tabs (Famille, Système, Devoirs, Documents; five before the 2026-12-21 amendment), each in its own colour, with sub-tabs; a bottom bar on a phone; long lists fold | **Accepted** | 2026-12-20 |
 
 ## Format
 

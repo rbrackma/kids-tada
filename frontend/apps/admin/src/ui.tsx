@@ -43,7 +43,7 @@ export function WithFlags({ text }: { text: string }) {
 
 // ─── Navigation (ADR-0065) ──────────────────────────────────────────────────────
 //
-// Five main tabs, each with its own colour (theme.ts) and its sub-tabs. On a desktop the main
+// Four main tabs, each with its own colour (theme.ts) and its sub-tabs. On a desktop the main
 // tabs sit under the header; on a phone they are a bar at the bottom of the screen, under the
 // thumb, like the phone's own apps. Sub-tabs are one scrolling row with an underline.
 
@@ -59,7 +59,12 @@ export type TabDef<T extends string> = {
   dot?: string
   // The tab's own colour, "R G B" (main tabs).
   accent?: string
+  // Its module isn't switched on: greyed out, but still there to open and read how to.
+  inactive?: boolean
 }
+
+// Greyed out: no colour, and faded. Still readable, still a button.
+const INACTIVE = 'grayscale opacity-60'
 
 function Badge({ value }: { value?: number }) {
   if (value === undefined || value <= 0) return null
@@ -87,7 +92,7 @@ export function MainNav<T extends string>({ tabs, active, onChange, label }: {
     <>
       {/* Desktop and tablet: a row of large tabs, each wearing its colour. */}
       <nav aria-label={label} className="hidden md:block">
-        <div role="tablist" aria-label={label} className="grid grid-cols-5 gap-2 p-1.5 rounded-3xl bg-black/25 ring-1 ring-white/10">
+        <div role="tablist" aria-label={label} className="grid grid-cols-4 gap-2 p-1.5 rounded-3xl bg-black/25 ring-1 ring-white/10">
           {tabs.map(tab => {
             const isActive = tab.id === active
             return (
@@ -96,7 +101,7 @@ export function MainNav<T extends string>({ tabs, active, onChange, label }: {
                 onClick={() => onChange(tab.id)}
                 className={`relative flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all active:scale-[0.97] ${
                   isActive ? 'bg-white text-gray-900 shadow-lg' : 'text-white/85 hover:bg-white/10'
-                }`}
+                } ${tab.inactive ? INACTIVE : ''}`}
               >
                 <span
                   className="grid place-items-center w-10 h-10 rounded-xl text-xl shrink-0"
@@ -129,7 +134,7 @@ export function MainNav<T extends string>({ tabs, active, onChange, label }: {
         className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-[#0d1424]/95 backdrop-blur border-t border-white/10"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div role="tablist" aria-label={label} className="grid grid-cols-5">
+        <div role="tablist" aria-label={label} className="grid grid-cols-4">
           {tabs.map(tab => {
             const isActive = tab.id === active
             return (
@@ -138,7 +143,7 @@ export function MainNav<T extends string>({ tabs, active, onChange, label }: {
                 onClick={() => onChange(tab.id)}
                 className={`relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-semibold transition-colors ${
                   isActive ? 'text-white' : 'text-white/55'
-                }`}
+                } ${tab.inactive ? INACTIVE : ''}`}
               >
                 {isActive && (
                   <span className="absolute top-0 left-3 right-3 h-1 rounded-b-full" style={{ background: `rgb(${tab.accent})` }} />
@@ -181,7 +186,7 @@ export function SubNav<T extends string>({ tabs, active, onChange, label }: {
             onClick={() => onChange(tab.id)}
             className={`relative shrink-0 flex items-center gap-1.5 px-3 pt-2 pb-2.5 text-sm font-semibold whitespace-nowrap transition-colors rounded-t-lg ${
               isActive ? 'text-white bg-[rgb(var(--accent)/0.16)]' : 'text-white/60 hover:text-white hover:bg-white/5'
-            }`}
+            } ${tab.inactive ? INACTIVE : ''}`}
           >
             {tab.icon && <span aria-hidden="true">{tab.icon}</span>}
             {tab.label}

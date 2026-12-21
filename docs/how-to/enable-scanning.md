@@ -205,7 +205,7 @@ same two settings for the folders it creates.
 ## Tuning the rules in Admin
 
 The classifier's built-in word lists are a starting point and will be wrong for some of your
-documents. **Admin → Scans** is where you correct that, and see the result.
+documents. **Admin → Documents** is where you correct that, and see the result.
 It needs the `kids-tada-scanner-classifier` container running (see above); Admin talks to it directly on port 8002,
 so that port must be reachable from the browser you use for Admin.
 
@@ -279,7 +279,7 @@ parent can put it back ([ADR-0040](../adr/0040-deleting-scans-a-trash.md)).
   *"Supprimer ce scan ?"* with **Oui, supprimer** / **Non**, so a stray tap does nothing. A child can
   only delete **their own, still-waiting** scans; a scan that is already filed cannot be deleted from
   the kiosk.
-- **In Admin → Scans → 📄 Documents → Derniers documents**, a **🗑️ Supprimer** button sits on every
+- **In Admin → Documents → 🖨️ Scans → Derniers documents**, a **🗑️ Supprimer** button sits on every
   *waiting* row. Open a *filed* row for **Supprimer ce document rangé**. A deleted one shows
   **Corbeille**, the day it will be erased for good, and **↩ Restaurer**, which puts it back exactly
   where it came from (a waiting scan to the top of the share, a filed one to its folder). A name that
@@ -322,7 +322,7 @@ then `docker compose up -d` again. What changes:
 - **One matching folder → it is proposed. Two (say two German teachers) → nothing is proposed and
   the child taps the right one.** A subject with no folder proposes nothing either. It never guesses
   between folders, and it never creates a course folder — « Autre » is the only one it can add.
-- **Correct the matching in Admin → Scans → 🧭 Règles → Dossiers par matière.** Each subject
+- **Correct the matching in Admin → Documents → 🧭 Règles → Dossiers par matière.** Each subject
   shows the folders it was matched to; pick others, or none. Saving applies to the documents already
   waiting.
 - **Each school year the folders change.** Point the folder sync at the new year's folder; the
@@ -343,7 +343,7 @@ button  →  PDF at the top of the share  →  classify proposes  →  the child
 ```
 
 and what the child saves on their computer travels back down through the same folder. The kiosk
-shows nothing extra; parents see what changed in **Admin → Stockage → 🗂️ Fichiers récents**.
+shows nothing extra; parents see what changed in **Admin → Documents → 🗂️ Fichiers récents**.
 
 **What it takes, in this order.** The full walk-through, with every command and what to expect, is
 [Enable OneDrive sync](enable-storage.md); in short:

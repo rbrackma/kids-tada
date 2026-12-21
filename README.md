@@ -143,11 +143,12 @@ it on the kiosk — off by default (`FAMILYLINK_PROVIDER_URL` empty), and whenev
 fails for any reason it falls back to a parent acting by hand in the Family Link app, same as
 before this module existed (see [Modules](#modules)).
 
-**Seeing what is running.** Admin (the "Admin Dashboard") has five main tabs, each in its own
-colour, with sub-tabs: **Famille** (the main module: coins, incentives, GIFs, tasks, lists, and
+**Seeing what is running.** Admin (the "Admin Dashboard") has four main tabs, each in its own
+colour, with sub-tabs: **Famille** (the main module: tasks, incentives, lists,
 **📊 Stats**: what the incentives did over time, per child or family, with a CSV export,
-[ADR-0064](docs/adr/0064-family-stats-over-time.md)),
-**Devoirs**, **Scans**, **Stockage**, and **Système**. Système → Modules shows one card per
+[ADR-0064](docs/adr/0064-family-stats-over-time.md), coins and GIFs),
+**Système**, **Devoirs**, and **Documents** (scans and OneDrive files). Devoirs and Documents are
+greyed out until their modules are switched on, with the steps to do it at the top of the tab. Système → Modules shows one card per
 container — running, not answering, switched off, or "cannot be checked" (Watchtower and the sync
 engines have no network interface; the scanner says whether the ScanSnap is on and how its last
 scan went) — with the commands to stop or start each; it also holds the language, settings,

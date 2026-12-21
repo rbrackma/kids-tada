@@ -1,7 +1,7 @@
 # ADR-0065: Admin Dashboard — Five Main Tabs, Each in Its Own Colour, with Sub-Tabs
 
 **Date:** 2026-12-20
-**Status:** **Accepted** (2026-12-20)
+**Status:** **Accepted** (2026-12-20), **amended** (2026-12-21): four main tabs, see [the amendment](#amendment-2026-12-21-four-main-tabs)
 
 **See also:**
 - [ADR-0043](0043-admin-modules-panel-and-tabs.md): the status panel for every container, and one
@@ -157,3 +157,30 @@ are not running there, which is why most dots are grey.
 - The phone layout reserves space at the bottom for the bar (`pb-24`); anything fixed to the
   bottom of the page in a section must sit above it.
 - `TabBar` and `useHashRoute` are replaced by `MainNav`, `SubNav` and `useNavRoute`.
+
+## Amendment (2026-12-21): four main tabs
+
+After a day of use, Scans and Stockage took two of five tabs for things a parent rarely opens, and
+a switched-off module looked much like a working one. The table in section 1 becomes:
+
+| Main tab | Colour | Sub-tabs | |
+|---|---|---|---|
+| 👨‍👩‍👧 **Famille** | amber | Tâches · Incitations · Listes · Stats · Pièces · GIFs | always there |
+| 🧩 **Système** | slate | Modules · Langue · Réglages · Hors ligne · Debug | always there |
+| 📚 **Devoirs** | violet | École · Notes | optional |
+| 📄 **Documents** (was Scans + Stockage) | emerald | Scans · Règles · Fichiers récents | optional |
+
+- **Tâches opens first**: what is done today is what a parent checks most. GIFs are last.
+- **A switched-off tab stays, greyed out**, so a parent knows the feature exists. Opening it shows a
+  large sign at the very top: not switched on, and the steps (guide, `.env` lines, command). Its
+  usual content is hidden.
+- **Documents can be half on.** Then only the sub-tabs of the missing half are greyed out and show
+  the sign, and the tab opens on the half that works.
+- **Switched on but not answering is another problem**, so another sign: red, with the commands to
+  restart the container and read its log. The content stays, because undoing a ticked homework
+  matters most when something went wrong.
+- Old addresses still work: `#scans/documents` → `#documents/scans`, `#stockage/files` →
+  `#documents/files`.
+- The steps are in `modules/SetupNotice.tsx`; a new optional module adds its entry there.
+
+The screenshots above show the five-tab version.

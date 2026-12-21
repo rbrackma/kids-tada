@@ -5,7 +5,7 @@ for each — the **child**, the **subject**, the kind of document — and, more 
 **why**. It only reads; nothing is moved, renamed or written.
 
 This is the command-line way to **tune the rules against your own documents**. For everyday
-use, edit them in **Admin → Scans → 🧭 Règles** instead
+use, edit them in **Admin → Documents → 🧭 Règles** instead
 ([how](enable-scanning.md#tuning-the-rules-in-admin)): it stores your edits in the running
 classifier and shows their effect on recent scans immediately. This tool is still useful to try
 a batch of copied scans on a PC without touching the NAS, and a `classify.toml` accepts exactly

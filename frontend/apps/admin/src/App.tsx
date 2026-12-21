@@ -10,33 +10,42 @@ import { THEMES, themeStyle } from './theme'
 import ModulesPanel, { healthColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
 import ModuleIntro from './modules/ModuleIntro'
+import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
 import { FAMILY_SUBS, MAIN_SYSTEM_SUBS, SUB_ICONS, useMainModule } from './main/MainModule'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
 import ClassifyManager from './scans/ClassifyManager'
 import StorageManager from './storage/StorageManager'
 
-// The Admin is five main tabs, each with its own colour and its sub-tabs (ADR-0065, after
-// ADR-0043's one-tab-per-module): « Famille » is the household's day, held by the main module;
-// « Devoirs », « Scans » and « Stockage » are the optional modules; « Système » is the state of
-// every container plus the settings that concern all of Kids Tada.
+// The Admin is four main tabs, each with its own colour and its sub-tabs (ADR-0065). The first
+// two are always on: « Famille » is the household's day, held by the main module, and « Système »
+// is the state of every container plus the settings that concern all of Kids Tada. Then the
+// optional modules: « Devoirs », and « Documents » (the scans and the OneDrive folders). Those
+// are greyed out while switched off, with the steps to switch them on at the top.
 
 const NAV = {
   famille: FAMILY_SUBS,
-  devoirs: ['school', 'grades'],
-  scans: ['documents', 'rules'],
-  stockage: ['files'],
   systeme: ['modules', ...MAIN_SYSTEM_SUBS],
+  devoirs: ['school', 'grades'],
+  documents: ['scans', 'rules', 'files'],
 } as const
 type TabId = keyof typeof NAV
 type SubId = (typeof NAV)[TabId][number]
 
-const TAB_ICONS: Record<TabId, string> = { famille: '👨‍👩‍👧', devoirs: '📚', scans: '🖨️', stockage: '☁️', systeme: '🧩' }
+const TAB_ICONS: Record<TabId, string> = { famille: '👨‍👩‍👧', systeme: '🧩', devoirs: '📚', documents: '📄' }
 const MORE_SUB_ICONS: Record<string, string> = {
-  school: '🏫', grades: '🌟', documents: '📄', rules: '🧭', files: '🗂️', modules: '🧩',
+  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩',
+}
+
+// What each optional sub-tab needs running. A main tab is switched off when all of its are.
+const NEEDS: Partial<Record<SubId, FeatureId>> = {
+  school: 'homework', grades: 'homework', scans: 'scans', rules: 'scans', files: 'files',
 }
 
 // Before ADR-0065 the first tab was `#principal`, and the settings were its `system` sub-tab.
+// « Scans » and « Stockage » were two tabs until they became « Documents ».
 function legacyRoute(tab: string, sub: string): { tab: TabId; sub?: SubId } | null {
+  if (tab === 'scans') return { tab: 'documents', sub: sub === 'rules' ? 'rules' : 'scans' }
+  if (tab === 'stockage') return { tab: 'documents', sub: 'files' }
   if (tab !== 'principal') return null
   if (sub === 'system') return { tab: 'systeme', sub: 'language' }
   return { tab: 'famille', sub: sub as SubId }
@@ -46,8 +55,10 @@ function legacyRoute(tab: string, sub: string): { tab: TabId; sub?: SubId } | nu
 const CONTAINERS: Record<TabId, string[]> = {
   famille: ['kids-tada-backend'],
   devoirs: ['kids-tada-school-pronote', 'kids-tada-school-schulmanager'],
-  scans: ['kids-tada-scanner-scansnap', 'kids-tada-scanner-classifier'],
-  stockage: ['kids-tada-storage', 'kids-tada-storage-onedrive-<id>'],
+  documents: [
+    'kids-tada-scanner-scansnap', 'kids-tada-scanner-classifier',
+    'kids-tada-storage', 'kids-tada-storage-onedrive-<id>',
+  ],
   systeme: [],
 }
 
@@ -116,6 +127,19 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
     fetchVersion('/version.json').then(setAdminVersion)
   }, [])
 
+  const isOff = (sub: SubId) => {
+    const feature = NEEDS[sub]
+    return feature !== undefined && featureState(feature, modules.modules) === 'off'
+  }
+  const tabOff = (tab: TabId) => (NAV[tab] as readonly SubId[]).every(isOff)
+
+  // Opening a tab lands on something that works when it can: with only OneDrive switched on,
+  // « Documents » opens on the recent files, not on the greyed-out scans.
+  const openTab = (tab: TabId) => {
+    const subs = NAV[tab] as readonly SubId[]
+    route.go(tab, isOff(subs[0]) && !tabOff(tab) ? subs.find(s => !isOff(s)) : undefined)
+  }
+
   const tabIds = Object.keys(NAV) as TabId[]
   const tabs: TabDef<TabId>[] = tabIds.map(id => ({
     id,
@@ -125,6 +149,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
     accent: THEMES[id].accent,
     dot: healthColour(modules.modules, id === 'systeme' ? modules.modules.map(m => m.container) : CONTAINERS[id]),
     badge: id === 'famille' ? main.gifsPending : undefined,
+    inactive: tabOff(id),
   }))
 
   const subTabs = (tab: TabId): TabDef<SubId>[] => (NAV[tab] as readonly SubId[]).map(id => ({
@@ -133,6 +158,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
     label: t(`subs.${id}.label`),
     hint: t(`subs.${id}.hint`),
     badge: id === 'gifs' ? main.gifsPending : undefined,
+    inactive: isOff(id),
   }))
 
   // Every tab and sub-tab stays mounted and is only hidden: the modules poll and keep half-typed
@@ -146,6 +172,14 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
       containers={CONTAINERS[tab]} modules={modules.modules}
     />
   )
+
+  // At the very top of the page: the whole tab's features when none is on, else the open one's.
+  const needed = [...new Set(
+    (tabOff(route.tab) ? (NAV[route.tab] as readonly SubId[]) : [route.sub])
+      .map(sub => NEEDS[sub]).filter((f): f is FeatureId => !!f),
+  )]
+  // Under a switched-off module there is nothing to show: hidden, not unmounted, like the tabs.
+  const content = (tab: TabId, sub: SubId) => (isOff(sub) ? 'hidden' : shown(tab, sub))
 
   const subNav = (tab: TabId) => (
     <div className="mb-5">
@@ -175,13 +209,15 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
         </header>
 
         <div className="mb-6">
-          <MainNav tabs={tabs} active={route.tab} onChange={tab => route.go(tab)} label={t('shell.mainNav')} />
+          <MainNav tabs={tabs} active={route.tab} onChange={openTab} label={t('shell.mainNav')} />
         </div>
 
         {/* Database behind the code after an update: on every page until it's done (ADR-0025) */}
         <SchemaSection />
 
         <main>
+          <SetupNotice features={needed} modules={modules.modules} />
+
           <div className={shown('famille')}>
             {intro('famille')}
             {main.banner}
@@ -191,25 +227,22 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
 
           <div className={shown('devoirs')}>
             {intro('devoirs')}
-            {subNav('devoirs')}
+            {!tabOff('devoirs') && subNav('devoirs')}
             {/* Homework provider module — its own container, its own admin surface */}
-            <div className={shown('devoirs', 'school')}><HomeworkModuleManager /></div>
+            <div className={content('devoirs', 'school')}><HomeworkModuleManager /></div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
-            <div className={shown('devoirs', 'grades')}><GradeSettingsManager /></div>
+            <div className={content('devoirs', 'grades')}><GradeSettingsManager /></div>
           </div>
 
-          <div className={shown('scans')}>
-            {intro('scans')}
-            {subNav('scans')}
+          <div className={shown('documents')}>
+            {intro('documents')}
+            {!tabOff('documents') && subNav('documents')}
             {/* Scanned-document classification — its own container and admin surface (ADR-0034) */}
-            <ClassifyManager children={children} sub={route.tab === 'scans' && route.sub === 'rules' ? 'rules' : 'documents'} />
-          </div>
-
-          <div className={shown('stockage')}>
-            {intro('stockage')}
-            {subNav('stockage')}
-            {/* Recently changed files in each child's synced folder — optional, hidden when its container is off (ADR-0038) */}
-            <StorageManager children={children} />
+            <div className={isOff('scans') || route.sub === 'files' ? 'hidden' : ''}>
+              <ClassifyManager children={children} sub={route.sub === 'rules' ? 'rules' : 'documents'} />
+            </div>
+            {/* Recently changed files in each child's synced folder (ADR-0038) */}
+            <div className={content('documents', 'files')}><StorageManager children={children} /></div>
           </div>
 
           <div className={shown('systeme')}>

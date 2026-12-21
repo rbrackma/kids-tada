@@ -17,7 +17,8 @@ import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared
 // (coins, incentives, GIFs, tasks, lists) under « Famille », and the settings that concern all of
 // Kids Tada under « Système » (ADR-0065). One hook, so both tabs share its state and its polling.
 
-export const FAMILY_SUBS = ['coins', 'incentives', 'gifs', 'tasks', 'lists', 'stats'] as const
+// Tasks open first: what's done today is what a parent checks most. GIFs are last on purpose.
+export const FAMILY_SUBS = ['tasks', 'incentives', 'lists', 'stats', 'coins', 'gifs'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
 export const MAIN_SYSTEM_SUBS = ['language', 'settings', 'offline', 'debug'] as const
 export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]

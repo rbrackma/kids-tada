@@ -12,8 +12,7 @@ export type Theme = { accent: string; ink: string }
 export const THEMES = {
   famille: { accent: '245 158 11', ink: '#1f1300' }, // amber — coins, rewards, the household
   devoirs: { accent: '139 92 246', ink: '#ffffff' }, // violet — school
-  scans: { accent: '16 185 129', ink: '#022c22' }, // emerald — paper going in
-  stockage: { accent: '14 165 233', ink: '#082f49' }, // sky — the cloud
+  documents: { accent: '16 185 129', ink: '#022c22' }, // emerald — scans and the children's files
   systeme: { accent: '148 163 184', ink: '#0f172a' }, // slate — the machinery
 } as const satisfies Record<string, Theme>
 
