@@ -30,3 +30,14 @@ def test_no_module_configured(client, monkeypatch):
         "container": None,
         "port": None,
     }
+
+
+def test_a_parent_sets_the_coins_for_homework_done_in_advance(client):
+    assert client.get("/homework/settings").json() == {"ahead_bonus_coins": 1}  # nothing chosen yet
+
+    assert client.put("/homework/settings", json={"ahead_bonus_coins": 0}).json() == {"ahead_bonus_coins": 0}
+    assert client.get("/homework/settings").json() == {"ahead_bonus_coins": 0}
+
+    for wrong in (-1, 21, "x"):
+        assert client.put("/homework/settings", json={"ahead_bonus_coins": wrong}).status_code == 422
+    client.put("/homework/settings", json={"ahead_bonus_coins": 1})

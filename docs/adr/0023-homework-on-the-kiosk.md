@@ -64,7 +64,8 @@ window*, not from today, so it means the same thing on a Friday as on a
 Tuesday.
 
 Completing homework beyond the base window pays
-`HOMEWORK_COIN_VALUE + HOMEWORK_AHEAD_BONUS_COINS` instead of the plain value,
+`HOMEWORK_COIN_VALUE` plus the extra coins a parent chose in Admin → École → Devoirs
+(one by default; set in `.env` until 2026-12-23) instead of the plain value,
 and the kiosk says so on the item and on the reveal button ("3 devoirs en
 plus, +1 🪙 bonus par devoir fait en avance"). The incentive is the whole
 reason the control exists: pulling work forward is exactly the habit worth

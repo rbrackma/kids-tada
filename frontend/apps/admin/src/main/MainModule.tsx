@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { CoinAdjustmentManager, CoinBalances, POOL_TARGET, RewardUnitManager } from './coins'
+import { CoinBalances, GiveCoins, POOL_TARGET, RewardUnitManager } from './coins'
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
 import { Countdown, SuperHeroesPage, SuperStopOption, fetchCountdowns, fetchSuperStopOptions, isRunning } from './heroes'
-import { Bonus, BonusManager, COMMON_BUCKET_ID, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
+import { Bonus, BonusList, COMMON_BUCKET_ID, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
 import { ScreenTimeManager, ToGrant, useScreenTimeRewards } from './screen_time'
@@ -172,11 +172,14 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
   }
 
   const handleCreateBonus = (childId: string, amount: number, timeBand: string, message: string) => {
-    fetch(`${API}/children/${childId}/bonuses`, {
+    return fetch(`${API}/children/${childId}/bonuses`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amount, time_band: timeBand, message: message || null }),
-    }).then(refreshBonuses).catch(() => {})
+    }).then(res => {
+      if (!res.ok) throw new Error(`bonus failed: ${res.status}`)
+      refreshBonuses()
+    })
   }
 
   const handleRevokeBonus = (bonusId: number) => {
@@ -340,8 +343,16 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
           {/* Children overview — pooled children share one card (ADR-0013) */}
           <CoinBalances loaded={loaded} children={childrenWithCoins} />
 
-          {/* Direct coin add/remove — no claim step */}
-          <CoinAdjustmentManager children={childrenWithCoins} onAdjust={handleAdjustCoins} />
+          {/* Give or take coins: at once, or as a surprise to tap on the kiosk */}
+          <GiveCoins children={childrenWithCoins} onAdjust={handleAdjustCoins} onSurprise={handleCreateBonus} />
+
+          {/* The surprises offered, today's and before */}
+          <BonusList
+            children={childrenWithCoins}
+            bonuses={bonuses}
+            onRevoke={handleRevokeBonus}
+            onDelete={id => sendDelete(`/bonuses/${id}`).catch(() => {}).finally(refreshBonuses)}
+          />
 
           {/* Reward-unit icon — coin/star/heart/poop or custom emoji, shown throughout the kiosk and Admin (ADR-0036) */}
           <RewardUnitManager onSaved={onRewardUnitSaved} />
@@ -352,15 +363,6 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       id: 'incentives',
       node: (
         <>
-          {/* Coin bonuses */}
-          <BonusManager
-            children={childrenWithCoins}
-            bonuses={bonuses}
-            onCreate={handleCreateBonus}
-            onRevoke={handleRevokeBonus}
-            onDelete={id => sendDelete(`/bonuses/${id}`).catch(() => {}).finally(refreshBonuses)}
-          />
-
           {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
           <RewardsManager
             children={childrenWithCoins}

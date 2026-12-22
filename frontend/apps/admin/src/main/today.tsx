@@ -31,7 +31,7 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, to
   const nothing = !toGrant && gifsPending === 0 && running.length === 0
 
   const quick: { sub: FamilySub; icon: string; label: string }[] = [
-    { sub: 'incentives', icon: '🎁', label: t('today.quick.bonus') },
+    { sub: 'incentives', icon: '🎁', label: t('today.quick.spend') },
     { sub: 'heroes', icon: '🦸', label: t('today.quick.hero') },
     { sub: 'coins', icon, label: t('today.quick.coins') },
     { sub: 'lists', icon: '📋', label: t('today.quick.lists') },

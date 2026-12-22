@@ -33,7 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import CoinTransaction, HomeworkCompletion
+from app.models import CoinTransaction, HomeworkCompletion, HomeworkSettings
 from app.services import history
 from app.services.coins import get_balance, get_todays_earned
 
@@ -72,6 +72,9 @@ class HomeworkNotOwnedError(Exception):
 # so an item can pay out again after an undo. It caps there: without a limit,
 # undo/redo would be an unlimited coin tap for anyone who noticed (ADR-0024).
 MAX_AWARDS_PER_ITEM = 2
+
+DEFAULT_AHEAD_BONUS_COINS = 1
+_SETTINGS_ID = "global"
 
 
 @dataclass
@@ -288,12 +291,22 @@ def _build(db: Session, child_id: str, today: date) -> tuple[list[HomeworkItem],
     ]
 
     cutoff = _base_cutoff(items, today)
+    ahead_bonus = get_ahead_bonus(db)
     for item in items:
         item.ahead = item.due_date > cutoff
-        item.coin_value = settings.homework_coin_value + (
-            settings.homework_ahead_bonus_coins if item.ahead else 0
-        )
+        item.coin_value = settings.homework_coin_value + (ahead_bonus if item.ahead else 0)
     return items, cutoff
+
+
+def get_ahead_bonus(db: Session) -> int:
+    """Extra coins for homework done in advance. 0: none, the child can still look further ahead."""
+    row = db.get(HomeworkSettings, _SETTINGS_ID)
+    return DEFAULT_AHEAD_BONUS_COINS if row is None else row.ahead_bonus_coins
+
+
+def set_ahead_bonus(db: Session, coins: int) -> None:
+    db.merge(HomeworkSettings(id=_SETTINGS_ID, ahead_bonus_coins=coins))
+    db.commit()
 
 
 def get_homework(db: Session, child_id: str, extra_days: int | None = None) -> HomeworkView:
@@ -316,7 +329,7 @@ def get_homework(db: Session, child_id: str, extra_days: int | None = None) -> H
         items=visible,
         revealed_extra_days=extra,
         max_extra_days=max(0, settings.homework_max_extra_days),
-        ahead_bonus_coins=settings.homework_ahead_bonus_coins,
+        ahead_bonus_coins=get_ahead_bonus(db),
         available_beyond=beyond,
     )
 

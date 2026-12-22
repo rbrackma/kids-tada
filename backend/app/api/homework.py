@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -23,11 +23,13 @@ from app.services.homework import (
     complete_homework,
     delete_completion_from_history,
     delete_completion_history,
+    get_ahead_bonus,
     get_homework,
     list_completions,
     provider_covers_child,
     provider_enabled,
     provider_location,
+    set_ahead_bonus,
     undo_homework,
 )
 
@@ -129,7 +131,7 @@ def list_homework(
             items=[],
             revealed_extra_days=0,
             max_extra_days=settings.homework_max_extra_days,
-            ahead_bonus_coins=settings.homework_ahead_bonus_coins,
+            ahead_bonus_coins=get_ahead_bonus(db),
             available_beyond=0,
         )
 
@@ -141,7 +143,7 @@ def list_homework(
                 items=[],
                 revealed_extra_days=0,
                 max_extra_days=settings.homework_max_extra_days,
-                ahead_bonus_coins=settings.homework_ahead_bonus_coins,
+                ahead_bonus_coins=get_ahead_bonus(db),
                 available_beyond=0,
             )
         view = get_homework(db, child_id, extra_days)
@@ -155,7 +157,7 @@ def list_homework(
             items=[],
             revealed_extra_days=0,
             max_extra_days=settings.homework_max_extra_days,
-            ahead_bonus_coins=settings.homework_ahead_bonus_coins,
+            ahead_bonus_coins=get_ahead_bonus(db),
             available_beyond=0,
         )
 
@@ -219,6 +221,23 @@ def homework_provider() -> HomeworkProviderOut:
         container=location[0] if location else None,
         port=location[1] if location else None,
     )
+
+
+class HomeworkSettingsBody(BaseModel):
+    # 0 = nothing extra for homework done in advance.
+    ahead_bonus_coins: int = Field(ge=0, le=20)
+
+
+@router.get("/homework/settings", response_model=HomeworkSettingsBody)
+def read_homework_settings(db: Session = Depends(get_db)) -> HomeworkSettingsBody:  # noqa: B008 - FastAPI DI idiom
+    return HomeworkSettingsBody(ahead_bonus_coins=get_ahead_bonus(db))
+
+
+@router.put("/homework/settings", response_model=HomeworkSettingsBody)
+def save_homework_settings(body: HomeworkSettingsBody, db: Session = Depends(get_db)) -> HomeworkSettingsBody:  # noqa: B008 - FastAPI DI idiom
+    """Counts from the next homework ticked; coins already given stay as they are."""
+    set_ahead_bonus(db, body.ahead_bonus_coins)
+    return HomeworkSettingsBody(ahead_bonus_coins=get_ahead_bonus(db))
 
 
 @router.get("/homework/completions", response_model=list[HomeworkCompletionOut])

@@ -80,10 +80,6 @@ class Settings(BaseSettings):
     homework_max_extra_days: int = 7
 
     homework_coin_value: int = 1
-    # The incentive to work ahead: extra coins for completing homework due
-    # beyond the base horizon. 0 turns the incentive off without disabling
-    # the reveal-more control itself.
-    homework_ahead_bonus_coins: int = 1
 
     # Grades on the kiosk (ADR-0028). Reuses `homework_provider_url` — same
     # module, no separate URL to configure. What counts as "good enough to

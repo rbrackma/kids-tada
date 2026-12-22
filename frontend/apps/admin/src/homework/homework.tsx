@@ -207,6 +207,49 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo, onDelete
   )
 }
 
+const AHEAD_CHOICES = [0, 1, 2, 3, 5, 10]
+
+// The extra coins for homework due later than what the kiosk shows by itself (ADR-0023).
+export function AheadBonusSetting() {
+  const t = useT()
+  const icon = useRewardUnitIcon()
+  const [coins, setCoins] = useState<number | null>(null)
+  const [result, setResult] = useState<'saved' | 'failed' | null>(null)
+
+  useEffect(() => {
+    fetch(`${API}/homework/settings`)
+      .then(res => { if (!res.ok) throw new Error(`homework settings ${res.status}`); return res.json() })
+      .then(body => setCoins(body.ahead_bonus_coins))
+      .catch(() => setResult('failed'))
+  }, [])
+
+  const save = (value: number) => {
+    const before = coins
+    setCoins(value)
+    setResult(null)
+    fetch(`${API}/homework/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ahead_bonus_coins: value }),
+    })
+      .then(res => { if (!res.ok) throw new Error(`homework settings ${res.status}`); setResult('saved') })
+      .catch(() => { setCoins(before); setResult('failed') })
+  }
+
+  const choices = coins === null || AHEAD_CHOICES.includes(coins) ? AHEAD_CHOICES : [...AHEAD_CHOICES, coins].sort((a, b) => a - b)
+  return (
+    <Section icon="🚀" title={t('homework.aheadBonus.title')} help={t('homework.aheadBonus.help')}>
+      <div className="card flex flex-col gap-3">
+        <Field label={t('homework.aheadBonus.label')}>
+          <select className="field" value={coins ?? ''} disabled={coins === null} onChange={e => save(Number(e.target.value))}>
+            {coins === null && <option value="">…</option>}
+            {choices.map(n => <option key={n} value={n}>{n === 0 ? t('homework.aheadBonus.none') : `+${n} ${icon}`}</option>)}
+          </select>
+        </Field>
+        {result && <Note ok={result === 'saved'}>{t(result === 'saved' ? 'homework.aheadBonus.saved' : 'common.failed')}</Note>}
+      </div>
+    </Section>
+  )
+}
+
 export function HomeworkModuleManager() {
   const t = useT()
   const [status, setStatus] = useState<SyncStatus[]>([])
@@ -302,6 +345,7 @@ export function HomeworkModuleManager() {
             }}
           />
         </div>
+        <AheadBonusSetting />
         {/* Still listed while the module is down: a parent looking for undo is
             usually here *because* something went wrong. The undo itself needs
             the module (it un-ticks upstream too) and will say so if it fails. */}
@@ -347,6 +391,8 @@ export function HomeworkModuleManager() {
       <HomeworkCompletionsCard
         completions={completions} undoing={undoing} onUndo={undoCompletion} onDeleted={reload} historyKey={historyKey}
       />
+
+      <AheadBonusSetting />
 
       {/* Set once and rarely touched again: folded */}
       <Section fold="school.years" icon="📅" title={t('homework.years')}>

@@ -77,8 +77,6 @@ HOMEWORK_BASE_HORIZON_DAYS=1
 HOMEWORK_MAX_EXTRA_DAYS=7
 
 HOMEWORK_COIN_VALUE=1
-# Extra coins for work done beyond the always-visible window.
-HOMEWORK_AHEAD_BONUS_COINS=1
 
 # Grades ("Mes notes", ADR-0028). Reuses HOMEWORK_PROVIDER_URL above — same
 # module, no separate URL. What counts as "good enough to show" is set in
@@ -232,8 +230,8 @@ In **Admin → École → 🏫 Devoirs**:
 - **Connexion** — per-child status, when it last synced, how many ticks are still waiting
   to reach Pronote, and the error text if a sync failed.
 
-To reward working ahead more (or not at all), change `HOMEWORK_AHEAD_BONUS_COINS`.
-Setting it to `0` keeps the "Prendre de l'avance" control but removes the bonus.
+- **Devoirs faits en avance** — how many extra coins such homework gives: from none to 20, one to
+  begin with. With none, the child can still take work forward with "Prendre de l'avance".
 
 ---
 

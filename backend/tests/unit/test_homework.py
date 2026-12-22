@@ -20,6 +20,7 @@ from app.services.homework import (
     ProviderUnavailableError,
     complete_homework,
     get_homework,
+    set_ahead_bonus,
     undo_homework,
 )
 
@@ -46,7 +47,6 @@ def child(monkeypatch):
     monkeypatch.setattr(settings, "homework_base_horizon_days", 1)
     monkeypatch.setattr(settings, "homework_max_extra_days", 7)
     monkeypatch.setattr(settings, "homework_coin_value", 1)
-    monkeypatch.setattr(settings, "homework_ahead_bonus_coins", 1)
     monkeypatch.setattr(homework_service, "_today_local", lambda: TODAY)
 
 
@@ -199,13 +199,27 @@ class TestWorkAheadIncentive:
         assert ahead.coin_value == 2
 
     def test_the_bonus_can_be_switched_off_without_disabling_the_reveal(
-        self, db, provider, monkeypatch
+        self, db, provider
     ):
-        monkeypatch.setattr(settings, "homework_ahead_bonus_coins", 0)
+        set_ahead_bonus(db, 0)
         provider["items"] = [item(1), item(3, "MATHS")]
         view = get_homework(db, "child1", extra_days=2)
         assert view.items[1].coin_value == 1
+        assert view.ahead_bonus_coins == 0
         assert view.max_extra_days == 7
+
+    def test_a_parent_can_choose_how_many_coins(self, db, provider):
+        provider["items"] = [item(1), item(4, "MATHS")]
+        set_ahead_bonus(db, 3)
+        awarded, _, _, _ = complete_homework(db, "child1", "hw-MATHS-4")
+        assert awarded == 4
+
+    def test_changing_it_later_does_not_change_what_an_undo_takes_back(self, db, provider):
+        provider["items"] = [item(1), item(4, "MATHS")]
+        complete_homework(db, "child1", "hw-MATHS-4")
+        set_ahead_bonus(db, 0)
+        removed, balance, _, _ = undo_homework(db, "child1", "hw-MATHS-4")
+        assert (removed, balance) == (2, 0)
 
 
 class TestCompletion:

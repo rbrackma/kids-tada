@@ -40,8 +40,8 @@ colours but kept pages drawn for a computer, and using it meant zooming in and o
 | 📄 **Documents** | `#documents/…` | scans · rules · files |
 | ⚙️ **Système** | `#system/…` | modules · settings (language included) · offline · debug |
 
-- **Superheroes and screen time have their own places** in Famille. "Incentives" keeps bonuses and
-  rewards.
+- **Superheroes and screen time have their own places** in Famille. "Incentives" keeps the
+  rewards. Giving coins, at once or as a surprise the child taps, is one form under "Coins".
 - **Phone:** main tabs in a bar at the bottom. The bar at the top names the page and holds ☰ (links,
   versions). **Sections are tiles on as many lines as needed: nothing scrolls sideways.**
 - **From 1024 px:** one column on the left with every section.

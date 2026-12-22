@@ -18,6 +18,9 @@ child doesn't tap « j'ai compris » in time. Two problems in practice:
 
 We also want the countdowns to feel like a game: a superhero helps the child listen.
 
+The idea of the superheroes came from the input of the Centre Médico-Psychologique (CMP) in France,
+which helps neurodivergent children with difficulties.
+
 ## Decision
 
 Every countdown gets a `mode`:

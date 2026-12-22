@@ -394,9 +394,17 @@ export function SuperHeroesPage({
     onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => then(onUpdate(id, changes)),
   }
 
+  const heroesHelp = (
+    <>
+      {t('superHeroes.help')}
+      <span className="block mt-3 font-bold">💡 {t('superHeroes.storyTitle')}</span>
+      <span className="block mt-1">{t('superHeroes.story')}</span>
+    </>
+  )
+
   return (
     <>
-      <Section icon="🦸" title={t('superHeroes.todayTitle')} help={t('superHeroes.help')} count={sorted.filter(isRunning).length}>
+      <Section icon="🦸" title={t('superHeroes.todayTitle')} help={heroesHelp} count={sorted.filter(isRunning).length}>
         {sorted.length === 0
           ? <p className="text-sm text-white/80">{t('superHeroes.noneToday')}</p>
           : (

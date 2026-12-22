@@ -1,11 +1,11 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete, useRewardUnitIcon } from '../shared'
 import { Choice, DeleteButton, Field, HistoryList, IconButton, Note, Section } from '../ui'
 import { useT } from '../i18n'
 
-// Incentives: what coins are given for and what they buy. Coin bonuses and the rewards catalogue;
-// the superheroes (heroes.tsx) and screen time (screen_time.tsx) have their own places (ADR-0067).
+// What coins buy: the rewards catalogue, a place of its own. And the surprises a parent offers,
+// shown under « Pièces » with everything else that gives or takes coins (ADR-0067).
 
 // ─── Coin bonuses ─────────────────────────────────────────────────────────────
 
@@ -53,10 +53,11 @@ export async function fetchBonusHistory(beforeId: number | null, limit: number):
   return data.map(fromBackendBonus)
 }
 
-export function BonusManager({ children, bonuses, onCreate, onRevoke, onDelete }: {
+// The surprises already offered: today's, then the folded history. Giving one is in
+// `GiveCoins` (coins.tsx), beside the coins added or taken at once.
+export function BonusList({ children, bonuses, onRevoke, onDelete }: {
   children: ChildSummary[]
   bonuses: Bonus[]
-  onCreate: (childId: string, amount: number, timeBand: string, message: string) => void
   onRevoke: (bonusId: number) => void | Promise<unknown>
   // Off the list for good; one the child hasn't tapped yet is taken back first.
   onDelete: (bonusId: number) => void
@@ -67,27 +68,6 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke, onDelete }
   // Bumped after a change, so the folded history shows it (ADR-0053).
   const [historyVersion, setHistoryVersion] = useState(0)
   const revoke = (id: number) => Promise.resolve(onRevoke(id)).then(() => setHistoryVersion(v => v + 1))
-  const [childId, setChildId] = useState(children[0]?.id ?? '')
-  const [amount, setAmount] = useState('')
-  const [timeBand, setTimeBand] = useState(BONUS_TIME_OPTIONS[0])
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-
-  // children arrives async from /config after this component's first render,
-  // so the initial useState default above is usually '' — fill it in once it's known.
-  useEffect(() => {
-    if (!childId && children.length > 0) setChildId(children[0].id)
-  }, [children, childId])
-
-  const submit = () => {
-    const value = Number(amount)
-    if (!childId) { setError(t('common.chooseChild')); return }
-    if (!Number.isInteger(value) || value <= 0) { setError(t('common.positiveCoins')); return }
-    onCreate(childId, value, timeBand, message.trim())
-    setAmount('')
-    setMessage('')
-    setError('')
-  }
 
   const sorted = [...bonuses].sort((a, b) => b.id - a.id)
 
@@ -123,34 +103,7 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke, onDelete }
 
   return (
     <Section icon="🎁" title={t('bonuses.title')} help={t('bonuses.help')}>
-      <div className="card flex flex-col gap-3 mb-3">
-        <Choice
-          options={children.map(c => ({ value: c.id, label: c.name, colour: c.color }))}
-          value={childId} onChange={setChildId} label={t('common.who')}
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <Field label={`${icon} ${t('common.howMany')}`}>
-            <input
-              type="number" inputMode="numeric" min={1} className="field" value={amount}
-              onChange={e => setAmount(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()}
-            />
-          </Field>
-          <Field label={t('bonuses.from')}>
-            <select className="field" value={timeBand} onChange={e => setTimeBand(e.target.value)}>
-              {BONUS_TIME_OPTIONS.map(time => <option key={time} value={time}>{time}</option>)}
-            </select>
-          </Field>
-        </div>
-        <Field label={t('common.whyOptional')}>
-          <input
-            type="text" className="field" value={message}
-            onChange={e => setMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()}
-          />
-        </Field>
-        {error && <Note>{error}</Note>}
-        <button onClick={submit} className="btn btn-main">🎁 {t('bonuses.submit')}</button>
-      </div>
-
+      {sorted.length === 0 && <p className="text-sm text-white/80">{t('bonuses.noneToday')}</p>}
       {sorted.length > 0 && (
         <div className="flex flex-col gap-2">
           {sorted.map(b => (

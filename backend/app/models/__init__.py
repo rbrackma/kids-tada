@@ -684,6 +684,17 @@ class GifSettings(Base):
     max_kept: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class HomeworkSettings(Base):
+    """The extra coins for homework done in advance, chosen in Admin (ADR-0023). A single row, written
+    the first time a parent changes it; without it, the default in `services/homework.py` applies.
+    """
+
+    __tablename__ = "homework_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    ahead_bonus_coins: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class HiddenHistoryEntry(Base):
     """A history entry a parent deleted in Admin (ADR-0067).
 

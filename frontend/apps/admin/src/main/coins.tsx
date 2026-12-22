@@ -3,55 +3,54 @@ import { API, ChildSummary, UNIT_ICONS, useRewardUnitIcon } from '../shared'
 import { Choice, Field, Note, Section } from '../ui'
 import { useT } from '../i18n'
 import type { fr } from '../i18n/fr'
+import { BONUS_TIME_OPTIONS } from './incentives'
 
 // Coins: balances, direct adjustments, and the reward icon (coin, star, heart, poop or any custom emoji).
 
-// ─── Coin adjustments — direct admin add/remove, no claim step ────────────────
+// ─── Giving and taking coins ──────────────────────────────────────────────────
 //
-// Unlike a bonus (the child taps to claim), an adjustment lands on the ledger
-// the instant a parent submits it — for correcting a mistake or applying a
-// consequence right away. "Hier" backdates it so it doesn't swing the kiosk's
-// "+N aujourd'hui" count for something unrelated to today (avoids confusing or
-// frustrating the kid with a number that moved for no reason they can see).
+// One form, two ways. At once: on the ledger the instant a parent submits it, to correct a mistake
+// or apply a consequence; « Hier » backdates it, so the kiosk's « +N aujourd'hui » doesn't move for a
+// reason the child can't see. As a surprise: a card the child taps on the kiosk, from an hour on
+// (a bonus, ADR-0016). A surprise is always for one child, a pot can't tap a card.
 
 export const POOL_TARGET = '__pool__'
 
-export function CoinAdjustmentManager({ children, onAdjust }: {
+export function GiveCoins({ children, onAdjust, onSurprise }: {
   children: ChildSummary[]
   onAdjust: (childId: string, amount: number, reason: string, when: 'today' | 'yesterday') => Promise<void>
+  onSurprise: (childId: string, amount: number, from: string, message: string) => Promise<void>
 }) {
   const t = useT()
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
-  const individual = children.filter(c => !c.coinPool)
+  const [way, setWay] = useState<'now' | 'surprise'>('now')
+  const surprise = way === 'surprise'
   const targets = [
-    ...individual.map(c => ({ value: c.id, label: c.name, colour: c.color })),
-    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
+    ...(surprise ? children : children.filter(c => !c.coinPool)).map(c => ({ value: c.id, label: c.name, colour: c.color })),
+    ...(!surprise && pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
   ]
 
-  const [target, setTarget] = useState(targets[0]?.value ?? '')
+  const [chosen, setChosen] = useState('')
+  // The children arrive after the first render, and the pot is no choice for a surprise.
+  const target = targets.some(x => x.value === chosen) ? chosen : targets[0]?.value ?? ''
   const [amount, setAmount] = useState('')
   const [when, setWhen] = useState<'today' | 'yesterday'>('today')
+  const [from, setFrom] = useState(BONUS_TIME_OPTIONS[0])
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
-  // children arrives async from /config after this component's first render,
-  // so the initial useState default above is usually '' — fill it in once known.
-  useEffect(() => {
-    if (!target && targets.length > 0) setTarget(targets[0].value)
-  }, [targets, target])
-
   const submit = (sign: 1 | -1) => {
     const value = Number(amount)
-    if (!target) { setError(t('common.chooseTarget')); return }
+    const childId = target === POOL_TARGET ? pooled[0]?.id : target
+    if (!childId) { setError(t('common.chooseTarget')); return }
     if (!Number.isInteger(value) || value <= 0) { setError(t('common.positiveCoins')); return }
-    const resolvedChildId = target === POOL_TARGET ? pooled[0]?.id : target
-    if (!resolvedChildId) { setError(t('common.chooseTarget')); return }
     setError('')
-    onAdjust(resolvedChildId, value * sign, reason.trim(), when)
+    const sent = surprise ? onSurprise(childId, value, from, reason.trim()) : onAdjust(childId, value * sign, reason.trim(), when)
+    sent
       .then(() => {
-        setStatus(t('coins.applied', { amount: `${sign > 0 ? '+' : '−'}${value}`, icon }))
+        setStatus(surprise ? t('coins.surpriseSent') : t('coins.applied', { amount: `${sign > 0 ? '+' : '−'}${value}`, icon }))
         setAmount('')
         setReason('')
         window.setTimeout(() => setStatus(''), 3000)
@@ -60,9 +59,14 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
   }
 
   return (
-    <Section icon="➕" title={t('coins.adjustTitle')} help={t('coins.adjustHelp')}>
+    <Section icon="➕" title={t('coins.giveTitle')} help={t('coins.giveHelp')}>
       <div className="card flex flex-col gap-3">
-        <Choice options={targets} value={target} onChange={setTarget} label={t('common.who')} />
+        <Choice
+          options={[{ value: 'now', label: `⚡ ${t('coins.now')}` }, { value: 'surprise', label: `🎁 ${t('coins.surprise')}` }]}
+          value={way} onChange={value => setWay(value as 'now' | 'surprise')} label={t('coins.how')}
+        />
+        <p className="text-sm text-gray-700">{t(surprise ? 'coins.surpriseHint' : 'coins.nowHint')}</p>
+        <Choice options={targets} value={target} onChange={setChosen} label={t('common.who')} />
         <div className="grid grid-cols-2 gap-2">
           <Field label={`${icon} ${t('common.howMany')}`}>
             <input
@@ -70,25 +74,37 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
               value={amount} onChange={e => setAmount(e.target.value)}
             />
           </Field>
-          <Field label={t('coins.countsFor')}>
-            <select
-              className="field" value={when} title={t('coins.whenHelp')}
-              onChange={e => setWhen(e.target.value as 'today' | 'yesterday')}
-            >
-              <option value="today">{t('coins.today')}</option>
-              <option value="yesterday">{t('coins.yesterday')}</option>
-            </select>
-          </Field>
+          {surprise ? (
+            <Field label={t('bonuses.from')}>
+              <select className="field" value={from} onChange={e => setFrom(e.target.value)}>
+                {BONUS_TIME_OPTIONS.map(time => <option key={time} value={time}>{time}</option>)}
+              </select>
+            </Field>
+          ) : (
+            <Field label={t('coins.countsFor')}>
+              <select
+                className="field" value={when} title={t('coins.whenHelp')}
+                onChange={e => setWhen(e.target.value as 'today' | 'yesterday')}
+              >
+                <option value="today">{t('coins.today')}</option>
+                <option value="yesterday">{t('coins.yesterday')}</option>
+              </select>
+            </Field>
+          )}
         </div>
         <Field label={t('common.whyOptional')}>
           <input type="text" className="field" value={reason} onChange={e => setReason(e.target.value)} />
         </Field>
         {error && <Note>{error}</Note>}
         {status && <Note ok>{status}</Note>}
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => submit(-1)} className="btn btn-bad">− {t('coins.remove')}</button>
-          <button onClick={() => submit(1)} className="btn btn-good">+ {t('common.add')}</button>
-        </div>
+        {surprise ? (
+          <button onClick={() => submit(1)} className="btn btn-main">🎁 {t('bonuses.submit')}</button>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => submit(-1)} className="btn btn-bad">− {t('coins.remove')}</button>
+            <button onClick={() => submit(1)} className="btn btn-good">+ {t('common.add')}</button>
+          </div>
+        )}
       </div>
     </Section>
   )
