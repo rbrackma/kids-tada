@@ -28,8 +28,10 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 def init_db() -> None:
     from app import models  # noqa: F401 — register models on Base before create_all
+    from app.db.secret_store import encrypt_plain_secrets
 
     Base.metadata.create_all(bind=engine)
+    encrypt_plain_secrets(engine)
 
 
 def get_db() -> Session:

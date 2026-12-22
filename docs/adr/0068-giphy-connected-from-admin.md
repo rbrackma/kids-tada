@@ -17,9 +17,9 @@ missing, or that it is optional.
 
 - **The key is pasted in Admin** (Famille → GIFs). The backend tries it with one search and keeps it only if
   Giphy accepts it. A key that fails never replaces one that works.
-- **It is never given back.** Every endpoint says `not_set`, `ok` or `refused`, nothing more. It is stored as
-  plain text in the database (table `giphy_connection`), like the module tokens on their volumes: whoever can
-  read the NAS's files could read `.env` as well.
+- **It is never given back.** Every endpoint says `not_set`, `ok` or `refused`, nothing more. It is stored
+  encrypted in the database (table `giphy_connection`,
+  [ADR-0069](0069-passwords-in-the-database-are-encrypted.md)).
 - **A refusal is remembered.** When Giphy answers 401 or 403, downloads stop at once and the state turns
   `refused`. The next night tries again, and one good answer clears it.
 - **Keywords live only in the database.** Until a parent chooses, every child has one search, `cute cats`. No

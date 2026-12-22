@@ -1,8 +1,11 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
+from app.db.secret_store import SecretStorageError
 from app.db.session import get_db
 from app.models import GifCandidate
 from app.schemas import (
@@ -42,6 +45,8 @@ from app.services.gifs import (
     set_max_kept,
     set_per_download,
 )
+
+logger = logging.getLogger("uvicorn.error")
 
 router = APIRouter(tags=["gifs"])
 
@@ -134,6 +139,9 @@ def set_giphy_key(body: GiphyKeyRequest, db: Session = Depends(get_db)) -> GifSt
         raise HTTPException(status_code=429, detail="Giphy allows no more searches this hour")
     except (OSError, ValueError, KeyError):
         raise HTTPException(status_code=502, detail="Giphy does not answer")
+    except SecretStorageError as exc:
+        logger.error("%s: the Giphy key was not kept", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
     return gif_stats(db)
 
 

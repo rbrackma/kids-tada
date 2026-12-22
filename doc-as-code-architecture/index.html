@@ -149,6 +149,8 @@
   &nbsp;·&nbsp;
   <a href="#familysafety-connection">Family Safety Connection</a>
   &nbsp;·&nbsp;
+  <a href="#passwords-and-keys">Passwords and Keys</a>
+  &nbsp;·&nbsp;
   <a href="#nas-deployment">NAS Deployment</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/rbrackma/kids-tada" target="_blank">GitHub</a>
@@ -446,6 +448,46 @@
     </div>
   </section>
 
+  <section id="passwords-and-keys" style="margin-top:3rem">
+    <h2>Passwords and Keys</h2>
+    <p class="section-intro">
+      Where each password is kept, and what a stolen file gives away
+      (<a href="../docs/adr/0069-passwords-in-the-database-are-encrypted.md">ADR-0069</a>).
+      Passwords in the database are encrypted, and the key that opens them is a file in another
+      folder. Click a node in the diagram to see its details in the table below.
+    </p>
+
+    <h3>Storage diagram</h3>
+    <div id="sec-diagram-container" class="diagram-container">
+      <div class="mermaid" id="sec-diagram">Loading diagram…</div>
+    </div>
+
+    <h3>Node reference</h3>
+    <div id="sec-table" class="detail-table"><p style="padding:1rem;color:#888">Loading table…</p></div>
+
+    <div class="prose">
+      <h3>Somebody steals the database file. Do they have the passwords?</h3>
+      <p>
+        <strong>No.</strong> They see scrambled text. They would also need
+        <code>secrets/database.key</code>, which is not in the database's volume, nor in a backup of it.
+        They do see what isn't a password: task titles, coins, screen time.
+      </p>
+
+      <h3>And the whole NAS?</h3>
+      <p>
+        <strong>Then yes.</strong> The backend starts by itself after a power cut, so everything it
+        needs to open the passwords is on the NAS. Only an encrypted NAS volume helps there.
+      </p>
+
+      <h3>Adding a password to the database</h3>
+      <p>
+        Give the column the type <code>EncryptedString</code> and call <code>ensure_key()</code> before
+        accepting it (<code>backend/app/db/secret_store.py</code>). No endpoint returns it. A test fails
+        on a column that sounds like a password and isn't encrypted.
+      </p>
+    </div>
+  </section>
+
   <section id="nas-deployment" style="margin-top:3rem">
     <h2>NAS Deployment</h2>
     <p class="section-intro">
@@ -510,6 +552,7 @@
   , <a href="../doc-as-code-architecture/assets/mermaid-documents-modules-diagram.mmd">mermaid-documents-modules-diagram.mmd</a>
   , <a href="../doc-as-code-architecture/assets/mermaid-steam-connection-diagram.mmd">mermaid-steam-connection-diagram.mmd</a>
   , <a href="../doc-as-code-architecture/assets/mermaid-familysafety-connection-diagram.mmd">mermaid-familysafety-connection-diagram.mmd</a>
+  , <a href="../doc-as-code-architecture/assets/mermaid-passwords-diagram.mmd">mermaid-passwords-diagram.mmd</a>
   and <a href="../doc-as-code-architecture/assets/mermaid-nas-deployment-diagram.mmd">mermaid-nas-deployment-diagram.mmd</a>
   — edit the <code>.mmd</code> files, never this HTML file.
 </footer>
@@ -595,6 +638,8 @@
   initTable('./assets/mermaid-steam-connection-table.md', 'steam-table', 'steam');
   initDiagram('./assets/mermaid-familysafety-connection-diagram.mmd', 'fs-diagram');
   initTable('./assets/mermaid-familysafety-connection-table.md', 'fs-table', 'fs');
+  initDiagram('./assets/mermaid-passwords-diagram.mmd', 'sec-diagram');
+  initTable('./assets/mermaid-passwords-table.md', 'sec-table', 'sec');
   initDiagram('./assets/mermaid-nas-deployment-diagram.mmd', 'deploy-diagram');
   initTable('./assets/mermaid-nas-deployment-table.md', 'deploy-table', 'deploy');
 </script>

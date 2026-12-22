@@ -274,6 +274,7 @@ Then open in a browser:
 | **Scanning, Sorting & OneDrive Sync Modules** | <http://localhost:9998/doc-as-code-architecture/#documents-modules> | How a scan travels from the ScanSnap's button to the child's OneDrive: the scan, classify and storage modules, the sync engine, and the NAS folder they meet in — see [Modules](#modules) |
 | **Steam Connection** | <http://localhost:9998/doc-as-code-architecture/#steam-connection> | The QR sign-in, and what a claimed Steam reward does |
 | **Family Safety Connection** | <http://localhost:9998/doc-as-code-architecture/#familysafety-connection> | The Microsoft sign-in, what a claimed Windows reward does, and how the limit is put back after midnight |
+| **Passwords and Keys** | <http://localhost:9998/doc-as-code-architecture/#passwords-and-keys> | Where each password is kept, how those in the database are encrypted, and what a stolen file gives away |
 | **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today, including the scanner, classify, storage and OneDrive sync containers |
 | **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 9 flows (tasks through to scan-and-sync) + race conditions + strict mode detail |
 

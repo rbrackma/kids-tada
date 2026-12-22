@@ -43,6 +43,7 @@ def test_a_missing_token_file_is_named_as_such():
 
 
 def test_a_bare_file_name_is_found_in_the_secrets_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "secrets_dir", "secrets")
     from app.core.config import resolve_secret_file
 
     (tmp_path / "secrets").mkdir()

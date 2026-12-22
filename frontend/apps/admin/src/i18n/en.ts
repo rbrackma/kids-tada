@@ -566,7 +566,7 @@ export const en: Same<typeof fr> = {
       refused: 'Giphy refuses this key. Copy all of it and try again.',
       silent: 'Giphy is not answering. Try again in a moment.',
       secret: 'The key is tried at once, then kept. It is never shown again.',
-      broken: 'Giphy no longer accepts the key: no new GIFs. Paste a new key.',
+      broken: 'The Giphy key no longer works: no new GIFs. Paste a new key.',
       replace: 'Everything works. To change the key, paste the new one: it replaces the old one if Giphy accepts it.',
       guide: 'The step-by-step guide',
       disconnect: 'Disconnect Giphy',

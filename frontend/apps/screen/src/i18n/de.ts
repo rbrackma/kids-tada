@@ -67,7 +67,7 @@ export const de: Same<typeof fr> = {
     giphy: {
       ok: '✅ Giphy ist verbunden: Jede Nacht kommen neue GIFs.',
       not_set: 'Nicht verbunden. Giphy liefert die GIFs, die eine erledigte Aufgabe feiern. Das ist freiwillig.',
-      refused: '⚠️ Giphy nimmt den Schlüssel nicht mehr an: keine neuen GIFs.',
+      refused: '⚠️ Der Giphy-Schlüssel funktioniert nicht mehr: keine neuen GIFs.',
       howTo: 'Wie verbinden?',
       intro: 'Am Handy oder Computer, etwa 3 Minuten:',
       step1: 'developers.giphy.com öffnen und ein kostenloses Konto anlegen.',

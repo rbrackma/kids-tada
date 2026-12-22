@@ -33,6 +33,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
+from app.db.secret_store import ensure_key
 from app.models import GifCandidate, GifDownloadSettings, GifSettings, GiphyConnection
 from app.services.child_settings import DEFAULT_GIPHY_KEYWORDS, effective_giphy_keywords
 
@@ -140,12 +141,14 @@ def giphy_state(db: Session) -> str:
     row = db.get(GiphyConnection, _SETTINGS_ID)
     if row is None:
         return "not_set"
-    return "refused" if row.refused else "ok"
+    # No readable key: the database was restored without its key file. A new one is needed all the same.
+    return "refused" if row.refused or row.api_key is None else "ok"
 
 
 def connect_giphy(db: Session, api_key: str) -> None:
     """Keeps the key once Giphy has answered a search made with it. Otherwise raises, and the key
     in place, if any, stays."""
+    ensure_key()
     search_giphy(api_key, DEFAULT_GIPHY_KEYWORDS[0], limit=1)
     db.merge(GiphyConnection(id=_SETTINGS_ID, api_key=api_key, refused=False))
     db.commit()
@@ -160,6 +163,8 @@ def _giphy_key(db: Session) -> str:
     row = db.get(GiphyConnection, _SETTINGS_ID)
     if row is None:
         raise GiphyNotConnectedError
+    if row.api_key is None:
+        raise GiphyKeyRefusedError
     return row.api_key
 
 

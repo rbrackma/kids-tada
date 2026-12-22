@@ -482,6 +482,11 @@ mkdir -p "/volume1/backup/kids-tada/$(date +%Y%m%d)"
 sudo cp -r "$mountpoint/" "/volume1/backup/kids-tada/$(date +%Y%m%d)/"
 ```
 
+Passwords in that copy are encrypted. What opens them is `secrets/database.key`, next to `compose.yml`: if you
+back it up, **put it somewhere else than the database**. Without it, everything comes back except those
+passwords, which you enter again in Admin. The copy still shows tasks, coins and children's ids, so keep it
+private. Why: [ADR-0069](../adr/0069-passwords-in-the-database-are-encrypted.md).
+
 ---
 
 ## Troubleshooting

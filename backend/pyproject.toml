@@ -14,6 +14,8 @@ dependencies = [
     "pydantic-settings>=2.7",
     # Talks to the homework provider module over its HTTP contract (ADR-0022).
     "httpx>=0.28",
+    # Encrypts the passwords kept in the database (ADR-0069).
+    "cryptography>=44",
 ]
 
 [project.optional-dependencies]

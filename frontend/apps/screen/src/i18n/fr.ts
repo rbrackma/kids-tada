@@ -71,7 +71,7 @@ export const fr = {
     giphy: {
       ok: '✅ Giphy est connecté : de nouveaux GIFs arrivent chaque nuit.',
       not_set: 'Pas connecté. Giphy envoie les GIFs qui fêtent une tâche faite. C’est facultatif.',
-      refused: '⚠️ Giphy n’accepte plus la clé : plus de nouveaux GIFs.',
+      refused: '⚠️ La clé Giphy ne marche plus : plus de nouveaux GIFs.',
       howTo: 'Comment se connecter ?',
       intro: 'Sur un téléphone ou un ordinateur, environ 3 minutes :',
       step1: 'Ouvrir developers.giphy.com et créer un compte gratuit.',

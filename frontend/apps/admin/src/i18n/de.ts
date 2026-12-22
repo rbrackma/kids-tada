@@ -566,7 +566,7 @@ export const de: Same<typeof fr> = {
       refused: 'Giphy lehnt diesen Schlüssel ab. Kopiere ihn vollständig und versuche es noch einmal.',
       silent: 'Giphy antwortet nicht. Versuche es gleich noch einmal.',
       secret: 'Der Schlüssel wird sofort geprüft und dann gespeichert. Er wird nie wieder angezeigt.',
-      broken: 'Giphy nimmt den Schlüssel nicht mehr an: keine neuen GIFs. Füge einen neuen Schlüssel ein.',
+      broken: 'Der Giphy-Schlüssel funktioniert nicht mehr: keine neuen GIFs. Füge einen neuen Schlüssel ein.',
       replace: 'Alles funktioniert. Zum Wechseln den neuen Schlüssel einfügen: Er ersetzt den alten, wenn Giphy ihn annimmt.',
       guide: 'Die Anleitung Schritt für Schritt',
       disconnect: 'Giphy trennen',

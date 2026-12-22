@@ -570,7 +570,7 @@ export const fr = {
       refused: 'Giphy refuse cette clé. Copie-la en entier et réessaie.',
       silent: 'Giphy ne répond pas. Réessaie dans un moment.',
       secret: 'La clé est essayée tout de suite, puis gardée. Elle ne s’affiche plus jamais.',
-      broken: 'Giphy n’accepte plus la clé : plus de nouveaux GIFs. Colle une nouvelle clé.',
+      broken: 'La clé Giphy ne marche plus : plus de nouveaux GIFs. Colle une nouvelle clé.',
       replace: 'Tout marche. Pour changer de clé, colle la nouvelle : elle remplace l’ancienne si Giphy l’accepte.',
       guide: 'Le guide pas à pas',
       disconnect: 'Déconnecter Giphy',

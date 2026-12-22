@@ -20,6 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.db.secret_store import EncryptedString
 from app.db.session import Base
 
 
@@ -686,7 +687,7 @@ class GiphyConnection(Base):
     __tablename__ = "giphy_connection"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
-    api_key: Mapped[str] = mapped_column(String, nullable=False)
+    api_key: Mapped[str] = mapped_column(EncryptedString, nullable=False)  # ADR-0069
     refused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # Giphy's latest answer
 
 

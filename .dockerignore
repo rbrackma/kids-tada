@@ -16,3 +16,4 @@ google-api-credentials.json
 google-api-credentials-*.json
 google-api-token.json
 google-api-token-*.json
+secrets/

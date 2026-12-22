@@ -67,7 +67,7 @@ export const en: Same<typeof fr> = {
     giphy: {
       ok: '✅ Giphy is connected: new GIFs arrive every night.',
       not_set: 'Not connected. Giphy sends the GIFs that celebrate a finished task. It is optional.',
-      refused: '⚠️ Giphy no longer accepts the key: no new GIFs.',
+      refused: '⚠️ The Giphy key no longer works: no new GIFs.',
       howTo: 'How to connect?',
       intro: 'On a phone or a computer, about 3 minutes:',
       step1: 'Open developers.giphy.com and create a free account.',

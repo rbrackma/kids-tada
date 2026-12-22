@@ -23,6 +23,7 @@ at the end of the page. The kiosk's ⚙️ says the same within 5 minutes.
 | You see | What to do |
 |---|---|
 | Giphy refuses this key | Part of it is missing, or it was deleted on Giphy's site. Copy all of it again. |
+| The Giphy key no longer works | Giphy cancelled it, or `secrets/database.key` is missing (a database restored without it). Paste a key again. |
 | Giphy is not answering | The NAS has no internet, or Giphy is down. Try again later. |
 | Giphy accepts no more searches for now | The 100 searches of the hour are used up (see below). Try again in an hour. |
 
@@ -43,7 +44,9 @@ most you can choose is 100 with one child, 50 each with two, 33 with three.
 ## The key
 
 - **It can't be read back.** Admin and the kiosk only learn "connected" or not. To see it, go to Giphy's site.
-- **Where it is:** in Kids Tada's database, on the NAS, as plain text. A backup of the database holds it too.
+- **Where it is:** in Kids Tada's database, on the NAS, **encrypted**. The database file alone, or a backup of it,
+  gives nothing away: what opens it is another file, `secrets/database.key`
+  ([ADR-0069](../adr/0069-passwords-in-the-database-are-encrypted.md)).
 - **To change it:** Connexion à Giphy, at the end of the page, paste the new one. If Giphy refuses it, the old one
   stays.
 - **To stop:** **Déconnecter Giphy** erases it. GIFs already kept stay. To cancel the key itself, delete it on
