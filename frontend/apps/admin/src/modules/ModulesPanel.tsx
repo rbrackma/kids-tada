@@ -196,6 +196,7 @@ const ABOUT_BY_CONTAINER: Record<string, keyof typeof fr.modulePanel.about> = {
   'kids-tada-storage-onedrive-<id>': 'onedrive',
   'kids-tada-familylink': 'familylink',
   'kids-tada-steam': 'steam',
+  'kids-tada-familysafety': 'familysafety',
 }
 
 function moduleTitle(m: ModuleInfo, t: T): string {

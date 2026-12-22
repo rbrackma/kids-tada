@@ -19,16 +19,21 @@ type Hours =
 type Day = { day: number; minutes: number | null; hours: Hours }  // day: 0 = Sunday (Steam's order)
 type Schedule = {
   child: string; limits_on: boolean; days: Day[]
-  today: { day: number; minutes: number | null; playable: boolean; extra: { minutes: number | null; until: string } | null }
+  // `locked`: Family Safety only (a parent locked the PC, ADR-0066).
+  today: { day: number; minutes: number | null; playable: boolean; locked?: boolean; extra: { minutes: number | null; until: string } | null }
 }
 type Status = {
   configured_children: string[]; signed_in: boolean; sign_in_valid: boolean | null
   account_name: string | null; expires_at: string | null; detail: string
 }
 
-class HttpError extends Error { constructor(public status: number, message: string) { super(message) } }
+// The two modules with the same kind of weekly limits: Steam, and Windows (family_safety.tsx).
+export type PlaytimeService = { path: string; name: string }
+const STEAM: PlaytimeService = { path: 'steam', name: 'Steam' }
 
-async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export class HttpError extends Error { constructor(public status: number, message: string) { super(message) } }
+
+export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -147,7 +152,7 @@ export function SteamPlaytimeManager({ children }: { children: ChildSummary[] })
         <a className="underline" href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
       </div>
 
-      {state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} />)}
+      {state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
       {state === 'ready' && status?.sign_in_valid && steamChildren.length === 0 && (
         <p className="text-xs text-white/50">{t('steam.noChild')}</p>
       )}
@@ -157,7 +162,7 @@ export function SteamPlaytimeManager({ children }: { children: ChildSummary[] })
 
 // ─── One child ────────────────────────────────────────────────────────────────
 
-function ChildPlaytime({ child }: { child: ChildSummary }) {
+export function ChildPlaytime({ child, service }: { child: ChildSummary; service: PlaytimeService }) {
   const t = useT()
   const locale = useLocale()
   const [saved, setSaved] = useState<Schedule | null>(null)
@@ -166,10 +171,10 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   const load = useCallback(() => {
-    call<Schedule>(`/children/${child.id}/steam/schedule`)
+    call<Schedule>(`/children/${child.id}/${service.path}/schedule`)
       .then(s => { setSaved(s); setDraft(s) })
       .catch(e => setMessage({ ok: false, text: e.message }))
-  }, [child.id])
+  }, [child.id, service.path])
   useEffect(load, [load])
 
   const run = (p: Promise<Schedule>, okText: string) => {
@@ -192,20 +197,20 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
     setDraft({ ...draft, days: draft.days.map(d => (d.day === day ? { ...d, ...change } : d)) })
 
   const save = () => run(
-    call<Schedule>(`/children/${child.id}/steam/schedule`, 'PUT', {
+    call<Schedule>(`/children/${child.id}/${service.path}/schedule`, 'PUT', {
       limits_on: draft.limits_on,
       days: draft.days.map((d, i) => ({
         minutes: d.minutes,
-        // Unchanged hours are sent as "keep", so a day set with several ranges in Steam
+        // Unchanged hours are sent as "keep", so a day set with several ranges there
         // is never flattened just because another day was edited.
         hours: JSON.stringify(d.hours) === JSON.stringify(saved.days[i].hours) || d.hours.mode === 'custom'
           ? { mode: 'keep' } : d.hours,
       })),
     }),
-    t('steam.saved'),
+    t('steam.saved', { service: service.name }),
   )
   const setToday = (minutes: number | null, text: string) =>
-    run(call<Schedule>(`/children/${child.id}/steam/today`, 'PUT', { minutes }), text)
+    run(call<Schedule>(`/children/${child.id}/${service.path}/today`, 'PUT', { minutes }), text)
 
   const today = saved.today
   return (
@@ -229,9 +234,13 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
             })}</span>
           )}
         </div>
+        {!saved.limits_on && <div className="text-xs text-amber-700">{t('steam.limitsOffHelp', { service: service.name })}</div>}
+        {today.locked && (
+          <div className="text-xs text-amber-700">🔒 {t('steam.locked', { service: service.name })}</div>
+        )}
         {saved.limits_on && !today.playable && (
           <div className="text-xs text-amber-700">
-            ⚠️ {t('steam.notPlayable', { name: child.name })}
+            ⚠️ {t('steam.notPlayable', { name: child.name, service: service.name })}
           </div>
         )}
         {saved.limits_on && today.minutes !== null && (
@@ -261,7 +270,7 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
         />
       </label>
       <p className="text-xs text-gray-500 -mt-2">
-        <Rich text={t('steam.zeroHelp', { name: child.name })} nodes={{ zero: <b>0 min</b> }} />
+        <Rich text={t('steam.zeroHelp', { name: child.name, service: service.name })} nodes={{ zero: <b>0 min</b> }} />
       </p>
 
       <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40 pointer-events-none'}`}>
@@ -283,7 +292,7 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
                 <option value="all">{t('steam.optionAll')}</option>
                 <option value="none">{t('steam.optionNone')}</option>
                 <option value="range">{t('steam.optionRange')}</option>
-                {saved.days[i].hours.mode === 'custom' && <option value="custom">{t('steam.optionCustom')}</option>}
+                {saved.days[i].hours.mode === 'custom' && <option value="custom">{t('steam.optionCustom', { service: service.name })}</option>}
               </select>
               {d.hours.mode === 'range' && (() => {
                 const h = d.hours
@@ -321,7 +330,7 @@ function ChildPlaytime({ child }: { child: ChildSummary }) {
           onClick={save} disabled={!dirty || busy}
           className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 disabled:opacity-40"
         >
-          {busy ? t('steam.sending') : t('steam.save')}
+          {t(busy ? 'steam.sending' : 'steam.save', { service: service.name })}
         </button>
         {dirty && !busy && (
           <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">{t('common.cancel')}</button>

@@ -54,6 +54,7 @@ def test_the_container_names_are_the_agreed_ones(services):
         "kids-tada-storage",
         "kids-tada-familylink",
         "kids-tada-steam",
+        "kids-tada-familysafety",
         "kids-tada-watchtower",
     }
 

@@ -56,11 +56,11 @@ def test_earnable_lists_each_active_rule_with_todays_status(monkeypatch):
     monkeypatch.setattr(kiosk_playtime.screen_time, "rule_task_lists",
                         lambda rule: [SimpleNamespace(id="L1", label="Soir")])
     monkeypatch.setattr(kiosk_playtime.screen_time, "reward_status", lambda reward: reward.status)
-    rules = [SimpleNamespace(id=1, provider="steam", minutes=30), SimpleNamespace(id=2, provider="steam", minutes=20)]
+    rules = [SimpleNamespace(id=1, provider="steam", minutes=30, bundle_id=None), SimpleNamespace(id=2, provider="steam", minutes=20, bundle_id="b")]
     rewards = [SimpleNamespace(rule_id=2, status="granted")]
     assert kiosk_playtime.earnable(rules, rewards) == [
-        {"provider": "steam", "minutes": 30, "task_lists": [{"id": "L1", "label": "Soir"}], "status": "to_earn"},
-        {"provider": "steam", "minutes": 20, "task_lists": [{"id": "L1", "label": "Soir"}], "status": "granted"},
+        {"provider": "steam", "minutes": 30, "bundle_id": None, "task_lists": [{"id": "L1", "label": "Soir"}], "status": "to_earn"},
+        {"provider": "steam", "minutes": 20, "bundle_id": "b", "task_lists": [{"id": "L1", "label": "Soir"}], "status": "granted"},
     ]
 
 

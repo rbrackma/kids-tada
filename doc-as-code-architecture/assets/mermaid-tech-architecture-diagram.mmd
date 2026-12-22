@@ -32,7 +32,8 @@ flowchart TD
 %%   way around. Steam (node 25, ADR-0048) is the second provider, the same way: its own
 %%   optional kids-tada-steam module (node 26), signed in once by a QR code the parent
 %%   approves in the Steam mobile app; it raises the child's whole-account playtime for
-%%   today, and Steam drops it at midnight. See the "Screen-Time Rewards & the Steam
+%%   today, and Steam drops it at midnight. Microsoft Family Safety (node 27, ADR-0066) is
+%%   the third, through kids-tada-familysafety (node 28), for Windows PCs. See the "Screen-Time Rewards & the Steam
 %%   Connection" section for the sign-in and grant flow.
 %%
 %% Subgraphs:
@@ -41,7 +42,7 @@ flowchart TD
 %%   C: Data Layer        — SQLite (4 tables), GIF Store, no migration tool wired up
 %%   D: Frontend          — Screen kiosk (real data), Admin panel (mostly real, GIF review real)
 %%   E: Infrastructure    — Dockerfiles (all 3 app services), compose.yml, pytest suite
-%%   F: Modules           — optional containers: homework, scan, classify, storage, familylink, steam
+%%   F: Modules           — optional containers: homework, scan, classify, storage, familylink, steam, familysafety
 %%
 %% Source:
 %%   backend/pyproject.toml, backend/app/main.py, backend/app/models/,
@@ -58,6 +59,7 @@ flowchart TD
     GAUTH([2. Google OAuth 2.0\ngoogle-api-token-account1.json])
     FAMILYLINK(["23. Google Family Link\nunofficial API — optional module"])
     STEAM(["25. Steam Families\nundocumented API — optional module"])
+    FAMILYSAFETY(["27. Microsoft Family Safety\nundocumented API — optional module"])
   end
 
   subgraph B["B: Backend — Python / FastAPI"]
@@ -101,6 +103,8 @@ optional · profile storage}}
 optional · profile familylink · see ADR-0046}}
     STEAMMOD{{26. steam provider module
 optional · profile steam · see ADR-0048}}
+    FAMILYSAFETYMOD{{28. familysafety provider module
+optional · profile familysafety · see ADR-0066}}
   end
 
   GTASKS -->|live task-list and task read| SYNC
@@ -117,6 +121,8 @@ optional · profile steam · see ADR-0048}}
   SCREENTIME -.->|"fallback: not configured, or the attempt failed — parent grants by hand"| FAMILYLINK
   SCREENTIME -.->|"automatic grant attempt, only if STEAM_PROVIDER_URL is set"| STEAMMOD
   STEAMMOD -.->|"undocumented API, QR sign-in from the Steam app"| STEAM
+  SCREENTIME -.->|"automatic grant attempt, only if FAMILYSAFETY_PROVIDER_URL is set"| FAMILYSAFETYMOD
+  FAMILYSAFETYMOD -.->|"undocumented API, sign-in on Microsoft's own page"| FAMILYSAFETY
   API -.->|"provider contract, only if configured"| HWMOD
   API -.->|"documents contract, only if configured"| CLSMOD
   SCANMOD -.->|"PDFs into the scans share"| CLSMOD
@@ -162,6 +168,8 @@ optional · profile steam · see ADR-0048}}
   click FAMILYLINKMOD href "#arch-step24" "Optional container kids-tada-familylink, its own Google session cookie, never held by the backend — raises an app's own daily limit (read, add, restore at midnight) or grants Family Link's device-wide bonus time; a live catalog dropdown and a child-picks-the-app choice are built on top (ADR-0046 and its follow-ups)"
   click STEAM href "#arch-step25" "No public API; Steam's own family-management UI calls the undocumented IParentalService, which the steam module (node 26) uses — approach proven by the ha-steam-parental project (ADR-0048)"
   click STEAMMOD href "#arch-step26" "Optional container kids-tada-steam, signed in once by a QR code approved in the parent's Steam mobile app (about 7 months, renewable) — raises today's whole-account playtime with Steam's own one-day override, reads it back, Steam drops it at midnight (ADR-0048)"
+  click FAMILYSAFETY href "#arch-step27" "No public API; the module calls the service behind Microsoft's Family Safety phone app (ADR-0066)"
+  click FAMILYSAFETYMOD href "#arch-step28" "Optional container kids-tada-familysafety — raises today's Windows limit, reads it back, and puts it back after midnight (ADR-0066)"
   click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once GIPHY_MAX_KEPT_ON_DISK approved GIFs already exist — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f

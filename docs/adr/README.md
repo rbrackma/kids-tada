@@ -64,6 +64,7 @@
 | [0063](0063-lists-managed-in-kids-tada-google-tasks-optional.md) | Task lists managed in Kids-TaDa (child, days as checkboxes, time) or in Google Tasks: one source picked in Admin, a local copy of Google kept always, no sync | **Accepted** | 2026-12-20 |
 | [0064](0064-family-stats-over-time.md) | Family stats over time in Admin (coins earned and spent, coin rate, what is feasible, screen time earned and used, countdowns) and a yearly "how was your year"; functional only | Accepted | 2026-12-20 |
 | [0065](0065-admin-dashboard-themed-tabs.md) | Admin Dashboard: four main tabs (Famille, Système, Devoirs, Documents; five before the 2026-12-21 amendment), each in its own colour, with sub-tabs; a bottom bar on a phone; long lists fold | **Accepted** | 2026-12-20 |
+| [0066](0066-microsoft-family-safety-and-combined-rewards.md) | Microsoft Family Safety as a third screen-time provider (Windows PCs), and one finished list that gives time in several places with one tap (Windows + Steam); adding time works on a real family, a locked PC opening is still to be checked | Proposed | 2026-12-22 |
 
 ## Format
 

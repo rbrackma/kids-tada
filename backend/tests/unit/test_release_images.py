@@ -106,4 +106,4 @@ def test_the_release_waits_for_every_image_to_be_published(workflow):
 
 def test_every_image_name_is_a_kids_tada_container_name(matrix):
     assert all(name.startswith("kids-tada-") for name in matrix)
-    assert len(matrix) == 10
+    assert len(matrix) == 11

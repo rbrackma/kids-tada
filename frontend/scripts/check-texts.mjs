@@ -32,7 +32,7 @@ const READ_CALLS = new Set(['alert', 'confirm', 'window.alert', 'window.confirm'
 
 // The same in French, English and German.
 const NAMES = new Set([
-  'kids', 'tada', 'steam', 'google', 'family', 'link', 'giphy', 'pronote', 'schulmanager',
+  'kids', 'tada', 'steam', 'google', 'family', 'link', 'microsoft', 'safety', 'giphy', 'pronote', 'schulmanager',
   'onedrive', 'docker', 'qr', 'nas', 'gif', 'gifs', 'ok', 'min', 'h', 's', 'aa', 'id', 'adr',
 ])
 

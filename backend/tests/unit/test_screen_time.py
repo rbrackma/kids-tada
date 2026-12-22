@@ -787,3 +787,203 @@ class TestMultipleLists:
         groups = provider.list_groups(settings.children[0])
         with pytest.raises(UnknownTaskListError):
             create_rule(db, "child1", groups, ["soir", "no-such-list"], "Tablette", None, 20)
+
+
+class TestRewardsInSeveralPlaces:
+    """ADR-0066: one finished list, one tap, time on Windows and in Steam."""
+
+    @pytest.fixture
+    def modules(self, monkeypatch):
+        """Both modules on; `answers` says what each /grant returns (200 unless told)."""
+        monkeypatch.setattr(settings, "steam_provider_url", "http://steam")
+        monkeypatch.setattr(settings, "familysafety_provider_url", "http://windows")
+        answers, calls = {}, []
+
+        def post(url, json, timeout):
+            place = url.removeprefix("http://").removesuffix("/grant")
+            calls.append((place, json["minutes"]))
+            answer = answers.get(place, _grant_response(200))
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        monkeypatch.setattr(httpx, "post", post)
+        return answers, calls
+
+    def _rule(self, db, provider, **kw):
+        from app.services.screen_time import ExtraTarget, create_rule
+
+        _setup_evening_list(provider)
+        groups = provider.list_groups(next(c for c in settings.children if c.id == "child1"))
+        kw.setdefault("also", [ExtraTarget("family_safety", "PC", None, 20)])
+        return create_rule(db, "child1", groups, ["soir"], "PC", "Minecraft", 15, provider="steam", **kw)
+
+    def _finish(self, db):
+        from app.services.tasks import complete_task
+
+        complete_task(db, "child1", _occ("devoirs"), coin_value=1)
+        complete_task(db, "child1", _occ("dents"), coin_value=1)
+
+    def _statuses(self, db):
+        from app.services.screen_time import reward_status
+
+        db.expire_all()
+        return {r.provider: reward_status(r) for r in _rewards(db)}
+
+    def test_one_tap_grants_both_the_computer_first(self, db, provider, children, modules):
+        from app.services.screen_time import claim_reward
+
+        _, calls = modules
+        self._rule(db, provider)
+        self._finish(db)
+        rewards = _rewards(db)
+        assert len(rewards) == 2 and len({r.bundle_id for r in rewards}) == 1
+
+        tapped = next(r for r in rewards if r.provider == "steam")
+        assert claim_reward(db, "child1", tapped.id).id == tapped.id
+
+        assert calls == [("windows", 20), ("steam", 15)]
+        assert self._statuses(db) == {"steam": "granted", "family_safety": "granted"}
+
+    @pytest.mark.parametrize("answer,status", [
+        (_grant_response(502), "claimed"),
+        (httpx.ConnectError("down"), "claimed"),
+        (RuntimeError("bug"), "claimed"),
+        (_grant_response(409, {"detail": {"code": "locked_by_parent"}}), "on_hold"),
+    ])
+    def test_one_part_failing_never_costs_the_other(self, db, provider, children, modules, answer, status):
+        from app.services.screen_time import claim_reward
+
+        modules[0]["windows"] = answer
+        self._rule(db, provider)
+        self._finish(db)
+        claim_reward(db, "child1", _rewards(db)[0].id)
+
+        assert self._statuses(db) == {"steam": "granted", "family_safety": status}
+
+    def test_the_second_tap_of_a_double_tap_is_refused(self, db, provider, children, modules):
+        from app.services.screen_time import ScreenTimeRewardUnavailableError, claim_reward
+
+        self._rule(db, provider)
+        self._finish(db)
+        for i, r in enumerate(_rewards(db)):
+            if i == 0:
+                claim_reward(db, "child1", r.id)
+            else:
+                with pytest.raises(ScreenTimeRewardUnavailableError):
+                    claim_reward(db, "child1", r.id)
+        assert len(modules[1]) == 2
+
+    def test_a_withdrawn_part_is_not_claimed(self, db, provider, children, modules):
+        from app.services.screen_time import claim_reward, list_rules, update_rule
+
+        self._rule(db, provider)
+        self._finish(db)
+        windows = next(r for r in list_rules(db) if r.provider == "family_safety")
+        update_rule(db, windows.id, "PC", None, 20, active=False)
+        claim_reward(db, "child1", next(r for r in _rewards(db) if r.provider == "steam").id)
+
+        assert self._statuses(db) == {"steam": "granted"}  # the other one is gone from today
+
+    def test_a_part_with_an_app_to_pick_waits_for_its_own_tap(self, db, provider, children, modules):
+        from app.services.screen_time import AppChoice, ExtraTarget, claim_reward, create_rule
+
+        _setup_evening_list(provider)
+        create_rule(
+            db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
+            ["soir"], "Tablette", None, 15, app_choices=[AppChoice("a", "A"), AppChoice("b", "B")],
+            also=[ExtraTarget("steam", "PC", None, 15)],
+        )
+        self._finish(db)
+        by_provider = {r.provider: r.id for r in _rewards(db)}
+        claim_reward(db, "child1", by_provider["steam"])
+        assert self._statuses(db) == {"steam": "granted", "family_link": "pending"}
+        claim_reward(db, "child1", by_provider["family_link"], chosen_app_package="b")
+        assert self._statuses(db)["family_link"] == "claimed"  # no Family Link module here
+
+    def test_tapping_the_part_with_a_choice_claims_the_rest_too(self, db, provider, children, modules):
+        from app.services.screen_time import AppChoice, ExtraTarget, claim_reward, create_rule
+
+        _setup_evening_list(provider)
+        create_rule(
+            db, "child1", provider.list_groups(next(c for c in settings.children if c.id == "child1")),
+            ["soir"], "Tablette", None, 15, app_choices=[AppChoice("a", "A"), AppChoice("b", "B")],
+            also=[ExtraTarget("steam", "PC", None, 15)],
+        )
+        self._finish(db)
+        by_provider = {r.provider: r.id for r in _rewards(db)}
+        claim_reward(db, "child1", by_provider["family_link"], chosen_app_package="b")
+        assert self._statuses(db) == {"steam": "granted", "family_link": "claimed"}
+
+    def test_two_separate_rules_still_need_two_taps(self, db, provider, children, modules):
+        from app.services.screen_time import claim_reward, create_rule
+
+        self._rule(db, provider, also=[])
+        groups = provider.list_groups(next(c for c in settings.children if c.id == "child1"))
+        create_rule(db, "child1", groups, ["soir"], "PC", None, 15, provider="family_safety")
+        self._finish(db)
+        claim_reward(db, "child1", _rewards(db)[0].id)
+        assert self._statuses(db) == {"steam": "granted", "family_safety": "pending"}
+
+    def test_a_bad_extra_part_creates_nothing(self, db, provider, children):
+        from app.services.screen_time import (
+            DuplicateProviderError,
+            ExtraTarget,
+            UnknownProviderError,
+            list_rules,
+        )
+
+        for target, error in (
+            (ExtraTarget("steam", "PC", None, 15), DuplicateProviderError),
+            (ExtraTarget("xbox", "PC", None, 15), UnknownProviderError),
+            (ExtraTarget("family_safety", "PC", None, 0), ValueError),
+            (ExtraTarget("family_safety", " ", None, 15), ValueError),
+        ):
+            with pytest.raises(error):
+                self._rule(db, provider, also=[target])
+        assert list_rules(db) == []
+
+    def test_an_existing_rule_can_be_extended_the_day_it_was_earned(self, db, provider, children, modules):
+        from app.services.screen_time import (
+            DuplicateProviderError,
+            ExtraTarget,
+            RuleNotFoundError,
+            claim_reward,
+            extend_rule,
+        )
+        from app.services.tasks import get_todays_tasks
+
+        rule = self._rule(db, provider, also=[])
+        assert rule.bundle_id is None
+        self._finish(db)
+        windows = ExtraTarget("family_safety", "PC", None, 20)
+        linked = extend_rule(db, rule.id, windows)
+        assert (linked.task_list_id, linked.bundle_id) == ("soir", rule.bundle_id)
+        with pytest.raises(DuplicateProviderError):
+            extend_rule(db, linked.id, windows)
+        with pytest.raises(RuleNotFoundError):
+            extend_rule(db, 999, windows)
+
+        get_todays_tasks(db, "child1")  # the next poll earns the new part
+        claim_reward(db, "child1", _rewards(db)[0].id)
+        assert self._statuses(db) == {"steam": "granted", "family_safety": "granted"}
+
+    def test_deleting_one_part_leaves_the_other(self, db, provider, children):
+        from app.services.screen_time import delete_rule, list_rules
+
+        rule = self._rule(db, provider)
+        delete_rule(db, rule.id)
+        assert [r.provider for r in list_rules(db)] == ["family_safety"]
+
+    def test_a_parent_can_open_a_pc_they_locked(self, db, provider, children, modules):
+        from app.services.screen_time import claim_reward, override_reward
+
+        modules[0]["windows"] = _grant_response(409, {"detail": {"code": "locked_by_parent"}})
+        self._rule(db, provider)
+        self._finish(db)
+        claim_reward(db, "child1", _rewards(db)[0].id)
+        modules[0].clear()
+        held = next(r for r in _rewards(db) if r.provider == "family_safety")
+        assert held.held_reason == "locked_by_parent"
+        override_reward(db, held.id)
+        assert self._statuses(db)["family_safety"] == "granted"

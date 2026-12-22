@@ -36,7 +36,7 @@ type Stats = {
   recorded_since: { purchases: string | null; task_counts: string | null; play_time: string | null }
 }
 
-const PROVIDERS: Record<string, string> = { steam: 'Steam', family_link: 'Family Link' }
+const PROVIDERS: Record<string, string> = { steam: 'Steam', family_link: 'Family Link', family_safety: 'Family Safety' }
 const STATUSES = ['granted', 'claimed', 'on_hold', 'declined', 'pending', 'revoked'] as const
 
 /** The day `days` away from `iso`, as YYYY-MM-DD (dates only, no time zone involved). */

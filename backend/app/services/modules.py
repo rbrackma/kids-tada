@@ -195,6 +195,14 @@ REGISTRY: tuple[ModuleSpec, ...] = (
         probe="http://kids-tada-steam:8005/health",
         docs="docs/how-to/enable-steam.md",
     ),
+    ModuleSpec(
+        container="kids-tada-familysafety",
+        title="Temps d'ordinateur (Family Safety)",
+        description="Accorde automatiquement les récompenses de temps sur Windows dans Microsoft Family Safety",
+        optional=True, profile="familysafety", enabled=_profile_on("familysafety"),
+        probe="http://kids-tada-familysafety:8008/health",
+        docs="docs/how-to/enable-familysafety.md",
+    ),
 )
 
 
@@ -347,6 +355,24 @@ def _warning(spec: ModuleSpec, payload: dict) -> Note | None:
             return Note(
                 "steam_url_empty",
                 "Le conteneur tourne, mais STEAM_PROVIDER_URL est vide dans .env : rien n'est accordé automatiquement.",
+            )
+    if spec.container == "kids-tada-familysafety":
+        if payload.get("sign_in_valid") is False or payload.get("signed_in") is False:
+            return Note(
+                "family_safety_signed_out",
+                "Pas connecté à Microsoft : les récompenses Family Safety attendent dans « À accorder ». "
+                "Connecte-toi sur la page /admin/login du module (port 8008).",
+            )
+        if payload.get("signed_in") and payload.get("sign_in_valid") is None:
+            return Note(
+                "family_safety_silent",
+                "Microsoft ne répond pas pour l'instant : les récompenses attendent dans « À accorder ».",
+            )
+        if not settings.familysafety_provider_url:
+            return Note(
+                "family_safety_url_empty",
+                "Le conteneur tourne, mais FAMILYSAFETY_PROVIDER_URL est vide dans .env : "
+                "rien n'est accordé automatiquement.",
             )
     if (
         spec.container == "kids-tada-school-schulmanager"

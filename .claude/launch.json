@@ -47,6 +47,22 @@
       "port": 8005
     },
     {
+      "name": "familysafety",
+      "runtimeExecutable": "modules/familysafety/.venv/Scripts/python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "modules/familysafety",
+        "--port",
+        "8008",
+        "--env-file",
+        "modules/familysafety/dev.env"
+      ],
+      "port": 8008
+    },
+    {
       "name": "docs",
       "runtimeExecutable": "python",
       "runtimeArgs": [

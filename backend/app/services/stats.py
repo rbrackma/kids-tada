@@ -220,15 +220,31 @@ def _screen_time(db: Session, ids: list[str], period: Period) -> dict:
     by_provider: dict[str, int] = defaultdict(int)
     steam_earned_by_day: dict[date, int] = defaultdict(int)
     earned = 0
+    # One reward given in several places at once (15 min of Windows and of Steam, ADR-0066) is
+    # 15 minutes of play, not 30: the total counts its largest part. Each provider keeps its own.
+    bundles: dict[tuple[str, date], int] = {}
+    # Per status too: two parts granted together are not twice the time.
+    bundles_by_status: dict[tuple[str, date, str], int] = {}
     for r in rows:
         status = reward_status(r)
-        by_status[status] += r.minutes
+        if r.bundle_id is None:
+            by_status[status] += r.minutes
+        else:
+            status_key = (r.bundle_id, r.reward_date, status)
+            bundles_by_status[status_key] = max(bundles_by_status.get(status_key, 0), r.minutes)
         if status == "revoked":  # withdrawn the same day: the list was no longer finished
             continue
-        earned += r.minutes
+        if r.bundle_id is None:
+            earned += r.minutes
+        else:
+            key = (r.bundle_id, r.reward_date)
+            bundles[key] = max(bundles.get(key, 0), r.minutes)
         by_provider[r.provider] += r.minutes
         if r.provider == "steam":
             steam_earned_by_day[r.reward_date] += r.minutes
+    earned += sum(bundles.values())
+    for (_, _, status), minutes in bundles_by_status.items():
+        by_status[status] += minutes
     played_rows = (
         db.query(PlayTimeDay)
         .filter(PlayTimeDay.child_id.in_(ids), PlayTimeDay.day >= period.start, PlayTimeDay.day <= period.end)

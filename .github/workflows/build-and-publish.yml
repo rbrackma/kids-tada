@@ -101,6 +101,10 @@ jobs:
           - service: kids-tada-steam
             context: ./modules/steam
             dockerfile: ./modules/steam/Dockerfile
+          # Optional Family Safety module (ADR-0066). Same reasoning as the modules above.
+          - service: kids-tada-familysafety
+            context: ./modules/familysafety
+            dockerfile: ./modules/familysafety/Dockerfile
           - service: kids-tada-kiosk-ui
             context: ./frontend
             dockerfile: ./frontend/apps/screen/Dockerfile
@@ -170,7 +174,7 @@ jobs:
             echo
             echo "| Image (= container) | Needed when | This version | Package page |"
             echo "|---|---|---|---|"
-            for service in kids-tada-backend kids-tada-school-pronote kids-tada-school-schulmanager kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-familylink kids-tada-steam kids-tada-kiosk-ui kids-tada-admin-ui; do
+            for service in kids-tada-backend kids-tada-school-pronote kids-tada-school-schulmanager kids-tada-scanner-scansnap kids-tada-scanner-classifier kids-tada-storage kids-tada-familylink kids-tada-steam kids-tada-familysafety kids-tada-kiosk-ui kids-tada-admin-ui; do
               case "$service" in
                 kids-tada-school-pronote) needed="Homework, timetable and grades" ;;
                 kids-tada-school-schulmanager) needed="Homework, timetable and grades (Schulmanager Online)" ;;
@@ -179,6 +183,7 @@ jobs:
                 kids-tada-storage) needed="OneDrive sync (Admin's Fichiers récents)" ;;
                 kids-tada-familylink) needed="Automatic screen-time grants in Family Link" ;;
                 kids-tada-steam) needed="Automatic playtime grants in Steam" ;;
+                kids-tada-familysafety) needed="Automatic Windows time grants in Microsoft Family Safety" ;;
                 *) needed="Always" ;;
               esac
               echo "| \`$service\` | $needed | \`docker pull ghcr.io/${owner}/${repo}/${service}:${VERSION}\` | [Package](https://github.com/${owner}/${repo}/pkgs/container/${repo}%2F${service}) |"

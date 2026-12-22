@@ -344,9 +344,12 @@ type ScreenTimeReward = {
   // inside the claim call), so the child never sees "a parent will turn it on" for a time
   // that is being added right now. The next poll replaces it with the backend's status.
   status: 'pending' | 'adding' | 'claimed' | 'on_hold' | 'granted' | 'declined' | 'revoked'
-  // Where the time is granted ('family_link' | 'steam', ADR-0048). Optional: a kiosk's
-  // cached rewards predate it -- see screenTimeFromCache.
+  // Where the time is granted ('family_link' | 'steam', ADR-0048 | 'family_safety', ADR-0066).
+  // Optional: a kiosk's cached rewards predate it -- see screenTimeFromCache.
   provider?: string
+  // Rewards of one day sharing it are one card and one tap (ADR-0066). Optional, same reason.
+  bundleId?: string | null
+  heldReason?: string | null
 }
 
 type BackendScreenTimeReward = {
@@ -355,6 +358,8 @@ type BackendScreenTimeReward = {
   app_choices: ScreenTimeAppChoice[]; offer_whole_device: boolean
   status: ScreenTimeReward['status']
   provider?: string
+  bundle_id?: string | null
+  held_reason?: string | null
 }
 
 // Same reason as documentsFromCache/homeworkFromCache: rewards cached by a kiosk version
@@ -366,22 +371,55 @@ function screenTimeFromCache(cached: ScreenTimeReward[] | undefined): ScreenTime
     appChoices: r.appChoices ?? [],
     offerWholeDevice: r.offerWholeDevice ?? false,
     provider: r.provider ?? 'family_link',
+    bundleId: r.bundleId ?? null,
+    heldReason: r.heldReason ?? null,
   }))
 }
 
-// 🎮 for a game platform, 📱 for a device's screen time.
+// 🎮 for a game platform, 💻 for a Windows PC, 📱 for a device's screen time.
 function screenTimeIcon(provider: string | undefined): string {
-  return provider === 'steam' ? '🎮' : '📱'
+  return provider === 'steam' ? '🎮' : provider === 'family_safety' ? '💻' : '📱'
+}
+
+// The child picks an app before claiming it.
+function needsChoice(r: ScreenTimeReward): boolean {
+  return r.appChoices.length + (r.offerWholeDevice ? 1 : 0) >= 2
+}
+
+// One card per reward, except that the parts of a reward given in several places (ADR-0066)
+// share one as long as they stand at the same point: one tap claims them all. If only one is
+// then granted, each says where it stands. The first of a card is the one a tap claims, so a
+// part with an app to pick comes first; a second such part keeps its own card.
+function groupScreenTime(rewards: ScreenTimeReward[]): ScreenTimeReward[][] {
+  const groups: ScreenTimeReward[][] = []
+  for (const r of rewards) {
+    const group = r.bundleId == null ? undefined : groups.find(g =>
+      g[0].bundleId === r.bundleId && g[0].status === r.status && !(r.status === 'pending' && needsChoice(g[0]) && needsChoice(r)))
+    if (!group) groups.push([r])
+    else if (r.status === 'pending' && needsChoice(r)) group.unshift(r)
+    else group.push(r)
+  }
+  return groups
 }
 
 // Steam's minutes go to the whole account (ADR-0048): the game is only a hint, so the
 // card says "de jeu Steam" rather than pretending the minutes are tied to that game.
 function describeScreenTime(reward: ScreenTimeReward, t: T): string {
   const params = { minutes: reward.minutes, app: reward.app ?? '', device: reward.device }
+  if (reward.provider === 'family_safety') {
+    return t(reward.app ? 'kiosk.screenTime.computerApp' : 'kiosk.screenTime.computer', params)
+  }
   if (reward.provider === 'steam') {
     return t(reward.app ? 'kiosk.screenTime.steamApp' : 'kiosk.screenTime.steam', params)
   }
   return t(reward.app ? 'kiosk.screenTime.deviceApp' : 'kiosk.screenTime.device', params)
+}
+
+// "15 min d'ordinateur et 15 min de jeu Steam"
+function describeParts(parts: ScreenTimeReward[], t: T): string {
+  const texts = parts.map(p => describeScreenTime(p, t))
+  if (texts.length < 2) return texts[0] ?? ''
+  return t('kiosk.screenTime.parts', { list: texts.slice(0, -1).join(', '), last: texts[texts.length - 1] })
 }
 
 async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward[]> {
@@ -393,6 +431,7 @@ async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward
     device: r.device, app: r.app, minutes: r.minutes,
     appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device, status: r.status,
     provider: r.provider ?? 'family_link',
+    bundleId: r.bundle_id ?? null, heldReason: r.held_reason ?? null,
   }))
 }
 
@@ -409,14 +448,15 @@ function describeEarnedLists(reward: ScreenTimeReward, sectionIndex: Map<string,
   return t('kiosk.screenTime.someLists', { list: numbers.slice(0, -1).join(', '), last: numbers[numbers.length - 1] })
 }
 
-function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
-  reward: ScreenTimeReward; sectionIndex: Map<string, number>
+function ScreenTimeCard({ parts, sectionIndex, onClaim }: {
+  parts: ScreenTimeReward[]; sectionIndex: Map<string, number>
   onClaim: (id: number, choice?: ScreenTimeClaimChoice) => void
 }) {
   const t = useT()
-  const what = describeScreenTime(reward, t)
+  const reward = parts[0]
+  const what = describeParts(parts, t)
   const lists = describeEarnedLists(reward, sectionIndex, t)
-  const icon = screenTimeIcon(reward.provider)
+  const icon = parts.map(p => screenTimeIcon(p.provider)).join('')
   if (reward.status === 'granted') {
     return (
       <div className="w-full text-left px-4 py-3 rounded-2xl font-medium bg-white/70 border-2 border-dashed border-sky-500">
@@ -433,7 +473,8 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
         <div className="flex items-center gap-2">
           <span className="text-xl shrink-0">🤔</span>
           <span className="flex-1 text-base text-gray-700">
-            {t('kiosk.screenTime.onHold', { what })}
+            {t(parts.every(p => p.heldReason === 'locked_by_parent')
+              ? 'kiosk.screenTime.onHoldLocked' : 'kiosk.screenTime.onHold', { what })}
           </span>
         </div>
       </div>
@@ -470,8 +511,7 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
     )
   }
   // 2+ things to choose from -- the child picks one before the reward is claimed.
-  const effectiveOptions = reward.appChoices.length + (reward.offerWholeDevice ? 1 : 0)
-  if (effectiveOptions >= 2) {
+  if (needsChoice(reward)) {
     return (
       <div
         className="w-full text-left px-4 py-3 rounded-2xl font-bold
@@ -501,6 +541,9 @@ function ScreenTimeCard({ reward, sectionIndex, onClaim }: {
             </button>
           )}
         </div>
+        {parts.length > 1 && (
+          <div className="mt-2 text-sm">{t('kiosk.screenTime.andAlso', { what: describeParts(parts.slice(1), t) })}</div>
+        )}
       </div>
     )
   }
@@ -2090,7 +2133,14 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   }, [childId, refresh, updateCoins, showActionError])
 
   const handleClaimScreenTime = useCallback(async (rewardId: number, choice?: ScreenTimeClaimChoice) => {
+    // The other parts of the same reward are claimed by this tap too (ADR-0066), except one
+    // where an app must be picked first.
+    const tapped = screenTime.find(r => r.id === rewardId)
+    const comesAlong = (r: ScreenTimeReward) =>
+      tapped?.bundleId != null && r.id !== rewardId && r.bundleId === tapped.bundleId && r.status === 'pending' && !needsChoice(r)
+    const isBundle = screenTime.some(comesAlong)
     setScreenTime(prev => prev.map(r => {
+      if (comesAlong(r)) return { ...r, status: 'adding' }
       if (r.id !== rewardId) return r
       // Optimistic: show the picked app right away rather than waiting for the next poll.
       const pickedLabel = choice?.app_package
@@ -2106,7 +2156,10 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       // The answer already says whether Family Link / Steam added the time: show that now
       // rather than waiting for the next poll.
       const answered = result.data.status
-      if (answered === 'granted' || answered === 'claimed' || answered === 'on_hold') {
+      if (isBundle) {
+        // The answer is about the tapped part only: ask where each one stands.
+        fetchScreenTimeRewards(childId).then(setScreenTime).catch(() => refresh())
+      } else if (answered === 'granted' || answered === 'claimed' || answered === 'on_hold') {
         setScreenTime(prev => prev.map(r => (r.id === rewardId ? { ...r, status: answered } : r)))
       } else {
         refresh()
@@ -2117,7 +2170,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
     } else {
       refresh()
     }
-  }, [childId, refresh, showActionError])
+  }, [childId, screenTime, refresh, showActionError])
 
   // In strict mode: tap shows the 30s overlay; otherwise complete immediately
   const handlePress = useCallback((taskId: string) => {
@@ -2193,7 +2246,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         <div className="flex min-w-0 items-center gap-2 lg:gap-3">
           <h1 className="min-w-0 truncate text-2xl lg:text-3xl font-extrabold text-white" title={name}>{name}</h1>
           {/* 48 px round buttons (40 px below 768 px): easy to hit with a child's finger. */}
-          {/* Today's play time and what's left to earn, on tap (Steam / Family Link). */}
+          {/* Today's play time and what's left to earn, on tap (Steam, Windows, Family Link). */}
           <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
           {/* Super stop / Super j'écoute, already aimed at this child. */}
           {superHero && (
@@ -2290,11 +2343,10 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
               if (el) sectionRefs.current.set(section.key, el)
               else sectionRefs.current.delete(section.key)
             }}
-            footer={screenTime
-              .filter(r => r.taskListId === section.key)
-              .map(r => (
+            footer={groupScreenTime(screenTime.filter(r => r.taskListId === section.key))
+              .map(parts => (
                 <ScreenTimeCard
-                  key={`screen-${r.id}`} reward={r} sectionIndex={sectionIndex} onClaim={handleClaimScreenTime}
+                  key={`screen-${parts[0].id}`} parts={parts} sectionIndex={sectionIndex} onClaim={handleClaimScreenTime}
                 />
               ))}
           />
@@ -2626,7 +2678,7 @@ export default function App() {
             </span>
           </>
         )}
-        {/* Steam / Family Link connection status and, for a parent, how to renew them (ADR-0048). */}
+        {/* Steam / Family Link / Family Safety connection status and, for a parent, how to renew them (ADR-0048). */}
         <ConnectionsButton api={API} database={database} />
         <button
           onClick={() => window.location.reload()}

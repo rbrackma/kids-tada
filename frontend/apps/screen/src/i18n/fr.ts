@@ -52,6 +52,12 @@ export const fr = {
       guideQr: 'Scanne pour ouvrir le guide pas à pas sur ton téléphone (dépôt GitHub de Kids-TaDa).',
       desktopOnly: "Ça ne peut pas se faire depuis un téléphone : Google ne donne ce cookie qu'à un navigateur d'ordinateur.",
     },
+    familySafety: {
+      ok: '✅ Family Safety est connecté.',
+      expired: "⚠️ Kids-TaDa n'est pas connecté à Microsoft : les récompenses d'ordinateur attendent qu'un parent les accorde.",
+      unreachable: '⚠️ Family Safety ne répond pas.',
+      howTo: "Sur un ordinateur ou un téléphone : Admin → Famille → Incitations → 💻 Temps d'ordinateur → « Se connecter ».",
+    },
   },
   database: {
     title: 'Mise à jour de la base de données',
@@ -95,6 +101,8 @@ export const fr = {
     bedtime: '🌙 Coucher : {from} → {to}',
     earnSteamTitle: '+{time} de jeu Steam',
     earnScreenTitle: "+{time} d'écran",
+    earnComputerTitle: "+{time} d'ordinateur",
+    earnComputer: "+{time} d'ordinateur en finissant {lists}",
     finishLists: 'Finis :',
     listItem: 'Liste {n} – {label}',
     canEarn: 'Tu peux gagner :',
@@ -236,6 +244,11 @@ export const fr = {
       claim: 'Bravo, tu as bien fait{message} ! +{amount} {icon} — clique ici',
     },
     screenTime: {
+      computerApp: "{minutes} min d'ordinateur ({app})",
+      computer: "{minutes} min d'ordinateur",
+      parts: '{list} et {last}',
+      andAlso: 'Et en plus : {what}',
+      onHoldLocked: "L'ordinateur est verrouillé : Papa ou Maman décide pour tes {what}",
       steamApp: '{minutes} min de jeu Steam ({app})',
       steam: '{minutes} min de jeu Steam',
       deviceApp: '{minutes} min sur {app} ({device})',

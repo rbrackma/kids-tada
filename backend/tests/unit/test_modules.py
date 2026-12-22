@@ -30,6 +30,7 @@ HEALTH = {
     "kids-tada-storage": {"status": "ok", "root_exists": True, "children": 2},
     "kids-tada-familylink": {"status": "ok", "provider": "familylink", "children": 1, "cookie_valid": True},
     "kids-tada-steam": {"status": "ok", "provider": "steam", "children": 1, "sign_in_valid": True, "sign_in_days_left": 150},
+    "kids-tada-familysafety": {"status": "ok", "provider": "family_safety", "children": 1, "signed_in": True, "sign_in_valid": True},
     "kids-tada-scanner-scansnap": {
         "status": "ok", "provider": "scan", **VERSION_JSON, "scanner_connected": False,
         "last_poll": None, "scanning_since": None, "last_scan": None,
@@ -42,9 +43,10 @@ HEALTH = {
 @pytest.fixture
 def world(monkeypatch):
     """Everything switched on and answering; tests then break one thing at a time."""
-    monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam")
+    monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,familysafety")
     monkeypatch.setattr(settings, "homework_provider_url", "http://kids-tada-school-pronote:8001")
     monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
+    monkeypatch.setattr(settings, "familysafety_provider_url", "http://kids-tada-familysafety:8008")
     monkeypatch.setattr(settings, "documents_provider_url", "http://kids-tada-scanner-classifier:8002")
 
     world = SimpleNamespace(answers=dict(HEALTH), asked=[])
@@ -82,7 +84,7 @@ class TestWhatIsKnown:
     def test_every_module_that_can_be_asked_and_is_on_reports_up(self, world):
         for name in (
             "kids-tada-school-pronote", "kids-tada-scanner-classifier", "kids-tada-storage",
-            "kids-tada-familylink", "kids-tada-steam", "kids-tada-scanner-scansnap",
+            "kids-tada-familylink", "kids-tada-steam", "kids-tada-familysafety", "kids-tada-scanner-scansnap",
         ):
             assert status(name).state == UP, name
 
@@ -195,12 +197,12 @@ class TestRunningButNotDoingItsJob:
         self, world, monkeypatch
     ):
         # The world is a Pronote household; this one also starts Schulmanager's container.
-        monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,schulmanager")
+        monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,familysafety,schulmanager")
         assert status("kids-tada-school-schulmanager").state == UP
         assert "SCHOOL_MODULE_URL" in status("kids-tada-school-schulmanager").warning
 
     def test_schulmanager_in_use_means_pronote_is_off_and_no_warning(self, world, monkeypatch):
-        monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,schulmanager")
+        monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,familysafety,schulmanager")
         monkeypatch.setattr(
             settings, "homework_provider_url", "http://kids-tada-school-schulmanager:8006"
         )
@@ -226,6 +228,21 @@ class TestRunningButNotDoingItsJob:
         monkeypatch.setattr(settings, "steam_provider_url", "")
 
         assert "STEAM_PROVIDER_URL" in status("kids-tada-steam").warning
+
+    @pytest.mark.parametrize("health,words", [
+        ({"signed_in": False, "sign_in_valid": None}, "Pas connecté à Microsoft"),
+        ({"signed_in": True, "sign_in_valid": False}, "Pas connecté à Microsoft"),
+        ({"signed_in": True, "sign_in_valid": None}, "Microsoft ne répond pas"),
+    ])
+    def test_family_safety_says_why_it_cannot_grant(self, world, health, words):
+        world.answers["kids-tada-familysafety"] = {"status": "ok", **health}
+
+        assert words in status("kids-tada-familysafety").warning
+
+    def test_a_running_family_safety_module_the_backend_never_calls_says_so(self, world, monkeypatch):
+        monkeypatch.setattr(settings, "familysafety_provider_url", "")
+
+        assert "FAMILYSAFETY_PROVIDER_URL" in status("kids-tada-familysafety").warning
 
     def test_a_healthy_module_has_no_warning(self, world):
         assert all(s.warning == "" for s in module_statuses())

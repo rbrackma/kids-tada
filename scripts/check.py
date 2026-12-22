@@ -18,7 +18,7 @@ Targets: `backend`, every `modules/<name>` with a pyproject.toml, and `frontend`
   `vite build` -- exactly what their Docker images run. (Their `lint` script is not used:
   ESLint is neither installed nor configured in this repo yet.)
 
-Every check is hermetic: no test talks to Google, Pronote, Family Link or Steam, and none
+Every check is hermetic: no test talks to Google, Pronote, Family Link, Steam or Microsoft, and none
 reads the household's .env (each conftest points KIDS_TADA_ENV_FILE at an empty file). The
 live checks against real accounts -- the spikes in docs/spikes/ -- are deliberately not
 here: they need a parent's credentials, which never go into CI.

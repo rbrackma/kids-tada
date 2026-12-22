@@ -17,13 +17,18 @@ import { useT } from './i18n'
 //   lists the steps and shows a QR code to the guide (docs/how-to/enable-familylink.md),
 //   to read on a phone while doing it on the PC.
 //
-// Safe on a child's screen: /kiosk/steam/* and /kiosk/familylink/status return a state
+// - Microsoft Family Safety (ADR-0066) can't either: the parent signs in on Microsoft's own
+//   page and pastes an address, so the kiosk only says where to go.
+//
+// Safe on a child's screen: /kiosk/steam/*, /kiosk/familylink/status and
+// /kiosk/familysafety/status return a state
 // and a QR image only -- no token, no account name, no link into Admin. Nothing here goes
 // into the kiosk's offline cache (kiosk-cache-safe-changes).
 
 type SteamState = 'off' | 'ok' | 'expiring' | 'expired' | 'unreachable'
 type SteamStatus = { state: SteamState; until: string | null }
 type FamilyLinkState = 'off' | 'ok' | 'expired' | 'unreachable'
+type FamilySafetyState = FamilyLinkState
 type Poll = { status: 'pending' | 'done' | 'expired' | 'idle' | 'refused'; qr_svg: string | null; until: string | null }
 
 const STATUS_REFRESH_MS = 5 * 60_000
@@ -53,12 +58,14 @@ export function ConnectionsButton({ api, database }: {
 }) {
   const [steam, setSteam] = useState<SteamStatus | null>(null)
   const [familyLink, setFamilyLink] = useState<FamilyLinkState | null>(null)
+  const [familySafety, setFamilySafety] = useState<FamilySafetyState | null>(null)
   const [open, setOpen] = useState(false)
   const t = useT()
 
   const loadStatus = useCallback(() => {
     getJson<SteamStatus>(`${api}/kiosk/steam/status`).then(setSteam)
     getJson<{ state: FamilyLinkState }>(`${api}/kiosk/familylink/status`).then(s => setFamilyLink(s?.state ?? null))
+    getJson<{ state: FamilySafetyState }>(`${api}/kiosk/familysafety/status`).then(s => setFamilySafety(s?.state ?? null))
   }, [api])
 
   useEffect(() => {
@@ -69,12 +76,14 @@ export function ConnectionsButton({ api, database }: {
 
   const steamOn = !!steam && steam.state !== 'off'
   const familyLinkOn = !!familyLink && familyLink !== 'off'
+  const familySafetyOn = !!familySafety && familySafety !== 'off'
   const databaseAlert = needsDatabaseUpdate(database?.status ?? null)
   // No module set up and nothing to update: no button at all.
-  if (!steamOn && !familyLinkOn && !databaseAlert) return null
+  if (!steamOn && !familyLinkOn && !familySafetyOn && !databaseAlert) return null
   const steamAlert = steamOn && (steam.state === 'expired' || steam.state === 'expiring')
   const familyLinkAlert = familyLink === 'expired'
-  const needsAttention = steamAlert || familyLinkAlert || databaseAlert
+  const familySafetyAlert = familySafety === 'expired'
+  const needsAttention = steamAlert || familyLinkAlert || familySafetyAlert || databaseAlert
 
   return (
     <>
@@ -86,7 +95,7 @@ export function ConnectionsButton({ api, database }: {
         title={t('connections.button')}
         aria-label={t('connections.button')}
       >
-        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}
+        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}{familySafetyAlert ? ' 💻⚠️' : ''}
       </button>
       {/* Portalled to <body>: the top bar clips anything positioned inside it, so a
           full-screen overlay rendered there would be invisible. */}
@@ -108,6 +117,7 @@ export function ConnectionsButton({ api, database }: {
             )}
             {steamOn && <SteamSection api={api} status={steam} highlight={steamAlert} />}
             {familyLinkOn && <FamilyLinkSection state={familyLink} />}
+            {familySafetyOn && <FamilySafetySection state={familySafety} />}
           </div>
         </div>,
         document.body,
@@ -182,6 +192,22 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
         </p>
       )}
       <p className="text-xs text-gray-500">{t('connections.steam.howTo')}</p>
+    </section>
+  )
+}
+
+function FamilySafetySection({ state }: { state: FamilySafetyState }) {
+  const expired = state === 'expired'
+  const t = useT()
+  return (
+    <section className={`rounded-2xl px-4 py-3 flex flex-col gap-2 border ${expired ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`}>
+      <h3 className="font-bold">💻 Microsoft Family Safety</h3>
+      <p className="text-sm">
+        {state === 'ok' && t('connections.familySafety.ok')}
+        {expired && t('connections.familySafety.expired')}
+        {state === 'unreachable' && t('connections.familySafety.unreachable')}
+      </p>
+      {expired && <p className="text-sm font-semibold">{t('connections.familySafety.howTo')}</p>}
     </section>
   )
 }

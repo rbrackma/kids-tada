@@ -6,6 +6,7 @@ import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
 import { ScreenTimeManager } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
+import { FamilySafetyManager } from './family_safety'
 import { FamilyLinkScheduleManager } from './familylink'
 import { StatsSection } from './stats'
 import { DebugSection, LanguageSection, SettingsSection } from './system'
@@ -386,6 +387,9 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
 
           {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
           <SteamPlaytimeManager children={childrenWithCoins} />
+
+          {/* Windows limits, managed here instead of in Microsoft Family Safety (ADR-0066) */}
+          <FamilySafetyManager children={childrenWithCoins} />
 
           {/* Family Link daily limits per weekday, managed here (ADR-0046 follow-up) */}
           <FamilyLinkScheduleManager children={childrenWithCoins} />

@@ -282,7 +282,7 @@ class TaskGroupOut(BaseModel):
 
 
 class IncentiveProviderOut(BaseModel):
-    """A system screen time is granted in (Family Link, Steam)."""
+    """A system screen time is granted in (Family Link, Steam, Family Safety)."""
 
     id: str
     label: str
@@ -307,6 +307,15 @@ class ScreenTimeTaskListRef(BaseModel):
     label: str
 
 
+class ScreenTimeExtraTarget(BaseModel):
+    """Another place the same finished lists give time in (ADR-0066): its own minutes."""
+
+    provider: str
+    device: str
+    app: str | None = None
+    minutes: int
+
+
 class CreateScreenTimeRuleRequest(BaseModel):
     # Required: the parent always picks where the time is granted (INCENTIVE_PROVIDERS).
     provider: str
@@ -323,6 +332,8 @@ class CreateScreenTimeRuleRequest(BaseModel):
     # "whole device" is offered too. A single app still goes here, not `app_package`.
     app_choices: list[ScreenTimeAppChoice] = []
     offer_whole_device: bool = False
+    # Places to give time in as well, one rule each, claimed together (ADR-0066).
+    also: list[ScreenTimeExtraTarget] = []
 
 
 class UpdateScreenTimeRuleRequest(BaseModel):
@@ -350,6 +361,8 @@ class ScreenTimeRuleOut(BaseModel):
     offer_whole_device: bool = False
     minutes: int
     active: bool
+    # Rules sharing it give one reward in several places (ADR-0066); None = on its own.
+    bundle_id: str | None = None
 
 
 class ScreenTimeRewardOut(BaseModel):
@@ -372,5 +385,7 @@ class ScreenTimeRewardOut(BaseModel):
     status: str
     # Why it's on hold for a parent (e.g. "not_playable_today"), else None.
     held_reason: str | None = None
+    # Today's rewards sharing it are one card on the kiosk, claimed together (ADR-0066).
+    bundle_id: str | None = None
     claimed_at: str | None
     granted_at: str | None

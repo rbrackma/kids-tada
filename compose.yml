@@ -58,6 +58,8 @@ services:
       FAMILYLINK_PROVIDER_URL: ${FAMILYLINK_PROVIDER_URL:+http://kids-tada-familylink:8004}
       # Same switch for the Steam module (ADR-0048).
       STEAM_PROVIDER_URL: ${STEAM_PROVIDER_URL:+http://kids-tada-steam:8005}
+      # Same switch for the Microsoft Family Safety module (ADR-0066).
+      FAMILYSAFETY_PROVIDER_URL: ${FAMILYSAFETY_PROVIDER_URL:+http://kids-tada-familysafety:8008}
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped
@@ -293,6 +295,30 @@ services:
       timeout: 5s
       retries: 3
 
+  # Microsoft Family Safety provider module (ADR-0066). Same shape and same reasons as
+  # Steam just above: an unofficial API, so its own container, off by default. The
+  # Microsoft sign-in lives on this module's own volume, done on its own page
+  # (http://<nas>:8008/admin/login), never in .env.
+  kids-tada-familysafety:
+    image: ghcr.io/rbrackma/kids-tada/kids-tada-familysafety:latest
+    container_name: kids-tada-familysafety
+    profiles: ["familysafety"]
+    build:
+      context: ./modules/familysafety
+    ports:
+      - "8008:8008"
+    volumes:
+      - kids-tada-familysafety-data:/app/data
+      # pydantic-settings only reads the dynamic FAMILYSAFETY_CHILD_N_* fields from a real file.
+      - ./.env:/app/.env:ro
+    env_file: .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8008/memory')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   kids-tada-kiosk-ui:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest
     container_name: kids-tada-kiosk-ui
@@ -346,6 +372,7 @@ services:
       - kids-tada-storage
       - kids-tada-familylink
       - kids-tada-steam
+      - kids-tada-familysafety
     restart: unless-stopped
 
 # Named explicitly (`name:`) so each volume's real name is exactly this, whatever
@@ -366,3 +393,5 @@ volumes:
     name: kids-tada-familylink-data
   kids-tada-steam-data:
     name: kids-tada-steam-data
+  kids-tada-familysafety-data:
+    name: kids-tada-familysafety-data

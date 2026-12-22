@@ -13,17 +13,25 @@ import { useT } from './i18n'
 
 type Hours = { mode: 'all' } | { mode: 'none' } | { mode: 'range'; from: string; to: string } | { mode: 'custom'; ranges: string[][] }
 type Provider = {
-  provider: 'steam' | 'family_link'; label: string; state: 'ok' | 'offline'
+  provider: 'steam' | 'family_link' | 'family_safety'; label: string; state: 'ok' | 'offline'
   limit_minutes?: number | null; remaining_minutes?: number | null
-  // Steam -- and Family Link, whose module works them out from bedtime and school time
+  // Steam and Windows (family_safety) -- and Family Link, whose module works them out from bedtime and school time
   // (an older module sends none: the card then shows the bedtime line instead).
   hours?: Hours | null; playable?: boolean; played_minutes?: number | null; played_is_estimate?: boolean
   // Family Link
   used_minutes?: number | null; locked?: boolean; bedtime?: { from: string | null; to: string | null } | null
   school?: { from: string | null; to: string | null } | null
 }
-type Earn = { provider: string; minutes: number; task_lists: { id: string; label: string }[]; status: string }
+// bundle_id: rules sharing it are one reward given in several places (ADR-0066).
+type Earn = { provider: string; minutes: number; bundle_id?: string | null; task_lists: { id: string; label: string }[]; status: string }
 type Playtime = { child: string; providers: Provider[]; earn: Earn[] }
+
+const ICONS: Record<string, string> = { steam: '🎮', family_safety: '💻' }
+const icon = (provider: string) => ICONS[provider] ?? '📱'
+const earnTitle = (provider: string) =>
+  provider === 'steam' ? 'playtime.earnSteamTitle' : provider === 'family_safety' ? 'playtime.earnComputerTitle' : 'playtime.earnScreenTitle'
+const earnLine = (provider: string) =>
+  provider === 'steam' ? 'playtime.earnSteam' : provider === 'family_safety' ? 'playtime.earnComputer' : 'playtime.earnScreen'
 
 const REFRESH_MS = 30 * 60_000
 
@@ -108,6 +116,13 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
         .sort((x, y) => x.n - y.n),
     }))
     .filter(e => e.lists.length > 0)
+  // One offer per finished list: what a single tap gives in several places is one block.
+  const offers: (typeof toEarn)[] = []
+  for (const e of toEarn) {
+    const same = e.bundle_id == null ? undefined : offers.find(o => o[0].bundle_id === e.bundle_id)
+    if (same) same.push(e)
+    else offers.push([e])
+  }
   // Already earned today: a quieter line each, under the offer.
   const earnedLines = data.earn
     .filter(e => e.status !== 'to_earn')
@@ -125,15 +140,16 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
         {(toEarn.length > 0 || earnedLines.length > 0) && (
           <div className="flex flex-col gap-3">
             {toEarn.length > 0 && <div className="text-xl font-extrabold">⭐ {t('playtime.canEarn')}</div>}
-            {toEarn.map((e, i) => (
+            {offers.map((parts, i) => (
               <div key={i} className="rounded-2xl bg-amber-50 border-2 border-amber-300 px-4 py-3 flex flex-col gap-1.5">
-                <div className="text-2xl font-black text-amber-900">
-                  {e.provider === 'steam' ? '🎮' : '📱'}{' '}
-                  {t(e.provider === 'steam' ? 'playtime.earnSteamTitle' : 'playtime.earnScreenTitle', { time: mins(e.minutes) })}
-                </div>
+                {parts.map(e => (
+                  <div key={e.provider} className="text-2xl font-black text-amber-900">
+                    {icon(e.provider)} {t(earnTitle(e.provider), { time: mins(e.minutes) })}
+                  </div>
+                ))}
                 <div className="text-base font-semibold text-amber-900/80">{t('playtime.finishLists')}</div>
                 <ul className="flex flex-col gap-1">
-                  {e.lists.map(l => (
+                  {parts[0].lists.map(l => (
                     <li key={l.id} className="text-xl font-bold flex gap-2">
                       <span aria-hidden="true">☐</span>
                       <span>{t('playtime.listItem', { n: l.n, label: l.label })}</span>
@@ -144,7 +160,7 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
             ))}
             {earnedLines.map((e, i) => (
               <div key={i} className="text-base text-gray-500">
-                ✔️ {t(e.provider === 'steam' ? 'playtime.earnSteam' : 'playtime.earnScreen', { time: mins(e.minutes), lists: e.lists ?? '' })}
+                ✔️ {t(earnLine(e.provider), { time: mins(e.minutes), lists: e.lists ?? '' })}
                 <span> — {earnedText(e.status, t)}</span>
               </div>
             ))}
@@ -153,10 +169,10 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
 
         {data.providers.map(p => (
           <div key={p.provider} className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-col gap-1 text-base">
-            <div className="font-bold">{p.provider === 'steam' ? '🎮' : '📱'} {p.label}</div>
+            <div className="font-bold">{icon(p.provider)} {p.label}</div>
             {p.state === 'offline' ? (
               <div className="text-gray-500">{t('playtime.offline')}</div>
-            ) : p.provider === 'steam' ? (
+            ) : p.provider !== 'family_link' ? (
               <>
                 <div>{hoursLine(p.hours, t)}</div>
                 {p.playable !== false && (
@@ -166,6 +182,7 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
                     {p.remaining_minutes != null && <div className="font-semibold">{t('playtime.leftAbout', { time: mins(p.remaining_minutes) })}</div>}
                   </>
                 )}
+                {p.locked && <div>{t('playtime.locked')}</div>}
               </>
             ) : (
               <>

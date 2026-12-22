@@ -62,6 +62,9 @@ scripts/steam_qr.svg
 *steam-token*
 modules/steam/data/
 scripts/steam_spike.log
+# The Microsoft Family Safety sign-in (modules/familysafety, ADR-0066) and its spike log
+modules/familysafety/data/
+scripts/familysafety_spike.log
 
 # Editor swap/backup files -- an open .env leaves a .env.swp holding every secret
 *.swp

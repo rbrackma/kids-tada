@@ -45,7 +45,7 @@ Two children on a portrait wall screen, every feature on. The numbers match the 
 3. **A celebration GIF** for every ticked task: a short, happy GIF picked at random for that child. Each night Kids-TaDa downloads a few new ones from [Giphy](https://giphy.com), using the child's own keywords (dinosaurs, football, cats…); nothing reaches the kiosk until a parent approves it in Admin → Famille → **🎞️ GIFs**. Needs a free Giphy API key: [how to get one](docs/how-to/deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads). *The picture in callout 3 is a stand-in: real GIFs belong to their creators.*
 4. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → Famille → Incitations → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
 5. **List completed.** When a child ticks the last task of a list (here Leo's "After school"), the list can earn a reward: play time (6), set per list in Admin → Famille → Incitations → **📱 Temps d'écran** ([walkthrough](docs/how-to/reward-a-finished-list.md)).
-6. **Play time earned**, the reward for the finished list (5): extra screen time on Steam or Google Family Link, granted by itself. Rules in Admin → Famille → Incitations → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md).
+6. **Play time earned**, the reward for the finished list (5): extra screen time on Steam, Google Family Link or a Windows PC (Microsoft Family Safety), granted by itself, in several places at once if you want. Rules in Admin → Famille → Incitations → **📱 Temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md) · [Enable Family Safety](docs/how-to/enable-familysafety.md).
 7. **🎮 My play time**: how much play time is left today, per device or game. Same modules as 6.
 8. **Bonus from a parent**: "Well done!" plus coins, given in Admin → Famille → Incitations → **🎁 Bonus de pièces**. The child taps it to collect.
 9. **🦸 Superhero**: a parent starts *Super stop* or *Super listen*, a countdown that costs coins if the child doesn't follow it in time. Parents can also start one, and see past ones, in Admin → Famille → Incitations → **🦸 Super stop & Super j'écoute** ([ADR-0047](docs/adr/0047-super-stop-and-super-listen.md)).
@@ -68,6 +68,7 @@ flowchart TD
         giphy["Giphy<br/>celebration GIFs"]
         familylink["🎮 Google API - Family Link API"]
         steam["🎮 Steam Web API - Steam Families"]
+        familysafety["💻 Microsoft Family Safety"]
     end
 
     subgraph server["🖥️ FastAPI backend · :8000"]
@@ -90,6 +91,7 @@ flowchart TD
         storage["Storage · :8003<br/>what changed in a folder,<br/>read-only"]
         familylink_module["FamilyLink · :8004<br/>automatic screen-time grants<br/>(off by default)"]
         steam_module["Steam · :8005<br/>automatic playtime grants<br/>(off by default)"]
+        familysafety_module["Family Safety · :8008<br/>automatic Windows time grants<br/>(off by default)"]
     end
 
     nas[("🗄️ NAS scans share<br/>one folder per child,<br/>a sub-folder per course")]
@@ -110,6 +112,8 @@ flowchart TD
     familylink_module -.->|"writes to"| familylink
     api -.->|"POST /grant on claim,<br/>if STEAM_PROVIDER_URL set"| steam_module
     steam_module -.->|"writes to"| steam
+    api -.->|"POST /grant on claim,<br/>if FAMILYSAFETY_PROVIDER_URL set"| familysafety_module
+    familysafety_module -.->|"writes to"| familysafety
     nas <-->|"two-way sync"| engine
     engine <-->|"OAuth"| onedrive
     storage -.->|"reads, read-only"| nas
@@ -174,6 +178,7 @@ the implementation changes nothing else.
 | **OneDrive sync** | Optional, off by default (`COMPOSE_PROFILES=storage`) | Each child's school folder on the NAS is kept in step with their OneDrive **in both directions** — a file the child saves on their PC appears on the NAS, one filed from the kiosk (a scan a child accepts) reaches OneDrive. **Admin shows which files were added, changed or removed** (**☁️ Fichiers récents**). Like scanning it has **no link to the kiosk** | [`modules/storage`](modules/storage/) — a read-only folder observer, plus the off-the-shelf [`abraunegg/onedrive`](https://github.com/abraunegg/onedrive) client per child ([`compose.storage.yml`](compose.storage.yml)) |
 | **Screen-time rewards (Family Link)** | Optional, off by default (`COMPOSE_PROFILES=familylink` + `FAMILYLINK_PROVIDER_URL` on the backend) | A parent rewards a child finishing a whole Google Tasks list with screen time (a device, or one app): Admin → Famille → Incitations → **📱 Temps d'écran** sets the rule (provider, child, list, minutes, device, optional app); a 📱 card appears on the kiosk when the list is finished, the child taps to claim it. With this module enabled, claiming grants it for real in Family Link immediately; **any failure (not configured, module down, Google rejects it) falls back to Admin's `À accorder` list** for a parent to grant by hand, exactly as step 1 always worked | [`modules/familylink`](modules/familylink/) — talks to Google's unofficial, reverse-engineered Family Link API; the Google cookie lives only on its own volume, never in `.env` or the backend |
 | **Screen-time rewards (Steam)** | Optional, off by default (`COMPOSE_PROFILES=steam` + `STEAM_PROVIDER_URL` on the backend) | The same rules, with the provider **Steam**: claiming adds the rule's minutes to the child's **whole Steam account for today** (Steam Families limits playtime per account, never per game — the rule's game is a label). Steam drops it at midnight by itself. Same fallback to `À accorder` on any failure. Admin → Incitations → **🎮 Temps de jeu Steam** also manages the child's Steam playtime limits (allowed hours and time limit per day, today's extra time) without opening Steam | [`modules/steam`](modules/steam/) — Steam's undocumented `IParentalService` (approach proven by [ha-steam-parental](https://github.com/nathanloehlein/ha-steam-parental)); the parent signs in by scanning a QR code with the Steam mobile app, and that sign-in lives only on the module's own volume |
+| **Screen-time rewards (Family Safety)** | Optional, off by default (`COMPOSE_PROFILES=familysafety` + `FAMILYSAFETY_PROVIDER_URL` on the backend). Adding time works on a real family; whether a **locked** PC then opens is still to be checked | The same rules, for a **Windows PC**: claiming raises today's Windows limit, and the module puts it back after midnight. Meant to be **linked with a Steam rule**, so one finished list opens both with one tap. A PC locked by a parent, or a day without allowed hours, waits for a decision in Admin. Same fallback to `À accorder` on any failure. Admin → Incitations → **💻 Temps d'ordinateur** manages the Windows limits per day | [`modules/familysafety`](modules/familysafety/) — the undocumented API of Microsoft's Family Safety app (approach from [pyfamilysafety](https://github.com/pantherale0/pyfamilysafety)); the parent signs in on Microsoft's own page, and that sign-in lives only on the module's own volume |
 
 - **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
 - **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
@@ -185,6 +190,7 @@ the implementation changes nothing else.
 
 - **Turn it on:** [Enable the Family Link module](docs/how-to/enable-familylink.md) · **Why it is built this way, and what's still open:** [ADR-0046](docs/adr/0046-screen-time-rewards-and-family-link.md)
 - **Steam:** [Set up a Steam Family](docs/how-to/set-up-steam-family.md) (parent + supervised child accounts) · [How the Steam connection works](docs/how-to/steam-connection-explained.md) (for parents, with screenshots) · [Enable the Steam module](docs/how-to/enable-steam.md) · [ADR-0048](docs/adr/0048-steam-playtime-rewards.md) · [Spike runbook](docs/spikes/steam-playtime-spike.md)
+- **Microsoft Family Safety:** [Enable the Family Safety module](docs/how-to/enable-familysafety.md) · [ADR-0066](docs/adr/0066-microsoft-family-safety-and-combined-rewards.md) · [Spike runbook](docs/spikes/familysafety-spike.md)
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
@@ -322,6 +328,10 @@ kids-tada/
 │   │   ├── app/                         # familylink_client.py (the Google API), grants.py (grant/restore), api/ (the grant contract + admin cookie paste)
 │   │   ├── tests/
 │   │   └── pyproject.toml
+│   ├── familysafety/                    # Automatic Windows time grants in Microsoft Family Safety — off by default (ADR-0066)
+│   │   ├── app/                         # familysafety_client.py (the Family Safety app's API, sign-in), grants.py (grant + read-back + restore after midnight), api/ (grant contract, sign-in page, weekly limits)
+│   │   ├── tests/
+│   │   └── pyproject.toml
 │   └── steam/                           # Automatic playtime grants in Steam Families — off by default (ADR-0048)
 │       ├── app/                         # steam_client.py (Steam Web API, QR sign-in), protobuf_lite.py, grants.py (grant + read-back + weekly restore), api/ (grant contract, QR sign-in page)
 │       ├── tests/
@@ -423,7 +433,7 @@ download table are documented in
 
 | Image (= container) | Registry | Tests (pytest count) | Pull latest |
 |---|---|---|---|
-| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | [`backend/tests`](backend/tests/) — **843** (52 files, `unit/` + `integration/`) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
+| `kids-tada-backend` | [ghcr.io/rbrackma/kids-tada/kids-tada-backend](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend) | [`backend/tests`](backend/tests/) — **872** (53 files, `unit/` + `integration/`) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest` |
 | `kids-tada-kiosk-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui) | no unit tests — `tsc` type check + `vite build` ([`frontend/apps/screen`](frontend/apps/screen/)) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest` |
 | `kids-tada-admin-ui` | [ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui) | no unit tests — `tsc` type check + `vite build` ([`frontend/apps/admin`](frontend/apps/admin/)) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-admin-ui:latest` |
 | `kids-tada-school-pronote` | [ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-school-pronote) | [`modules/pronote/tests`](modules/pronote/tests/) — **50** (3 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-school-pronote:latest` — optional, see [Modules](#modules) |
@@ -433,8 +443,9 @@ download table are documented in
 | `kids-tada-storage` | [ghcr.io/rbrackma/kids-tada/kids-tada-storage](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-storage) | [`modules/storage/tests`](modules/storage/tests/) — **91** (4 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-storage:latest` — optional, see [Modules](#modules) |
 | `kids-tada-familylink` | [ghcr.io/rbrackma/kids-tada/kids-tada-familylink](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familylink) | [`modules/familylink/tests`](modules/familylink/tests/) — **84** (10 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familylink:latest` — optional, see [Modules](#modules) |
 | `kids-tada-steam` | [ghcr.io/rbrackma/kids-tada/kids-tada-steam](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-steam) | [`modules/steam/tests`](modules/steam/tests/) — **71** (7 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-steam:latest` — optional, see [Modules](#modules) |
+| `kids-tada-familysafety` | [ghcr.io/rbrackma/kids-tada/kids-tada-familysafety](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-familysafety) | [`modules/familysafety/tests`](modules/familysafety/tests/) — **65** (4 files) | `docker pull ghcr.io/rbrackma/kids-tada/kids-tada-familysafety:latest` — optional, see [Modules](#modules) |
 
-**Tests:** 1,599 Python tests in all, counted with `pytest --collect-only` on 2026-12-20; one
+**Tests:** 1,693 Python tests in all, counted with `pytest --collect-only` on 2026-12-22; one
 command runs every one of them, the same locally and in CI: `python scripts/check.py` (or
 `python scripts/check.py backend modules/steam` for some). Update these counts when a pull request
 adds or removes many tests.
@@ -469,6 +480,7 @@ no network interface.
 | `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | — | 39 | 23 | 32 | ~0 % |
 | `kids-tada-familylink` | Family Link screen-time rewards | 8004 | *not measured* | 62 | 72 | ~0.15 % |
 | `kids-tada-steam` | Steam playtime rewards | 8005 | *not measured* | 63 | 73 | 0.1–0.5 % |
+| `kids-tada-familysafety` | Windows time rewards (Family Safety) | 8008 | *not measured* | — | — | — |
 | **Everything, one OneDrive engine** |  |  |  | **583** |  | **≈ 2–5 % of one core** |
 | **Without the optional modules** (first four rows) |  |  | **136** | **214** |  |  |
 

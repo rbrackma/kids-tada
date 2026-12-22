@@ -13,6 +13,7 @@ from app.schemas import (
     CreateScreenTimeRuleRequest,
     IncentiveProviderOut,
     ScreenTimeAppChoice,
+    ScreenTimeExtraTarget,
     ScreenTimeRewardOut,
     ScreenTimeRuleOut,
     ScreenTimeTaskListRef,
@@ -47,7 +48,7 @@ def _rule_out(r: ScreenTimeRule) -> ScreenTimeRuleOut:
         device=r.device, app=r.app, device_id=r.family_link_device_id,
         app_choices=_app_choices_out(r.family_link_app_choices),
         offer_whole_device=r.family_link_offer_whole_device,
-        minutes=r.minutes, active=r.active,
+        minutes=r.minutes, active=r.active, bundle_id=r.bundle_id,
     )
 
 
@@ -65,7 +66,7 @@ def _reward_out(r: ScreenTimeReward) -> ScreenTimeRewardOut:
         device=r.device, app=r.app,
         app_choices=_app_choices_out(r.family_link_app_choices),
         offer_whole_device=r.family_link_offer_whole_device,
-        minutes=r.minutes, status=screen_time.reward_status(r), held_reason=r.held_reason,
+        minutes=r.minutes, status=screen_time.reward_status(r), held_reason=r.held_reason, bundle_id=r.bundle_id,
         claimed_at=_iso(r.claimed_at), granted_at=_iso(r.granted_at),
     )
 
@@ -131,11 +132,36 @@ def admin_create_rule(
         rule = screen_time.create_rule(
             db, child_id, groups, body.task_list_ids, body.device, body.app, body.minutes, body.provider,
             body.device_id, None, choices, body.offer_whole_device,
+            [_extra_target(t) for t in body.also],
         )
     except screen_time.UnknownProviderError:
         raise HTTPException(status_code=400, detail="Unknown provider")
+    except screen_time.DuplicateProviderError:
+        raise HTTPException(status_code=400, detail="Each provider can be used once per reward")
     except screen_time.UnknownTaskListError:
         raise HTTPException(status_code=400, detail="This list is not one of this child's lists")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return _rule_out(rule)
+
+
+def _extra_target(t: ScreenTimeExtraTarget) -> screen_time.ExtraTarget:
+    return screen_time.ExtraTarget(t.provider, t.device, t.app, t.minutes)
+
+
+@router.post("/screen-time/rules/{rule_id}/also", response_model=ScreenTimeRuleOut)
+def admin_extend_rule(
+    rule_id: int, body: ScreenTimeExtraTarget, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> ScreenTimeRuleOut:
+    """The same finished lists give time in one more place (ADR-0066)."""
+    try:
+        rule = screen_time.extend_rule(db, rule_id, _extra_target(body))
+    except screen_time.RuleNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown rule")
+    except screen_time.UnknownProviderError:
+        raise HTTPException(status_code=400, detail="Unknown provider")
+    except screen_time.DuplicateProviderError:
+        raise HTTPException(status_code=409, detail="This reward already gives time there")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return _rule_out(rule)

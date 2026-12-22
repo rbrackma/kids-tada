@@ -48,6 +48,12 @@ export const en: Same<typeof fr> = {
       guideQr: "Scan to open the step-by-step guide on your phone (Kids-TaDa's GitHub repository).",
       desktopOnly: "This can't be done from a phone: Google only gives this cookie to a desktop browser.",
     },
+    familySafety: {
+      ok: '✅ Family Safety is connected.',
+      expired: '⚠️ Kids-TaDa is not connected to Microsoft: computer rewards wait for a parent to grant them.',
+      unreachable: "⚠️ Family Safety isn't answering.",
+      howTo: 'On a computer or a phone: Admin → Family → Incentives → 💻 Computer time → “Sign in”.',
+    },
   },
   database: {
     title: 'Database update',
@@ -91,6 +97,8 @@ export const en: Same<typeof fr> = {
     bedtime: '🌙 Bedtime: {from} → {to}',
     earnSteamTitle: '+{time} of Steam play',
     earnScreenTitle: '+{time} of screen time',
+    earnComputerTitle: '+{time} on the computer',
+    earnComputer: '+{time} on the computer by finishing {lists}',
     finishLists: 'Finish:',
     listItem: 'List {n} – {label}',
     canEarn: 'You can earn:',
@@ -232,6 +240,11 @@ export const en: Same<typeof fr> = {
       claim: 'Well done{message}! +{amount} {icon} — tap here',
     },
     screenTime: {
+      computerApp: '{minutes} min on the computer ({app})',
+      computer: '{minutes} min on the computer',
+      parts: '{list} and {last}',
+      andAlso: 'And also: {what}',
+      onHoldLocked: 'The computer is locked: Mum or Dad decides about your {what}',
       steamApp: '{minutes} min of Steam gaming ({app})',
       steam: '{minutes} min of Steam gaming',
       deviceApp: '{minutes} min on {app} ({device})',

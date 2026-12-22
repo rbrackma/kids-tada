@@ -18,6 +18,7 @@ from app.api.countdowns import router as countdowns_router
 from app.api.debug import router as debug_router
 from app.api.documents import router as documents_router
 from app.api.familylink import router as familylink_router
+from app.api.familysafety import router as familysafety_router
 from app.api.gifs import router as gifs_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
@@ -259,6 +260,7 @@ app.include_router(countdowns_router)
 app.include_router(debug_router)
 app.include_router(documents_router)
 app.include_router(familylink_router)
+app.include_router(familysafety_router)
 app.include_router(gifs_router)
 app.include_router(grades_router)
 app.include_router(homework_router)

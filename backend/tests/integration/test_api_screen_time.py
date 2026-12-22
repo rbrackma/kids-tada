@@ -66,7 +66,7 @@ def test_full_flow(client, setup):
     assert client.get("/children/child1/task-groups").json() == [
         {"id": "soir", "label": "soir", "title": "soir"}
     ]
-    assert [p["id"] for p in client.get("/screen-time/providers").json()] == ["family_link", "steam"]
+    assert [p["id"] for p in client.get("/screen-time/providers").json()] == ["family_link", "steam", "family_safety"]
     rule = _create_rule(client).json()
     assert rule["task_list_label"] == "soir" and rule["active"] is True
     assert rule["provider"] == "family_link"
@@ -226,3 +226,25 @@ def test_familylink_catalog_is_a_502_when_the_module_is_unreachable(client, setu
     monkeypatch.setattr(httpx, "get", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("refused")))
 
     assert client.get("/children/child1/screen-time/familylink-catalog").status_code == 502
+
+
+def test_a_rule_giving_time_in_two_places(client, setup):
+    rule = _create_rule(client, provider="steam", device_id=None,
+                        also=[{"provider": "family_safety", "device": "PC", "minutes": 20}]).json()
+    rules = client.get("/screen-time/rules").json()
+    assert {(r["provider"], r["bundle_id"]) for r in rules} == {
+        ("steam", rule["bundle_id"]), ("family_safety", rule["bundle_id"])}
+    assert rule["bundle_id"]
+
+    again = {"provider": "steam", "device": "PC", "minutes": 5}
+    assert client.post(f"/screen-time/rules/{rule['id']}/also", json=again).status_code == 409
+    assert client.post(f"/screen-time/rules/{rule['id']}/also", json={**again, "provider": "xbox"}).status_code == 400
+    assert client.post("/screen-time/rules/999/also", json=again).status_code == 404
+    third = client.post(f"/screen-time/rules/{rule['id']}/also",
+                        json={"provider": "family_link", "device": "Tablette", "minutes": 10})
+    assert third.json()["bundle_id"] == rule["bundle_id"]
+
+
+def test_the_same_place_twice_is_refused(client, setup):
+    response = _create_rule(client, provider="steam", also=[{"provider": "steam", "device": "PC", "minutes": 20}])
+    assert response.status_code == 400

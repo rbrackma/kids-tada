@@ -484,6 +484,8 @@ function route(method: string, url: URL, body: unknown): Reply {
         return ok({ state: 'ok', until: isoDate(localDate(60)) })
       case '/kiosk/familylink/status':
         return ok({ state: 'ok' })
+      case '/kiosk/familysafety/status':
+        return ok({ state: 'off' })
       case '/super-stop-options':
         return ok(SUPER_STOP_OPTIONS.map(o => ({ child_id: o.childId, label: tr(o.label) })))
     }

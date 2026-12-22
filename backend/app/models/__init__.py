@@ -462,6 +462,10 @@ class ScreenTimeRule(Base):
     family_link_offer_whole_device: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Rules sharing this value give one reward in several places (ADR-0066): same child,
+    # same lists, one provider each. None = a rule on its own. Added later: nullable, so
+    # ADR-0025's additive repair adds it on start-up.
+    bundle_id: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
@@ -483,7 +487,8 @@ class ScreenTimeReward(Base):
       pending if the list is complete again the same day. A claimed reward is never
       revoked automatically.
     * on_hold   — claimed, and `held_reason` set: the provider's module refused to grant
-      it on its own and a parent must decide (Steam: no allowed hours today, ADR-0048).
+      it on its own and a parent must decide (no allowed hours today, or a PC locked by a
+      parent -- ADR-0048, ADR-0066).
     * declined  — `declined_at`: a parent decided not to grant it. Final.
     """
 
@@ -523,6 +528,8 @@ class ScreenTimeReward(Base):
     # Why the automatic grant was held for a parent (e.g. "not_playable_today"); None
     # otherwise. Added later: nullable, so ADR-0025's additive repair adds it on start-up.
     held_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Copied from the rule: rewards of one day sharing it are claimed together (ADR-0066).
+    bundle_id: Mapped[str | None] = mapped_column(String, nullable=True)
     declined_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (

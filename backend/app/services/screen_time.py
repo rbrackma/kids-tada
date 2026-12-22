@@ -7,8 +7,9 @@ kiosk draws as one section: it is shown on the weekdays its DAYCODE title says
 exactly the same rule as the kiosk's `sectionAllDone`: the list has at least one task
 today, and each of them has a local completion for today (ADR-0003).
 
-Each rule names the **provider** the time is granted in — Google Family Link or Steam
-(ADR-0048) (`INCENTIVE_PROVIDERS` below). Claiming a reward always lands it in
+Each rule names the **provider** the time is granted in — Google Family Link, Steam
+(ADR-0048) or Microsoft Family Safety (ADR-0066) (`INCENTIVE_PROVIDERS` below). Rules can be
+linked (`bundle_id`): the same lists then give time in several of them, claimed in one tap. Claiming a reward always lands it in
 Admin's "to grant" list first (step 1); for a provider with `automatic=True` and its module
 reachable, `attempt_automatic_grant` then tries to grant it for real (step 3) and, only on
 success, marks it granted immediately. Unlike the homework provider call, nothing here is
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -52,6 +54,9 @@ ADMIN_HISTORY_DAYS = 14
 # Still bounded, because the child is waiting on the kiosk for this to finish either way.
 FAMILYLINK_TIMEOUT_SECONDS = 15.0
 PROVIDER_TIMEOUT_SECONDS = FAMILYLINK_TIMEOUT_SECONDS
+# Microsoft is slower: about 10 s for one grant on a real family (ADR-0066). Giving up too
+# early would leave a reward "to grant" that was in fact added, and a parent would add it twice.
+FAMILY_SAFETY_TIMEOUT_SECONDS = 30.0
 
 
 @dataclass(frozen=True)
@@ -93,9 +98,17 @@ INCENTIVE_PROVIDERS: dict[str, IncentiveProvider] = {
             target_label="Compte", item_label="Jeu",
             automatic=True, url_setting="steam_provider_url",
         ),
+        # Windows as a whole, on all the child's PCs (ADR-0066): both fields are labels.
+        IncentiveProvider(
+            id="family_safety", label="Microsoft Family Safety",
+            target_label="Ordinateur", item_label="Usage",
+            automatic=True, url_setting="familysafety_provider_url",
+        ),
     )
 }
 DEFAULT_PROVIDER = "family_link"
+# The order the parts of one reward are granted in: the computer opens before the game does.
+GRANT_ORDER = ("family_safety", "family_link", "steam")
 
 
 class UnknownProviderError(Exception):
@@ -104,6 +117,10 @@ class UnknownProviderError(Exception):
 
 class RuleNotFoundError(Exception):
     """No ScreenTimeRule row matches this id."""
+
+
+class DuplicateProviderError(Exception):
+    """Linked rules give time in different places: one rule per provider (ADR-0066)."""
 
 
 class UnknownTaskListError(Exception):
@@ -216,11 +233,64 @@ def _check_minutes(minutes: int) -> None:
         raise ValueError(f"minutes must be between 1 and {MAX_MINUTES}")
 
 
+@dataclass(frozen=True)
+class ExtraTarget:
+    """Another place the same finished lists give time in (ADR-0066)."""
+
+    provider: str
+    device: str
+    app: str | None
+    minutes: int
+
+
+def _linked_rule(rule: ScreenTimeRule, target: ExtraTarget) -> ScreenTimeRule:
+    """A rule on the same child and lists as `rule`, for another provider."""
+    if target.provider not in INCENTIVE_PROVIDERS:
+        raise UnknownProviderError(target.provider)
+    _check_minutes(target.minutes)
+    return ScreenTimeRule(
+        child_id=rule.child_id, provider=target.provider,
+        task_list_id=rule.task_list_id, task_list_label=rule.task_list_label,
+        extra_task_lists=rule.extra_task_lists,
+        device=_clean_text(target.device, "device", required=True),
+        app=_clean_text(target.app, "app", required=False),
+        minutes=target.minutes, active=True,
+    )
+
+
+def extend_rule(db: Session, rule_id: int, target: ExtraTarget) -> ScreenTimeRule:
+    """Gives an existing rule's reward in one more place. Returns the new rule. A reward
+    already earned today is not touched; the new part is earned like any new rule's, but
+    can only be claimed together with parts still unclaimed."""
+    rule = db.get(ScreenTimeRule, rule_id)
+    if rule is None:
+        raise RuleNotFoundError(rule_id)
+    linked = _linked_rule(rule, target)
+    parts = [rule] if rule.bundle_id is None else (
+        db.query(ScreenTimeRule).filter(ScreenTimeRule.bundle_id == rule.bundle_id).all()
+    )
+    if target.provider in {p.provider for p in parts}:
+        raise DuplicateProviderError(target.provider)
+    if rule.bundle_id is None:
+        rule.bundle_id = uuid.uuid4().hex
+        # Today's unclaimed reward joins too, so the child sees one card, not two.
+        for reward in db.query(ScreenTimeReward).filter(
+            ScreenTimeReward.rule_id == rule.id, ScreenTimeReward.claimed_at.is_(None),
+        ):
+            reward.bundle_id = rule.bundle_id
+    linked.bundle_id = rule.bundle_id
+    db.add(linked)
+    db.commit()
+    db.refresh(linked)
+    return linked
+
+
 def create_rule(
     db: Session, child_id: str, groups: list[TaskGroup], task_list_ids: list[str],
     device: str, app: str | None, minutes: int, provider: str = DEFAULT_PROVIDER,
     family_link_device_id: str | None = None, family_link_app_package: str | None = None,
     app_choices: list[AppChoice] | None = None, offer_whole_device: bool = False,
+    also: list[ExtraTarget] | None = None,
 ) -> ScreenTimeRule:
     """`groups` is the child's own lists, as the task provider sees them right now — every
     id in `task_list_ids` must be one of them, so a rule can never point at another child's
@@ -233,7 +303,10 @@ def create_rule(
     stays as-is either way). `app_choices`/`offer_whole_device` are the menu the child
     picks from at claim time (ADR-0046 follow-up); `family_link_app_package` is kept only
     for an old caller that still passes a single pre-chosen app -- new rules should use
-    `app_choices` instead, even for a single app."""
+    `app_choices` instead, even for a single app.
+
+    `also` adds linked rules giving time in other providers for the same lists (ADR-0066):
+    all of them are created, or none. Returns the main one."""
     if provider not in INCENTIVE_PROVIDERS:
         raise UnknownProviderError(provider)
     if not task_list_ids:
@@ -258,7 +331,15 @@ def create_rule(
         family_link_offer_whole_device=offer_whole_device,
         minutes=minutes, active=True,
     )
-    db.add(rule)
+    linked = [_linked_rule(rule, target) for target in also or []]
+    providers = [rule.provider, *(r.provider for r in linked)]
+    if len(set(providers)) != len(providers):
+        raise DuplicateProviderError(", ".join(providers))
+    if linked:
+        bundle_id = uuid.uuid4().hex
+        for part in (rule, *linked):
+            part.bundle_id = bundle_id
+    db.add_all([rule, *linked])
     db.commit()
     db.refresh(rule)
     return rule
@@ -427,7 +508,7 @@ def sync_rewards(
                     family_link_app_package=resolved_package,
                     family_link_app_choices=encode_app_choices(choices) if effective_count >= 2 else None,
                     family_link_offer_whole_device=offer_whole if effective_count >= 2 else False,
-                    minutes=rule.minutes,
+                    minutes=rule.minutes, bundle_id=rule.bundle_id,
                 ))
                 changed = True
             elif reward.revoked_at is not None and reward.claimed_at is None:
@@ -508,8 +589,11 @@ def claim_reward(
     `chosen_app_package`/`chosen_whole_device` name which of the reward's own configured
     options the child picked, when there was more than one (ADR-0046 follow-up) --
     validated against the reward's own `family_link_app_choices`/`family_link_offer_whole_device`
-    *before* anything is marked claimed, so a bad request claims nothing."""
-    from app.services.tasks import _today_local
+    *before* anything is marked claimed, so a bad request claims nothing.
+
+    A reward given in several places (ADR-0066) is claimed whole: its other parts are
+    claimed and granted by the same tap, each on its own, so one failing never costs the
+    child the others. Returns the reward that was tapped."""
 
     reward = db.get(ScreenTimeReward, reward_id)
     if reward is None:
@@ -519,40 +603,72 @@ def claim_reward(
 
     resolved_app, resolved_package = _resolve_claim_choice(reward, chosen_app_package, chosen_whole_device)
 
-    # Atomic: two taps at once can't both claim it (same idea as ADR-0005).
-    claimed = (
+    if not _mark_claimed(db, reward, resolved_app, resolved_package):
+        db.rollback()
+        raise ScreenTimeRewardUnavailableError(reward_id)
+    parts = [reward]
+    for sibling in _pending_siblings(db, reward):
+        if _mark_claimed(db, sibling, sibling.app, sibling.family_link_app_package):
+            parts.append(sibling)
+    db.commit()
+
+    for part in sorted(parts, key=_grant_position):
+        try:
+            db.refresh(part)
+            attempt_automatic_grant(db, part)
+        except Exception:
+            # Whatever went wrong, the claim above already committed -- the child keeps
+            # the reward either way, exactly the ADR-0046 guarantee this is here for.
+            db.rollback()
+            logger.exception("Automatic grant attempt crashed for reward %s", part.id)
+    db.refresh(reward)
+    return reward
+
+
+def _mark_claimed(db: Session, reward: ScreenTimeReward, app: str | None, package: str | None) -> bool:
+    """Atomic: two taps at once can't both claim it (same idea as ADR-0005)."""
+    from app.services.tasks import _today_local
+
+    return (
         db.query(ScreenTimeReward)
         .filter(
-            ScreenTimeReward.id == reward_id,
+            ScreenTimeReward.id == reward.id,
             ScreenTimeReward.reward_date == _today_local(),
             ScreenTimeReward.claimed_at.is_(None),
             ScreenTimeReward.revoked_at.is_(None),
         )
         .update(
-            {"claimed_at": datetime.now(UTC), "app": resolved_app, "family_link_app_package": resolved_package},
+            {"claimed_at": datetime.now(UTC), "app": app, "family_link_app_package": package},
             synchronize_session=False,
         )
+    ) > 0
+
+
+def _pending_siblings(db: Session, reward: ScreenTimeReward) -> list[ScreenTimeReward]:
+    """The other parts of this reward still to claim. One where the child must first pick
+    an app is left out: it stays on the kiosk, to be tapped by itself."""
+    if reward.bundle_id is None:
+        return []
+    siblings = (
+        db.query(ScreenTimeReward)
+        .filter(
+            ScreenTimeReward.bundle_id == reward.bundle_id, ScreenTimeReward.id != reward.id,
+            ScreenTimeReward.child_id == reward.child_id, ScreenTimeReward.reward_date == reward.reward_date,
+            ScreenTimeReward.claimed_at.is_(None), ScreenTimeReward.revoked_at.is_(None),
+        )
+        .all()
     )
-    if claimed == 0:
-        db.rollback()
-        raise ScreenTimeRewardUnavailableError(reward_id)
-    db.commit()
-    db.refresh(reward)
+    return [s for s in siblings if not s.family_link_app_choices]
 
-    try:
-        attempt_automatic_grant(db, reward)
-        db.refresh(reward)
-    except Exception:
-        # Whatever went wrong, the claim above already committed -- the child keeps
-        # the reward either way, exactly the ADR-0046 guarantee this is here for.
-        logger.exception("Automatic grant attempt crashed for reward %s", reward.id)
 
-    return reward
+def _grant_position(reward: ScreenTimeReward) -> int:
+    return GRANT_ORDER.index(reward.provider) if reward.provider in GRANT_ORDER else len(GRANT_ORDER)
 
 
 # The provider module's way of saying "don't grant this on your own, ask a parent"
-# (Steam: today has no allowed hours, so extra minutes couldn't be used -- ADR-0048).
-HOLD_CODES = {"not_playable_today"}
+# (today has no allowed hours, so extra minutes couldn't be used -- ADR-0048; or a parent
+# locked the PC, which nothing but a parent may undo -- ADR-0066).
+HOLD_CODES = {"not_playable_today", "locked_by_parent"}
 
 
 def _hold_code(response: httpx.Response) -> str | None:
@@ -579,7 +695,7 @@ def _call_grant(reward: ScreenTimeReward, url: str, allow_outside_hours: bool = 
             "app_package": reward.family_link_app_package,
             "allow_outside_hours": allow_outside_hours,
         },
-        timeout=PROVIDER_TIMEOUT_SECONDS,
+        timeout=FAMILY_SAFETY_TIMEOUT_SECONDS if reward.provider == "family_safety" else PROVIDER_TIMEOUT_SECONDS,
     )
 
 
@@ -673,7 +789,7 @@ def grant_reward(db: Session, reward_id: int) -> ScreenTimeReward:
 
 def override_reward(db: Session, reward_id: int) -> ScreenTimeReward:
     """A parent grants a held reward anyway (Steam: opens today's hours too, in the one-day
-    override only). Fails loudly -- the parent is right there to see why."""
+    override only; Family Safety: unlocks Windows for the reward's minutes). Fails loudly -- the parent is right there to see why."""
     reward = db.get(ScreenTimeReward, reward_id)
     if reward is None:
         raise ScreenTimeRewardNotFoundError(reward_id)

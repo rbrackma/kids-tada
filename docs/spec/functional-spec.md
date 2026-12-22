@@ -163,8 +163,11 @@ step-by-step walkthrough, with Admin and the kiosk side by side:
 - **Rule** (set by a parent in Admin → Famille → Incitations → 📱 Temps d'écran):
   *provider* + *child* + one or more *lists* + *minutes* + *device* (or Steam account) + optional *app*. Example: "Google Family
   Link — when Lina has finished *Après l'école*, Lina gets 20 min on Minecraft (Tablette)".
-- **Provider** = the system the time is granted in: **Google Family Link** or **Steam**
-  (ADR-0048), chosen on each rule.
+- **Provider** = the system the time is granted in: **Google Family Link**, **Steam**
+  (ADR-0048) or **Microsoft Family Safety** (Windows PCs, ADR-0066), chosen on each rule.
+- **Combined reward** (ADR-0066) = linked rules: the same finished lists give time in several
+  providers, each with its own minutes. One card and one tap on the kiosk; each part is then
+  granted, held or left to a parent on its own. The PC and Steam are the typical pair.
 - **Finished** = the list has at least one task today and every one of them is ticked today.
   A list not shown today can't be finished today.
 - **Flow:**

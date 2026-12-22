@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     # Steam automatic-grant module (ADR-0048), base URL of kids-tada-steam. Same
     # switch and same guarantees as familylink_provider_url just above.
     steam_provider_url: str = ""
+
+    # Microsoft Family Safety automatic-grant module (ADR-0066), base URL of
+    # kids-tada-familysafety. Same switch and same guarantees as the two above.
+    familysafety_provider_url: str = ""
     # How often the backend writes down each container's memory and the NAS's available memory
     # (ADR-0054). 0 switches it off. Measure only — nothing alerts on it yet.
     memory_sample_seconds: int = 600

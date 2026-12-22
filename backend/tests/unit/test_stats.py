@@ -195,6 +195,26 @@ class TestTheRest:
         assert sum(b["earned"] for b in family["steam"]) == 30
         assert [b["start"] for b in family["steam"]][:2] == ["2026-12-01", "2026-12-07"]
 
+    def test_one_reward_in_two_places_counts_once_in_the_total(self, db, monkeypatch):
+        # ADR-0066: 15 min of Windows and 20 of Steam at the same time is 20 minutes of play.
+        _children(monkeypatch)
+        db.add_all([
+            ScreenTimeReward(rule_id=rule, child_id="child1", reward_date=day, provider=provider, bundle_id=bundle,
+                             task_list_id="l1", task_list_label="Avant de jouer", device="PC", minutes=minutes,
+                             claimed_at=_at(day), granted_at=_at(day))
+            for rule, day, provider, bundle, minutes in (
+                (1, DAY, "family_safety", "b1", 15), (2, DAY, "steam", "b1", 20),
+                (1, date(2026, 12, 15), "family_safety", "b1", 15), (2, date(2026, 12, 15), "steam", "b1", 20),
+                (3, DAY, "steam", None, 30),
+            )
+        ])
+        db.commit()
+
+        found = stats.stats(db, "child1", "week", DAY)["current"]["screen_time"]
+        assert found["earned"] == 20 + 20 + 30
+        assert found["by_provider"] == {"family_safety": 30, "steam": 70}
+        assert found["by_status"] == {"granted": 70}
+
     def test_recorded_since_says_when_each_new_record_starts(self, db, monkeypatch):
         _children(monkeypatch)
         assert stats.recorded_since(db) == {"purchases": None, "task_counts": None, "play_time": None}

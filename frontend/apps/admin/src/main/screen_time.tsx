@@ -4,7 +4,8 @@ import { useT, type T } from '../i18n'
 
 // Screen-time rewards (ADR-0046, step 1). A rule says: when every task of one Google
 // Tasks list (one kiosk section) is done today, the child earns N minutes in a provider
-// (Google Family Link or Steam) on a device, optionally on one app. The child
+// (Google Family Link, Steam or Microsoft Family Safety) on a device, optionally on one app.
+// Rules can be linked, so one finished list gives time in several of them at once (ADR-0066). The child
 // claims it on the kiosk; a parent then gives the time by hand in that provider's app
 // and ticks it here as granted.
 
@@ -31,6 +32,7 @@ type Rule = {
   device: string; app: string | null; deviceId: string | null
   appChoices: FamilyLinkApp[]; offerWholeDevice: boolean
   minutes: number; active: boolean
+  bundleId: string | null  // rules sharing it are one reward given in several places (ADR-0066)
 }
 
 type BackendRule = {
@@ -39,6 +41,7 @@ type BackendRule = {
   device: string; app: string | null; device_id: string | null
   app_choices: FamilyLinkApp[]; offer_whole_device: boolean
   minutes: number; active: boolean
+  bundle_id?: string | null
 }
 
 // on_hold: the provider's module asked a parent to decide (Steam: no allowed hours today, ADR-0048).
@@ -64,7 +67,7 @@ function fromBackendRule(r: BackendRule): Rule {
     taskLists: r.task_lists,
     device: r.device, app: r.app, deviceId: r.device_id,
     appChoices: r.app_choices, offerWholeDevice: r.offer_whole_device,
-    minutes: r.minutes, active: r.active,
+    minutes: r.minutes, active: r.active, bundleId: r.bundle_id ?? null,
   }
 }
 
@@ -120,11 +123,12 @@ function whatText(r: { minutes: number; app: string | null; device: string }, t:
 // the names the backend gives it.
 function targetLabel(provider: Provider | undefined, t: T): string {
   if (provider?.id === 'steam') return t('screenTime.account')
+  if (provider?.id === 'family_safety') return t('screenTimeAlso.computer')
   return !provider || provider.id === 'family_link' ? t('screenTime.device') : provider.target_label
 }
 function itemLabel(provider: Provider | undefined, t: T): string {
   if (provider?.id === 'steam') return t('screenTime.game')
-  return !provider || provider.id === 'family_link' ? t('screenTime.app') : provider.item_label
+  return !provider || provider.id !== 'steam' ? t('screenTime.app') : provider.item_label
 }
 
 // ─── Manager ──────────────────────────────────────────────────────────────────
@@ -194,10 +198,11 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
                       </span>
                     </div>
                     <p className="text-xs text-amber-800">
-                      {r.heldReason === 'not_playable_today'
+                      {r.heldReason === 'locked_by_parent' ? t('screenTimeAlso.locked') : r.heldReason === 'not_playable_today'
                         ? t('screenTime.notPlayable', { provider: providerLabel(r.provider) })
                         : t('screenTime.moduleAsks')}
                       {' '}{t('screenTime.childSees')}
+                      {r.provider === 'family_safety' && ` ${t('screenTimeAlso.startsNow')}`}
                     </p>
                     <div className="flex gap-2 flex-wrap">
                       <button
@@ -242,11 +247,20 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
 
       {rules.length > 0 && (
         <div className="flex flex-col gap-2 mb-4">
-          {rules.map(rule => (
-            <RuleRow
-              key={rule.id} rule={rule} child={childOf(rule.childId)}
-              providerLabel={providerLabel(rule.provider)} onChanged={refresh}
-            />
+          {groupRules(rules).map(parts => (
+            <div
+              key={parts[0].id}
+              className={parts.length > 1 ? 'rounded-2xl border-2 border-dashed border-white/40 p-2 flex flex-col gap-2' : 'flex flex-col gap-1'}
+            >
+              {parts.length > 1 && <p className="text-xs text-white/80 px-2">🔗 {t('screenTimeAlso.linked')}</p>}
+              {parts.map(rule => (
+                <RuleRow
+                  key={rule.id} rule={rule} child={childOf(rule.childId)}
+                  providerLabel={providerLabel(rule.provider)} onChanged={refresh}
+                />
+              ))}
+              <ExtendRule parts={parts} providers={providers} onChanged={refresh} />
+            </div>
           ))}
         </div>
       )}
@@ -267,6 +281,92 @@ export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary
         </details>
       )}
     </section>
+  )
+}
+
+// ─── One reward in several places (ADR-0066) ──────────────────────────────────
+
+// Linked rules side by side, at the place of the first one.
+function groupRules(rules: Rule[]): Rule[][] {
+  const groups: Rule[][] = []
+  for (const rule of rules) {
+    const group = rule.bundleId === null ? undefined : groups.find(g => g[0].bundleId === rule.bundleId)
+    if (group) group.push(rule)
+    else groups.push([rule])
+  }
+  return groups
+}
+
+type Extra = { minutes: number; device: string }
+
+// A starting name for the PC or the account; only a label, the module knows the real one.
+const extraDevice = (p: Provider | undefined) => (p?.id === 'family_safety' ? 'PC' : p?.label ?? '')
+
+// Where time can be given as well: every provider not used yet, except one with a catalog
+// (Family Link), whose devices and apps are picked in the main part of the form.
+function extraProviders(providers: Provider[], used: string[]): Provider[] {
+  return providers.filter(p => !p.catalog && !used.includes(p.id))
+}
+
+function ExtraFields({ extra, label, onChange }: { extra: Extra; label: string; onChange: (e: Extra) => void }) {
+  const t = useT()
+  return (
+    <>
+      <select
+        className="border rounded-lg px-2 py-1" value={extra.minutes} aria-label={t('screenTimeAlso.minutes')}
+        onChange={e => onChange({ ...extra, minutes: Number(e.target.value) })}
+      >
+        {SCREEN_TIME_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
+      </select>
+      <input
+        className="w-28 border rounded-lg px-2 py-1" value={extra.device} maxLength={80} aria-label={label} placeholder={label}
+        onChange={e => onChange({ ...extra, device: e.target.value })}
+      />
+    </>
+  )
+}
+
+// "+ Donner aussi dans…" under an existing rule.
+function ExtendRule({ parts, providers, onChanged }: { parts: Rule[]; providers: Provider[]; onChanged: () => void }) {
+  const t = useT()
+  const [providerId, setProviderId] = useState('')
+  const [extra, setExtra] = useState<Extra>({ minutes: parts[0].minutes, device: '' })
+  const [error, setError] = useState('')
+  const options = extraProviders(providers, parts.map(p => p.provider))
+  if (options.length === 0) return null
+  const provider = options.find(p => p.id === providerId)
+
+  const add = () => {
+    sendJson(`/screen-time/rules/${parts[0].id}/also`, 'POST', { provider: providerId, device: extra.device.trim(), minutes: extra.minutes })
+      .then(() => { setError(''); setProviderId(''); onChanged() })
+      .catch(e => setError(e.message))
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-2 text-xs text-white/80">
+      <select
+        className="rounded-lg px-2 py-1 bg-white/15 text-white [&>option]:text-gray-800" value={provider ? providerId : ''}
+        aria-label={t('screenTimeAlso.add')} onChange={e => {
+          setProviderId(e.target.value)
+          setExtra({ ...extra, device: extraDevice(options.find(p => p.id === e.target.value)) })
+        }}
+      >
+        <option value="">+ {t('screenTimeAlso.add')}</option>
+        {options.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
+      {provider && (
+        <span className="flex flex-wrap items-center gap-2 text-gray-800">
+          <ExtraFields extra={extra} label={targetLabel(provider, t)} onChange={setExtra} />
+          <button
+            onClick={add} disabled={!extra.device.trim()}
+            className="px-3 py-1 rounded-lg bg-purple-500 text-white font-semibold hover:bg-purple-600 disabled:opacity-50"
+          >
+            {t('screenTimeAlso.confirm')}
+          </button>
+        </span>
+      )}
+      {error && <span className="text-red-300">{error}</span>}
+    </div>
   )
 }
 
@@ -292,6 +392,8 @@ function RuleForm({ children, providers, onCreated }: {
   const [selectedApps, setSelectedApps] = useState<Map<string, FamilyLinkApp>>(new Map())
   const [offerWholeDevice, setOfferWholeDevice] = useState(false)
   const [minutes, setMinutes] = useState(20)
+  // Other providers the same finished lists give time in, by provider id (ADR-0066).
+  const [extras, setExtras] = useState<Record<string, Extra>>({})
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -302,6 +404,13 @@ function RuleForm({ children, providers, onCreated }: {
     if (!providerId && providers.length > 0) setProviderId(providers[0].id)
   }, [providers, providerId])
   const provider = providers.find(p => p.id === providerId)
+  const extraOptions = extraProviders(providers, [providerId])
+  const chosenExtras = extraOptions.filter(p => extras[p.id])
+  const setExtra = (id: string, extra: Extra | null) => setExtras(prev => {
+    const next = { ...prev }
+    if (extra) next[id] = extra; else delete next[id]
+    return next
+  })
 
   // The child's own Google Tasks lists, every day's — a rule may target a Wednesday-only list.
   useEffect(() => {
@@ -350,13 +459,16 @@ function RuleForm({ children, providers, onCreated }: {
     if (!providerId) { setError(t('screenTime.chooseProvider')); return }
     if (selectedLists.size === 0) { setError(t('screenTime.chooseList')); return }
     if (!device.trim()) { setError(t('screenTime.missing', { label: targetLabel(provider, t) })); return }
+    const missing = chosenExtras.find(p => !extras[p.id].device.trim())
+    if (missing) { setError(t('screenTime.missing', { label: `${targetLabel(missing, t)} (${missing.label})` })); return }
     sendJson(`/children/${childId}/screen-time/rules`, 'POST', {
       provider: providerId, task_list_ids: [...selectedLists.keys()], device: device.trim(),
       app: (apps && apps.length > 0) ? null : (app.trim() || null), minutes,
       device_id: deviceId || null,
       app_choices: [...selectedApps.values()], offer_whole_device: offerWholeDevice,
+      also: chosenExtras.map(p => ({ provider: p.id, device: extras[p.id].device.trim(), minutes: extras[p.id].minutes })),
     })
-      .then(() => { setError(''); setApp(''); setSelectedApps(new Map()); setOfferWholeDevice(false); onCreated() })
+      .then(() => { setError(''); setExtras({}); setApp(''); setSelectedApps(new Map()); setOfferWholeDevice(false); onCreated() })
       .catch(e => setError(e.message))
   }
 
@@ -393,6 +505,24 @@ function RuleForm({ children, providers, onCreated }: {
           ))}
         </div>
       </div>
+      {extraOptions.length > 0 && (
+        <div className="flex flex-col gap-1 border rounded-lg p-2 text-xs text-gray-700 order-last">
+          <span className="text-gray-500">🔗 {t('screenTimeAlso.intro')}</span>
+          {extraOptions.map(p => (
+            <div key={p.id} className="flex flex-wrap items-center gap-2 min-h-8">
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox" checked={!!extras[p.id]}
+                  onChange={e => setExtra(p.id, e.target.checked ? { minutes, device: extraDevice(p) } : null)}
+                />
+                {p.label}
+              </label>
+              {extras[p.id] && <ExtraFields extra={extras[p.id]} label={targetLabel(p, t)} onChange={x => setExtra(p.id, x)} />}
+            </div>
+          ))}
+          {!provider?.catalog && <span className="text-gray-400">{t('screenTimeAlso.catalogFirst')}</span>}
+        </div>
+      )}
       <div className="flex gap-2 flex-wrap items-center text-sm">
         <span className="text-gray-500">{t('screenTime.earns')}</span>
         <select className="border rounded-lg px-2 py-2" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
@@ -477,7 +607,7 @@ function RuleRow({ rule, child, providerLabel, onChanged }: {
   return (
     <div className={`flex items-center gap-3 flex-wrap bg-white rounded-2xl px-4 py-3 shadow ${rule.active ? '' : 'opacity-50'}`}>
       <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? rule.childId}</span>
-      <span className="flex-1 text-sm text-gray-700">
+      <span className="flex-1 min-w-[10rem] text-sm text-gray-700">
         {t('screenTime.ruleDone', {
           count: Math.max(1, rule.taskLists.length), lists: describeTaskLists(rule.taskLists, rule.taskListLabel, t),
         })} → {describeAppChoices(rule, t)}{rule.device}

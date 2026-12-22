@@ -212,7 +212,7 @@ button at the very top right. The first time, a blue banner points at it.
 | ![The pointer to Help](assets/get-started/5-help-pointer.webp) | ![Help, Getting started](assets/get-started/6-help-open.webp) |
 | A banner shows once where help lives. | ❓ Help → **Getting started**: the same live checklist, plus the docs and GitHub. |
 
-The ⚙️ next to it is for **connections** (Steam, Family Link) and database updates.
+The ⚙️ next to it is for **connections** (Steam, Family Link, Family Safety) and database updates.
 
 ---
 
@@ -226,7 +226,7 @@ Each one is off by default and has its own guide:
 | The same, for Schulmanager Online (Germany) | [Enable Schulmanager](enable-schulmanager.md) |
 | Scan to NAS, and sorting the scans | [Enable scanning](enable-scanning.md) · [Classify scans](classify-scans.md) |
 | OneDrive sync | [Enable storage](enable-storage.md) |
-| Screen-time rewards | [Family Link](enable-familylink.md) · [Steam](enable-steam.md) |
+| Screen-time rewards | [Family Link](enable-familylink.md) · [Steam](enable-steam.md) · [Microsoft Family Safety](enable-familysafety.md) |
 | The wall screen itself | [Android tablet](setup-android-tablet.md) · [Chromebook](setup-chromebook.md) |
 
 ---

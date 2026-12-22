@@ -12,8 +12,8 @@ household set to French. It shows the Admin Dashboard layout of
 ![The whole story, frame by frame](assets/reward-list/story.webp)
 
 **What it needs:** Kids-TaDa running, at least one list for the child, and nothing else. The
-time can always be granted by hand. With the [Steam module](enable-steam.md) or the
-[Family Link module](enable-familylink.md) running, it is granted automatically instead.
+time can always be granted by hand. With the [Steam](enable-steam.md),
+[Family Link](enable-familylink.md) or [Family Safety](enable-familysafety.md) module running, it is granted automatically instead.
 
 **The rules behind it:** [functional specification §6](../spec/functional-spec.md#screen-time-rewards-adr-0046),
 [Flow 10 in the specifications](../../doc-as-code-specifications/) (nodes 57-65),
@@ -55,7 +55,7 @@ In **Nouvelle règle**:
 
 | Field | In the example | What it means |
 |---|---|---|
-| **Fournisseur** | Steam | Where the time is granted: **Steam** (the child's whole account, any game) or **Google Family Link** (a device, optionally an app) |
+| **Fournisseur** | Steam | Where the time is granted: **Steam** (the child's whole account, any game) or **Google Family Link** (a device, optionally an app), or **Microsoft Family Safety** (a Windows PC) |
 | **Quand … a fini la liste** | Lina, ✓ Avant de jouer | The child, then one or more of their lists. Several ticked lists = all of them must be finished |
 | **il gagne** | 15 min | The minutes |
 | **sur** | Lina | Steam: the account. Family Link: the device, picked from the real account when the module is running |
@@ -65,6 +65,18 @@ Then **+ Ajouter**. The rule appears below the form, where its minutes can be ch
 it can be switched off (**active**) or deleted (✕).
 
 ![2. Admin: the rule form filled in: Steam, Lina, Avant de jouer, 15 min, Minecraft](assets/reward-list/02-rule.webp)
+
+### One list, time in several places
+
+Steam minutes are no use on a PC that Windows has locked. So one finished list can give both: under
+**Donner aussi du temps ailleurs**, tick the other provider and choose its minutes. For a rule that already
+exists, use **+ Donner aussi dans…** below it.
+
+The rules then show in one dashed frame. On the kiosk it is **one card and one tap**: *Tu as gagné 15 min
+de jeu Steam et 15 min d'ordinateur*. If one of the two can't be given, the other still is, and only the
+missing one waits for you in **À accorder**. Deleting or switching off one leaves the other.
+
+To combine with **Family Link**, choose Family Link as the *Fournisseur* and tick the others.
 
 ## 3. The child ticks the tasks
 
