@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
 import { useT, type T } from '../i18n'
-import { Rich, Section, useOnShown } from '../ui'
+import { Note, Rich, Section, useOnShown } from '../ui'
 
 // Today's tasks and the Google Tasks list-title warnings — read from the main module's task endpoints.
 
@@ -148,17 +148,25 @@ export function TodaysTasks({
   tasks,
   children,
   loaded,
-  onUndo,
+  onToggle,
   onRefresh,
 }: {
   tasks: Task[]
   children: ChildSummary[]
   loaded: boolean
-  onUndo: (task: Task) => void
+  // Ticks it, or takes the tick back. Fails when the backend didn't take it.
+  onToggle: (task: Task) => Promise<void>
   onRefresh: () => void
 }) {
   const t = useT()
   const locale = useLocale()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+  const toggle = (task: Task) => {
+    setBusy(task.id)
+    setFailed(null)
+    onToggle(task).catch(() => setFailed(task.id)).finally(() => setBusy(null))
+  }
   return (
     <>
       {tasks.length === 0 && (loaded ? <NoTask onShown={onRefresh} /> : <p className="card text-sm">{t('common.loading')}</p>)}
@@ -178,7 +186,7 @@ export function TodaysTasks({
                   {section.label && <h3 className="pt-3 pb-1 text-sm font-bold text-gray-700">{section.label}</h3>}
                   <ul className="divide-y divide-gray-200">
                     {section.tasks.map(task => (
-                      <li key={task.id} className="flex items-center gap-2.5 min-h-[3rem] py-1">
+                      <li key={task.id} className="flex flex-wrap items-center gap-x-2.5 min-h-[3rem] py-1">
                         <span className="text-xl shrink-0" role="img" aria-label={task.completed ? t('tasks.done') : t('common.waiting')}>
                           {task.completed ? '✅' : '⬜'}
                         </span>
@@ -188,11 +196,14 @@ export function TodaysTasks({
                             {new Date(task.startIso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         )}
-                        {task.completed && (
-                          <button onClick={() => onUndo(task)} className="btn btn-softwarn shrink-0 !px-3" title={t('tasks.undoHelp')}>
-                            ↩ {t('common.undo')}
-                          </button>
-                        )}
+                        <button
+                          onClick={() => toggle(task)} disabled={busy !== null} title={t(task.completed ? 'tasks.undoHelp' : 'tasks.tickHelp')}
+                          aria-label={`${t(task.completed ? 'common.undo' : 'tasks.tick')} — ${task.title}`}
+                          className={`btn shrink-0 !px-3 ${task.completed ? 'btn-softwarn' : 'btn-soft'}`}
+                        >
+                          {busy === task.id ? '…' : task.completed ? `↩ ${t('common.undo')}` : `✓ ${t('tasks.tick')}`}
+                        </button>
+                        {failed === task.id && <div className="w-full"><Note>{t('common.failed')}</Note></div>}
                       </li>
                     ))}
                   </ul>

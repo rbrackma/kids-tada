@@ -684,6 +684,18 @@ class GifSettings(Base):
     max_kept: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class GifDownloadSettings(Base):
+    """How many new GIFs one download brings per child, chosen in Admin (ADR-0067). A single row, written
+    the first time a parent changes it. A table of its own rather than a column of `gif_settings`: a new
+    table appears by itself, a new column waits for the one-click update (ADR-0025).
+    """
+
+    __tablename__ = "gif_download_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    per_child: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class HomeworkSettings(Base):
     """The extra coins for homework done in advance, chosen in Admin (ADR-0023). A single row, written
     the first time a parent changes it; without it, the default in `services/homework.py` applies.

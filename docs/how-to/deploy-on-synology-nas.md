@@ -299,8 +299,8 @@ See `.env.example` in the repo for the full list of available variables.
 
 ### 2d. Giphy API key (for daily celebration GIF downloads)
 
-Every night the backend downloads a batch of new celebration GIFs from Giphy — split
-evenly across every child that has `CHILD_N_GIPHY_KEYWORDS` set — for a parent to review
+Every night the backend downloads a batch of new celebration GIFs from Giphy, for every child
+that has keywords, for a parent to review
 (keep/discard) from the Admin app before they ever show up on the kiosk. This needs a
 free Giphy API key.
 
@@ -319,13 +319,14 @@ token-generation step and no file to copy to the NAS — just set it directly in
 GIPHY_API_KEY=<the key you copied>
 CHILD_1_GIPHY_KEYWORDS=ferrari lamborgini
 CHILD_2_GIPHY_KEYWORDS=super minions
-GIPHY_MAX_DOWNLOADS_A_DAY=30
 ```
 
-How many GIFs are kept at most (300 to begin with) is set in Admin: Famille → GIFs → GIFs gardés.
+Set in Admin → Famille → GIFs: how many GIFs each download brings per child (15 to begin with), and how
+many are kept at most (300 to begin with).
 
-The free tier's rate limits are per-request and generous — the daily job makes at most a
-handful of search calls per configured child, well under quota. See `.env.example` for
+A free Giphy key allows [100 calls an hour](https://developers.giphy.com/docs/api). Each search is one
+call and brings up to 25 GIFs. Kids Tada never sends more than 100 an hour, and shares them between the
+children: at most 100 GIFs per download with one child, 50 each with two, 33 with three. See `.env.example` for
 what each of these variables does and their defaults.
 
 ---

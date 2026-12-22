@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { CoinBalances, GiveCoins, POOL_TARGET, RewardUnitManager } from './coins'
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
-import { Countdown, SuperHeroesPage, SuperStopOption, fetchCountdowns, fetchSuperStopOptions, isRunning } from './heroes'
+import { Countdown, NewMission, SuperHeroesPage, SuperStopOption, fetchCountdowns, fetchSuperStopOptions, isRunning } from './heroes'
 import { Bonus, BonusList, COMMON_BUCKET_ID, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
@@ -56,8 +56,8 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
 
   // Real task + coin data, one fetch per child — same endpoint the kiosk screen uses.
   const refreshTasksAndCoins = useCallback(() => {
-    if (children.length === 0) return
-    Promise.all(
+    if (children.length === 0) return Promise.resolve()
+    return Promise.all(
       children.map(child =>
         fetchTasksForChild(child.id)
           .then(result => ({ childId: child.id, ...result }))
@@ -136,6 +136,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
   // section headers even before either section's own click-to-load happens.
   const [gifStats, setGifStats] = useState<GifStats>({
     pendingCount: 0, approvedCount: 0, giphyMaxKeptOnDisk: 300, dailyDownloadHour: 3, timezone: 'Europe/Paris',
+    perDownload: 15, perDownloadMax: 100, childrenWithKeywords: 1,
   })
   const refreshGifStats = useCallback(() => {
     fetchGifStats().then(setGifStats).catch(() => {})
@@ -164,11 +165,11 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
 
   const handleSaveGiphyKeywords = (childId: string, text: string) => {
     const keywords = text.split(/\s+/).filter(Boolean)
-    saveGiphyKeywords(childId, keywords).then(refreshGiphyKeywords).catch(() => {})
+    saveGiphyKeywords(childId, keywords).then(() => { refreshGiphyKeywords(); refreshGifStats() }).catch(() => {})
   }
 
   const handleResetGiphyKeywords = (childId: string) => {
-    resetGiphyKeywords(childId).then(refreshGiphyKeywords).catch(() => {})
+    resetGiphyKeywords(childId).then(() => { refreshGiphyKeywords(); refreshGifStats() }).catch(() => {})
   }
 
   const handleCreateBonus = (childId: string, amount: number, timeBand: string, message: string) => {
@@ -188,17 +189,22 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       .catch(() => {})
   }
 
-  const handleStartCountdown = (target: string, label: string, minutes: number, penaltyCoins: number) => {
+  const handleStartCountdown = (target: string, mission: NewMission) => {
     const isPool = target === POOL_TARGET
-    fetch(`${API}/countdowns`, {
+    return fetch(`${API}/countdowns`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        child_id: isPool ? null : target, pool: isPool,
-        label, duration_seconds: minutes * 60, penalty_coins: penaltyCoins,
-        mode: 'stop', source: 'admin',
+        child_id: isPool ? null : target, pool: isPool, source: 'admin',
+        mode: mission.mode, label: mission.label,
+        duration_seconds: mission.minutes * 60, penalty_coins: mission.penaltyCoins,
+        listen_tasks: mission.tasks.map(task => ({ child_id: task.childId, task_id: task.id, summary: task.title })),
+        extra_tasks: mission.extras,
       }),
-    }).then(refreshCountdowns).catch(() => {})
+    }).then(res => {
+      if (!res.ok) throw new Error(`countdown ${res.status}`)
+      refreshCountdowns()
+    })
   }
 
   const handleCancelCountdown = (countdownId: number) => {
@@ -303,12 +309,13 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
     undoRedeemRewardRequest(id).then(() => { refreshRewards(); refreshTasksAndCoins() }).catch(() => {})
   }
 
-  // Reverses a mistaken completion — reclaims the coin via a new negative ledger
-  // row, never deletes history (ADR-0014).
-  const handleUndo = (task: Task) => {
-    fetch(`${API}/children/${task.childId}/tasks/${task.id}/uncomplete`, { method: 'POST' })
-      .then(refreshTasksAndCoins)
-      .catch(() => {})
+  // Ticks a task for the child, as if they had tapped it on the kiosk (same coin), or takes a tick
+  // back: the coin goes with a new negative ledger row, history is never deleted (ADR-0014).
+  const handleToggleTask = async (task: Task) => {
+    const res = await fetch(`${API}/children/${task.childId}/tasks/${task.id}/${task.completed ? 'uncomplete' : 'complete'}`, { method: 'POST' })
+    // 409: the child, or the other parent, was faster. The list just needs reading again.
+    if (!res.ok && res.status !== 409) throw new Error(`task ${res.status}`)
+    await refreshTasksAndCoins()
   }
 
   const toggleStrictMode = (val: boolean) => {
@@ -406,6 +413,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
               superHeroEnabled: superHeroOverrides[c.id] ?? c.superHeroEnabled,
               superHeroImages: { ...c.superHeroImages, ...superHeroImageOverrides[c.id] },
             }))}
+            tasks={tasks}
             countdowns={countdowns}
             stopOptions={stopOptions}
             onStart={handleStartCountdown}
@@ -425,6 +433,16 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       id: 'gifs',
       node: (
         <>
+          {/* First what to look for: Giphy keywords, per-child, admin-editable, DB-backed so it survives a restart */}
+          <GiphyKeywordsManager
+            children={childrenWithCoins}
+            keywordsByChild={giphyKeywords}
+            onSave={handleSaveGiphyKeywords}
+            onReset={handleResetGiphyKeywords}
+            stats={gifStats}
+            onStatsChanged={refreshGifStats}
+          />
+
           {/* Celebration GIFs — daily download + parent review (keep/discard) */}
           <GifPendingReview
             children={childrenWithCoins}
@@ -439,14 +457,6 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
             giphyMaxKeptOnDisk={gifStats.giphyMaxKeptOnDisk}
             onDecided={refreshGifStats}
           />
-
-          {/* Giphy keywords — per-child, admin-editable, DB-backed so it survives a restart */}
-          <GiphyKeywordsManager
-            children={childrenWithCoins}
-            keywordsByChild={giphyKeywords}
-            onSave={handleSaveGiphyKeywords}
-            onReset={handleResetGiphyKeywords}
-          />
         </>
       ),
     },
@@ -455,7 +465,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       node: (
         <>
           {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
-          <TodaysTasks loaded={loaded} tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} onRefresh={refreshTasksAndCoins} />
+          <TodaysTasks loaded={loaded} tasks={tasks} children={childrenWithCoins} onToggle={handleToggleTask} onRefresh={refreshTasksAndCoins} />
         </>
       ),
     },

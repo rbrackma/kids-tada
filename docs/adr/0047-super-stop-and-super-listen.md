@@ -53,7 +53,7 @@ own favour. There is no PIN: a child starting one only challenges itself.
 `superseded_at` stays in the schema for old rows only.
 
 The admin section is renamed « Super stop & Super j'écoute ». It manages the per-child stop list,
-can still start a Super stop, and for each countdown (kiosk-started ones included) can change the
+can start a Super stop or a Super j'écoute, and for each countdown (kiosk-started ones included) can change the
 duration and penalty while it runs, cancel it, force the penalty, or apply the cheat penalty.
 
 ## Consequences
@@ -72,7 +72,7 @@ section (`PUT /children/{id}/super-hero {"enabled": false}`). That child is no l
 under « Pour qui ? » on the kiosk (`/config` now carries `super_hero_enabled`, and the kiosk
 re-reads `/config` every minute), and the backend refuses a kiosk-sourced countdown for them
 (403). « Toute la fratrie » stays available while at least one pooled child is still enabled.
-The Admin page can still start a Super stop for anyone. Stored in the new
+The Admin page can still start either one for anyone. Stored in the new
 `super_hero_disabled_children` table (a row = disabled), created on start-up.
 
 ## Addendum — picture per child, or text only

@@ -19,6 +19,7 @@ export type ApprovedGif = { id: number; childId: string; title: string; keyword:
 export type GifStats = {
   pendingCount: number; approvedCount: number; giphyMaxKeptOnDisk: number
   dailyDownloadHour: number; timezone: string
+  perDownload: number; perDownloadMax: number; childrenWithKeywords: number
 }
 
 // GET /gifs/pending, /gifs/approved, /gifs/stats response shapes (see backend/app/schemas/__init__.py)
@@ -27,6 +28,7 @@ export type BackendApprovedGif = { id: number; child_id: string; title: string; 
 export type BackendGifStats = {
   pending_count: number; approved_count: number; giphy_max_kept_on_disk: number
   daily_download_hour: number; timezone: string
+  per_download: number; per_download_max: number; children_with_keywords: number
 }
 
 export async function fetchGifStats(): Promise<GifStats> {
@@ -36,6 +38,7 @@ export async function fetchGifStats(): Promise<GifStats> {
   return {
     pendingCount: d.pending_count, approvedCount: d.approved_count, giphyMaxKeptOnDisk: d.giphy_max_kept_on_disk,
     dailyDownloadHour: d.daily_download_hour, timezone: d.timezone,
+    perDownload: d.per_download, perDownloadMax: d.per_download_max, childrenWithKeywords: d.children_with_keywords,
   }
 }
 
@@ -66,8 +69,12 @@ export function decideGif(id: number, decision: 'keep' | 'discard'): Promise<Res
 // pipeline right after setting a child's keywords, instead of waiting for the nightly job.
 export type BackendGifDownloadResult = { child_id: string; downloaded: number }
 
+// Giphy's hourly number of searches is used up.
+class GiphyLimitError extends Error {}
+
 export async function triggerGifDownload(childId: string): Promise<BackendGifDownloadResult> {
   const res = await fetch(`${API}/children/${childId}/gifs/download`, { method: 'POST' })
+  if (res.status === 429) throw new GiphyLimitError()
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.detail ?? `POST gifs/download failed: ${res.status}`)
@@ -107,7 +114,7 @@ export function GifDownloadButton({ child, onDownloaded }: {
         setMessage(result.downloaded > 0 ? `✅ ${t('gifs.downloaded', { count: result.downloaded })}` : t('gifs.noneFound'))
         onDownloaded()
       })
-      .catch(err => setMessage(`❌ ${err instanceof Error ? err.message : t('gifs.downloadFailed')}`))
+      .catch(err => setMessage(err instanceof GiphyLimitError ? `⏳ ${t('gifs.hourlyLimit')}` : `❌ ${err instanceof Error ? err.message : t('gifs.downloadFailed')}`))
       .finally(() => setBusy(false))
   }
 
@@ -174,6 +181,36 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
         {children.map(child => <GifDownloadButton key={child.id} child={child} onDownloaded={handleDownloaded} />)}
       </div>
     </Section>
+  )
+}
+
+// How many new GIFs per child each download brings. A free Giphy key allows 100 searches an hour, so
+// the backend's maximum is 100 shared between the children: 50 each with two, 33 with three.
+function GifsPerDownload({ stats, onSaved }: { stats: GifStats; onSaved: () => void }) {
+  const t = useT()
+  const [result, setResult] = useState<'saved' | 'failed' | null>(null)
+  const { perDownload, perDownloadMax: max, childrenWithKeywords } = stats
+  const choices = [...new Set([...[5, 10, 15, 20, 25, 33, 50, 75, 100].filter(n => n < max), max, perDownload])].sort((a, b) => a - b)
+
+  const save = (value: number) => {
+    setResult(null)
+    fetch(`${API}/gifs/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ per_download: value }),
+    })
+      .then(res => { if (!res.ok) throw new Error(`PUT gifs/settings failed: ${res.status}`); setResult('saved'); onSaved() })
+      .catch(() => setResult('failed'))
+  }
+
+  return (
+    <div className="card flex flex-col gap-2">
+      <Field label={t('gifs.perDownload')}>
+        <select className="field" value={perDownload} onChange={e => save(Number(e.target.value))}>
+          {choices.map(n => <option key={n} value={n}>{n === max ? t('gifs.perDownloadMax', { count: n }) : n}</option>)}
+        </select>
+      </Field>
+      <p className="text-sm text-gray-700">{t('gifs.perDownloadHelp', { count: Math.max(1, childrenWithKeywords), max })}</p>
+      {result && <Note ok={result === 'saved'}>{t(result === 'saved' ? 'homework.aheadBonus.saved' : 'gifs.limitFailed')}</Note>}
+    </div>
   )
 }
 
@@ -327,15 +364,18 @@ export function GiphyKeywordsRow({ child, data, onSave, onReset }: {
   )
 }
 
-export function GiphyKeywordsManager({ children, keywordsByChild, onSave, onReset }: {
+export function GiphyKeywordsManager({ children, keywordsByChild, stats, onSave, onReset, onStatsChanged }: {
   children: ChildSummary[]
+  stats: GifStats
+  onStatsChanged: () => void
   keywordsByChild: Record<string, GiphyKeywords>
   onSave: (childId: string, text: string) => void
   onReset: (childId: string) => void
 }) {
   const t = useT()
   return (
-    <Section fold="gifs.keywords" icon="🔎" title={t('gifs.keywordsTitle')} help={t('gifs.keywordsHelp')}>
+    <Section icon="🔎" title={t('gifs.keywordsTitle')} help={t('gifs.keywordsHelp')}>
+      <p className="mb-3 text-sm text-white/90">{t('gifs.keywordsLead')}</p>
       <div className="flex flex-col gap-2">
         {children.map(child => (
           <GiphyKeywordsRow
@@ -346,6 +386,7 @@ export function GiphyKeywordsManager({ children, keywordsByChild, onSave, onRese
             onReset={onReset}
           />
         ))}
+        <GifsPerDownload stats={stats} onSaved={onStatsChanged} />
       </div>
     </Section>
   )

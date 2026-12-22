@@ -170,7 +170,7 @@ optional · profile familysafety · see ADR-0066}}
   click STEAMMOD href "#arch-step26" "Optional container kids-tada-steam, signed in once by a QR code approved in the parent's Steam mobile app (about 7 months, renewable) — raises today's whole-account playtime with Steam's own one-day override, reads it back, Steam drops it at midnight (ADR-0048)"
   click FAMILYSAFETY href "#arch-step27" "No public API; the module calls the service behind Microsoft's Family Safety phone app (ADR-0066)"
   click FAMILYSAFETYMOD href "#arch-step28" "Optional container kids-tada-familysafety — raises today's Windows limit, reads it back, and puts it back after midnight (ADR-0066)"
-  click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Splits GIPHY_MAX_DOWNLOADS_A_DAY evenly across children with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once the limit of kept GIFs set in Admin (300 by default) is reached — app/services/gifs.py"
+  click GIFSCHED href "#arch-step17" "APScheduler AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0). Downloads the number of GIFs set in Admin for every child with CHILD_N_GIPHY_KEYWORDS set, skips the run entirely once the limit of kept GIFs set in Admin (300 by default) is reached — app/services/gifs.py"
 
   style A fill:#e8f0fc,stroke:#2a5f8f
   style B fill:#e8f4ea,stroke:#2a7d46

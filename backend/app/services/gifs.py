@@ -3,7 +3,7 @@
 Replaces the old one-time `scripts/download-gifs.py` (deleted) — GIFs are no
 longer downloaded once and committed to git. Instead a daily APScheduler job
 (see `app/main.py`) calls `run_daily_gif_download()`, which downloads a
-capped, evenly-split number of new candidates per child into
+number of new candidates per child, chosen in Admin, into
 `data/gifs/pending/<child_id>/<giphy_id>.gif` and inserts a `GifCandidate`
 row for each. A parent then reviews each candidate from the Admin app
 (`app/api/gifs.py`), and `decide_gif()` moves the file to
@@ -25,17 +25,19 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
-from app.models import GifCandidate, GifSettings
+from app.models import GifCandidate, GifDownloadSettings, GifSettings
 from app.services.child_settings import effective_giphy_keywords
-from app.utils import split_evenly
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -51,11 +53,14 @@ MAX_SEARCH_ATTEMPTS_PER_KEYWORD = 20
 # real schedule instead of a hardcoded, driftable copy of "03:00".
 DAILY_DOWNLOAD_HOUR = 3
 
-# A manual, admin-triggered download (see run_manual_gif_download_for_child)
-# fetches a small fixed batch rather than the daily quota split — it exists
-# so a parent can test the pipeline right after setting a child's keywords,
-# not to compete with the nightly job's GIPHY_MAX_DOWNLOADS_A_DAY budget.
-MANUAL_DOWNLOAD_QUOTA = 5
+# A free Giphy key allows 100 calls an hour. Only searches are calls (each brings up to SEARCH_LIMIT
+# GIFs), fetching a file is not. https://developers.giphy.com/docs/api
+GIPHY_SEARCHES_AN_HOUR = 100
+
+# New GIFs per child and per download, nightly or with the button, until a parent chooses in Admin.
+# At most GIPHY_SEARCHES_AN_HOUR shared between the children: even at one search per GIF, a night
+# stays within what Giphy allows.
+DEFAULT_PER_DOWNLOAD = 15
 
 # How many approved GIFs are kept at most, until a parent chooses another number in Admin
 # (Famille → GIFs). Once reached, downloads pause; nothing is ever deleted because of it.
@@ -86,13 +91,35 @@ def approved_path(child_id: str, giphy_id: str) -> Path:
     return GIF_APPROVED_ROOT / child_id / f"{giphy_id}.gif"
 
 
+class GiphyLimitError(Exception):
+    """Giphy's hourly number of searches is used up: nothing more to ask for now."""
+
+
+_searches: deque[float] = deque()  # when each search of the last hour was made
+
+
+def _count_search() -> None:
+    now = time.monotonic()
+    while _searches and now - _searches[0] >= 3600:
+        _searches.popleft()
+    if len(_searches) >= GIPHY_SEARCHES_AN_HOUR:
+        raise GiphyLimitError
+    _searches.append(now)
+
+
 def search_giphy(api_key: str, term: str, offset: int = 0, limit: int = SEARCH_LIMIT) -> list[dict]:
     url = (
         f"{GIPHY_SEARCH}?api_key={api_key}"
         f"&q={urllib.parse.quote(term)}&limit={limit}&offset={offset}&rating=g"
     )
-    with urllib.request.urlopen(url, timeout=10) as resp:
-        return json.loads(resp.read())["data"]
+    _count_search()
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return json.loads(resp.read())["data"]
+    except urllib.error.HTTPError as e:
+        if e.code == 429:  # the key is used elsewhere too, or before a restart
+            raise GiphyLimitError from e
+        raise
 
 
 def download_gif(url: str, dest: Path) -> bool:
@@ -107,6 +134,7 @@ def download_gif(url: str, dest: Path) -> bool:
 
 
 def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], quota: int) -> int:
+    """Returns how many came. Raises GiphyLimitError only when not a single one did."""
     if quota <= 0 or not keywords:
         return 0
 
@@ -117,7 +145,9 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
     offsets = dict.fromkeys(keywords, 0)
     keyword_index = 0
 
-    for _attempt in range(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(keywords)):
+    # No child uses up the searches of the others.
+    searches = min(MAX_SEARCH_ATTEMPTS_PER_KEYWORD * len(keywords), max_per_download(db))
+    for _attempt in range(searches):
         if downloaded >= quota:
             break
         keyword = keywords[keyword_index % len(keywords)]
@@ -125,6 +155,11 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
 
         try:
             results = search_giphy(settings.giphy_api_key, keyword, offset=offsets[keyword])
+        except GiphyLimitError:
+            logger.warning("Giphy allows no more searches this hour (child %s: %d/%d)", child.id, downloaded, quota)
+            if downloaded == 0:
+                raise
+            break
         except Exception as e:  # noqa: BLE001 - one keyword's failure (network, quota, bad JSON) must never stop the others
             logger.warning("Giphy search failed for %r (child %s): %s", keyword, child.id, e)
             continue
@@ -165,6 +200,26 @@ def set_max_kept(db: Session, max_kept: int) -> None:
     db.commit()
 
 
+def children_with_keywords(db: Session) -> int:
+    return sum(1 for c in settings.children if effective_giphy_keywords(db, c))
+
+
+def max_per_download(db: Session) -> int:
+    """100 with one child, 50 each with two, 33 with three."""
+    return max(1, GIPHY_SEARCHES_AN_HOUR // max(1, children_with_keywords(db)))
+
+
+def get_per_download(db: Session) -> int:
+    """Never above what is possible now: another child may have joined since a parent chose."""
+    row = db.get(GifDownloadSettings, _SETTINGS_ID)
+    return min(DEFAULT_PER_DOWNLOAD if row is None else row.per_child, max_per_download(db))
+
+
+def set_per_download(db: Session, per_child: int) -> None:
+    db.merge(GifDownloadSettings(id=_SETTINGS_ID, per_child=per_child))
+    db.commit()
+
+
 def run_daily_gif_download(db: Session) -> dict[str, int]:
     """Entry point called by the scheduler (see app/main.py). Returns how many
     new candidates were downloaded per child — empty dict if nothing ran."""
@@ -188,10 +243,13 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
         )
         return {}
 
-    quotas = split_evenly(settings.giphy_max_downloads_a_day, len(children))
+    quota = get_per_download(db)
     results = {}
-    for child, quota in zip(children, quotas, strict=True):
-        results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
+    for child in children:
+        try:
+            results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
+        except GiphyLimitError:
+            results[child.id] = 0
     return results
 
 
@@ -214,7 +272,7 @@ def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
     if approved_count >= get_max_kept(db):
         return 0
 
-    return _download_for_child(db, child, keywords, MANUAL_DOWNLOAD_QUOTA)
+    return _download_for_child(db, child, keywords, get_per_download(db))
 
 
 def decide_gif(db: Session, candidate_id: int, decision: str) -> GifCandidate:

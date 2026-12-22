@@ -207,7 +207,7 @@ class TestTriggerGifDownload:
                     "id": f"g{offset + i}", "title": "x",
                     "images": {"downsized": {"url": f"https://example.invalid/g{offset + i}.gif"}},
                 }
-                for i in range(5)
+                for i in range(limit)
             ],
         )
         monkeypatch.setattr(gifs_module, "download_gif", lambda url, dest: True)
@@ -215,8 +215,8 @@ class TestTriggerGifDownload:
         response = client.post("/children/child1/gifs/download")
 
         assert response.status_code == 200
-        assert response.json() == {"child_id": "child1", "downloaded": gifs_module.MANUAL_DOWNLOAD_QUOTA}
-        assert len(client.get("/gifs/pending").json()) == gifs_module.MANUAL_DOWNLOAD_QUOTA
+        assert response.json() == {"child_id": "child1", "downloaded": gifs_module.DEFAULT_PER_DOWNLOAD}
+        assert len(client.get("/gifs/pending").json()) == gifs_module.DEFAULT_PER_DOWNLOAD
 
     def test_missing_api_key_returns_400(self, client, gif_db, monkeypatch):
         from app.core.config import settings
@@ -275,6 +275,34 @@ class TestKeptLimit:
         for wrong in (0, -5, 10_001, "many"):
             assert client.put("/gifs/settings", json={"max_kept": wrong}).status_code == 422
         assert client.get("/gifs/stats").json()["giphy_max_kept_on_disk"] == 300
+
+
+class TestPerDownload:
+    def test_a_parent_chooses_within_what_giphy_allows(self, client, gif_db, monkeypatch):
+        _one_child(monkeypatch, ["ferrari"])
+        stats = client.get("/gifs/stats").json()
+        assert (stats["per_download"], stats["per_download_max"], stats["children_with_keywords"]) == (15, 100, 1)
+
+        client.put("/gifs/settings", json={"max_kept": 200})
+        assert client.put("/gifs/settings", json={"per_download": 40}).json()["per_download"] == 40
+        assert client.get("/gifs/stats").json()["giphy_max_kept_on_disk"] == 200  # left alone
+
+        for wrong in (0, 101, "many"):
+            assert client.put("/gifs/settings", json={"per_download": wrong}).status_code == 422
+        assert client.get("/gifs/stats").json()["per_download"] == 40
+
+    def test_giphy_s_hourly_limit_has_its_own_answer(self, client, gif_db, monkeypatch):
+        import app.services.gifs as gifs_module
+        from app.core.config import settings
+
+        def refuse(*args, **kwargs):
+            raise gifs_module.GiphyLimitError
+
+        _one_child(monkeypatch, ["ferrari"])
+        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        monkeypatch.setattr(gifs_module, "search_giphy", refuse)
+
+        assert client.post("/children/child1/gifs/download").status_code == 429
 
 
 class TestGiphyKeywords:

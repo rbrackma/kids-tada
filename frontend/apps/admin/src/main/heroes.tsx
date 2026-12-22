@@ -1,9 +1,10 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, SuperHeroImages, sendDelete, useRewardUnitIcon } from '../shared'
-import { Choice, DeleteButton, Field, HistoryList, Note, Section } from '../ui'
+import { Choice, DeleteButton, Field, Fold, HistoryList, Note, Section } from '../ui'
 import { useT, type T } from '../i18n'
+import type { Task } from './tasks'
 
 // The superheroes: Super stop and Super j'écoute. Their own place in Family since ADR-0067; they
 // used to be the last block of a very long « Incitations » page.
@@ -15,7 +16,7 @@ import { useT, type T } from '../i18n'
 // them off, force the penalty, or apply the doubled cheat penalty when a child
 // answered « oui, j'ai arrêté » without really stopping. It also keeps each
 // child's list of « choses à arrêter » the kiosk offers as one-tap choices.
-// A parent can still start a Super stop from here too.
+// A parent can start either one from here too.
 //
 // Several countdowns can run at once — starting one never replaces another.
 
@@ -333,14 +334,158 @@ function CountdownCard({ c, children, onCancel, onEnforce, onUpdate, remove, dat
   )
 }
 
+// What a parent asks for: something to stop, or things to do before the end.
+export type NewMission = {
+  mode: 'stop' | 'listen'; label: string; minutes: number; penaltyCoins: number
+  tasks: Task[]; extras: string[]
+}
+
+// Starts a superhero, as the kiosk's 🦸 does.
+function StartMission({ children, tasks, stopOptions, onStart }: {
+  children: ChildSummary[]; tasks: Task[]; stopOptions: SuperStopOption[]
+  onStart: (target: string, mission: NewMission) => Promise<void>
+}) {
+  const t = useT()
+  const icon = useRewardUnitIcon()
+  const pooled = children.filter(c => c.coinPool)
+  const targets = [
+    ...children.filter(c => !c.coinPool).map(c => ({ value: c.id, label: c.name, colour: c.color })),
+    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
+  ]
+  const [mode, setMode] = useState<'stop' | 'listen'>('stop')
+  const [chosen, setChosen] = useState('')
+  // The children arrive after the first render.
+  const target = targets.some(x => x.value === chosen) ? chosen : targets[0]?.value ?? ''
+  const [label, setLabel] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [extras, setExtras] = useState<string[]>([])
+  const [draft, setDraft] = useState('')
+  const [minutes, setMinutes] = useState(DEFAULT_COUNTDOWN_MINUTES)
+  const [penaltyCoins, setPenaltyCoins] = useState(DEFAULT_PENALTY)
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+  const [started, setStarted] = useState(false)
+
+  const targetChildIds = target === POOL_TARGET ? pooled.map(c => c.id) : [target]
+  const suggestions = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
+  const pending = tasks.filter(task => targetChildIds.includes(task.childId) && !task.completed)
+
+  const chooseTarget = (value: string) => { setChosen(value); setPicked([]) }
+  const addExtra = () => {
+    if (!draft.trim()) return
+    setExtras([...extras, draft.trim()])
+    setDraft('')
+  }
+
+  const submit = () => {
+    // What is typed but not added yet counts too.
+    const allExtras = draft.trim() ? [...extras, draft.trim()] : extras
+    const chosenTasks = pending.filter(task => picked.includes(task.id))
+    setStarted(false)
+    if (!target) { setError(t('common.chooseTarget')); return }
+    if (mode === 'stop' && !label.trim()) { setError(t('superHeroes.whatMissing')); return }
+    if (mode === 'listen' && chosenTasks.length + allExtras.length === 0) { setError(t('superHeroes.tasksMissing')); return }
+    setError('')
+    setSending(true)
+    onStart(target, {
+      mode, minutes, penaltyCoins, label: mode === 'stop' ? label.trim() : '',
+      tasks: mode === 'listen' ? chosenTasks : [], extras: mode === 'listen' ? allExtras : [],
+    })
+      .then(() => {
+        setLabel(''); setPicked([]); setExtras([]); setDraft(''); setStarted(true)
+        window.setTimeout(() => setStarted(false), 4000)
+      })
+      .catch(() => setError(t('common.failed')))
+      .finally(() => setSending(false))
+  }
+
+  return (
+    <Section icon="🚀" title={t('superHeroes.startTitle')}>
+      <div className="card flex flex-col gap-3">
+        <Choice
+          options={[{ value: 'stop', label: `✋ ${t('superHeroes.stop')}` }, { value: 'listen', label: `👂 ${t('superHeroes.listen')}` }]}
+          value={mode} onChange={value => { setMode(value as 'stop' | 'listen'); setError('') }} label={t('superHeroes.startTitle')}
+        />
+        <p className="text-sm text-gray-700">{t(mode === 'stop' ? 'superHeroes.stopHint' : 'superHeroes.listenHint')}</p>
+        <Choice options={targets} value={target} onChange={chooseTarget} label={t('common.who')} />
+        {mode === 'stop' ? (
+          <>
+            <Field label={t('superHeroes.what')}>
+              <input
+                type="text" className="field" maxLength={MAX_TYPED_LENGTH}
+                placeholder={t('superHeroes.optionPlaceholder')}
+                value={label} onChange={e => setLabel(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()}
+              />
+            </Field>
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {suggestions.map(s => <button key={s} type="button" onClick={() => setLabel(s)} className="btn btn-soft !px-3">{s}</button>)}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div role="group" aria-label={t('superHeroes.whichTasks')} className="flex flex-col">
+              <p className="text-sm text-gray-700">{t(pending.length > 0 ? 'superHeroes.whichTasks' : 'superHeroes.noPending')}</p>
+              {pending.map(task => (
+                <label key={task.id} className="flex items-center gap-3 min-h-[2.75rem] cursor-pointer">
+                  <input
+                    type="checkbox" checked={picked.includes(task.id)}
+                    onChange={e => setPicked(e.target.checked ? [...picked, task.id] : picked.filter(id => id !== task.id))}
+                  />
+                  <span className="flex-1 min-w-0 text-sm">
+                    {task.title}
+                    {targetChildIds.length > 1 && <span className="text-gray-600"> · {children.find(c => c.id === task.childId)?.name}</span>}
+                  </span>
+                </label>
+              ))}
+              {extras.map((extra, i) => (
+                <p key={i} className="flex items-center gap-3 min-h-[2.75rem] text-sm">
+                  <span aria-hidden="true">✅</span><span className="flex-1 min-w-0">{extra}</span>
+                  <button type="button" onClick={() => setExtras(extras.filter((_, j) => j !== i))} aria-label={`${t('common.remove')} — ${extra}`} className="w-11 min-h-[2.75rem] text-gray-600">✕</button>
+                </p>
+              ))}
+            </div>
+            <Field label={t('superHeroes.extraTask')}>
+              <div className="flex gap-2">
+                <input
+                  type="text" className="field flex-1 min-w-0" maxLength={MAX_TYPED_LENGTH}
+                  value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && addExtra()}
+                />
+                <button type="button" onClick={addExtra} disabled={!draft.trim()} className="btn btn-soft shrink-0">{t('common.add')}</button>
+              </div>
+            </Field>
+          </>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('superHeroes.duration')}>
+            <select className="field" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
+              {COUNTDOWN_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
+            </select>
+          </Field>
+          <Field label={t('superHeroes.penalty')}>
+            <select className="field" value={penaltyCoins} onChange={e => setPenaltyCoins(Number(e.target.value))}>
+              {PENALTY_OPTIONS.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
+            </select>
+          </Field>
+        </div>
+        {error && <Note>{error}</Note>}
+        {started && <Note ok>{t('superHeroes.started')}</Note>}
+        <button onClick={submit} disabled={sending} className="btn btn-main">▶ {t('superHeroes.start')}</button>
+      </div>
+    </Section>
+  )
+}
+
 export function SuperHeroesPage({
-  children, countdowns, stopOptions, onStart, onCancel, onEnforce, onUpdate, onAddOption, onDeleteOption,
+  children, tasks, countdowns, stopOptions, onStart, onCancel, onEnforce, onUpdate, onAddOption, onDeleteOption,
   onToggleSuperHero, onSetSuperHeroImage, onDelete,
 }: {
   children: ChildSummary[]
+  tasks: Task[]
   countdowns: Countdown[]
   stopOptions: SuperStopOption[]
-  onStart: (target: string, label: string, minutes: number, penaltyCoins: number) => void
+  onStart: (target: string, mission: NewMission) => Promise<void>
   onCancel: (id: number) => void | Promise<unknown>
   onEnforce: (id: number, cheat: boolean) => void | Promise<unknown>
   onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void | Promise<unknown>
@@ -352,34 +497,6 @@ export function SuperHeroesPage({
   onSetSuperHeroImage: (childId: string, mode: keyof SuperHeroImages, image: string, previous: string) => void
 }) {
   const t = useT()
-  const icon = useRewardUnitIcon()
-  const pooled = children.filter(c => c.coinPool)
-  const individual = children.filter(c => !c.coinPool)
-  const targets = [
-    ...individual.map(c => ({ value: c.id, label: c.name, colour: c.color })),
-    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
-  ]
-
-  const [target, setTarget] = useState(targets[0]?.value ?? '')
-  const [label, setLabel] = useState('')
-  const [minutes, setMinutes] = useState(DEFAULT_COUNTDOWN_MINUTES)
-  const [penaltyCoins, setPenaltyCoins] = useState(DEFAULT_PENALTY)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!target && targets.length > 0) setTarget(targets[0].value)
-  }, [targets, target])
-
-  const targetChildIds = target === POOL_TARGET ? pooled.map(c => c.id) : [target]
-  const suggestions = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
-
-  const submit = () => {
-    if (!target) { setError(t('common.chooseTarget')); return }
-    if (!label.trim()) { setError(t('superHeroes.whatMissing')); return }
-    setError('')
-    onStart(target, label.trim(), minutes, penaltyCoins)
-    setLabel('')
-  }
 
   const sorted = [...countdowns].sort((a, b) => b.id - a.id)
   // The folded history reloads after a change made here, and when a countdown leaves (or
@@ -428,47 +545,23 @@ export function SuperHeroesPage({
         />
       </Section>
 
-      <Section icon="✋" title={t('superHeroes.startTitle')}>
-        <div className="card flex flex-col gap-3">
-          <Choice options={targets} value={target} onChange={setTarget} label={t('common.who')} />
-          <Field label={t('superHeroes.what')}>
-            <input
-              type="text" className="field" maxLength={MAX_TYPED_LENGTH}
-              placeholder={t('superHeroes.optionPlaceholder')}
-              value={label} onChange={e => setLabel(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()}
-            />
-          </Field>
-          {suggestions.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {suggestions.map(s => <button key={s} type="button" onClick={() => setLabel(s)} className="btn btn-soft !px-3">{s}</button>)}
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <Field label={t('superHeroes.duration')}>
-              <select className="field" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
-                {COUNTDOWN_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
-              </select>
-            </Field>
-            <Field label={t('superHeroes.penalty')}>
-              <select className="field" value={penaltyCoins} onChange={e => setPenaltyCoins(Number(e.target.value))}>
-                {PENALTY_OPTIONS.map(p => <option key={p} value={p}>−{p} {icon}</option>)}
-              </select>
-            </Field>
-          </div>
-          {error && <Note>{error}</Note>}
-          <button onClick={submit} className="btn btn-main">▶ {t('superHeroes.start')}</button>
-        </div>
-      </Section>
+      <StartMission children={children} tasks={tasks} stopOptions={stopOptions} onStart={onStart} />
 
-      {/* Set once, rarely changed */}
-      <Section fold="heroes.options" icon="📝" title={t('superHeroes.optionsTitle')} help={t('superHeroes.optionsHelp')}>
-        <StopOptionsEditor children={children} options={stopOptions} onAdd={onAddOption} onDelete={onDeleteOption} />
-      </Section>
-      <Section fold="heroes.who" icon="📺" title={t('superHeroes.whoTitle')}>
-        <SuperHeroChildrenEditor children={children} onToggle={onToggleSuperHero} />
-      </Section>
-      <Section fold="heroes.images" icon="🖼️" title={t('superHeroes.imagesTitle')} help={t('superHeroes.imagesHelp')}>
-        <SuperHeroImagesEditor children={children} onSet={onSetSuperHeroImage} />
+      {/* Set once, rarely changed: one closed block */}
+      <Section fold="heroes.settings" icon="⚙️" title={t('superHeroes.settingsTitle')}>
+        <div className="flex flex-col gap-2 pb-2">
+          <Fold title={`📝 ${t('superHeroes.optionsTitle')}`}>
+            <p className="mb-3 text-sm text-white/90">{t('superHeroes.optionsHelp')}</p>
+            <StopOptionsEditor children={children} options={stopOptions} onAdd={onAddOption} onDelete={onDeleteOption} />
+          </Fold>
+          <Fold title={`📺 ${t('superHeroes.whoTitle')}`}>
+            <SuperHeroChildrenEditor children={children} onToggle={onToggleSuperHero} />
+          </Fold>
+          <Fold title={`🖼️ ${t('superHeroes.imagesTitle')}`}>
+            <p className="mb-3 text-sm text-white/90">{t('superHeroes.imagesHelp')}</p>
+            <SuperHeroImagesEditor children={children} onSet={onSetSuperHeroImage} />
+          </Fold>
+        </div>
       </Section>
     </>
   )

@@ -224,10 +224,15 @@ class GifStatsOut(BaseModel):
     giphy_max_kept_on_disk: int
     daily_download_hour: int  # local to `timezone` — when run_daily_gif_download fires next
     timezone: str
+    per_download: int  # new GIFs per child and per download
+    per_download_max: int  # what Giphy's hourly limit allows, shared between the children below
+    children_with_keywords: int
 
 
 class UpdateGifSettingsRequest(BaseModel):
-    max_kept: int = Field(ge=1, le=10_000)
+    """Only what is given changes."""
+    max_kept: int | None = Field(default=None, ge=1, le=10_000)
+    per_download: int | None = Field(default=None, ge=1)
 
 
 class DecideGifRequest(BaseModel):

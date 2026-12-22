@@ -90,6 +90,11 @@ It was `GIPHY_MAX_KEPT_ON_DISK` in `.env`: changing it meant editing a file on t
 It is now a field in Famille → GIFs → GIFs gardés, kept in the database (table `gif_settings`), 300 until
 a parent changes it. The old variable is ignored. At the limit downloads stop; no GIF is deleted.
 
+`GIPHY_MAX_DOWNLOADS_A_DAY` went the same way: Famille → GIFs has the number of new GIFs per child and per
+download, nightly or with the button (15 to begin with). A free Giphy key allows 100 searches an hour, so
+the most a parent can choose is 100 shared between the children with keywords, and the backend counts its
+searches and stops at 100.
+
 ### 7. Every page says what it is for, and Écrans shows what the child sees
 
 - Under the tiles, two lines say what the page is for (`pageIntro`, 140 characters at most).

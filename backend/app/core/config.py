@@ -119,7 +119,6 @@ class Settings(BaseSettings):
 
     # Celebration GIF daily download (see backend/app/services/gifs.py).
     giphy_api_key: str = ""
-    giphy_max_downloads_a_day: int = 30  # split evenly across children with CHILD_N_GIPHY_KEYWORDS set
 
     _children: list[ChildConfig] = PrivateAttr(default_factory=list)
 

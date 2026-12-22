@@ -23,12 +23,17 @@ from app.services.child_settings import (
 from app.services.gifs import (
     DAILY_DOWNLOAD_HOUR,
     GifNotFoundError,
+    GiphyLimitError,
     NoGiphyKeywordsError,
+    children_with_keywords,
     decide_gif,
     get_max_kept,
+    get_per_download,
+    max_per_download,
     pending_path,
     run_manual_gif_download_for_child,
     set_max_kept,
+    set_per_download,
 )
 
 router = APIRouter(tags=["gifs"])
@@ -93,6 +98,8 @@ def gif_stats(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - Fas
         pending_count=pending_count, approved_count=approved_count,
         giphy_max_kept_on_disk=get_max_kept(db),
         daily_download_hour=DAILY_DOWNLOAD_HOUR, timezone=settings.timezone,
+        per_download=get_per_download(db), per_download_max=max_per_download(db),
+        children_with_keywords=children_with_keywords(db),
     )
 
 
@@ -101,7 +108,12 @@ def update_gif_settings(
     body: UpdateGifSettingsRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
 ) -> GifStatsOut:
     """Below what is already kept, nothing is deleted: downloads pause (ADR-0067)."""
-    set_max_kept(db, body.max_kept)
+    if body.per_download is not None and body.per_download > max_per_download(db):
+        raise HTTPException(status_code=422, detail=f"At most {max_per_download(db)} GIFs per child")
+    if body.max_kept is not None:
+        set_max_kept(db, body.max_kept)
+    if body.per_download is not None:
+        set_per_download(db, body.per_download)
     return gif_stats(db)
 
 
@@ -140,6 +152,8 @@ def trigger_gif_download(child_id: str, db: Session = Depends(get_db)) -> GifDow
         raise HTTPException(status_code=400, detail=str(exc))
     except NoGiphyKeywordsError:
         raise HTTPException(status_code=400, detail="This child has no Giphy keywords configured")
+    except GiphyLimitError:
+        raise HTTPException(status_code=429, detail="Giphy allows no more searches this hour")
     return GifDownloadResultOut(child_id=child.id, downloaded=downloaded)
 
 
