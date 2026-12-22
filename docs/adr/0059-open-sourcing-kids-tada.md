@@ -63,7 +63,7 @@ never leaves it.
 - [ ] Merge the kiosk demo PR (ADR-0058). The demo uses made-up children only.
 - [ ] **Pictures:**
   - Either drop the 13 bundled Giphy GIFs and let the backend fetch GIFs at runtime (it
-    already can, with `GIPHY_API_KEY`), or keep only GIFs whose licence allows redistribution.
+    already can, once Giphy is connected), or keep only GIFs whose licence allows redistribution.
   - Check where the super-hero pictures (`super-elephant.png`, `super-listen.jpg`,
     `super-stop.jpg`) come from. Keep them only if the household owns them or their licence
     allows it.

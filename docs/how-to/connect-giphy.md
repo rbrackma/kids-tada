@@ -1,0 +1,64 @@
+# Connect Giphy (celebration GIFs)
+
+When a child ticks a task, the kiosk can show a short, happy GIF. They come from [Giphy](https://giphy.com), and
+a parent approves each one first. This needs a **free Giphy key**, once, about 3 minutes.
+
+**It is optional.** Without it, everything else works; there is simply no GIF.
+
+## Connect
+
+On a phone or a computer:
+
+1. Open the [Giphy developer dashboard](https://developers.giphy.com/dashboard/) and create a free account.
+2. Tap **Create an API Key**. Choose **API**, not SDK. Give it any name (`Kids Tada`), fill in what it asks,
+   accept Giphy's terms, and copy the key.
+3. In Admin (`http://<nas>:9999`) → **Famille** → **🎞️ GIFs**, paste the key under **Connexion à Giphy** and tap
+   **Connecter**.
+
+**Check it worked:** Kids Tada tries the key with Giphy right away. The steps disappear, and **✓ connecté** shows
+at the end of the page. The kiosk's ⚙️ says the same within 5 minutes.
+
+**If it didn't:**
+
+| You see | What to do |
+|---|---|
+| Giphy refuses this key | Part of it is missing, or it was deleted on Giphy's site. Copy all of it again. |
+| Giphy is not answering | The NAS has no internet, or Giphy is down. Try again later. |
+| Giphy accepts no more searches for now | The 100 searches of the hour are used up (see below). Try again in an hour. |
+
+## Get the first GIFs
+
+On the same page:
+
+1. **Mots-clés Giphy:** write a few words per child, separated by spaces. Until you do, Kids Tada looks for
+   `cute cats`. Remove every word and save: that child gets no new GIF.
+2. **Télécharger maintenant** brings some at once. Otherwise they come every night at 3:00.
+3. **GIFs à valider:** keep the ones you like. Nothing reaches the kiosk without your approval.
+
+You can also set how many GIFs come per child each time (15 to begin with) and how many are kept (300 to begin
+with). A free key allows [100 calls an hour](https://developers.giphy.com/docs/api): each search is one call and
+brings up to 25 GIFs. Kids Tada never sends more than 100 an hour and shares them between the children, so the
+most you can choose is 100 with one child, 50 each with two, 33 with three.
+
+## The key
+
+- **It can't be read back.** Admin and the kiosk only learn "connected" or not. To see it, go to Giphy's site.
+- **Where it is:** in Kids Tada's database, on the NAS, as plain text. A backup of the database holds it too.
+- **To change it:** Connexion à Giphy, at the end of the page, paste the new one. If Giphy refuses it, the old one
+  stays.
+- **To stop:** **Déconnecter Giphy** erases it. GIFs already kept stay. To cancel the key itself, delete it on
+  Giphy's site.
+- **It is never typed on the kiosk**, a child's screen: the ⚙️ there shows the steps and a QR code to this page.
+
+## What the kiosk shows
+
+Never connected, the ⚙️ blinks with 🎞️ until somebody opens it once on that screen, then no more. If Giphy
+stops accepting a key that worked, it blinks with 🎞️⚠️ until a new key is pasted, or Giphy is disconnected.
+
+## Coming from an older version
+
+The Giphy lines in `.env` (the key, each child's keywords, the numbers of GIFs) are **no longer read**. Before
+updating, note the key and the keywords. After, paste them in Admin as above, and delete every `GIPHY` line from
+`.env`. GIFs already kept stay.
+
+Why it works this way: [ADR-0068](../adr/0068-giphy-connected-from-admin.md).

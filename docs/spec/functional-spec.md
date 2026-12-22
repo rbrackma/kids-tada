@@ -186,7 +186,9 @@ step-by-step walkthrough, with Admin and the kiosk side by side:
   - a claimed, not-yet-granted reward stays in Admin until granted, however old.
 - **Connections:** when a provider's sign-in stops working, the kiosk's **⚙️** turns orange. Each
   provider has the same card there: its state, numbered steps, then a QR code (the sign-in for
-  Steam, the guide for Family Link and Family Safety).
+  Steam, the guide for Family Link, Family Safety and Giphy).
+- **Giphy is optional.** Never connected, the ⚙️ blinks until it is opened once on that screen, then no
+  more. The key is pasted in Admin, tried at once, and never shown again.
 
 ---
 

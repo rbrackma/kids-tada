@@ -297,37 +297,10 @@ lists themselves — `DAYCODE - Childname - Label` is the recommended convention
 
 See `.env.example` in the repo for the full list of available variables.
 
-### 2d. Giphy API key (for daily celebration GIF downloads)
+### 2d. Celebration GIFs (optional, later)
 
-Every night the backend downloads a batch of new celebration GIFs from Giphy, for every child
-that has keywords, for a parent to review
-(keep/discard) from the Admin app before they ever show up on the kiosk. This needs a
-free Giphy API key.
-
-1. Go to [developers.giphy.com](https://developers.giphy.com/) and sign in (or create an
-   account) with any Google/GitHub/email login.
-2. Click **Create an App**.
-3. Choose **API** — not **SDK** (SDK is for mobile apps; this project makes plain HTTP
-   calls from the backend, same as the API option).
-4. Give it any name (e.g. `Kids Tada`) and confirm.
-5. Copy the **API Key** shown on the app's page.
-
-Unlike the Google OAuth credentials in step 2a, this is a single value with no separate
-token-generation step and no file to copy to the NAS — just set it directly in `.env`:
-
-```
-GIPHY_API_KEY=<the key you copied>
-CHILD_1_GIPHY_KEYWORDS=ferrari lamborgini
-CHILD_2_GIPHY_KEYWORDS=super minions
-```
-
-Set in Admin → Famille → GIFs: how many GIFs each download brings per child (15 to begin with), and how
-many are kept at most (300 to begin with).
-
-A free Giphy key allows [100 calls an hour](https://developers.giphy.com/docs/api). Each search is one
-call and brings up to 25 GIFs. Kids Tada never sends more than 100 an hour, and shares them between the
-children: at most 100 GIFs per download with one child, 50 each with two, 33 with three. See `.env.example` for
-what each of these variables does and their defaults.
+Nothing to prepare here, and nothing in `.env`. Once everything runs, a parent connects Giphy from Admin in
+about 3 minutes: [Connect Giphy](connect-giphy.md).
 
 ---
 

@@ -16,10 +16,7 @@ process's working directory exactly like `DATABASE_URL` (see
 `app/db/session.py`) — so it lands inside the same `kids-tada-backend-data` volume,
 without any compose.yml changes.
 
-Each child's search keywords default to CHILD_N_GIPHY_KEYWORDS in .env, but a
-parent can override them at runtime from the Admin app (`app/api/gifs.py`'s
-`/children/{id}/giphy-keywords` endpoints) — see `app/services/child_settings.py`
-for why that needs its own DB table instead of just rewriting .env.
+The Giphy key and each child's search words are set in Admin (ADR-0068), never in .env.
 """
 from __future__ import annotations
 
@@ -36,8 +33,8 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
-from app.models import GifCandidate, GifDownloadSettings, GifSettings
-from app.services.child_settings import effective_giphy_keywords
+from app.models import GifCandidate, GifDownloadSettings, GifSettings, GiphyConnection
+from app.services.child_settings import DEFAULT_GIPHY_KEYWORDS, effective_giphy_keywords
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -79,8 +76,15 @@ class GifNotFoundError(Exception):
 
 
 class NoGiphyKeywordsError(Exception):
-    """This child has no effective Giphy keywords — neither a DB override
-    nor CHILD_N_GIPHY_KEYWORDS in .env — so there's nothing to search for."""
+    """A parent removed every word for this child: there's nothing to search for."""
+
+
+class GiphyNotConnectedError(Exception):
+    """No Giphy key yet."""
+
+
+class GiphyKeyRefusedError(Exception):
+    """Giphy doesn't accept this key: mistyped, or deleted since."""
 
 
 def pending_path(child_id: str, giphy_id: str) -> Path:
@@ -109,7 +113,7 @@ def _count_search() -> None:
 
 def search_giphy(api_key: str, term: str, offset: int = 0, limit: int = SEARCH_LIMIT) -> list[dict]:
     url = (
-        f"{GIPHY_SEARCH}?api_key={api_key}"
+        f"{GIPHY_SEARCH}?api_key={urllib.parse.quote(api_key, safe='')}"
         f"&q={urllib.parse.quote(term)}&limit={limit}&offset={offset}&rating=g"
     )
     _count_search()
@@ -119,7 +123,44 @@ def search_giphy(api_key: str, term: str, offset: int = 0, limit: int = SEARCH_L
     except urllib.error.HTTPError as e:
         if e.code == 429:  # the key is used elsewhere too, or before a restart
             raise GiphyLimitError from e
+        if e.code in (401, 403):
+            raise GiphyKeyRefusedError from e
         raise
+
+
+def _set_refused(db: Session, refused: bool) -> None:
+    row = db.get(GiphyConnection, _SETTINGS_ID)
+    if row is not None and row.refused != refused:
+        row.refused = refused
+        db.commit()
+
+
+def giphy_state(db: Session) -> str:
+    """not_set | ok | refused. All that Admin and the kiosk ever learn about the key."""
+    row = db.get(GiphyConnection, _SETTINGS_ID)
+    if row is None:
+        return "not_set"
+    return "refused" if row.refused else "ok"
+
+
+def connect_giphy(db: Session, api_key: str) -> None:
+    """Keeps the key once Giphy has answered a search made with it. Otherwise raises, and the key
+    in place, if any, stays."""
+    search_giphy(api_key, DEFAULT_GIPHY_KEYWORDS[0], limit=1)
+    db.merge(GiphyConnection(id=_SETTINGS_ID, api_key=api_key, refused=False))
+    db.commit()
+
+
+def disconnect_giphy(db: Session) -> None:
+    db.query(GiphyConnection).delete()
+    db.commit()
+
+
+def _giphy_key(db: Session) -> str:
+    row = db.get(GiphyConnection, _SETTINGS_ID)
+    if row is None:
+        raise GiphyNotConnectedError
+    return row.api_key
 
 
 def download_gif(url: str, dest: Path) -> bool:
@@ -134,10 +175,12 @@ def download_gif(url: str, dest: Path) -> bool:
 
 
 def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], quota: int) -> int:
-    """Returns how many came. Raises GiphyLimitError only when not a single one did."""
+    """Returns how many came. Raises GiphyLimitError only when not a single one did, and
+    GiphyKeyRefusedError at once: no other search would work."""
     if quota <= 0 or not keywords:
         return 0
 
+    api_key = _giphy_key(db)
     seen_ids = {
         row.giphy_id for row in db.query(GifCandidate.giphy_id).filter_by(child_id=child.id)
     }
@@ -154,15 +197,20 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
         keyword_index += 1
 
         try:
-            results = search_giphy(settings.giphy_api_key, keyword, offset=offsets[keyword])
+            results = search_giphy(api_key, keyword, offset=offsets[keyword])
         except GiphyLimitError:
             logger.warning("Giphy allows no more searches this hour (child %s: %d/%d)", child.id, downloaded, quota)
             if downloaded == 0:
                 raise
             break
+        except GiphyKeyRefusedError:
+            logger.warning("Giphy refuses the key: paste a new one in Admin (Famille, GIFs)")
+            _set_refused(db, True)
+            raise
         except Exception as e:  # noqa: BLE001 - one keyword's failure (network, quota, bad JSON) must never stop the others
             logger.warning("Giphy search failed for %r (child %s): %s", keyword, child.id, e)
             continue
+        _set_refused(db, False)
         offsets[keyword] += SEARCH_LIMIT
 
         for gif in results:
@@ -223,14 +271,14 @@ def set_per_download(db: Session, per_child: int) -> None:
 def run_daily_gif_download(db: Session) -> dict[str, int]:
     """Entry point called by the scheduler (see app/main.py). Returns how many
     new candidates were downloaded per child — empty dict if nothing ran."""
-    if not settings.giphy_api_key:
-        logger.warning("GIPHY_API_KEY is not set — skipping daily GIF download")
+    if giphy_state(db) == "not_set":
+        logger.info("Giphy is not connected (Admin, Famille, GIFs) — skipping daily GIF download")
         return {}
 
     keywords_by_child = {c.id: effective_giphy_keywords(db, c) for c in settings.children}
     children = [c for c in settings.children if keywords_by_child[c.id]]
     if not children:
-        logger.info("No child has GIPHY_KEYWORDS configured — skipping daily GIF download")
+        logger.info("No child has any Giphy keyword — skipping daily GIF download")
         return {}
 
     approved_count = db.query(GifCandidate).filter_by(status="approved").count()
@@ -250,6 +298,8 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
             results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
         except GiphyLimitError:
             results[child.id] = 0
+        except GiphyKeyRefusedError:
+            break
     return results
 
 
@@ -261,8 +311,8 @@ def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
     run can't push past the configured cap; returns 0 rather than raising
     when that cap is already reached, since it's not an error the parent
     needs to fix (freeing room via the "kept GIFs" section is the fix)."""
-    if not settings.giphy_api_key:
-        raise ValueError("GIPHY_API_KEY is not set")
+    if giphy_state(db) == "not_set":
+        raise GiphyNotConnectedError
 
     keywords = effective_giphy_keywords(db, child)
     if not keywords:

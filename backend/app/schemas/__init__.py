@@ -227,6 +227,12 @@ class GifStatsOut(BaseModel):
     per_download: int  # new GIFs per child and per download
     per_download_max: int  # what Giphy's hourly limit allows, shared between the children below
     children_with_keywords: int
+    giphy: Literal["not_set", "ok", "refused"]  # never the key itself
+
+
+class GiphyKeyRequest(BaseModel):
+    """`repr=False`: the key never ends up in a log."""
+    api_key: str = Field(min_length=1, max_length=200, repr=False)
 
 
 class UpdateGifSettingsRequest(BaseModel):

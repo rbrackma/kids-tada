@@ -185,21 +185,31 @@ class TestStats:
         assert body["timezone"] == settings.timezone
 
 
-def _one_child(monkeypatch, giphy_keywords):
+def _connect(gif_db):
+    from app.models import GiphyConnection
+    with gif_db() as db:
+        db.merge(GiphyConnection(id="global", api_key="key", refused=False))
+        db.commit()
+
+
+def _one_child(gif_db, monkeypatch, giphy_keywords):
     from app.core.config import ChildConfig, settings
+    from app.services.child_settings import set_giphy_keywords_override
 
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=giphy_keywords),
+        ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json"),
     ])
+    if giphy_keywords is not None:
+        with gif_db() as db:
+            set_giphy_keywords_override(db, "child1", giphy_keywords)
 
 
 class TestTriggerGifDownload:
     def test_downloads_and_returns_count(self, client, gif_db, monkeypatch):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
 
-        _one_child(monkeypatch, ["ferrari"])
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _one_child(gif_db, monkeypatch, ["ferrari"])
+        _connect(gif_db)
         monkeypatch.setattr(
             gifs_module, "search_giphy",
             lambda api_key, term, offset=0, limit=25: [
@@ -218,38 +228,34 @@ class TestTriggerGifDownload:
         assert response.json() == {"child_id": "child1", "downloaded": gifs_module.DEFAULT_PER_DOWNLOAD}
         assert len(client.get("/gifs/pending").json()) == gifs_module.DEFAULT_PER_DOWNLOAD
 
-    def test_missing_api_key_returns_400(self, client, gif_db, monkeypatch):
-        from app.core.config import settings
+    def test_not_connected_returns_409(self, client, gif_db, monkeypatch):
 
-        _one_child(monkeypatch, ["ferrari"])
-        monkeypatch.setattr(settings, "giphy_api_key", "")
+        _one_child(gif_db, monkeypatch, ["ferrari"])
 
         response = client.post("/children/child1/gifs/download")
 
-        assert response.status_code == 400
+        assert response.status_code == 409
 
     def test_no_keywords_returns_400(self, client, gif_db, monkeypatch):
-        from app.core.config import settings
 
-        _one_child(monkeypatch, [])
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _one_child(gif_db, monkeypatch, [])
+        _connect(gif_db)
 
         response = client.post("/children/child1/gifs/download")
 
         assert response.status_code == 400
 
     def test_unknown_child_returns_404(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, [])
+        _one_child(gif_db, monkeypatch, [])
 
         response = client.post("/children/unknown/gifs/download")
 
         assert response.status_code == 404
 
     def test_respects_disk_cap(self, client, gif_db, monkeypatch):
-        from app.core.config import settings
 
-        _one_child(monkeypatch, ["ferrari"])
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _one_child(gif_db, monkeypatch, ["ferrari"])
+        _connect(gif_db)
         client.put("/gifs/settings", json={"max_kept": 1})
         _add_candidate(gif_db, giphy_id="kept1", child_id="child1", status="approved")
 
@@ -279,7 +285,7 @@ class TestKeptLimit:
 
 class TestPerDownload:
     def test_a_parent_chooses_within_what_giphy_allows(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, ["ferrari"])
+        _one_child(gif_db, monkeypatch, ["ferrari"])
         stats = client.get("/gifs/stats").json()
         assert (stats["per_download"], stats["per_download_max"], stats["children_with_keywords"]) == (15, 100, 1)
 
@@ -293,37 +299,93 @@ class TestPerDownload:
 
     def test_giphy_s_hourly_limit_has_its_own_answer(self, client, gif_db, monkeypatch):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
 
         def refuse(*args, **kwargs):
             raise gifs_module.GiphyLimitError
 
-        _one_child(monkeypatch, ["ferrari"])
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _one_child(gif_db, monkeypatch, ["ferrari"])
+        _connect(gif_db)
         monkeypatch.setattr(gifs_module, "search_giphy", refuse)
 
         assert client.post("/children/child1/gifs/download").status_code == 429
 
 
+class TestGiphyConnection:
+    """The key is pasted in Admin, tried with Giphy, and never given back (ADR-0068)."""
+
+    def _giphy(self, monkeypatch, answer=None):
+        import app.services.gifs as gifs_module
+
+        tried = []
+
+        def search(api_key, *args, **kwargs):
+            tried.append(api_key)
+            if answer is not None:
+                raise answer
+            return []
+
+        monkeypatch.setattr(gifs_module, "search_giphy", search)
+        return tried
+
+    def test_a_key_that_works_is_kept_and_never_shown(self, client, gif_db, monkeypatch):
+        tried = self._giphy(monkeypatch)
+        assert client.get("/kiosk/giphy/status").json() == {"state": "not_set"}
+
+        answers = [
+            client.put("/gifs/giphy-key", json={"api_key": "  a-secret-key\n"}),
+            client.get("/gifs/stats"),
+            client.get("/kiosk/giphy/status"),
+        ]
+
+        assert tried == ["a-secret-key"]
+        assert [r.status_code for r in answers] == [200, 200, 200]
+        assert answers[1].json()["giphy"] == "ok"
+        assert answers[2].json() == {"state": "ok"}
+        assert not any("a-secret-key" in r.text for r in answers)
+
+        assert client.delete("/gifs/giphy-key").json()["giphy"] == "not_set"
+
+    def test_a_key_that_fails_leaves_the_one_in_place(self, client, gif_db, monkeypatch):
+        import urllib.error
+
+        import app.services.gifs as gifs_module
+        from app.models import GiphyConnection
+
+        _connect(gif_db)
+        for answer, status in (
+            (gifs_module.GiphyKeyRefusedError(), 422),
+            (gifs_module.GiphyLimitError(), 429),
+            (urllib.error.URLError("no network"), 502),
+        ):
+            self._giphy(monkeypatch, answer)
+            response = client.put("/gifs/giphy-key", json={"api_key": "another-one"})
+            assert response.status_code == status
+            assert "another-one" not in response.text
+
+        with gif_db() as db:
+            assert db.get(GiphyConnection, "global").api_key == "key"
+        assert client.put("/gifs/giphy-key", json={"api_key": ""}).status_code == 422
+
+
 class TestGiphyKeywords:
-    def test_get_returns_env_default_when_no_override(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, ["ferrari", "lamborghini"])
+    def test_cute_cats_until_a_parent_chooses(self, client, gif_db, monkeypatch):
+        _one_child(gif_db, monkeypatch, None)
 
         response = client.get("/children/child1/giphy-keywords")
 
         assert response.status_code == 200
         body = response.json()
-        assert body == {"child_id": "child1", "keywords": ["ferrari", "lamborghini"], "is_override": False}
+        assert body == {"child_id": "child1", "keywords": ["cute cats"], "is_override": False}
 
     def test_get_unknown_child_returns_404(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, [])
+        _one_child(gif_db, monkeypatch, [])
 
         response = client.get("/children/unknown/giphy-keywords")
 
         assert response.status_code == 404
 
     def test_put_sets_an_override_that_survives_further_gets(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, ["ferrari"])
+        _one_child(gif_db, monkeypatch, ["ferrari"])
 
         response = client.put("/children/child1/giphy-keywords", json={"keywords": ["dinosaurs", "space"]})
 
@@ -332,23 +394,23 @@ class TestGiphyKeywords:
         assert client.get("/children/child1/giphy-keywords").json()["keywords"] == ["dinosaurs", "space"]
 
     def test_put_unknown_child_returns_404(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, [])
+        _one_child(gif_db, monkeypatch, [])
 
         response = client.put("/children/unknown/giphy-keywords", json={"keywords": ["dinosaurs"]})
 
         assert response.status_code == 404
 
-    def test_delete_reverts_to_env_default(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, ["ferrari"])
+    def test_delete_goes_back_to_cute_cats(self, client, gif_db, monkeypatch):
+        _one_child(gif_db, monkeypatch, ["ferrari"])
         client.put("/children/child1/giphy-keywords", json={"keywords": ["dinosaurs"]})
 
         response = client.delete("/children/child1/giphy-keywords")
 
         assert response.status_code == 200
-        assert response.json() == {"child_id": "child1", "keywords": ["ferrari"], "is_override": False}
+        assert response.json() == {"child_id": "child1", "keywords": ["cute cats"], "is_override": False}
 
     def test_delete_unknown_child_returns_404(self, client, gif_db, monkeypatch):
-        _one_child(monkeypatch, [])
+        _one_child(gif_db, monkeypatch, [])
 
         response = client.delete("/children/unknown/giphy-keywords")
 

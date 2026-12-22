@@ -486,6 +486,8 @@ function route(method: string, url: URL, body: unknown): Reply {
         return ok({ state: 'ok' })
       case '/kiosk/familysafety/status':
         return ok({ state: 'off' })
+      case '/kiosk/giphy/status':
+        return ok({ state: 'ok' })
       case '/super-stop-options':
         return ok(SUPER_STOP_OPTIONS.map(o => ({ child_id: o.childId, label: tr(o.label) })))
     }

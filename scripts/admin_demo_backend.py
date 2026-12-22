@@ -307,8 +307,8 @@ def main() -> None:
 
     work = Path(tempfile.mkdtemp(prefix="kids-tada-admin-demo-"))
     env = [f"DATABASE_URL=sqlite:///{(work / 'demo.db').as_posix()}", f"SECRETS_DIR={work.as_posix()}", "MEMORY_SAMPLE_SECONDS=0",
-           "CHILD_1_ID=child1", "CHILD_1_NAME=Lina", "CHILD_1_COLOR=#e11d74", "CHILD_1_GIPHY_KEYWORDS=chat licorne",
-           "CHILD_2_ID=child2", "CHILD_2_NAME=Hugo", "CHILD_2_COLOR=#2563eb", "CHILD_2_GIPHY_KEYWORDS=football robot",
+           "CHILD_1_ID=child1", "CHILD_1_NAME=Lina", "CHILD_1_COLOR=#e11d74",
+           "CHILD_2_ID=child2", "CHILD_2_NAME=Hugo", "CHILD_2_COLOR=#2563eb",
            "CHILD_2_COIN_POOL=shared"]
     if on:
         env += [f"{name}_PROVIDER_URL=http://127.0.0.1:8010/{path}" for name, path in
@@ -337,6 +337,15 @@ def main() -> None:
                                     profile=spec.profile, state=state, docs=spec.docs, version="1.150.0", git_sha="0000000", started_at=iso(hours=3)))
         return out
     modules_api.module_statuses = statuses
+
+    # No Giphy either: a key starting with « demo » is accepted, any other refused, and nothing is found.
+    from app.services import gifs
+
+    def fake_search(api_key: str, *_args, **_kwargs) -> list:
+        if not api_key.startswith("demo"):
+            raise gifs.GiphyKeyRefusedError
+        return []
+    gifs.search_giphy = fake_search
     # A second Admin (another worktree) may run beside the usual one, on another port.
     for layer in app.user_middleware:
         if "allow_origin_regex" in layer.kwargs:

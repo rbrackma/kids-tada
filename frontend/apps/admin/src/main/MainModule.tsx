@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { CoinBalances, GiveCoins, POOL_TARGET, RewardUnitManager } from './coins'
-import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
+import { GifKeptReview, GifPendingReview, GifStats, GiphyConnection, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
 import { Countdown, NewMission, SuperHeroesPage, SuperStopOption, fetchCountdowns, fetchSuperStopOptions, isRunning } from './heroes'
 import { Bonus, BonusList, COMMON_BUCKET_ID, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
@@ -136,7 +136,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
   // section headers even before either section's own click-to-load happens.
   const [gifStats, setGifStats] = useState<GifStats>({
     pendingCount: 0, approvedCount: 0, giphyMaxKeptOnDisk: 300, dailyDownloadHour: 3, timezone: 'Europe/Paris',
-    perDownload: 15, perDownloadMax: 100, childrenWithKeywords: 1,
+    perDownload: 15, perDownloadMax: 100, childrenWithKeywords: 1, giphy: 'ok',
   })
   const refreshGifStats = useCallback(() => {
     fetchGifStats().then(setGifStats).catch(() => {})
@@ -433,7 +433,8 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       id: 'gifs',
       node: (
         <>
-          {/* First what to look for: Giphy keywords, per-child, admin-editable, DB-backed so it survives a restart */}
+          {/* Giphy is optional: its steps come first until it is connected, then what to look for does */}
+          {gifStats.giphy !== 'ok' && <GiphyConnection state={gifStats.giphy} onChanged={refreshGifStats} />}
           <GiphyKeywordsManager
             children={childrenWithCoins}
             keywordsByChild={giphyKeywords}
@@ -446,6 +447,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
           {/* Celebration GIFs — daily download + parent review (keep/discard) */}
           <GifPendingReview
             children={childrenWithCoins}
+            connected={gifStats.giphy === 'ok'}
             pendingCount={gifStats.pendingCount}
             dailyDownloadHour={gifStats.dailyDownloadHour}
             timezone={gifStats.timezone}
@@ -457,6 +459,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
             giphyMaxKeptOnDisk={gifStats.giphyMaxKeptOnDisk}
             onDecided={refreshGifStats}
           />
+          {gifStats.giphy === 'ok' && <GiphyConnection state="ok" onChanged={refreshGifStats} />}
         </>
       ),
     },

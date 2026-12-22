@@ -46,7 +46,7 @@ export function GuideQr({ url, caption }: { url: string; caption?: string }) {
   )
 }
 
-export function ConnectionCard({ icon, name, status, alert, intro, steps, note, children }: {
+export function ConnectionCard({ icon, name, status, alert, intro, steps, note, howTo, children }: {
   icon: string
   name: string
   status: string
@@ -54,6 +54,7 @@ export function ConnectionCard({ icon, name, status, alert, intro, steps, note, 
   intro: string // where and how long
   steps: ReactNode[]
   note?: string
+  howTo?: string // for a connection never made: « Comment faire ? » rather than « … se reconnecter ? »
   children: ReactNode // the QR code: `GuideQr`, or `QrSlot`
 }) {
   const t = useT()
@@ -68,7 +69,7 @@ export function ConnectionCard({ icon, name, status, alert, intro, steps, note, 
         onClick={() => setChosen(!open)} aria-expanded={open}
         className="self-start min-h-[2.75rem] px-4 rounded-xl bg-gray-100 text-gray-800 text-sm font-semibold hover:bg-gray-200 active:scale-95"
       >
-        {open ? '▾' : '▸'} {t('connections.howTo')}
+        {open ? '▾' : '▸'} {howTo ?? t('connections.howTo')}
       </button>
       {open && (
         <>

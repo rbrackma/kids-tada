@@ -1,7 +1,7 @@
 # ADR-0017: Admin-Editable Giphy Keywords, Overriding .env at Runtime
 
 **Date:** 2026-09-07
-**Status:** Accepted
+**Status:** Superseded by [ADR-0068](0068-giphy-connected-from-admin.md) (2026-12-23): the keywords are no longer in `.env` at all
 
 ## Context
 

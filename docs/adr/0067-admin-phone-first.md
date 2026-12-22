@@ -86,11 +86,11 @@ When the best grade is the smaller number, the kiosk shows the grade alone ("2+"
 
 ### 6. How many GIFs to keep is set in Admin
 
-It was `GIPHY_MAX_KEPT_ON_DISK` in `.env`: changing it meant editing a file on the NAS and restarting.
+It was a line in `.env`: changing it meant editing a file on the NAS and restarting.
 It is now a field in Famille → GIFs → GIFs gardés, kept in the database (table `gif_settings`), 300 until
-a parent changes it. The old variable is ignored. At the limit downloads stop; no GIF is deleted.
+a parent changes it. At the limit downloads stop; no GIF is deleted.
 
-`GIPHY_MAX_DOWNLOADS_A_DAY` went the same way: Famille → GIFs has the number of new GIFs per child and per
+The number of GIFs to download went the same way: Famille → GIFs has the number of new GIFs per child and per
 download, nightly or with the button (15 to begin with). A free Giphy key allows 100 searches an hour, so
 the most a parent can choose is 100 shared between the children with keywords, and the backend counts its
 searches and stops at 100.

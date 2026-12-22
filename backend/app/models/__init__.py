@@ -255,20 +255,14 @@ class SuperHeroImageChoice(Base):
 
 
 class ChildSetting(Base):
-    """Parent-editable per-child overrides that must survive a container restart.
-
-    .env is bind-mounted read-only into the backend container (see compose.yml),
-    so nothing at runtime can persist a change back to CHILD_N_GIPHY_KEYWORDS —
-    this table is the alternative: it lives in the same `kids-tada-backend-data` volume as
-    the rest of the DB, so an override written here survives a restart or
-    redeploy. A missing row means "no override — use the .env value" (see
-    app/services/child_settings.py).
+    """What to look for on Giphy for this child, typed in Admin. A missing row means the default,
+    "cute cats" (see app/services/child_settings.py).
     """
 
     __tablename__ = "child_settings"
 
     child_id: Mapped[str] = mapped_column(String, primary_key=True)
-    giphy_keywords: Mapped[str] = mapped_column(String, nullable=False)  # space-separated, mirrors CHILD_N_GIPHY_KEYWORDS
+    giphy_keywords: Mapped[str] = mapped_column(String, nullable=False)  # space-separated
 
 
 class HomeworkCompletion(Base):
@@ -682,6 +676,18 @@ class GifSettings(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
     max_kept: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class GiphyConnection(Base):
+    """The household's Giphy API key, pasted in Admin (ADR-0068). A single row; no row means not
+    connected, which is fine: Giphy is optional. No endpoint ever returns the key.
+    """
+
+    __tablename__ = "giphy_connection"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    api_key: Mapped[str] = mapped_column(String, nullable=False)
+    refused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # Giphy's latest answer
 
 
 class GifDownloadSettings(Base):

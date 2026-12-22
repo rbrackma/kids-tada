@@ -13,15 +13,22 @@ To run just this file:
 import pytest
 
 
-def _children(monkeypatch, *, keywords: dict):
-    """keywords: dict[child_id, list[str]] — only children with a non-empty
-    list take part in the download (matches ChildConfig.giphy_keywords)."""
+def _children(db, monkeypatch, *, keywords: dict):
+    """keywords: dict[child_id, list[str]] — only children with a non-empty list take part."""
     from app.core.config import ChildConfig, settings
+    from app.services.child_settings import set_giphy_keywords_override
     children = [
-        ChildConfig(cid, cid, "", "#000000", "c.json", "t.json", giphy_keywords=kws)
-        for cid, kws in keywords.items()
+        ChildConfig(cid, cid, "", "#000000", "c.json", "t.json") for cid in keywords
     ]
+    for cid, kws in keywords.items():
+        set_giphy_keywords_override(db, cid, kws)
     monkeypatch.setitem(settings.__pydantic_private__, "_children", children)
+
+
+def _connect(db, api_key="key"):
+    from app.models import GiphyConnection
+    db.merge(GiphyConnection(id="global", api_key=api_key, refused=False))
+    db.commit()
 
 
 def _fake_gif(giphy_id: str) -> dict:
@@ -39,32 +46,28 @@ def _patch_storage(monkeypatch, gifs_module, tmp_path):
 
 class TestRunDailyGifDownload:
     def test_skips_without_api_key(self, db, monkeypatch):
-        from app.core.config import settings
         from app.services.gifs import run_daily_gif_download
 
-        _children(monkeypatch, keywords={"child1": ["ferrari"]})
-        monkeypatch.setattr(settings, "giphy_api_key", "")
+        _children(db, monkeypatch, keywords={"child1": ["ferrari"]})
 
         assert run_daily_gif_download(db) == {}
 
     def test_skips_when_no_child_has_keywords(self, db, monkeypatch):
-        from app.core.config import settings
         from app.services.gifs import run_daily_gif_download
 
-        _children(monkeypatch, keywords={"child1": []})
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _children(db, monkeypatch, keywords={"child1": []})
+        _connect(db)
 
         assert run_daily_gif_download(db) == {}
 
     def test_downloads_up_to_quota(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.models import GifCandidate
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         gifs_module.set_per_download(db, 3)
-        _children(monkeypatch, keywords={"child1": ["ferrari"]})
+        _children(db, monkeypatch, keywords={"child1": ["ferrari"]})
 
         monkeypatch.setattr(
             gifs_module, "search_giphy",
@@ -81,13 +84,12 @@ class TestRunDailyGifDownload:
 
     def test_each_child_gets_the_chosen_number(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.models import GifCandidate
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         gifs_module.set_per_download(db, 2)
-        _children(monkeypatch, keywords={"child1": ["ferrari"], "child2": ["minions"]})
+        _children(db, monkeypatch, keywords={"child1": ["ferrari"], "child2": ["minions"]})
 
         monkeypatch.setattr(
             gifs_module, "search_giphy",
@@ -104,13 +106,12 @@ class TestRunDailyGifDownload:
 
     def test_never_redownloads_a_discarded_id(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.models import GifCandidate
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         gifs_module.set_per_download(db, 1)
-        _children(monkeypatch, keywords={"child1": ["ferrari"]})
+        _children(db, monkeypatch, keywords={"child1": ["ferrari"]})
 
         db.add(GifCandidate(
             giphy_id="g0", child_id="child1", keyword="ferrari", title="x", status="discarded",
@@ -131,14 +132,13 @@ class TestRunDailyGifDownload:
 
     def test_skips_once_disk_cap_reached(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.models import GifCandidate
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         gifs_module.set_per_download(db, 10)
         gifs_module.set_max_kept(db, 1)
-        _children(monkeypatch, keywords={"child1": ["ferrari"]})
+        _children(db, monkeypatch, keywords={"child1": ["ferrari"]})
 
         db.add(GifCandidate(
             giphy_id="kept1", child_id="child1", keyword="ferrari", title="x", status="approved",
@@ -155,36 +155,35 @@ class TestRunDailyGifDownload:
 
 
 class TestRunManualGifDownloadForChild:
-    def _child(self, keywords):
+    def _child(self, db, keywords):
         from app.core.config import ChildConfig
-        return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=keywords)
+        from app.services.child_settings import set_giphy_keywords_override
+        set_giphy_keywords_override(db, "child1", keywords)
+        return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
 
     def test_downloads_as_many_as_a_night_does(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.models import GifCandidate
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         monkeypatch.setattr(
             gifs_module, "search_giphy",
             lambda api_key, term, offset=0, limit=25: [_fake_gif(f"g{offset + i}") for i in range(limit)],
         )
         monkeypatch.setattr(gifs_module, "download_gif", lambda url, dest: True)
 
-        downloaded = gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+        downloaded = gifs_module.run_manual_gif_download_for_child(db, self._child(db, ["ferrari"]))
 
         assert downloaded == gifs_module.DEFAULT_PER_DOWNLOAD
         assert db.query(GifCandidate).filter_by(child_id="child1").count() == gifs_module.DEFAULT_PER_DOWNLOAD
 
-    def test_uses_db_override_keywords_over_env_default(self, db, monkeypatch, tmp_path):
+    def test_looks_for_cute_cats_until_a_parent_chooses(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
-        from app.services.child_settings import set_giphy_keywords_override
+        from app.services.child_settings import clear_giphy_keywords_override
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
-        set_giphy_keywords_override(db, "child1", ["dinosaurs"])
+        _connect(db)
 
         seen_terms = []
         monkeypatch.setattr(
@@ -194,37 +193,37 @@ class TestRunManualGifDownloadForChild:
         )
         monkeypatch.setattr(gifs_module, "download_gif", lambda url, dest: True)
 
-        gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+        child = self._child(db, ["dinosaurs"])
+        gifs_module.run_manual_gif_download_for_child(db, child)
+        assert set(seen_terms) == {"dinosaurs"}
 
-        assert "dinosaurs" in seen_terms
-        assert "ferrari" not in seen_terms
+        seen_terms.clear()
+        clear_giphy_keywords_override(db, "child1")
+        gifs_module.run_manual_gif_download_for_child(db, child)
+        assert set(seen_terms) == {"cute cats"}
 
     def test_missing_api_key_raises(self, db, monkeypatch):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
 
-        monkeypatch.setattr(settings, "giphy_api_key", "")
 
-        with pytest.raises(ValueError, match="GIPHY_API_KEY"):
-            gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+        with pytest.raises(gifs_module.GiphyNotConnectedError):
+            gifs_module.run_manual_gif_download_for_child(db, self._child(db, ["ferrari"]))
 
     def test_no_keywords_raises(self, db, monkeypatch):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.services.gifs import NoGiphyKeywordsError
 
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
 
         with pytest.raises(NoGiphyKeywordsError):
-            gifs_module.run_manual_gif_download_for_child(db, self._child([]))
+            gifs_module.run_manual_gif_download_for_child(db, self._child(db, []))
 
     def test_disk_cap_reached_returns_zero_without_searching(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
         from app.models import GifCandidate
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         gifs_module.set_max_kept(db, 1)
         db.add(GifCandidate(
             giphy_id="kept1", child_id="child1", keyword="ferrari", title="x", status="approved",
@@ -234,7 +233,7 @@ class TestRunManualGifDownloadForChild:
         called = []
         monkeypatch.setattr(gifs_module, "search_giphy", lambda *a, **k: called.append(1) or [])
 
-        downloaded = gifs_module.run_manual_gif_download_for_child(db, self._child(["ferrari"]))
+        downloaded = gifs_module.run_manual_gif_download_for_child(db, self._child(db, ["ferrari"]))
 
         assert downloaded == 0
         assert called == []
@@ -332,27 +331,26 @@ class TestGiphyLimit:
     def test_the_children_share_it(self, db, monkeypatch, children, most):
         import app.services.gifs as gifs_module
 
-        _children(monkeypatch, keywords={f"child{i}": ["cats"] for i in range(children)})
+        _children(db, monkeypatch, keywords={f"child{i}": ["cats"] for i in range(children)})
 
         assert gifs_module.max_per_download(db) == most
 
     def test_a_choice_shrinks_when_a_child_joins(self, db, monkeypatch):
         import app.services.gifs as gifs_module
 
-        _children(monkeypatch, keywords={"child1": ["cats"]})
+        _children(db, monkeypatch, keywords={"child1": ["cats"]})
         gifs_module.set_per_download(db, 80)
         assert gifs_module.get_per_download(db) == 80
 
-        _children(monkeypatch, keywords={"child1": ["cats"], "child2": ["dogs"]})
+        _children(db, monkeypatch, keywords={"child1": ["cats"], "child2": ["dogs"]})
         assert gifs_module.get_per_download(db) == 50
 
     def test_a_night_with_nothing_new_stays_within_it(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
-        from app.core.config import settings
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
-        _children(monkeypatch, keywords={f"child{i}": ["a", "b", "c", "d", "e"] for i in range(3)})
+        _connect(db)
+        _children(db, monkeypatch, keywords={f"child{i}": ["a", "b", "c", "d", "e"] for i in range(3)})
         searches = []
         monkeypatch.setattr(gifs_module, "search_giphy", lambda *a, **k: searches.append(1) or [])
 
@@ -386,10 +384,10 @@ class TestGiphyLimit:
         import urllib.error
 
         import app.services.gifs as gifs_module
-        from app.core.config import ChildConfig, settings
+        from app.core.config import ChildConfig
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
-        monkeypatch.setattr(settings, "giphy_api_key", "key")
+        _connect(db)
         monkeypatch.setattr(gifs_module, "_searches", type(gifs_module._searches)())
         sent = []
 
@@ -398,8 +396,32 @@ class TestGiphyLimit:
             raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
 
         monkeypatch.setattr(gifs_module.urllib.request, "urlopen", refuse)
-        child = ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=["a", "b"])
+        child = ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
 
         with pytest.raises(gifs_module.GiphyLimitError):
             gifs_module.run_manual_gif_download_for_child(db, child)
         assert len(sent) == 1
+
+    def test_a_refused_key_stops_the_night_and_works_again_by_itself(self, db, monkeypatch, tmp_path):
+        import urllib.error
+
+        import app.services.gifs as gifs_module
+
+        _patch_storage(monkeypatch, gifs_module, tmp_path)
+        monkeypatch.setattr(gifs_module, "_searches", type(gifs_module._searches)())
+        _connect(db)
+        _children(db, monkeypatch, keywords={"child1": ["a"], "child2": ["b"]})
+        sent = []
+
+        def refuse(url, timeout):
+            sent.append(url)
+            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+
+        monkeypatch.setattr(gifs_module.urllib.request, "urlopen", refuse)
+        gifs_module.run_daily_gif_download(db)
+        assert len(sent) == 1
+        assert gifs_module.giphy_state(db) == "refused"
+
+        monkeypatch.setattr(gifs_module, "search_giphy", lambda *a, **k: [])
+        gifs_module.run_daily_gif_download(db)
+        assert gifs_module.giphy_state(db) == "ok"

@@ -190,8 +190,8 @@ step 4 turns ✅.
 
 ## Step 5 — Tick the first task
 
-Tap the task on the kiosk. A coin, and a celebration GIF (once you have a
-[Giphy key](deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads)). With
+Tap the task on the kiosk. A coin, and a celebration GIF (once
+[Giphy is connected](connect-giphy.md), step 6). With
 Google Tasks, the task is marked done there too.
 
 **Check it worked:** the checklist's step 5 says ✅ "it works".
@@ -202,7 +202,25 @@ time can be granted by hand.
 
 ---
 
-## Step 6 — Where help lives from now on
+## Step 6 — Celebration GIFs (optional)
+
+A happy GIF for every ticked task, from [Giphy](https://giphy.com). It needs a free key, and about 3 minutes on
+your phone. **Nothing goes in `.env`.**
+
+1. Create a free account and an **API** key on [developers.giphy.com](https://developers.giphy.com/dashboard/).
+2. In Admin → **Famille** → **🎞️ GIFs**, paste it and tap **Connecter**.
+3. Write what each child likes (`cute cats` until you do), tap **Télécharger maintenant**, and approve the GIFs.
+
+**Check it worked:** Kids-TaDa tries the key right away and the page says ✓ connecté. A key that doesn't work is
+refused on the spot, with the reason.
+
+**Not interested?** Skip it. The kiosk's ⚙️ blinks with 🎞️ until you open it once, then leaves you alone.
+
+Every step, and what to do if it fails: [Connect Giphy](connect-giphy.md).
+
+---
+
+## Step 7 — Where help lives from now on
 
 The Welcome screen is gone once a child exists. Help stays one tap away: the blue **❓ Help**
 button at the very top right. The first time, a blue banner points at it.
@@ -212,11 +230,11 @@ button at the very top right. The first time, a blue banner points at it.
 | ![The pointer to Help](assets/get-started/5-help-pointer.webp) | ![Help, Getting started](assets/get-started/6-help-open.webp) |
 | A banner shows once where help lives. | ❓ Help → **Getting started**: the same live checklist, plus the docs and GitHub. |
 
-The ⚙️ next to it is for **connections** (Steam, Family Link, Family Safety) and database updates.
+The ⚙️ next to it is for **connections** (Steam, Family Link, Family Safety, Giphy) and database updates.
 
 ---
 
-## Step 7 — Optional modules
+## Step 8 — Optional modules
 
 Each one is off by default and has its own guide:
 

@@ -15,7 +15,7 @@
 | [0014](0014-task-undo.md) | Task undo (parent correction) | Accepted | 2026-09-06 |
 | [0015](0015-minor-only-version-tagging.md) | Minor-only version tagging | Accepted | 2026-09-06 |
 | [0016](0016-hourly-bonus-time.md) | Hourly bonus time instead of fixed bands | Accepted | 2026-09-06 |
-| [0017](0017-admin-editable-giphy-keywords.md) | Admin-editable Giphy keywords, overriding .env at runtime | Accepted | 2026-09-07 |
+| [0017](0017-admin-editable-giphy-keywords.md) | Admin-editable Giphy keywords, overriding .env at runtime | Superseded by 0068 | 2026-09-07 |
 | [0018](0018-one-way-google-tasks-completion-mirror.md) | One-way Google Tasks completion mirror | Accepted | 2026-09-07 |
 | [0019](0019-weekday-coded-task-list-titles.md) | Weekday-coded task list titles, no more repeated hour | Accepted | 2026-09-09 |
 | [0020](0020-countdown-pressure-timers.md) | Countdown pressure timers | Accepted | 2026-09-09 |
@@ -66,6 +66,7 @@
 | [0065](0065-admin-dashboard-themed-tabs.md) | Admin Dashboard: four main tabs (Famille, Système, Devoirs, Documents; five before the 2026-12-21 amendment), each in its own colour, with sub-tabs; a bottom bar on a phone; long lists fold | **Accepted** | 2026-12-20 |
 | [0066](0066-microsoft-family-safety-and-combined-rewards.md) | Microsoft Family Safety as a third screen-time provider (Windows PCs), and one finished list that gives time in several places with one tap (Windows + Steam); adding time works on a real family, a locked PC opening is still to be checked | Proposed | 2026-12-22 |
 | [0067](0067-admin-phone-first.md) | Admin for a phone first: a Today page, five main tabs, sections as tiles, no zooming; superheroes and screen time in their own places; every history can be deleted; grade scale from worst to best; typed superhero tasks cut at 100 characters | Proposed | 2026-12-22 |
+| [0068](0068-giphy-connected-from-admin.md) | Giphy connected from Admin: the key is pasted, tried and never shown again; `cute cats` until a parent chooses; nothing in `.env` | **Accepted** | 2026-12-23 |
 
 ## Format
 

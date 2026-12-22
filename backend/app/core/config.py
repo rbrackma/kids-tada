@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -26,7 +26,6 @@ class ChildConfig:
     credentials_file: str
     token_file: str
     coin_pool: bool = False  # resolved at load time from CHILD_N_COIN_POOL or COIN_MODE (ADR-0013)
-    giphy_keywords: list[str] = field(default_factory=list)  # CHILD_N_GIPHY_KEYWORDS, space-separated
     # The sample child DEMO_MODE adds while no real child is configured (ADR-0056). Its tasks
     # come from the built-in DemoTaskProvider, never from Google.
     is_demo: bool = False
@@ -117,9 +116,6 @@ class Settings(BaseSettings):
     # file name in .env works wherever the file sits (see resolve_secret_file).
     secrets_dir: str = "secrets"
 
-    # Celebration GIF daily download (see backend/app/services/gifs.py).
-    giphy_api_key: str = ""
-
     _children: list[ChildConfig] = PrivateAttr(default_factory=list)
 
     def model_post_init(self, context: Any, /) -> None:
@@ -131,7 +127,6 @@ class Settings(BaseSettings):
             credentials_file = extra.get(f"child_{i}_credentials_file") or ""
             token_file = extra.get(f"child_{i}_token_file") or ""
             coin_pool_override = extra.get(f"child_{i}_coin_pool", self.coin_mode)
-            giphy_keywords = str(extra.get(f"child_{i}_giphy_keywords", "")).split()
             self._children.append(ChildConfig(
                 id=child_id,
                 name=extra.get(f"child_{i}_name", child_id),
@@ -140,7 +135,6 @@ class Settings(BaseSettings):
                 credentials_file=credentials_file,
                 token_file=token_file,
                 coin_pool=str(coin_pool_override).strip().lower() == "shared",
-                giphy_keywords=giphy_keywords,
             ))
             i += 1
         if not self._children and self.demo_mode:

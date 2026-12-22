@@ -11,24 +11,31 @@ from app.schemas import (
     GifCandidateOut,
     GifDownloadResultOut,
     GifStatsOut,
+    GiphyKeyRequest,
     GiphyKeywordsOut,
     UpdateGifSettingsRequest,
     UpdateGiphyKeywordsRequest,
 )
 from app.services.child_settings import (
     clear_giphy_keywords_override,
+    effective_giphy_keywords,
     get_giphy_keywords_override,
     set_giphy_keywords_override,
 )
 from app.services.gifs import (
     DAILY_DOWNLOAD_HOUR,
     GifNotFoundError,
+    GiphyKeyRefusedError,
     GiphyLimitError,
+    GiphyNotConnectedError,
     NoGiphyKeywordsError,
     children_with_keywords,
+    connect_giphy,
     decide_gif,
+    disconnect_giphy,
     get_max_kept,
     get_per_download,
+    giphy_state,
     max_per_download,
     pending_path,
     run_manual_gif_download_for_child,
@@ -47,11 +54,10 @@ def _child_config_or_404(child_id: str) -> ChildConfig:
 
 
 def _giphy_keywords_out(db: Session, child: ChildConfig) -> GiphyKeywordsOut:
-    override = get_giphy_keywords_override(db, child.id)
     return GiphyKeywordsOut(
         child_id=child.id,
-        keywords=child.giphy_keywords if override is None else override,
-        is_override=override is not None,
+        keywords=effective_giphy_keywords(db, child),
+        is_override=get_giphy_keywords_override(db, child.id) is not None,
     )
 
 
@@ -99,7 +105,7 @@ def gif_stats(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - Fas
         giphy_max_kept_on_disk=get_max_kept(db),
         daily_download_hour=DAILY_DOWNLOAD_HOUR, timezone=settings.timezone,
         per_download=get_per_download(db), per_download_max=max_per_download(db),
-        children_with_keywords=children_with_keywords(db),
+        children_with_keywords=children_with_keywords(db), giphy=giphy_state(db),
     )
 
 
@@ -115,6 +121,33 @@ def update_gif_settings(
     if body.per_download is not None:
         set_per_download(db, body.per_download)
     return gif_stats(db)
+
+
+@router.put("/gifs/giphy-key", response_model=GifStatsOut)
+def set_giphy_key(body: GiphyKeyRequest, db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - FastAPI DI idiom
+    """Checked with Giphy before it is kept (ADR-0068). It can be replaced or removed, never read back."""
+    try:
+        connect_giphy(db, body.api_key.strip())
+    except GiphyKeyRefusedError:
+        raise HTTPException(status_code=422, detail="Giphy does not accept this key")
+    except GiphyLimitError:
+        raise HTTPException(status_code=429, detail="Giphy allows no more searches this hour")
+    except (OSError, ValueError, KeyError):
+        raise HTTPException(status_code=502, detail="Giphy does not answer")
+    return gif_stats(db)
+
+
+@router.delete("/gifs/giphy-key", response_model=GifStatsOut)
+def remove_giphy_key(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - FastAPI DI idiom
+    """GIFs already downloaded stay."""
+    disconnect_giphy(db)
+    return gif_stats(db)
+
+
+@router.get("/kiosk/giphy/status")
+def kiosk_giphy_status(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    """{state: not_set | ok | refused} -- for the kiosk's ⚙️. The key itself is pasted in Admin."""
+    return {"state": giphy_state(db)}
 
 
 @router.post("/gifs/{candidate_id}/decide", response_model=GifCandidateOut)
@@ -148,12 +181,12 @@ def trigger_gif_download(child_id: str, db: Session = Depends(get_db)) -> GifDow
     child = _child_config_or_404(child_id)
     try:
         downloaded = run_manual_gif_download_for_child(db, child)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
     except NoGiphyKeywordsError:
         raise HTTPException(status_code=400, detail="This child has no Giphy keywords configured")
     except GiphyLimitError:
         raise HTTPException(status_code=429, detail="Giphy allows no more searches this hour")
+    except (GiphyNotConnectedError, GiphyKeyRefusedError):
+        raise HTTPException(status_code=409, detail="Connect Giphy first")
     return GifDownloadResultOut(child_id=child.id, downloaded=downloaded)
 
 

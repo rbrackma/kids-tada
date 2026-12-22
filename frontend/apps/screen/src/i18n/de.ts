@@ -64,6 +64,18 @@ export const de: Same<typeof fr> = {
       step4: 'Sie auf der Kids-TaDa-Seite einfügen und bestätigen.',
       note: 'Kids-TaDa sieht dein Microsoft-Passwort nie.',
     },
+    giphy: {
+      ok: '✅ Giphy ist verbunden: Jede Nacht kommen neue GIFs.',
+      not_set: 'Nicht verbunden. Giphy liefert die GIFs, die eine erledigte Aufgabe feiern. Das ist freiwillig.',
+      refused: '⚠️ Giphy nimmt den Schlüssel nicht mehr an: keine neuen GIFs.',
+      howTo: 'Wie verbinden?',
+      intro: 'Am Handy oder Computer, etwa 3 Minuten:',
+      step1: 'developers.giphy.com öffnen und ein kostenloses Konto anlegen.',
+      step2: 'Auf „Create an API Key“ tippen, „API“ wählen (nicht „SDK“) und den Schlüssel kopieren.',
+      step3: 'In Admin → Familie → 🎞️ GIFs den Schlüssel einfügen und auf „Verbinden“ tippen.',
+      step4: 'Kids-TaDa prüft den Schlüssel sofort. Steht dort „verbunden“, ist alles fertig.',
+      note: 'Alles andere geht auch ohne Giphy. Das ⚙️ blinkt dafür nicht noch einmal.',
+    },
   },
   database: {
     title: 'Datenbank-Update',

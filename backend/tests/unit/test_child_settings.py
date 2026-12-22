@@ -13,8 +13,8 @@ from app.services.child_settings import (
 )
 
 
-def _child(giphy_keywords: list[str]) -> ChildConfig:
-    return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", giphy_keywords=giphy_keywords)
+def _child() -> ChildConfig:
+    return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
 
 
 class TestGetGiphyKeywordsOverride:
@@ -58,16 +58,16 @@ class TestClearGiphyKeywordsOverride:
 
 
 class TestEffectiveGiphyKeywords:
-    def test_falls_back_to_env_default_without_override(self, db):
-        child = _child(["ferrari", "lamborghini"])
-        assert effective_giphy_keywords(db, child) == ["ferrari", "lamborghini"]
+    def test_cute_cats_without_a_choice(self, db):
+        child = _child()
+        assert effective_giphy_keywords(db, child) == ["cute cats"]
 
-    def test_db_override_takes_precedence(self, db):
-        child = _child(["ferrari", "lamborghini"])
+    def test_a_choice_takes_precedence(self, db):
+        child = _child()
         set_giphy_keywords_override(db, "child1", ["dinosaurs"])
         assert effective_giphy_keywords(db, child) == ["dinosaurs"]
 
-    def test_explicit_empty_override_beats_non_empty_env_default(self, db):
-        child = _child(["ferrari", "lamborghini"])
+    def test_no_word_at_all_is_a_choice_too(self, db):
+        child = _child()
         set_giphy_keywords_override(db, "child1", [])
         assert effective_giphy_keywords(db, child) == []

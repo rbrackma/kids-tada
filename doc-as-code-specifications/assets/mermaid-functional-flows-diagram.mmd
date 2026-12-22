@@ -153,7 +153,7 @@ flowchart TD
     GIFAPPROVED[(33. Approved GIF file\ndata/gifs/approved/)]
     GIFCELEB(["34. Celebration overlay\nGET /children/id/gifs — same overlay as node 13"])
     SCHED -->|G.1 runs 03:00 daily, skipped if the limit of kept GIFs is reached| GIFSEARCH
-    GIFSEARCH -->|G.2 new giphy_id only, quota split evenly across children with keywords| GIFROW
+    GIFSEARCH -->|G.2 new giphy_id only, the number set in Admin for each child| GIFROW
     GIFROW -->|G.3 shown in 'Charger les GIFs à valider'| PARENT_GIF
     PARENT_GIF -->|G.4 keep or discard| GIFDECIDE
     GIFDECIDE -->|G.5 keep moves the file to approved/ — row stays either way| GIFAPPROVED
@@ -277,7 +277,7 @@ flowchart TD
   click BONUS_COIN href "#flow-step23" "task_occurrence_id is null — reason='bonus' distinguishes it from a task completion in the ledger"
   click REVOKE_BONUS href "#flow-step24" "Works whether the bonus is still pending or already claimed — inserts reason='bonus_revoked' -amount row if it was claimed. The child still sees the bonus afterward, shown as cancelled — it doesn't just vanish"
   click SCHED href "#flow-step28" "AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0, timezone=settings.timezone) — app/services/gifs.py::run_daily_gif_download"
-  click GIFSEARCH href "#flow-step29" "Round-robins through a child's CHILD_N_GIPHY_KEYWORDS, paginating the Giphy search API via offset until quota new GIFs are found or a safety attempt-cap is hit"
+  click GIFSEARCH href "#flow-step29" "Round-robins through a child's keywords (cute cats until a parent chooses), paginating the Giphy search API via offset until quota new GIFs are found or a safety attempt-cap is hit"
   click GIFROW href "#flow-step30" "UNIQUE(child_id, giphy_id) — the row is never deleted, even once discarded, so a rejected id is never re-downloaded"
   click PARENT_GIF href "#flow-step31" "Both sections are click-to-load (GIFs are heavy) — 'GIFs à valider' for the first pass, 'GIFs gardés' to re-review already-approved GIFs and free room under the limit set in the same section"
   click GIFDECIDE href "#flow-step32" "Single endpoint for both review sections — app/services/gifs.py::decide_gif. A decided GIF is filtered out of the Admin list client-side immediately"
@@ -304,7 +304,7 @@ flowchart TD
   click OBSERVER href "#flow-step53" "Read-only mount; reports a file only once it has held still for two scans (ADR-0038)"
   click ADMIN_FILES href "#flow-step54" "Hidden when the storage container is not running"
   click ADMIN_SORT href "#flow-step55" "A document with no child is on no kiosk until a parent assigns one (ADR-0037); the Dossiers par matiere card appears when course folders are on (ADR-0039)"
-  click ST_GEAR href "#flow-step66" "GET /kiosk/steam/status, /kiosk/familylink/status, /kiosk/familysafety/status: a state only, no account name, no link into Admin"
+  click ST_GEAR href "#flow-step66" "GET /kiosk/steam/status, /kiosk/familylink/status, /kiosk/familysafety/status, /kiosk/giphy/status: a state only, no account name, no link into Admin"
   click ST_RECONNECT href "#flow-step67" "One card for every provider (ConnectionCard.tsx): Steam is done on the kiosk, the two others on another device with the guide"
   click ST_RULE href "#flow-step57" "Admin → Famille → 📱 Écrans → 📱 Temps d'écran. The provider comes first: Google Family Link, Steam or Microsoft Family Safety (ADR-0046, ADR-0048, ADR-0066); a rule can be linked to others, so one list gives time in several. Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
   click ST_RULE_ROW href "#flow-step58" "Keyed by the primary list's own Google id; any extra lists are stored alongside it, so renaming a list does not break the rule"

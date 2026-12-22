@@ -1,16 +1,15 @@
-"""Parent-editable child settings that must survive a container restart.
+"""What to look for on Giphy, per child: typed by a parent in Admin, in the `child_settings` table.
 
-.env is bind-mounted read-only into the backend container (see compose.yml),
-so CHILD_N_GIPHY_KEYWORDS can never be written back to it at runtime. This
-module lets the Admin app override a child's Giphy keywords instead,
-persisting the override in the `child_settings` table (app/models.py) — which
-lives in the same `kids-tada-backend-data` volume as the rest of the DB, so it survives a
-restart or redeploy. A missing row means "no override — use the .env value".
+A missing row means nobody chose yet: DEFAULT_GIPHY_KEYWORDS applies. A row with no word means no
+GIF for this child.
 """
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig
 from app.models import ChildSetting
+
+# One search for the two words together.
+DEFAULT_GIPHY_KEYWORDS = ["cute cats"]
 
 
 def get_giphy_keywords_override(db: Session, child_id: str) -> list[str] | None:
@@ -37,7 +36,5 @@ def clear_giphy_keywords_override(db: Session, child_id: str) -> None:
 
 
 def effective_giphy_keywords(db: Session, child: ChildConfig) -> list[str]:
-    """The keywords actually used for `child` — the DB override when a parent
-    has set one from the Admin app, else the CHILD_N_GIPHY_KEYWORDS default."""
     override = get_giphy_keywords_override(db, child.id)
-    return child.giphy_keywords if override is None else override
+    return DEFAULT_GIPHY_KEYWORDS if override is None else override

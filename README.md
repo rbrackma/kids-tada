@@ -42,7 +42,7 @@ Two children on a portrait wall screen, every feature on. The numbers match the 
 
 1. **❓ Help**: setup guides, the step-by-step checklist, and what to do when something breaks ([ADR-0050](docs/adr/0050-help-and-assistance-on-the-kiosk.md)).
 2. **Task lists.** Each child ticks the tasks of the moment and earns coins; a list shows only on its days. **No Google account needed:** parents make the lists right in Admin → Famille → **📋 Listes** (child, days of the week, optional time). Or, if the family already uses Google Tasks, Kids-TaDa reads the lists from there and keeps a local copy, so it can switch to its own lists at any time ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). With Google Tasks, [manage them from your phone](docs/how-to/manage-tasks-from-your-phone.md).
-3. **A celebration GIF** for every ticked task: a short, happy GIF picked at random for that child. Each night Kids-TaDa downloads a few new ones from [Giphy](https://giphy.com), using the child's own keywords (dinosaurs, football, cats…); nothing reaches the kiosk until a parent approves it in Admin → Famille → **🎞️ GIFs**. Needs a free Giphy API key: [how to get one](docs/how-to/deploy-on-synology-nas.md#2d-giphy-api-key-for-daily-celebration-gif-downloads). *The picture in callout 3 is a stand-in: real GIFs belong to their creators.*
+3. **A celebration GIF** for every ticked task: a short, happy GIF picked at random for that child. Each night Kids-TaDa downloads a few new ones from [Giphy](https://giphy.com), using the child's own keywords (dinosaurs, football, cats…); nothing reaches the kiosk until a parent approves it in Admin → Famille → **🎞️ GIFs**. Optional; needs a free Giphy key, pasted in Admin: [Connect Giphy](docs/how-to/connect-giphy.md). *The picture in callout 3 is a stand-in: real GIFs belong to their creators.*
 4. **Coins and rewards.** The next reward and how many coins are still missing. Parents set the rewards in Admin → Famille → 🎁 Cadeaux → **🎯 Récompenses** ([ADR-0013](docs/adr/0013-configurable-coin-pooling.md) for a family pot).
 5. **List completed.** When a child ticks the last task of a list (here Leo's "After school"), the list can earn a reward: play time (6), set per list in Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran** ([walkthrough](docs/how-to/reward-a-finished-list.md)).
 6. **Play time earned**, the reward for the finished list (5): extra screen time on Steam, Google Family Link or a Windows PC (Microsoft Family Safety), granted by itself, in several places at once if you want. Rules in Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**. [Enable Steam](docs/how-to/enable-steam.md) · [Enable Family Link](docs/how-to/enable-familylink.md) · [Enable Family Safety](docs/how-to/enable-familysafety.md).
@@ -124,8 +124,8 @@ Task lists come from one source at a time, picked in Admin → Famille → 📋 
 with a local copy kept so the household can switch at any time
 ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). The one background job
 that does exist is unrelated: an APScheduler cron in the backend downloads new celebration
-GIFs from Giphy once a day, per child, based on `CHILD_N_GIPHY_KEYWORDS` in `.env` (or a
-later override set from the Admin app itself, see ADR-0017) — a parent
+GIFs from Giphy once a day, per child, with the key and the keywords set in Admin
+([ADR-0068](docs/adr/0068-giphy-connected-from-admin.md)) — a parent
 reviews each new GIF (keep/discard) from the Admin app before it's ever shown on the kiosk.
 See [Technical Architecture](#interactive-documentation-pages) below for the full,
 clickable breakdown of every component.

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
-import { Field, Note, Section } from '../ui'
+import { Field, Note, Rich, Section } from '../ui'
 import { useT } from '../i18n'
 
 // Celebration GIFs: the Giphy search words and the parent's keep-or-discard review.
@@ -16,10 +16,13 @@ import { useT } from '../i18n'
 
 export type GifCandidate = { id: number; childId: string; title: string; keyword: string }
 export type ApprovedGif = { id: number; childId: string; title: string; keyword: string; url: string }
+// All Admin ever learns about the Giphy key: the backend never sends it back (ADR-0068).
+export type GiphyState = 'not_set' | 'ok' | 'refused'
 export type GifStats = {
   pendingCount: number; approvedCount: number; giphyMaxKeptOnDisk: number
   dailyDownloadHour: number; timezone: string
   perDownload: number; perDownloadMax: number; childrenWithKeywords: number
+  giphy: GiphyState
 }
 
 // GET /gifs/pending, /gifs/approved, /gifs/stats response shapes (see backend/app/schemas/__init__.py)
@@ -29,6 +32,7 @@ export type BackendGifStats = {
   pending_count: number; approved_count: number; giphy_max_kept_on_disk: number
   daily_download_hour: number; timezone: string
   per_download: number; per_download_max: number; children_with_keywords: number
+  giphy: GiphyState
 }
 
 export async function fetchGifStats(): Promise<GifStats> {
@@ -38,7 +42,7 @@ export async function fetchGifStats(): Promise<GifStats> {
   return {
     pendingCount: d.pending_count, approvedCount: d.approved_count, giphyMaxKeptOnDisk: d.giphy_max_kept_on_disk,
     dailyDownloadHour: d.daily_download_hour, timezone: d.timezone,
-    perDownload: d.per_download, perDownloadMax: d.per_download_max, childrenWithKeywords: d.children_with_keywords,
+    perDownload: d.per_download, perDownloadMax: d.per_download_max, childrenWithKeywords: d.children_with_keywords, giphy: d.giphy,
   }
 }
 
@@ -65,7 +69,7 @@ export function decideGif(id: number, decision: 'keep' | 'discard'): Promise<Res
 }
 
 // POST /children/{id}/gifs/download response shape (see backend/app/schemas/__init__.py) —
-// a small on-demand batch (backend's MANUAL_DOWNLOAD_QUOTA) so a parent can test the
+// the same number as a night brings, so a parent can test the
 // pipeline right after setting a child's keywords, instead of waiting for the nightly job.
 export type BackendGifDownloadResult = { child_id: string; downloaded: number }
 
@@ -131,8 +135,99 @@ export function GifDownloadButton({ child, onDownloaded }: {
   )
 }
 
-export function GifPendingReview({ children, pendingCount, dailyDownloadHour, timezone, onDecided }: {
+const GIPHY_SITE = 'developers.giphy.com'
+const GIPHY_GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/connect-giphy.md'
+
+// Paste the key; the backend tries it with Giphy before keeping it, so the answer is immediate.
+function GiphyKeyForm({ onChanged }: { onChanged: () => void }) {
+  const t = useT()
+  const [key, setKey] = useState('')
+  const [state, setState] = useState<'idle' | 'checking' | 'refused' | 'limit' | 'silent' | 'failed'>('idle')
+
+  const connect = () => {
+    if (!key.trim() || state === 'checking') return
+    setState('checking')
+    fetch(`${API}/gifs/giphy-key`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: key.trim() }),
+    })
+      .then(res => {
+        if (!res.ok) { setState(res.status === 422 ? 'refused' : res.status === 429 ? 'limit' : res.status === 502 ? 'silent' : 'failed'); return }
+        setKey('')
+        setState('idle')
+        onChanged()
+      })
+      .catch(() => setState('failed'))
+  }
+
+  return (
+    <>
+      <Field label={t('gifs.connect.key')}>
+        <input
+          type="text" className="field font-mono" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200}
+          value={key} onChange={e => { setKey(e.target.value); setState(s => (s === 'checking' ? s : 'idle')) }} onKeyDown={e => e.key === 'Enter' && connect()}
+        />
+      </Field>
+      {state !== 'idle' && state !== 'checking' && (
+        <Note>{state === 'limit' ? t('gifs.hourlyLimit') : state === 'failed' ? t('common.failed') : t(`gifs.connect.${state}`)}</Note>
+      )}
+      <button type="button" onClick={connect} disabled={!key.trim() || state === 'checking'} className="btn btn-main">
+        {state === 'checking' ? `⏳ ${t('gifs.connect.checking')}` : `🔌 ${t('gifs.connect.connect')}`}
+      </button>
+      <p className="text-sm text-gray-700">🔒 {t('gifs.connect.secret')}</p>
+    </>
+  )
+}
+
+// First on the page while there is no working key; folded at its end once there is one.
+export function GiphyConnection({ state, onChanged }: { state: GiphyState; onChanged: () => void }) {
+  const t = useT()
+  const [failed, setFailed] = useState(false)
+  const guide = <a href={GIPHY_GUIDE} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-[2.75rem] text-sm font-semibold underline">📖 {t('gifs.connect.guide')} ↗</a>
+
+  const disconnect = () => {
+    if (!confirm(t('gifs.connect.confirmDisconnect'))) return
+    setFailed(false)
+    fetch(`${API}/gifs/giphy-key`, { method: 'DELETE' })
+      .then(res => { if (!res.ok) throw new Error(`DELETE giphy-key failed: ${res.status}`); onChanged() })
+      .catch(() => setFailed(true))
+  }
+
+  if (state === 'ok') {
+    return (
+      <Section
+        fold="gifs.connection" icon="🔌" title={t('gifs.connect.title')}
+        aside={<span className="text-sm text-green-300">✓ {t('gifs.connect.connected')}</span>}
+      >
+        <div className="card flex flex-col gap-3">
+          <p className="text-sm">{t('gifs.connect.replace')}</p>
+          <GiphyKeyForm onChanged={onChanged} />
+          {guide}
+          <button type="button" onClick={disconnect} className="btn btn-softbad">{t('gifs.connect.disconnect')}</button>
+          {failed && <Note>{t('common.failed')}</Note>}
+        </div>
+      </Section>
+    )
+  }
+
+  return (
+    <Section icon="🔌" title={t('gifs.connect.title')}>
+      <div className="card flex flex-col gap-3">
+        {state === 'refused' ? <Note>⚠️ {t('gifs.connect.broken')}</Note> : <p className="text-sm">{t('gifs.connect.lead')}</p>}
+        <ol className="list-decimal pl-5 flex flex-col gap-2 text-sm">
+          <li><Rich text={t('gifs.connect.step1')} nodes={{ link: <a href={`https://${GIPHY_SITE}/dashboard/`} target="_blank" rel="noreferrer" className="font-semibold underline">{GIPHY_SITE} ↗</a> }} /></li>
+          <li>{t('gifs.connect.step2')}</li>
+          <li>{t('gifs.connect.step3')}</li>
+        </ol>
+        <GiphyKeyForm onChanged={onChanged} />
+        {guide}
+      </div>
+    </Section>
+  )
+}
+
+export function GifPendingReview({ children, connected, pendingCount, dailyDownloadHour, timezone, onDecided }: {
   children: ChildSummary[]
+  connected: boolean
   pendingCount: number
   dailyDownloadHour: number
   timezone: string
@@ -177,9 +272,11 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
           ))}
         </div>
       )}
-      <div className="card !py-1.5 mt-3 divide-y divide-gray-200">
-        {children.map(child => <GifDownloadButton key={child.id} child={child} onDownloaded={handleDownloaded} />)}
-      </div>
+      {connected && (
+        <div className="card !py-1.5 mt-3 divide-y divide-gray-200">
+          {children.map(child => <GifDownloadButton key={child.id} child={child} onDownloaded={handleDownloaded} />)}
+        </div>
+      )}
     </Section>
   )
 }
@@ -296,9 +393,7 @@ export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onD
   )
 }
 
-// ─── Giphy keywords — per-child, admin-editable (survives a container restart,
-// unlike .env which is bind-mounted read-only into the backend — see
-// backend/app/services/child_settings.py) ──────────────────────────────────
+// ─── Giphy keywords, per child (backend/app/services/child_settings.py) ──────
 
 export type GiphyKeywords = { childId: string; keywords: string[]; isOverride: boolean }
 

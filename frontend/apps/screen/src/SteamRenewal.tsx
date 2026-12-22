@@ -20,10 +20,14 @@ import { useT } from './i18n'
 // - Microsoft Family Safety (ADR-0066) can't either: the parent signs in on Microsoft's own
 //   page and pastes an address, so the kiosk lists the steps and shows the guide's QR code.
 //
-// All three share one look: `ConnectionCard`, steps 1-2-3-4 then a QR code.
+// - Giphy (ADR-0068): celebration GIFs, optional. The key is pasted in Admin; here are the steps and
+//   the guide's QR code. Never connected, the button blinks until it is opened once on this screen,
+//   then never again for that. A key that stops working blinks like the others.
 //
-// Safe on a child's screen: /kiosk/steam/*, /kiosk/familylink/status and
-// /kiosk/familysafety/status return a state
+// All four share one look: `ConnectionCard`, steps 1-2-3-4 then a QR code.
+//
+// Safe on a child's screen: /kiosk/steam/* and /kiosk/{familylink,familysafety,giphy}/status
+// return a state
 // and a QR image only -- no token, no account name, no link into Admin. Nothing here goes
 // into the kiosk's offline cache (kiosk-cache-safe-changes).
 
@@ -31,6 +35,7 @@ type SteamState = 'off' | 'ok' | 'expiring' | 'expired' | 'unreachable'
 type SteamStatus = { state: SteamState; until: string | null }
 type FamilyLinkState = 'off' | 'ok' | 'expired' | 'unreachable'
 type FamilySafetyState = FamilyLinkState
+type GiphyState = 'not_set' | 'ok' | 'refused'
 type Poll = { status: 'pending' | 'done' | 'expired' | 'idle' | 'refused'; qr_svg: string | null; until: string | null }
 
 const STATUS_REFRESH_MS = 5 * 60_000
@@ -38,6 +43,9 @@ const POLL_MS = 3_000
 const STEAM_GUIDE_URL = guideUrl('how-to/steam-connection-explained.md#renewing-from-the-kiosk')
 const FAMILYLINK_GUIDE_URL = guideUrl('how-to/enable-familylink.md#renew-the-cookie-when-it-expires')
 const FAMILYSAFETY_GUIDE_URL = guideUrl('how-to/enable-familysafety.md#2-sign-in')
+
+const GIPHY_GUIDE_URL = guideUrl('how-to/connect-giphy.md')
+const GIPHY_SEEN_KEY = 'giphy_offer_seen'
 
 function dateText(iso: string | null, locale: string): string {
   return iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : ''
@@ -60,6 +68,10 @@ export function ConnectionsButton({ api, database }: {
   const [steam, setSteam] = useState<SteamStatus | null>(null)
   const [familyLink, setFamilyLink] = useState<FamilyLinkState | null>(null)
   const [familySafety, setFamilySafety] = useState<FamilySafetyState | null>(null)
+  const [giphy, setGiphy] = useState<GiphyState | null>(null)
+  const [giphySeen, setGiphySeen] = useState(() => {
+    try { return localStorage.getItem(GIPHY_SEEN_KEY) === 'true' } catch { return false }
+  })
   const [open, setOpen] = useState(false)
   const t = useT()
 
@@ -67,6 +79,7 @@ export function ConnectionsButton({ api, database }: {
     getJson<SteamStatus>(`${api}/kiosk/steam/status`).then(setSteam)
     getJson<{ state: FamilyLinkState }>(`${api}/kiosk/familylink/status`).then(s => setFamilyLink(s?.state ?? null))
     getJson<{ state: FamilySafetyState }>(`${api}/kiosk/familysafety/status`).then(s => setFamilySafety(s?.state ?? null))
+    getJson<{ state: GiphyState }>(`${api}/kiosk/giphy/status`).then(s => setGiphy(s?.state ?? null))
   }, [api])
 
   useEffect(() => {
@@ -79,36 +92,48 @@ export function ConnectionsButton({ api, database }: {
   const familyLinkOn = !!familyLink && familyLink !== 'off'
   const familySafetyOn = !!familySafety && familySafety !== 'off'
   const databaseAlert = needsDatabaseUpdate(database?.status ?? null)
-  // No module set up and nothing to update: no button at all.
-  if (!steamOn && !familyLinkOn && !familySafetyOn && !databaseAlert) return null
+  // Nothing to show (a backend older than ADR-0068, or not answering): no button at all.
+  if (!steamOn && !familyLinkOn && !familySafetyOn && !giphy && !databaseAlert) return null
   const steamAlert = steamOn && (steam.state === 'expired' || steam.state === 'expiring')
   const familyLinkAlert = familyLink === 'expired'
   const familySafetyAlert = familySafety === 'expired'
-  const needsAttention = steamAlert || familyLinkAlert || familySafetyAlert || databaseAlert
+  const giphyAlert = giphy === 'refused'
+  const giphyOffer = giphy === 'not_set' && !giphySeen
+  const needsAttention = steamAlert || familyLinkAlert || familySafetyAlert || giphyAlert || giphyOffer || databaseAlert
+
+  const show = () => {
+    setOpen(true)
+    if (giphyOffer) try { localStorage.setItem(GIPHY_SEEN_KEY, 'true') } catch { /* private mode: seen until the next reload */ }
+  }
+  const close = () => {
+    setOpen(false)
+    if (giphyOffer) setGiphySeen(true) // only now: its steps stay open while it is read the first time
+    loadStatus()
+  }
 
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={show}
         className={`shrink-0 text-sm font-normal px-3 py-1 rounded-full active:scale-95 transition-all ${
           needsAttention ? 'bg-amber-500 hover:bg-amber-400 animate-pulse' : 'bg-white/15 hover:bg-white/25'
         }`}
         title={t('connections.button')}
         aria-label={t('connections.button')}
       >
-        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}{familySafetyAlert ? ' 💻⚠️' : ''}
+        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}{familySafetyAlert ? ' 💻⚠️' : ''}{giphyAlert ? ' 🎞️⚠️' : giphyOffer ? ' 🎞️' : ''}
       </button>
       {/* Portalled to <body>: the top bar clips anything positioned inside it, so a
           full-screen overlay rendered there would be invisible. */}
       {open && createPortal(
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => { setOpen(false); loadStatus() }}>
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={close}>
           <div
             className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-bold">⚙️ {t('connections.title')}</h2>
-              <button onClick={() => { setOpen(false); loadStatus() }} className="w-11 h-11 text-2xl leading-none text-gray-500 hover:text-gray-700" aria-label={t('connections.close')}>✕</button>
+              <button onClick={close} className="w-11 h-11 text-2xl leading-none text-gray-500 hover:text-gray-700" aria-label={t('connections.close')}>✕</button>
             </div>
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 -mt-3">{t('connections.parentsOnly')}</p>
             {databaseAlert && database?.status && (
@@ -119,6 +144,7 @@ export function ConnectionsButton({ api, database }: {
             {steamOn && <SteamSection api={api} status={steam} alert={steamAlert} onConnected={loadStatus} />}
             {familyLinkOn && <FamilyLinkSection state={familyLink} />}
             {familySafetyOn && <FamilySafetySection state={familySafety} />}
+            {giphy && <GiphySection state={giphy} alert={giphyAlert || giphyOffer} />}
           </div>
         </div>,
         document.body,
@@ -221,6 +247,20 @@ function FamilySafetySection({ state }: { state: FamilySafetyState }) {
       note={t('connections.familySafety.note')}
     >
       <GuideQr url={FAMILYSAFETY_GUIDE_URL} />
+    </ConnectionCard>
+  )
+}
+
+function GiphySection({ state, alert }: { state: GiphyState; alert: boolean }) {
+  const t = useT()
+  return (
+    <ConnectionCard
+      icon="🎞️" name="Giphy" status={t(`connections.giphy.${state}`)} alert={alert} intro={t('connections.giphy.intro')}
+      howTo={state === 'not_set' ? t('connections.giphy.howTo') : undefined}
+      steps={[t('connections.giphy.step1'), t('connections.giphy.step2'), t('connections.giphy.step3'), t('connections.giphy.step4')]}
+      note={t('connections.giphy.note')}
+    >
+      <GuideQr url={GIPHY_GUIDE_URL} />
     </ConnectionCard>
   )
 }
