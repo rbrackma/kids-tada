@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
 import { useT, type T } from '../i18n'
@@ -109,22 +110,66 @@ export function buildTaskSections(tasks: Task[]): TaskSection[] {
   return [...byKey.values()]
 }
 
+// No task to show: because there is no list yet, because the lists are empty, or simply because none
+// is for today. Each time, the way to the lists, where tasks are made.
+function NoTask({ onShown }: { onShown: () => void }) {
+  const t = useT()
+  const box = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<'checking' | 'noList' | 'emptyLists' | 'notToday'>('checking')
+  const onShownRef = useRef(onShown)
+  onShownRef.current = onShown
+  const check = () => {
+    fetch(`${API}/admin/task-lists`)
+      .then(res => { if (!res.ok) throw new Error(`GET task-lists failed: ${res.status}`); return res.json() })
+      .then((d: { lists?: { set_aside?: boolean; items?: unknown[] }[] }) => {
+        const lists = (d.lists ?? []).filter(l => !l.set_aside)
+        setState(lists.length === 0 ? 'noList' : lists.every(l => !l.items?.length) ? 'emptyLists' : 'notToday')
+      })
+      .catch(() => setState('notToday'))
+  }
+  // This section stays loaded while a parent is in Listes: look again each time it is back on screen.
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { check(); onShownRef.current() }
+    })
+    if (box.current) seen.observe(box.current)
+    return () => seen.disconnect()
+  }, [])
+
+  const start = state === 'noList' || state === 'emptyLists'
+  return (
+    <div ref={box} className="card flex flex-col gap-3">
+      {state === 'checking' ? <p className="text-sm">{t('common.loading')}</p> : <>
+        <p className={start ? 'text-base font-bold' : 'text-sm'}>
+          {t(state === 'noList' ? 'tasks.empty.noList' : state === 'emptyLists' ? 'tasks.empty.emptyLists' : 'today.noTask')}
+        </p>
+        {start && <p className="text-sm">{t('tasks.empty.why')}</p>}
+        <a href="#family/lists" className={`btn ${start ? 'btn-main' : 'btn-soft'}`}>
+          📋 {t(state === 'noList' ? 'tasks.empty.create' : state === 'emptyLists' ? 'tasks.empty.fill' : 'tasks.empty.see')}
+        </a>
+      </>}
+    </div>
+  )
+}
+
 export function TodaysTasks({
   tasks,
   children,
   loaded,
   onUndo,
+  onRefresh,
 }: {
   tasks: Task[]
   children: ChildSummary[]
   loaded: boolean
   onUndo: (task: Task) => void
+  onRefresh: () => void
 }) {
   const t = useT()
   const locale = useLocale()
   return (
     <>
-      {tasks.length === 0 && <p className="card text-sm">{t(loaded ? 'today.noTask' : 'common.loading')}</p>}
+      {tasks.length === 0 && (loaded ? <NoTask onShown={onRefresh} /> : <p className="card text-sm">{t('common.loading')}</p>)}
       {children.map(child => {
         const childTasks = tasks.filter(task => task.childId === child.id)
         if (childTasks.length === 0) return null

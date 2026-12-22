@@ -131,6 +131,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
     <Section icon="📋" title={t('lists.title')} help={t('lists.intro')}>
 
       {failed && <p className="text-sm text-red-300 mb-3">{t('lists.loadFailed')}</p>}
+      {source && visible.length === 0 && shownChildren.length > 0 && <StartHere info={source} onSwitched={reload} />}
       {source && <SourceCard info={source} onSwitched={reload} />}
 
       {error && (
@@ -142,19 +143,19 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
 
       {source && shownChildren.map(child => {
         const childLists = visible.filter(l => l.childId === child.id).sort((a, b) => a.position - b.position)
+        const create = (label: string, days: string) => run(() => call('POST', '/admin/task-lists', { child_id: child.id, label, days }))
         return (
           <div key={child.id} className="mb-6">
             <div className="flex items-center gap-2 mb-2">
               <span className="inline-block w-3 h-3 rounded-full" style={{ background: child.color }} />
               <h3 className="text-base font-semibold text-white flex-1">{child.name}</h3>
-              {editable && (
-                <NewListButton onCreate={(label, days) => run(() => call('POST', '/admin/task-lists', { child_id: child.id, label, days }))} />
-              )}
+              {editable && childLists.length > 0 && <NewListButton onCreate={create} />}
             </div>
             {childLists.length === 0 && (
-              <p className="text-sm text-white/85 bg-white/5 rounded-xl px-4 py-3">
-                {editable ? t('lists.noListYet') : t('lists.noCopyYet')}
-              </p>
+              <div className="text-sm text-white/85 bg-white/5 rounded-xl px-4 py-3 flex flex-col gap-3">
+                <p>{editable ? t('lists.noListYet') : t('lists.noCopyYet')}</p>
+                {editable && <NewListButton first onCreate={create} />}
+              </div>
             )}
             <div className="flex flex-col gap-3">
               {childLists.map((list, index) => (
@@ -189,6 +190,38 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
         </details>
       )}
     </Section>
+  )
+}
+
+// ─── No list at all yet ──────────────────────────────────────────────────────────────────────
+
+// The first visit: how to begin. Kids-TaDa's own lists are the easy way, nothing to connect.
+function StartHere({ info, onSwitched }: { info: SourceInfo; onSwitched: () => Promise<void> }) {
+  const t = useT()
+  const [switching, setSwitching] = useState(false)
+  const isGoogle = info.source === 'google'
+  return (
+    <div className="card mb-5 flex flex-col gap-3 text-sm">
+      <p className="text-lg font-bold">👋 {t('lists.start.title')}</p>
+      {isGoogle ? (
+        <>
+          <p>{t('lists.start.google')}</p>
+          {switching
+            ? <ToBuiltin info={info} onCancel={() => setSwitching(false)} onDone={onSwitched} />
+            : <button className="btn btn-main" onClick={() => setSwitching(true)}>🏠 {t('lists.start.useBuiltin')}</button>}
+          <p className="text-gray-700">{t('lists.start.stayGoogle')}</p>
+        </>
+      ) : (
+        <>
+          <p>{t('lists.start.builtin')}</p>
+          <ol className="list-decimal ml-5 flex flex-col gap-1.5">
+            <li>{t('lists.start.step1')}</li>
+            <li>{t('lists.start.step2')}</li>
+            <li>{t('lists.start.step3')}</li>
+          </ol>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -282,7 +315,7 @@ function ToBuiltin({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () 
   return (
     <div className="mt-4 border-t pt-4 text-sm text-gray-700 flex flex-col gap-2">
       <p className="font-semibold text-gray-900">{t('lists.toBuiltin.title')}</p>
-      <p>{t('lists.toBuiltin.copy', { count: info.copiedLists })}</p>
+      {info.copiedLists > 0 && <p>{t('lists.toBuiltin.copy', { count: info.copiedLists })}</p>}
       <p>{t('lists.toBuiltin.carriesOver')}</p>
       <p className="text-amber-700">{t('lists.toBuiltin.googleStops')}</p>
       {info.setAsideLists > 0 && <p>{t('lists.toBuiltin.setAsideBack', { count: info.setAsideLists })}</p>}
@@ -386,7 +419,8 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
 
 // ─── A new list ──────────────────────────────────────────────────────────────────────────────
 
-function NewListButton({ onCreate }: { onCreate: (label: string, days: string) => Promise<void> }) {
+// `first`: the child has no list yet, so this is the one thing to do here.
+function NewListButton({ onCreate, first = false }: { onCreate: (label: string, days: string) => Promise<void>; first?: boolean }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [label, setLabel] = useState('')
@@ -400,13 +434,14 @@ function NewListButton({ onCreate }: { onCreate: (label: string, days: string) =
   }
   if (!open) {
     return (
-      <button className={`${button} bg-white/15 text-white hover:bg-white/25`} onClick={() => setOpen(true)}>
+      <button className={first ? 'btn btn-main' : `${button} bg-white/15 text-white hover:bg-white/25`} onClick={() => setOpen(true)}>
         + {t('lists.newList')}
       </button>
     )
   }
+  // Above the menu at the bottom of a phone (z-40), which would cover the buttons.
   return (
-    <div className="fixed inset-0 z-40 bg-black/40 flex items-end sm:items-center justify-center p-3" onClick={() => setOpen(false)}>
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-3" onClick={() => setOpen(false)}>
       <div className="bg-white rounded-2xl w-full max-w-md p-4 flex flex-col gap-3" onClick={e => e.stopPropagation()}>
         <p className="font-semibold text-gray-900">{t('lists.newList')}</p>
         <label className="text-sm text-gray-600">

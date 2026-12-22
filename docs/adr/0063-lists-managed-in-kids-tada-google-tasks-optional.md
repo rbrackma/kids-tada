@@ -60,7 +60,7 @@ question): a household that wants it keeps Google as its source.
 
 ### 1. The source of truth is a household setting
 
-Admin → 📋 Listes has a toggle: **Google Tasks** or **Kids-TaDa (built-in)**. It's a
+Admin → 📋 Listes has a toggle: **Listes gérées dans Google Tasks** or **Listes gérées dans Kids-TaDa** (built-in). It's a
 configuration choice, like the language, stored in the database (`task_source_settings`, one
 row). There is **no two-way sync**, and no sync at all in built-in mode.
 

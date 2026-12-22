@@ -9,7 +9,7 @@ until the connection works again.
 You have two ways out:
 
 - **Fix the connection** (below), and keep editing chores in the Google Tasks app.
-- **Switch to Kids-TaDa lists**: Admin → Famille → 📋 Listes → **Kids-TaDa**. The copy
+- **Switch to Kids-TaDa lists**: Admin → Famille → 📋 Listes → **Listes gérées dans Kids-TaDa**. The copy
   becomes your lists as it is: today's ticks, coins, history and screen-time rules carry over.
   From then on you edit lists in Admin, on the home network, and Google isn't needed at all.
 

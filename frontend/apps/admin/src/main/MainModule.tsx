@@ -453,7 +453,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       node: (
         <>
           {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
-          <TodaysTasks loaded={loaded} tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} />
+          <TodaysTasks loaded={loaded} tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} onRefresh={refreshTasksAndCoins} />
         </>
       ),
     },
