@@ -1,45 +1,50 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ChildCard, CoinAdjustmentManager, POOL_TARGET, RewardUnitManager, TodaySummary } from './coins'
+import { CoinAdjustmentManager, CoinBalances, POOL_TARGET, RewardUnitManager } from './coins'
 import { GifKeptReview, GifPendingReview, GifStats, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
-import { Bonus, BonusManager, COMMON_BUCKET_ID, Countdown, CountdownManager, Reward, SuperStopOption, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchCountdowns, fetchRewards, fetchSuperStopOptions, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
+import { Countdown, SuperHeroesPage, SuperStopOption, fetchCountdowns, fetchSuperStopOptions, isRunning } from './heroes'
+import { Bonus, BonusManager, COMMON_BUCKET_ID, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
 import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
-import { ScreenTimeManager } from './screen_time'
+import { ScreenTimeManager, ToGrant, useScreenTimeRewards } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
 import { FamilySafetyManager } from './family_safety'
 import { FamilyLinkScheduleManager } from './familylink'
 import { StatsSection } from './stats'
+import { TodayPage } from './today'
 import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
 import { useT } from '../i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
-import { API, ChildSummary, SuperHeroImages, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, SuperHeroImages } from '../shared'
 
-// The main module (kids-tada-backend), as the sections it gives the Admin: the household's day
-// (coins, incentives, GIFs, tasks, lists) under « Famille », and the settings that concern all of
-// Kids Tada under « Système » (ADR-0065). One hook, so both tabs share its state and its polling.
+// The main module (kids-tada-backend), as the sections it gives the Admin: « Aujourd'hui », the
+// household under « Famille », and the settings that concern all of Kids Tada under « Système ».
+// One hook, so they share its state and its polling.
 
-// Tasks open first: what's done today is what a parent checks most. GIFs are last on purpose.
-export const FAMILY_SUBS = ['tasks', 'incentives', 'lists', 'stats', 'coins', 'gifs'] as const
+// In the order a parent needs them; the tiles show all eight at once (ADR-0067).
+export const FAMILY_SUBS = ['tasks', 'heroes', 'screen', 'incentives', 'coins', 'lists', 'stats', 'gifs'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
-export const MAIN_SYSTEM_SUBS = ['language', 'settings', 'offline', 'debug'] as const
+export const MAIN_SYSTEM_SUBS = ['settings', 'offline', 'debug'] as const
 export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]
 
 export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
-  coins: '🪙', incentives: '🎯', gifs: '🎞️', tasks: '✅', lists: '📋', stats: '📊',
-  language: '🌐', settings: '⚙️', offline: '🧳', debug: '🐞',
+  tasks: '✅', heroes: '🦸', screen: '📱', incentives: '🎁', coins: '🪙', lists: '📋', stats: '📊', gifs: '🎞️',
+  settings: '🌐', offline: '🧳', debug: '🐞',
 }
 
-export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: {
+export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, onOpen }: {
   children: ChildSummary[]
   onRewardUnitSaved: (unit: string) => void
   onLanguageSaved: (language: Language) => void
+  // Goes to another part of « Famille », from « Aujourd'hui ».
+  onOpen: (sub: FamilySub) => void
 }): {
   family: { id: FamilySub; node: React.ReactNode }[]
   system: { id: MainSystemSub; node: React.ReactNode }[]
-  // Above the family sub-tabs: a warning about the Google Tasks lists concerns them all.
-  banner: React.ReactNode
-  gifsPending: number
+  today: React.ReactNode
+  // How many things wait for a parent, for « Aujourd'hui », and per sub-section for its tile.
+  waiting: number
+  badges: Partial<Record<string, number>>
 } {
   const t = useT()
   const [tasks, setTasks] = useState<Task[]>([])
@@ -48,7 +53,6 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
   const [coinsLostToday, setCoinsLostToday] = useState<Record<string, number>>({})
   const [listIssuesByChild, setListIssuesByChild] = useState<Record<string, ListIssue[]>>({})
   const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
-  const rewardUnitIcon = useRewardUnitIcon()
 
   // Real task + coin data, one fetch per child — same endpoint the kiosk screen uses.
   const refreshTasksAndCoins = useCallback(() => {
@@ -324,11 +328,9 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
     ...c, coins: coins[c.id] ?? 0,
     coinsGainedToday: coinsGainedToday[c.id] ?? 0, coinsLostToday: coinsLostToday[c.id] ?? 0,
   }))
-  const pooledChildren = childrenWithCoins.filter(c => c.coinPool)
-  const individualChildren = childrenWithCoins.filter(c => !c.coinPool)
-  const familyCoins = pooledChildren[0]?.coins ?? 0
-  const familyCoinsGainedToday = pooledChildren[0]?.coinsGainedToday ?? 0
-  const familyCoinsLostToday = pooledChildren[0]?.coinsLostToday ?? 0
+  const loaded = Object.keys(coins).length > 0
+  const screenTime = useScreenTimeRewards(TASKS_POLL_INTERVAL_MS)
+  const banner = <ListComplianceBanner children={children} issuesByChild={listIssuesByChild} />
 
   const family: { id: FamilySub; node: React.ReactNode }[] = [
     {
@@ -336,31 +338,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
       node: (
         <>
           {/* Children overview — pooled children share one card (ADR-0013) */}
-          <section className="mb-8">
-            <h2 className="text-lg font-semibold text-white mb-3">{t('coins.balance')}</h2>
-            <div className="grid grid-cols-2 gap-4">
-              {pooledChildren.length > 0 && (
-                <div
-                  className="rounded-2xl p-5 shadow flex flex-col gap-2 col-span-2"
-                  style={{ borderLeft: '6px solid #a855f7', background: '#fff' }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xl font-bold">
-                      👨‍👩‍👧‍👦 {t('common.familyPot')}
-                      <span className="ml-2 text-xs font-normal text-gray-400">
-                        ({pooledChildren.map(c => c.name).join(', ')})
-                      </span>
-                    </span>
-                    <span className="text-2xl font-semibold">{rewardUnitIcon} {familyCoins}</span>
-                  </div>
-                  <span className="text-xs text-gray-400">
-                    <TodaySummary gained={familyCoinsGainedToday} lost={familyCoinsLostToday} /> {rewardUnitIcon} {t('common.today')}
-                  </span>
-                </div>
-              )}
-              {individualChildren.map(c => <ChildCard key={c.id} child={c} />)}
-            </div>
-          </section>
+          <CoinBalances loaded={loaded} children={childrenWithCoins} />
 
           {/* Direct coin add/remove — no claim step */}
           <CoinAdjustmentManager children={childrenWithCoins} onAdjust={handleAdjustCoins} />
@@ -382,18 +360,6 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
             onRevoke={handleRevokeBonus}
           />
 
-          {/* Screen-time rewards earned by finishing a whole Google Tasks list (ADR-0046) */}
-          <ScreenTimeManager children={childrenWithCoins} pollMs={TASKS_POLL_INTERVAL_MS} />
-
-          {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
-          <SteamPlaytimeManager children={childrenWithCoins} />
-
-          {/* Windows limits, managed here instead of in Microsoft Family Safety (ADR-0066) */}
-          <FamilySafetyManager children={childrenWithCoins} />
-
-          {/* Family Link daily limits per weekday, managed here (ADR-0046 follow-up) */}
-          <FamilyLinkScheduleManager children={childrenWithCoins} />
-
           {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
           <RewardsManager
             children={childrenWithCoins}
@@ -405,9 +371,33 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
             onRedeem={handleRedeemReward}
             onUndoRedeem={handleUndoRedeemReward}
           />
+        </>
+      ),
+    },
+    {
+      id: 'screen',
+      node: (
+        <>
+          {/* Screen-time rewards earned by finishing a whole Google Tasks list (ADR-0046) */}
+          <ScreenTimeManager children={childrenWithCoins} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />
 
+          {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
+          <SteamPlaytimeManager children={childrenWithCoins} />
+
+          {/* Windows limits, managed here instead of in Microsoft Family Safety (ADR-0066) */}
+          <FamilySafetyManager children={childrenWithCoins} />
+
+          {/* Family Link daily limits per weekday, managed here (ADR-0046 follow-up) */}
+          <FamilyLinkScheduleManager children={childrenWithCoins} />
+        </>
+      ),
+    },
+    {
+      id: 'heroes',
+      node: (
+        <>
           {/* Super stop & Super j'écoute (superhero countdowns) */}
-          <CountdownManager
+          <SuperHeroesPage
             children={childrenWithCoins.map(c => ({
               ...c,
               superHeroEnabled: superHeroOverrides[c.id] ?? c.superHeroEnabled,
@@ -431,14 +421,6 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
       id: 'gifs',
       node: (
         <>
-          {/* Giphy keywords — per-child, admin-editable, DB-backed so it survives a restart */}
-          <GiphyKeywordsManager
-            children={childrenWithCoins}
-            keywordsByChild={giphyKeywords}
-            onSave={handleSaveGiphyKeywords}
-            onReset={handleResetGiphyKeywords}
-          />
-
           {/* Celebration GIFs — daily download + parent review (keep/discard) */}
           <GifPendingReview
             children={childrenWithCoins}
@@ -453,6 +435,14 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
             giphyMaxKeptOnDisk={gifStats.giphyMaxKeptOnDisk}
             onDecided={refreshGifStats}
           />
+
+          {/* Giphy keywords — per-child, admin-editable, DB-backed so it survives a restart */}
+          <GiphyKeywordsManager
+            children={childrenWithCoins}
+            keywordsByChild={giphyKeywords}
+            onSave={handleSaveGiphyKeywords}
+            onReset={handleResetGiphyKeywords}
+          />
         </>
       ),
     },
@@ -461,7 +451,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
       node: (
         <>
           {/* Today's tasks — real data from GET /children/{id}/tasks, polled every 60s */}
-          <TodaysTasks tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} />
+          <TodaysTasks loaded={loaded} tasks={tasks} children={childrenWithCoins} onUndo={handleUndo} />
         </>
       ),
     },
@@ -469,6 +459,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
       id: 'lists',
       node: (
         <>
+          {banner}
           {/* Where the task lists come from, and the built-in list editor (ADR-0063) */}
           <ListsSection children={children} />
         </>
@@ -482,18 +473,35 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved }: 
   ]
 
   const system: { id: MainSystemSub; node: React.ReactNode }[] = [
-    // Household language for the kiosk and Admin (ADR-0051)
-    { id: 'language', node: <LanguageSection onSaved={onLanguageSaved} /> },
-    { id: 'settings', node: <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} /> },
+    {
+      id: 'settings',
+      node: (
+        <>
+          {/* Household language for the kiosk and Admin (ADR-0051) */}
+          <LanguageSection onSaved={onLanguageSaved} />
+          <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+        </>
+      ),
+    },
     // Offline kiosk export (ADR-0045) — a holiday-without-internet package
     { id: 'offline', node: <OfflineExportSection children={children} /> },
     { id: 'debug', node: <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} /> },
   ]
 
+  const toGrant = screenTime.toGrant.length
+  const running = countdowns.filter(isRunning).length
+
   return {
     family,
     system,
-    banner: <ListComplianceBanner children={children} issuesByChild={listIssuesByChild} />,
-    gifsPending: gifStats.pendingCount,
+    today: (
+      <TodayPage
+        children={childrenWithCoins} tasks={tasks} countdowns={countdowns} gifsPending={gifStats.pendingCount} loaded={loaded}
+        toGrant={toGrant > 0 ? <ToGrant children={children} rewards={screenTime} /> : null}
+        banner={banner} onOpen={onOpen}
+      />
+    ),
+    waiting: toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0),
+    badges: { screen: toGrant, heroes: running, gifs: gifStats.pendingCount },
   }
 }

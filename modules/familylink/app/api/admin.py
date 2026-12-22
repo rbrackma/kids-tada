@@ -11,7 +11,7 @@ this one.
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -64,6 +64,20 @@ def sessions(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI 
         "rotate_seconds": settings.familylink_cookie_rotate_seconds,
         "sessions": cookie_journal.report(db),
     }
+
+
+@router.delete("/sessions/history")
+def delete_sessions(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    """Empties the journal, except the session in use now (ADR-0067)."""
+    return {"deleted": cookie_journal.delete_ended(db)}
+
+
+@router.delete("/sessions/{session_id}")
+def delete_session(session_id: int, db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    deleted = cookie_journal.delete_ended(db, session_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="No such ended session")
+    return {"deleted": deleted}
 
 
 @router.get("/status", response_model=AdminStatusOut)

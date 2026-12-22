@@ -13,10 +13,13 @@ from app.services.bonuses import (
     BonusUnavailableError,
     claim_bonus,
     create_bonus,
+    delete_bonus_from_history,
+    delete_bonus_history,
     list_bonuses,
     list_bonuses_for_child,
     revoke_bonus,
 )
+from app.services.history import HistoryEntryInUseError
 from app.services.tasks import UnknownChildError
 
 router = APIRouter(tags=["bonuses"])
@@ -53,6 +56,23 @@ def admin_list_bonuses(
     """Admin's list (ADR-0053): `scope=current` is today's bonuses, `scope=history` older ones,
     paged with `limit` / `before_id`. No parameters: everything, as before."""
     return [_to_out(b) for b in list_bonuses(db, scope, limit, before_id)]
+
+
+@router.delete("/bonuses/history")
+def admin_delete_bonus_history(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    """Empties Admin's history: everything the folded list shows (ADR-0067)."""
+    return {"deleted": delete_bonus_history(db)}
+
+
+@router.delete("/bonuses/{entry_id}", status_code=204)
+def admin_delete_bonus(entry_id: int, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
+    """One entry off Admin's history; coins and Stats don't change (ADR-0067)."""
+    try:
+        delete_bonus_from_history(db, entry_id)
+    except BonusNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown entry")
+    except HistoryEntryInUseError:
+        raise HTTPException(status_code=409, detail="Still running or waiting")
 
 
 @router.post("/bonuses/{bonus_id}/revoke", response_model=BonusOut)

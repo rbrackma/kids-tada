@@ -129,18 +129,18 @@ def test_acknowledging_a_no_longer_eligible_grade_is_a_409(client, monkeypatch):
 def test_grade_settings_reads_through_the_service_layer(client, monkeypatch):
     # Persistence and defaults are covered against a real (in-memory) DB in
     # tests/unit/test_grades.py — this only pins the endpoint's own shape.
-    row = SimpleNamespace(scale_max=20, coin_threshold_min=14, coin_threshold_max=18)
+    row = SimpleNamespace(scale_max=20, scale_worst=None, coin_threshold_min=14, coin_threshold_max=18)
     monkeypatch.setattr("app.api.grades.get_grade_settings", lambda _db: row)
 
     body = client.get("/admin/grade-settings").json()
 
-    assert body == {"scale_max": 20, "coin_threshold_min": 14, "coin_threshold_max": 18}
+    assert body == {"scale_max": 20, "scale_worst": 0, "coin_threshold_min": 14, "coin_threshold_max": 18}
 
 
 def test_grade_settings_update_round_trips_through_the_endpoint(client, monkeypatch):
-    row = SimpleNamespace(scale_max=20, coin_threshold_min=14, coin_threshold_max=18)
+    row = SimpleNamespace(scale_max=20, scale_worst=None, coin_threshold_min=14, coin_threshold_max=18)
     monkeypatch.setattr(
-        "app.api.grades.update_grade_settings", lambda _db, scale_max, coin_threshold_min, coin_threshold_max: row
+        "app.api.grades.update_grade_settings", lambda _db, *_args: row
     )
 
     body = client.put(
@@ -148,7 +148,7 @@ def test_grade_settings_update_round_trips_through_the_endpoint(client, monkeypa
         json={"scale_max": 20, "coin_threshold_min": 14, "coin_threshold_max": 18},
     ).json()
 
-    assert body == {"scale_max": 20, "coin_threshold_min": 14, "coin_threshold_max": 18}
+    assert body == {"scale_max": 20, "scale_worst": 0, "coin_threshold_min": 14, "coin_threshold_max": 18}
 
 
 def test_grade_settings_rejects_an_inverted_range(client, monkeypatch):

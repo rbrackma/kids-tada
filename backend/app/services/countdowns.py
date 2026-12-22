@@ -40,6 +40,7 @@ from app.models import (
     SuperStopOption,
     TaskOccurrence,
 )
+from app.services import history
 from app.services.coins import pooled_child_ids, start_of_today_utc_naive
 from app.services.tasks import UnknownChildError
 
@@ -52,6 +53,15 @@ GRACE_SECONDS = 60
 STOP_ANSWER_SECONDS = 300
 
 MODES = ("stop", "listen")
+
+# What a parent types on the kiosk or in Admin (a task for Super j'écoute, what to stop) is a
+# few words, not a text (ADR-0067). The two apps stop at this length while typing; a longer
+# one can only come from a page opened before the limit, and is cut rather than refused.
+MAX_TYPED_LENGTH = 100
+
+
+def _typed(text: str) -> str:
+    return text.strip()[:MAX_TYPED_LENGTH].strip()
 
 # A cheat (answering "yes I stopped", or ticking a free-text task, without
 # actually doing it) costs this many times the announced penalty — the kiosk
@@ -176,8 +186,8 @@ def start_countdown(
     if mode is not None and mode not in MODES:
         raise ValueError(f"Unknown countdown mode: {mode}")
     tasks = list(listen_tasks or []) if mode == "listen" else []
-    extras = [e.strip() for e in (extra_tasks or []) if e.strip()] if mode == "listen" else []
-    label = label.strip()
+    extras = [_typed(e) for e in (extra_tasks or []) if e.strip()] if mode == "listen" else []
+    label = _typed(label)
     if mode == "listen":
         if not tasks and not extras:
             raise ValueError("Super j'écoute needs at least one task")
@@ -236,7 +246,7 @@ def update_countdown(
     if label is not None:
         if not label.strip():
             raise ValueError("Countdown label must not be empty")
-        countdown.label = label.strip()
+        countdown.label = _typed(label)
     if duration_seconds is not None:
         if duration_seconds <= 0:
             raise ValueError("Countdown duration must be positive")
@@ -264,7 +274,7 @@ def list_countdowns(
 ) -> list[Countdown]:
     """Newest first. `scope` "current" (running or started today) or "history" (the rest);
     None, every countdown ever. `limit` / `before_id` page through it (ADR-0053)."""
-    query = db.query(Countdown)
+    query = db.query(Countdown).filter(history.not_hidden(history.COUNTDOWN, Countdown.id))
     if scope == "current":
         query = query.filter(_is_current())
     elif scope == "history":
@@ -275,6 +285,32 @@ def list_countdowns(
         Countdown.started_at.desc(), Countdown.id.desc()
     )
     return query.limit(limit).all() if limit else query.all()
+
+
+def _delete_from_history(db: Session, countdowns: list[Countdown]) -> int:
+    """Off Admin's list, and the typed text gone from the database. What Stats count (that it
+    ran, and how it ended) and the coins it cost stay (ADR-0067)."""
+    for countdown in countdowns:
+        countdown.label = ""
+        countdown.listen_tasks = None
+        countdown.extra_tasks = None
+    deleted = history.hide(db, history.COUNTDOWN, [c.id for c in countdowns])
+    db.commit()
+    return deleted
+
+
+def delete_countdown_from_history(db: Session, countdown_id: int) -> None:
+    countdown = db.get(Countdown, countdown_id)
+    if countdown is None:
+        raise CountdownNotFoundError(countdown_id)
+    if _is_unresolved(countdown):
+        raise history.HistoryEntryInUseError(countdown_id)
+    _delete_from_history(db, [countdown])
+
+
+def delete_countdown_history(db: Session) -> int:
+    """Every finished one from before today: what the folded history shows."""
+    return _delete_from_history(db, list_countdowns(db, "history"))
 
 
 def _recent_rows_for_child(db: Session, child_id: str, limit: int) -> list[Countdown]:

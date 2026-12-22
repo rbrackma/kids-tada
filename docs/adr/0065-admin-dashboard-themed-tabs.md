@@ -1,7 +1,8 @@
 # ADR-0065: Admin Dashboard — Five Main Tabs, Each in Its Own Colour, with Sub-Tabs
 
 **Date:** 2026-12-20
-**Status:** **Accepted** (2026-12-20), **amended** (2026-12-21): four main tabs, see [the amendment](#amendment-2026-12-21-four-main-tabs)
+**Status:** **Accepted** (2026-12-20), **amended** (2026-12-21): four main tabs, see [the amendment](#amendment-2026-12-21-four-main-tabs); **navigation and phone layout replaced** (2026-12-22) by
+[ADR-0067](0067-admin-phone-first.md)
 
 **See also:**
 - [ADR-0043](0043-admin-modules-panel-and-tabs.md): the status panel for every container, and one

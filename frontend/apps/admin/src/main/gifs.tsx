@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
+import { Section } from '../ui'
 import { useT } from '../i18n'
 
 // Celebration GIFs: the Giphy search words and the parent's keep-or-discard review.
@@ -82,12 +83,10 @@ export function GifCard({ gif, children, imgSrc, actions }: {
 }) {
   const child = children.find(c => c.id === gif.childId)
   return (
-    <div className="bg-white rounded-2xl p-3 shadow flex flex-col gap-2">
-      <img src={imgSrc} alt={gif.title} className="w-full h-32 object-contain rounded-xl bg-gray-50" />
-      <span className="text-xs font-semibold truncate" style={{ color: child?.color }}>
-        {child?.name ?? gif.childId}
-      </span>
-      <div className="flex gap-2">{actions}</div>
+    <div className="card !p-2.5 flex flex-col gap-2">
+      <img src={imgSrc} alt={gif.title} className="w-full h-32 object-contain rounded-xl bg-gray-100" />
+      <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? gif.childId}</span>
+      <div className="flex flex-col gap-1.5">{actions}</div>
     </div>
   )
 }
@@ -113,16 +112,14 @@ export function GifDownloadButton({ child, onDownloaded }: {
   }
 
   return (
-    <div className="flex items-center gap-2 bg-white rounded-2xl px-3 py-2 shadow">
-      <span className="text-xs font-semibold shrink-0" style={{ color: child.color }}>{child.name}</span>
-      <button
-        onClick={download}
-        disabled={busy}
-        className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-purple-500 text-white hover:bg-purple-600 active:scale-95 transition-all font-semibold disabled:opacity-50"
-      >
-        {busy ? `⏳ ${t('gifs.downloading')}` : `📥 ${t('gifs.downloadNow')}`}
-      </button>
-      {message && <span className="text-xs text-gray-400 truncate">{message}</span>}
+    <div className="py-1.5">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 min-w-0 text-sm font-semibold" style={{ color: child.color }}>{child.name}</span>
+        <button onClick={download} disabled={busy} className="btn btn-soft">
+          {busy ? `⏳ ${t('gifs.downloading')}` : `📥 ${t('gifs.downloadNow')}`}
+        </button>
+      </div>
+      {message && <p role="status" className="text-sm">{message}</p>}
     </div>
   )
 }
@@ -154,59 +151,29 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">
-        🎬 {t('gifs.pendingTitle')}{' '}
-        {pendingCount > 0 && (
-          <span className="ml-1 bg-orange-400 text-white text-xs font-bold px-2 py-0.5 rounded-full">
-            {pendingCount}
-          </span>
-        )}
-      </h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('gifs.pendingHelp', { time: `${String(dailyDownloadHour).padStart(2, '0')}:00`, timezone })}
-      </p>
-      <div className="flex flex-wrap gap-2 mb-4">
-        {children.map(child => (
-          <GifDownloadButton key={child.id} child={child} onDownloaded={handleDownloaded} />
-        ))}
-      </div>
-      {!loaded ? (
-        <button
-          onClick={load}
-          className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
-        >
-          📥 {t('gifs.loadPending')}
-        </button>
-      ) : gifs.length === 0 ? (
-        <p className="text-white/50 text-sm">{t('gifs.nonePending')}</p>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+    <Section
+      icon="🎬" title={t('gifs.pendingTitle')} count={pendingCount}
+      help={t('gifs.pendingHelp', { time: `${String(dailyDownloadHour).padStart(2, '0')}:00`, timezone })}
+    >
+      {pendingCount === 0 && <p className="card text-sm">✓ {t('gifs.nonePending')}</p>}
+      {pendingCount > 0 && !loaded && <button onClick={load} className="btn btn-main w-full">👀 {t('gifs.loadPending')}</button>}
+      {loaded && gifs.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {gifs.map(g => (
             <GifCard
-              key={g.id}
-              gif={g}
-              children={children}
-              imgSrc={`${API}/gifs/pending/${g.id}/file`}
+              key={g.id} gif={g} children={children} imgSrc={`${API}/gifs/pending/${g.id}/file`}
               actions={<>
-                <button
-                  onClick={() => decide(g.id, 'keep')}
-                  className="flex-1 py-1.5 rounded-lg bg-green-500 text-white text-xs font-semibold hover:bg-green-600 active:scale-95 transition-all"
-                >
-                  ✅ {t('gifs.keep')}
-                </button>
-                <button
-                  onClick={() => decide(g.id, 'discard')}
-                  className="flex-1 py-1.5 rounded-lg bg-red-400 text-white text-xs font-semibold hover:bg-red-500 active:scale-95 transition-all"
-                >
-                  ❌ {t('gifs.discard')}
-                </button>
+                <button onClick={() => decide(g.id, 'keep')} className="btn btn-good !px-2">✓ {t('gifs.keep')}</button>
+                <button onClick={() => decide(g.id, 'discard')} className="btn btn-softbad !px-2">✗ {t('gifs.discard')}</button>
               </>}
             />
           ))}
         </div>
       )}
-    </section>
+      <div className="card !py-1.5 mt-3 divide-y divide-gray-200">
+        {children.map(child => <GifDownloadButton key={child.id} child={child} onDownloaded={handleDownloaded} />)}
+      </div>
+    </Section>
   )
 }
 
@@ -229,46 +196,25 @@ export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onD
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">
-        🗂️ {t('gifs.keptTitle')}{' '}
-        <span className="ml-1 text-xs font-normal text-white/50">
-          ({approvedCount} / {giphyMaxKeptOnDisk})
-        </span>
-      </h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('gifs.keptHelp')}
-      </p>
+    <Section
+      fold="gifs.kept" icon="🗂️" title={t('gifs.keptTitle')} help={t('gifs.keptHelp')}
+      aside={<span className="text-sm text-white/85">{approvedCount} / {giphyMaxKeptOnDisk}</span>}
+    >
       {!loaded ? (
-        <button
-          onClick={load}
-          className="px-4 py-2 bg-purple-500 text-white rounded-xl text-sm font-semibold hover:bg-purple-600 active:scale-95 transition-all"
-        >
-          🗂️ {t('gifs.loadKept')}
-        </button>
+        <button onClick={load} className="btn btn-glass w-full">🗂️ {t('gifs.loadKept')}</button>
       ) : gifs.length === 0 ? (
-        <p className="text-white/50 text-sm">{t('gifs.noneKept')}</p>
+        <p className="text-sm text-white/85">{t('gifs.noneKept')}</p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {gifs.map(g => (
             <GifCard
-              key={g.id}
-              gif={g}
-              children={children}
-              imgSrc={`${API}${g.url}`}
-              actions={
-                <button
-                  onClick={() => retire(g.id)}
-                  className="flex-1 py-1.5 rounded-lg bg-red-400 text-white text-xs font-semibold hover:bg-red-500 active:scale-95 transition-all"
-                >
-                  ❌ {t('common.remove')}
-                </button>
-              }
+              key={g.id} gif={g} children={children} imgSrc={`${API}${g.url}`}
+              actions={<button onClick={() => retire(g.id)} className="btn btn-softbad !px-2">✗ {t('common.remove')}</button>}
             />
           ))}
         </div>
       )}
-    </section>
+    </Section>
   )
 }
 
@@ -321,36 +267,21 @@ export function GiphyKeywordsRow({ child, data, onSave, onReset }: {
   if (!data) return null
 
   return (
-    <div className="flex flex-wrap items-center gap-3 bg-white rounded-2xl px-4 py-3 shadow">
-      <span
-        className="text-sm font-semibold w-20 shrink-0 truncate"
-        style={{ color: child.color }}
-      >
-        {child.name}
-      </span>
-      <input
-        type="text"
-        className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
-        placeholder={t('gifs.keywordsPlaceholder')}
-        value={text}
-        onChange={e => setText(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && onSave(child.id, text)}
-      />
-      <button
-        onClick={() => onSave(child.id, text)}
-        className="shrink-0 text-xs px-3 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold transition-colors"
-      >
-        💾 {t('common.save')}
-      </button>
-      {data.isOverride && (
-        <button
-          onClick={() => onReset(child.id)}
-          className="shrink-0 text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold transition-colors"
-          title={t('gifs.resetKeywordsHelp')}
-        >
-          ↺ {t('gifs.resetKeywords')}
-        </button>
-      )}
+    <div className="card flex flex-col gap-2">
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-semibold" style={{ color: child.color }}>{child.name}</span>
+        <input
+          type="text" className="field" placeholder={t('gifs.keywordsPlaceholder')}
+          value={text} onChange={e => setText(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && onSave(child.id, text)}
+        />
+      </label>
+      <div className="flex gap-2">
+        <button onClick={() => onSave(child.id, text)} disabled={text === data.keywords.join(' ')} className="btn btn-main flex-1">{t('common.save')}</button>
+        {data.isOverride && (
+          <button onClick={() => onReset(child.id)} className="btn btn-soft" title={t('gifs.resetKeywordsHelp')}>↺ {t('gifs.resetKeywords')}</button>
+        )}
+      </div>
     </div>
   )
 }
@@ -363,11 +294,7 @@ export function GiphyKeywordsManager({ children, keywordsByChild, onSave, onRese
 }) {
   const t = useT()
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🔎 {t('gifs.keywordsTitle')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('gifs.keywordsHelp')}
-      </p>
+    <Section fold="gifs.keywords" icon="🔎" title={t('gifs.keywordsTitle')} help={t('gifs.keywordsHelp')}>
       <div className="flex flex-col gap-2">
         {children.map(child => (
           <GiphyKeywordsRow
@@ -379,6 +306,6 @@ export function GiphyKeywordsManager({ children, keywordsByChild, onSave, onRese
           />
         ))}
       </div>
-    </section>
+    </Section>
   )
 }

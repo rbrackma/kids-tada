@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
-import { API, ChildSummary } from '../shared'
+import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { useLocale } from '@kids-tada/i18n'
+import { API, ChildSummary, sendDelete } from '../shared'
+import { Check, Choice, Field, Fold, FoldedList, HistoryList, Note, RowFold, Section } from '../ui'
 import { useT, type T } from '../i18n'
 
 // Screen-time rewards (ADR-0046, step 1). A rule says: when every task of one Google
@@ -133,155 +135,181 @@ function itemLabel(provider: Provider | undefined, t: T): string {
 
 // ─── Manager ──────────────────────────────────────────────────────────────────
 
-export function ScreenTimeManager({ children, pollMs }: { children: ChildSummary[]; pollMs: number }) {
-  const t = useT()
-  const [rules, setRules] = useState<Rule[]>([])
+export type ScreenTimeRewards = ReturnType<typeof useScreenTimeRewards>
+
+// The rewards and who they come from, shared by « Aujourd'hui » and « Temps d'écran ».
+export function useScreenTimeRewards(pollMs: number) {
   const [rewards, setRewards] = useState<Reward[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
 
   useEffect(() => {
     getJson<Provider[]>('/screen-time/providers').then(setProviders).catch(() => {})
   }, [])
-  const providerLabel = (id: string) => providers.find(p => p.id === id)?.label ?? id
 
   const refresh = useCallback(() => {
-    getJson<BackendRule[]>('/screen-time/rules').then(d => setRules(d.map(fromBackendRule))).catch(() => {})
     getJson<BackendReward[]>('/screen-time/rewards').then(d => setRewards(d.map(fromBackendReward))).catch(() => {})
   }, [])
-
   useEffect(() => {
     refresh()
     const id = setInterval(refresh, pollMs)
     return () => clearInterval(id)
   }, [refresh, pollMs])
 
-  const toGrant = rewards.filter(r => r.status === 'claimed' || r.status === 'on_hold')
-  const others = rewards.filter(r => r.status !== 'claimed' && r.status !== 'on_hold' && r.status !== 'revoked')
-  const [decisionError, setDecisionError] = useState('')
-  const childOf = (id: string) => children.find(c => c.id === id)
-
-  const grant = (id: number) => { sendJson(`/screen-time/rewards/${id}/grant`, 'POST').then(refresh).catch(() => {}) }
-  // A held reward (ADR-0048): grant anyway -- the module opens today's hours too -- or refuse.
-  const decide = (id: number, action: 'override' | 'decline') => {
-    setDecisionError('')
-    sendJson(`/screen-time/rewards/${id}/${action}`, 'POST').then(refresh).catch(e => setDecisionError(e.message))
+  return {
+    rewards, providers, refresh,
+    toGrant: rewards.filter(isWaiting),
+    providerLabel: (id: string) => providers.find(p => p.id === id)?.label ?? id,
   }
+}
+
+const isWaiting = (r: Reward) => r.status === 'claimed' || r.status === 'on_hold'
+
+// What a parent has to settle: time a child asked for, with the buttons to give or refuse it.
+export function ToGrant({ children, rewards }: { children: ChildSummary[]; rewards: ScreenTimeRewards }) {
+  const t = useT()
+  const [error, setError] = useState('')
+  // `override` and `decline` are for a held reward (ADR-0048): grant anyway — the module opens
+  // today's hours too — or refuse.
+  const settle = (id: number, action: 'grant' | 'override' | 'decline') => {
+    setError('')
+    sendJson(`/screen-time/rewards/${id}/${action}`, 'POST').then(rewards.refresh).catch(e => setError(e.message))
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {error && <div className="card"><Note>{error}</Note></div>}
+      {rewards.toGrant.map(r => {
+        const child = children.find(c => c.id === r.childId)
+        const provider = rewards.providerLabel(r.provider)
+        const held = r.status === 'on_hold'
+        return (
+          <div key={r.id} className={`card flex flex-col gap-2 ${held ? 'ring-4 ring-amber-400' : ''}`}>
+            {held && <span className="chip self-start bg-amber-200 text-amber-950">{t('screenTime.decisionNeeded')}</span>}
+            <p className="text-sm">
+              <span className="font-bold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>
+              {' · '}<span className="font-semibold">+{whatText(r, t)}</span> {t('screenTime.inProvider', { provider })}
+            </p>
+            <p className="text-xs text-gray-600">{describeTaskLists(r.taskLists, r.taskListLabel, t)} · <RewardDate iso={r.rewardDate} /></p>
+            {held && (
+              <p className="text-sm text-amber-900">
+                {r.heldReason === 'locked_by_parent' ? t('screenTimeAlso.locked')
+                  : r.heldReason === 'not_playable_today' ? t('screenTime.notPlayable', { provider }) : t('screenTime.moduleAsks')}
+                {' '}{t('screenTime.childSees')}
+                {r.provider === 'family_safety' && ` ${t('screenTimeAlso.startsNow')}`}
+              </p>
+            )}
+            {held ? (
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                <button onClick={() => settle(r.id, 'override')} className="btn btn-good" title={t('screenTime.overrideHelp')}>✓ {t('screenTime.override')}</button>
+                <button onClick={() => settle(r.id, 'decline')} className="btn btn-soft">✗ {t('screenTime.decline')}</button>
+              </div>
+            ) : (
+              <button onClick={() => settle(r.id, 'grant')} className="btn btn-good" title={t('screenTime.grantedHelp', { provider })}>
+                ✓ {t('screenTime.granted')}
+              </button>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function RewardDate({ iso }: { iso: string }) {
+  const locale = useLocale()
+  return <>{new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}</>
+}
+
+const fetchRewardHistory = (beforeId: number | null, limit: number) =>
+  getJson<BackendReward[]>(`/screen-time/rewards?scope=history&limit=${limit}${beforeId === null ? '' : `&before_id=${beforeId}`}`)
+    .then(d => d.map(fromBackendReward))
+
+function todayIso(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function ScreenTimeManager({ children, rewards, pollMs }: {
+  children: ChildSummary[]; rewards: ScreenTimeRewards; pollMs: number
+}) {
+  const t = useT()
+  const [rules, setRules] = useState<Rule[]>([])
+  const { providers, providerLabel } = rewards
+
+  const refresh = useCallback(() => {
+    getJson<BackendRule[]>('/screen-time/rules').then(d => setRules(d.map(fromBackendRule))).catch(() => {})
+  }, [])
+  useEffect(() => {
+    refresh()
+    const id = setInterval(refresh, pollMs)
+    return () => clearInterval(id)
+  }, [refresh, pollMs])
+
+  const childOf = (id: string) => children.find(c => c.id === id)
+  const today = rewards.rewards.filter(r => !isWaiting(r) && r.status !== 'revoked' && r.rewardDate === todayIso())
+
+  const row = (r: Reward, remove?: ReactNode) => (
+    <div className="card !py-3 flex items-start gap-2">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm">
+          <span className="font-bold" style={{ color: childOf(r.childId)?.color }}>{childOf(r.childId)?.name ?? r.childId}</span>
+          {' · '}<span className="font-semibold">{whatText(r, t)}</span> · {providerLabel(r.provider)}
+        </p>
+        <p className="text-xs text-gray-600">
+          <RewardDate iso={r.rewardDate} /> · {describeTaskLists(r.taskLists, r.taskListLabel, t)} · {statusText(r, t)}
+        </p>
+      </div>
+      {remove}
+    </div>
+  )
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">📱 {t('screenTime.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('screenTime.help')}
-      </p>
+    <>
+      <Section icon="🔔" title={t('screenTime.toGrant')} count={rewards.toGrant.length}>
+        {rewards.toGrant.length === 0
+          ? <p className="card text-sm">✓ {t('screenTime.nothingToGrant')}</p>
+          : <ToGrant children={children} rewards={rewards} />}
+      </Section>
 
-      {/* To grant — the parent's to-do, shown first */}
-      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-        <h3 className="text-sm font-semibold text-gray-700 mb-2">
-          {t('screenTime.toGrant')} {toGrant.length > 0 && <span className="ml-1 px-2 rounded-full bg-red-500 text-white text-xs">{toGrant.length}</span>}
-        </h3>
-        {toGrant.length === 0 ? (
-          <p className="text-xs text-gray-400 italic">{t('screenTime.nothingToGrant')}</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {decisionError && <p className="text-red-500 text-xs">{decisionError}</p>}
-            {toGrant.map(r => {
-              const child = childOf(r.childId)
-              if (r.status === 'on_hold') {
-                return (
-                  <div key={r.id} className="flex flex-col gap-1 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="text-xs px-2 rounded-full bg-amber-500 text-white font-semibold">{t('screenTime.decisionNeeded')}</span>
-                      <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>
-                      <span className="flex-1 text-sm text-gray-700">
-                        +{whatText(r, t)} <span className="font-semibold">{t('screenTime.inProvider', { provider: providerLabel(r.provider) })}</span>
-                        <span className="text-gray-400"> — {describeTaskLists(r.taskLists, r.taskListLabel, t)}, {r.rewardDate}</span>
-                      </span>
-                    </div>
-                    <p className="text-xs text-amber-800">
-                      {r.heldReason === 'locked_by_parent' ? t('screenTimeAlso.locked') : r.heldReason === 'not_playable_today'
-                        ? t('screenTime.notPlayable', { provider: providerLabel(r.provider) })
-                        : t('screenTime.moduleAsks')}
-                      {' '}{t('screenTime.childSees')}
-                      {r.provider === 'family_safety' && ` ${t('screenTimeAlso.startsNow')}`}
-                    </p>
-                    <div className="flex gap-2 flex-wrap">
-                      <button
-                        onClick={() => decide(r.id, 'override')}
-                        className="text-xs px-3 py-1 rounded-lg bg-green-500 text-white hover:bg-green-600 font-semibold"
-                        title={t('screenTime.overrideHelp')}
-                      >
-                        ✓ {t('screenTime.override')}
-                      </button>
-                      <button
-                        onClick={() => decide(r.id, 'decline')}
-                        className="text-xs px-3 py-1 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 font-semibold"
-                      >
-                        ✗ {t('screenTime.decline')}
-                      </button>
-                    </div>
-                  </div>
-                )
-              }
-              return (
-                <div key={r.id} className="flex items-center gap-3 flex-wrap">
-                  <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>
-                  <span className="flex-1 text-sm text-gray-700">
-                    +{whatText(r, t)} <span className="font-semibold">{t('screenTime.inProvider', { provider: providerLabel(r.provider) })}</span>
-                    <span className="text-gray-400"> — {describeTaskLists(r.taskLists, r.taskListLabel, t)}, {r.rewardDate}</span>
-                  </span>
-                  <button
-                    onClick={() => grant(r.id)}
-                    className="text-xs px-3 py-1 rounded-lg bg-green-500 text-white hover:bg-green-600 font-semibold"
-                    title={t('screenTime.grantedHelp', { provider: providerLabel(r.provider) })}
-                  >
-                    ✓ {t('screenTime.granted')}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      <RuleForm children={children} providers={providers} onCreated={refresh} />
-
-      {rules.length > 0 && (
-        <div className="flex flex-col gap-2 mb-4">
+      <Section icon="📱" title={t('screenTime.title')} help={t('screenTime.help')}>
+        <div className="flex flex-col gap-2">
           {groupRules(rules).map(parts => (
-            <div
-              key={parts[0].id}
-              className={parts.length > 1 ? 'rounded-2xl border-2 border-dashed border-white/40 p-2 flex flex-col gap-2' : 'flex flex-col gap-1'}
-            >
-              {parts.length > 1 && <p className="text-xs text-white/80 px-2">🔗 {t('screenTimeAlso.linked')}</p>}
-              {parts.map(rule => (
-                <RuleRow
-                  key={rule.id} rule={rule} child={childOf(rule.childId)}
-                  providerLabel={providerLabel(rule.provider)} onChanged={refresh}
-                />
-              ))}
+            <div key={parts[0].id} className="card !py-2">
+              {parts.length > 1 && <p className="pt-1 text-xs text-gray-600">🔗 {t('screenTimeAlso.linked')}</p>}
+              <div className="divide-y divide-gray-200">
+                {parts.map(rule => (
+                  <RuleRow
+                    key={rule.id} rule={rule} child={childOf(rule.childId)}
+                    providerLabel={providerLabel(rule.provider)} onChanged={refresh}
+                  />
+                ))}
+              </div>
               <ExtendRule parts={parts} providers={providers} onChanged={refresh} />
             </div>
           ))}
+          <Fold title={`+ ${t('screenTime.newRule')}`}>
+            <RuleForm children={children} providers={providers} onCreated={refresh} />
+          </Fold>
         </div>
-      )}
+      </Section>
 
-      {others.length > 0 && (
-        <details className="bg-white/10 rounded-2xl px-4 py-3 text-white/80">
-          <summary className="text-sm cursor-pointer">{t('screenTime.history')}</summary>
-          <div className="flex flex-col gap-1 mt-2">
-            {others.map(r => (
-              <div key={r.id} className="text-xs flex gap-2">
-                <span className="w-24 shrink-0">{r.rewardDate}</span>
-                <span className="w-20 shrink-0">{childOf(r.childId)?.name ?? r.childId}</span>
-                <span className="flex-1">{whatText(r, t)} · {providerLabel(r.provider)} — {describeTaskLists(r.taskLists, r.taskListLabel, t)}</span>
-                <span className="italic">{t(`screenTime.status.${r.status === 'granted' || r.status === 'declined' ? r.status : 'pending'}`)}</span>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-    </section>
+      <Section icon="🕘" title={t('screenTime.earned')}>
+        {today.length === 0
+          ? <p className="text-sm text-white/80">{t('screenTime.noneToday')}</p>
+          : <div className="flex flex-col gap-2">{today.map(r => <div key={r.id}>{row(r)}</div>)}</div>}
+        {/* Before today: folded, 10 then 100 at a time (ADR-0053) */}
+        <HistoryList<Reward>
+          fetchPage={fetchRewardHistory} getId={r => r.id} renderItem={row}
+          deleteOne={r => sendDelete(`/screen-time/rewards/${r.id}`)}
+          deleteAll={() => sendDelete('/screen-time/rewards/history')}
+          reloadKey={rewards.toGrant.map(r => r.id).join(',')}
+        />
+      </Section>
+    </>
   )
+}
+
+function statusText(r: Reward, t: T): string {
+  return t(`screenTime.status.${r.status === 'granted' || r.status === 'declined' || r.status === 'revoked' ? r.status : 'pending'}`)
 }
 
 // ─── One reward in several places (ADR-0066) ──────────────────────────────────
@@ -311,18 +339,22 @@ function extraProviders(providers: Provider[], used: string[]): Provider[] {
 function ExtraFields({ extra, label, onChange }: { extra: Extra; label: string; onChange: (e: Extra) => void }) {
   const t = useT()
   return (
-    <>
-      <select
-        className="border rounded-lg px-2 py-1" value={extra.minutes} aria-label={t('screenTimeAlso.minutes')}
-        onChange={e => onChange({ ...extra, minutes: Number(e.target.value) })}
-      >
-        {SCREEN_TIME_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
-      </select>
-      <input
-        className="w-28 border rounded-lg px-2 py-1" value={extra.device} maxLength={80} aria-label={label} placeholder={label}
-        onChange={e => onChange({ ...extra, device: e.target.value })}
-      />
-    </>
+    <div className="grid grid-cols-2 gap-2">
+      <Field label={t('screenTimeAlso.minutes')}>
+        <MinutesSelect value={extra.minutes} onChange={minutes => onChange({ ...extra, minutes })} />
+      </Field>
+      <Field label={label}>
+        <input className="field" value={extra.device} maxLength={80} onChange={e => onChange({ ...extra, device: e.target.value })} />
+      </Field>
+    </div>
+  )
+}
+
+function MinutesSelect({ value, onChange, label }: { value: number; onChange: (minutes: number) => void; label?: string }) {
+  return (
+    <select className="field" value={value} aria-label={label} onChange={e => onChange(Number(e.target.value))}>
+      {[...new Set([...SCREEN_TIME_MINUTE_OPTIONS, value])].sort((a, b) => a - b).map(m => <option key={m} value={m}>{m} min</option>)}
+    </select>
   )
 }
 
@@ -343,9 +375,9 @@ function ExtendRule({ parts, providers, onChanged }: { parts: Rule[]; providers:
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-2 text-xs text-white/80">
+    <div className="border-t border-gray-200 pt-2 pb-1 flex flex-col gap-2">
       <select
-        className="rounded-lg px-2 py-1 bg-white/15 text-white [&>option]:text-gray-800" value={provider ? providerId : ''}
+        className="field !border-0 !bg-gray-100 font-semibold" value={provider ? providerId : ''}
         aria-label={t('screenTimeAlso.add')} onChange={e => {
           setProviderId(e.target.value)
           setExtra({ ...extra, device: extraDevice(options.find(p => p.id === e.target.value)) })
@@ -355,17 +387,12 @@ function ExtendRule({ parts, providers, onChanged }: { parts: Rule[]; providers:
         {options.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
       </select>
       {provider && (
-        <span className="flex flex-wrap items-center gap-2 text-gray-800">
+        <>
           <ExtraFields extra={extra} label={targetLabel(provider, t)} onChange={setExtra} />
-          <button
-            onClick={add} disabled={!extra.device.trim()}
-            className="px-3 py-1 rounded-lg bg-purple-500 text-white font-semibold hover:bg-purple-600 disabled:opacity-50"
-          >
-            {t('screenTimeAlso.confirm')}
-          </button>
-        </span>
+          <button onClick={add} disabled={!extra.device.trim()} className="btn btn-main">{t('screenTimeAlso.confirm')}</button>
+        </>
       )}
-      {error && <span className="text-red-300">{error}</span>}
+      {error && <Note>{error}</Note>}
     </div>
   )
 }
@@ -473,65 +500,39 @@ function RuleForm({ children, providers, onCreated }: {
   }
 
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2 mb-4">
-      <h3 className="text-sm font-semibold text-gray-700">{t('screenTime.newRule')}</h3>
-      {error && <p className="text-red-500 text-xs">{error}</p>}
-      <div className="flex gap-2 flex-wrap items-center text-sm">
-        <span className="text-gray-500">{t('screenTime.provider')}</span>
-        <select
-          className="border rounded-lg px-2 py-2" value={providerId}
-          onChange={e => setProviderId(e.target.value)} disabled={providers.length === 0}
-        >
-          {providers.length === 0 && <option value="">{t('common.loading')}</option>}
-          {providers.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
+    <div className="card flex flex-col gap-4">
+      <Choice
+        options={children.map(c => ({ value: c.id, label: c.name, colour: c.color }))}
+        value={childId} onChange={setChildId} label={t('common.who')}
+      />
+
+      <fieldset>
+        <legend className="text-xs font-semibold text-gray-600">{t('screenTime.whenFinished')}</legend>
+        {groups === null && <p className="text-sm text-gray-600">{t('common.loading')}</p>}
+        {groups?.length === 0 && <p className="text-sm text-gray-600">{t('screenTime.noList')}</p>}
+        {groups?.map(g => (
+          <Check key={g.id} checked={selectedLists.has(g.id)} onChange={() => toggleList(g)}>
+            {g.label}{g.title !== g.label && <span className="block text-xs text-gray-600">{g.title}</span>}
+          </Check>
+        ))}
+      </fieldset>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t('screenTime.earns')}>
+          <MinutesSelect value={minutes} onChange={setMinutes} />
+        </Field>
+        <Field label={t('screenTime.provider')}>
+          <select className="field" value={providerId} onChange={e => setProviderId(e.target.value)} disabled={providers.length === 0}>
+            {providers.length === 0 && <option value="">{t('common.loading')}</option>}
+            {providers.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </Field>
       </div>
-      <div className="flex gap-2 flex-wrap items-center text-sm">
-        <span className="text-gray-500">{t('screenTime.when')}</span>
-        <select className="border rounded-lg px-2 py-2" value={childId} onChange={e => setChildId(e.target.value)}>
-          {children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <span className="text-gray-500">{t('screenTime.finished', { count: Math.max(1, selectedLists.size) })}</span>
-      </div>
-      <div className="flex flex-col gap-1 border rounded-lg p-2">
-        {groups === null && <span className="text-xs text-gray-400">{t('common.loading')}</span>}
-        {groups?.length === 0 && <span className="text-xs text-gray-400">{t('screenTime.noList')}</span>}
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {groups?.map(g => (
-            <label key={g.id} className="flex items-center gap-1 text-xs text-gray-700">
-              <input type="checkbox" checked={selectedLists.has(g.id)} onChange={() => toggleList(g)} />
-              {g.label} ({g.title})
-            </label>
-          ))}
-        </div>
-      </div>
-      {extraOptions.length > 0 && (
-        <div className="flex flex-col gap-1 border rounded-lg p-2 text-xs text-gray-700 order-last">
-          <span className="text-gray-500">🔗 {t('screenTimeAlso.intro')}</span>
-          {extraOptions.map(p => (
-            <div key={p.id} className="flex flex-wrap items-center gap-2 min-h-8">
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox" checked={!!extras[p.id]}
-                  onChange={e => setExtra(p.id, e.target.checked ? { minutes, device: extraDevice(p) } : null)}
-                />
-                {p.label}
-              </label>
-              {extras[p.id] && <ExtraFields extra={extras[p.id]} label={targetLabel(p, t)} onChange={x => setExtra(p.id, x)} />}
-            </div>
-          ))}
-          {!provider?.catalog && <span className="text-gray-400">{t('screenTimeAlso.catalogFirst')}</span>}
-        </div>
-      )}
-      <div className="flex gap-2 flex-wrap items-center text-sm">
-        <span className="text-gray-500">{t('screenTime.earns')}</span>
-        <select className="border rounded-lg px-2 py-2" value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
-          {SCREEN_TIME_MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m} min</option>)}
-        </select>
-        <span className="text-gray-500">{t('screenTime.onDevice')}</span>
+
+      <Field label={targetLabel(provider, t)}>
         {devices && devices.length > 0 ? (
           <select
-            className="w-40 border rounded-lg px-2 py-2" value={deviceId}
+            className="field" value={deviceId}
             onChange={e => {
               const d = devices.find(d => d.id === e.target.value)
               setDeviceId(e.target.value); setDevice(d?.label ?? '')
@@ -540,48 +541,42 @@ function RuleForm({ children, providers, onCreated }: {
             {devices.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         ) : (
-          <input
-            className="w-32 border rounded-lg px-2 py-2" placeholder={targetLabel(provider, t)}
-            value={device} onChange={e => setDevice(e.target.value)} maxLength={80}
-          />
+          <input className="field" value={device} onChange={e => setDevice(e.target.value)} maxLength={80} />
         )}
-        {(!apps || apps.length === 0) && (
+      </Field>
+
+      {(!apps || apps.length === 0) ? (
+        <Field label={t('screenTime.optional', { label: itemLabel(provider, t) })}>
           <input
-            className="flex-1 min-w-[10rem] border rounded-lg px-2 py-2"
-            placeholder={t('screenTime.optional', { label: itemLabel(provider, t) })}
-            value={app} onChange={e => setApp(e.target.value)} maxLength={80}
+            className="field" value={app} onChange={e => setApp(e.target.value)} maxLength={80}
             onKeyDown={e => e.key === 'Enter' && submit()}
           />
-        )}
-        <button
-          onClick={submit}
-          className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 active:scale-95 transition-all"
-        >
-          + {t('common.add')}
-        </button>
-      </div>
-      {apps && apps.length > 0 && (
-        <div className="flex flex-col gap-1 border rounded-lg p-2">
-          <span className="text-xs text-gray-500">
-            {t('screenTime.appsHelp')}
-          </span>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {apps.map(a => (
-              <label key={a.package} className="flex items-center gap-1 text-xs text-gray-700">
-                <input type="checkbox" checked={selectedApps.has(a.package)} onChange={() => toggleApp(a)} />
-                {a.label}
-              </label>
-            ))}
-            <label className="flex items-center gap-1 text-xs text-gray-700">
-              <input
-                type="checkbox" checked={offerWholeDevice}
-                onChange={e => setOfferWholeDevice(e.target.checked)}
-              />
-              {t('screenTime.freeTime')}
-            </label>
-          </div>
-        </div>
+        </Field>
+      ) : (
+        <fieldset>
+          <legend className="text-xs font-semibold text-gray-600">{t('screenTime.appsHelp')}</legend>
+          <Check checked={offerWholeDevice} onChange={setOfferWholeDevice}>{t('screenTime.freeTime')}</Check>
+          <FoldedList items={apps} visible={5} render={a => (
+            <Check key={a.package} checked={selectedApps.has(a.package)} onChange={() => toggleApp(a)}>{a.label}</Check>
+          )} />
+        </fieldset>
       )}
+
+      {extraOptions.length > 0 && (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-xs font-semibold text-gray-600">🔗 {t('screenTimeAlso.intro')}</legend>
+          {extraOptions.map(p => (
+            <div key={p.id}>
+              <Check checked={!!extras[p.id]} onChange={on => setExtra(p.id, on ? { minutes, device: extraDevice(p) } : null)}>{p.label}</Check>
+              {extras[p.id] && <ExtraFields extra={extras[p.id]} label={targetLabel(p, t)} onChange={x => setExtra(p.id, x)} />}
+            </div>
+          ))}
+          {!provider?.catalog && <p className="text-xs text-gray-600">{t('screenTimeAlso.catalogFirst')}</p>}
+        </fieldset>
+      )}
+
+      {error && <Note>{error}</Note>}
+      <button onClick={submit} className="btn btn-main">+ {t('common.add')}</button>
     </div>
   )
 }
@@ -605,31 +600,25 @@ function RuleRow({ rule, child, providerLabel, onChanged }: {
   }
 
   return (
-    <div className={`flex items-center gap-3 flex-wrap bg-white rounded-2xl px-4 py-3 shadow ${rule.active ? '' : 'opacity-50'}`}>
-      <span className="text-sm font-semibold" style={{ color: child?.color }}>{child?.name ?? rule.childId}</span>
-      <span className="flex-1 min-w-[10rem] text-sm text-gray-700">
-        {t('screenTime.ruleDone', {
-          count: Math.max(1, rule.taskLists.length), lists: describeTaskLists(rule.taskLists, rule.taskListLabel, t),
-        })} → {describeAppChoices(rule, t)}{rule.device}
-        <span className="text-gray-400"> · {providerLabel}</span>
-      </span>
-      <select
-        className="border rounded-lg px-2 py-1 text-xs" value={rule.minutes}
-        onChange={e => update({ minutes: Number(e.target.value) })}
-      >
-        {[...new Set([...SCREEN_TIME_MINUTE_OPTIONS, rule.minutes])].sort((a, b) => a - b)
-          .map(m => <option key={m} value={m}>{m} min</option>)}
-      </select>
-      <label className="text-xs text-gray-500 flex items-center gap-1">
-        <input type="checkbox" checked={rule.active} onChange={e => update({ active: e.target.checked })} />
-        {t('screenTime.active')}
-      </label>
-      <button
-        onClick={remove}
-        className="text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold"
-      >
-        ✕
-      </button>
-    </div>
+    <RowFold
+      title={<span style={{ color: child?.color }}>{child?.name ?? rule.childId}</span>}
+      summary={<>
+        {rule.active ? `+${rule.minutes} min · ${providerLabel}` : t('screenTime.off')}
+        <span className="block text-xs text-gray-600">{describeTaskLists(rule.taskLists, rule.taskListLabel, t)}</span>
+      </>}
+    >
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-gray-700">
+          {t('screenTime.ruleDone', {
+            count: Math.max(1, rule.taskLists.length), lists: describeTaskLists(rule.taskLists, rule.taskListLabel, t),
+          })} → {describeAppChoices(rule, t)}{rule.device} · {providerLabel}
+        </p>
+        <Check checked={rule.active} onChange={active => update({ active })}>{t('screenTime.active')}</Check>
+        <div className="flex gap-2">
+          <div className="flex-1"><MinutesSelect value={rule.minutes} label={t('screenTimeAlso.minutes')} onChange={minutes => update({ minutes })} /></div>
+          <button onClick={remove} className="btn btn-softbad">🗑 {t('common.delete')}</button>
+        </div>
+      </div>
+    </RowFold>
   )
 }

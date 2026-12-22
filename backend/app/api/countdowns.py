@@ -35,6 +35,8 @@ from app.services.countdowns import (
     admit_not_stopped,
     cancel_countdown,
     create_super_stop_option,
+    delete_countdown_from_history,
+    delete_countdown_history,
     delete_super_stop_option,
     enforce_penalty,
     extra_tasks_of,
@@ -51,6 +53,7 @@ from app.services.countdowns import (
     tick_extra_task,
     update_countdown,
 )
+from app.services.history import HistoryEntryInUseError
 from app.services.tasks import UnknownChildError
 
 router = APIRouter(tags=["countdowns"])
@@ -139,6 +142,23 @@ def admin_list_countdowns(
     `scope=history` the rest, paged with `limit` / `before_id`. No parameters: everything,
     as before."""
     return [_to_out(db, c) for c in list_countdowns(db, scope, limit, before_id)]
+
+
+@router.delete("/countdowns/history")
+def admin_delete_countdown_history(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    """Empties Admin's history: everything the folded list shows (ADR-0067)."""
+    return {"deleted": delete_countdown_history(db)}
+
+
+@router.delete("/countdowns/{entry_id}", status_code=204)
+def admin_delete_countdown(entry_id: int, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
+    """One entry off Admin's history; coins and Stats don't change (ADR-0067)."""
+    try:
+        delete_countdown_from_history(db, entry_id)
+    except CountdownNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown entry")
+    except HistoryEntryInUseError:
+        raise HTTPException(status_code=409, detail="Still running or waiting")
 
 
 @router.patch("/countdowns/{countdown_id}", response_model=CountdownOut)

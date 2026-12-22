@@ -174,3 +174,16 @@ def report(db: Session, limit: int = 20, events_per_session: int = 12, now: date
             "events": [{"at": e.at.isoformat() + "Z", "kind": e.kind, "detail": e.detail} for e in reversed(events)],
         })
     return out
+
+
+def delete_ended(db: Session, session_id: int | None = None) -> int:
+    """A parent empties the journal in Admin (ADR-0067): one ended session, or all of them.
+    The open one stays, since its life is still being followed."""
+    query = db.query(CookieSession.id).filter(CookieSession.ended_at.is_not(None))
+    if session_id is not None:
+        query = query.filter(CookieSession.id == session_id)
+    ids = [row.id for row in query]
+    db.query(CookieEvent).filter(CookieEvent.session_id.in_(ids)).delete()
+    db.query(CookieSession).filter(CookieSession.id.in_(ids)).delete()
+    db.commit()
+    return len(ids)

@@ -1,0 +1,98 @@
+# ADR-0067: Admin for a Phone First — a Today Page, Sections as Tiles, and Histories That Can Be Deleted
+
+**Date:** 2026-12-22
+**Status:** Proposed
+
+**See also:**
+- [ADR-0065](0065-admin-dashboard-themed-tabs.md): the tabs and colours this replaces in part.
+- [ADR-0053](0053-admin-history-lists-paged.md): paged histories, now deletable too.
+- [ADR-0028](0028-grades-on-the-kiosk.md): grades on the kiosk, whose scale gets two ends.
+- [ADR-0047](0047-super-stop-and-super-listen.md): Super stop and Super j'écoute.
+
+## Context
+
+The kiosk is a big screen on the wall; Admin is a phone in a parent's hand. ADR-0065 gave it tabs and
+colours but kept pages drawn for a computer, and using it meant zooming in and out. Measured at
+390 px wide, in German, with a made-up family:
+
+- **The incentives page was 16.5 screens long.** Superheroes, screen time, bonuses and rewards were
+  all on it, and the superheroes were far down.
+- **172 of its fields made an iPhone zoom in by itself**: Safari does that for any field with text
+  smaller than 16 px. The page then stays zoomed.
+- **319 of its 672 texts were small**, and 296 buttons were too small for a thumb.
+- **The sub-tabs scrolled sideways**, so part of the menu was invisible.
+- Histories only grew, and a superhero task typed on the kiosk could be any length.
+- Grades had one number, "out of". That can't describe Germany, where 1 is the best and 6 the worst.
+
+| Before: incentives | After: today | After: heroes | After: bonuses and rewards |
+|---|---|---|---|
+| ![](assets/0067/before-incentives.webp) | ![](assets/0067/after-today.webp) | ![](assets/0067/after-heroes.webp) | ![](assets/0067/after-incentives.webp) |
+
+## Decision
+
+### 1. Navigation
+
+| Main tab | Address | Sections |
+|---|---|---|
+| 🏠 **Aujourd'hui** (new, opens first) | `#today` | what waits for a parent, each child's day, shortcuts |
+| 👨‍👩‍👧 **Famille** | `#family/…` | tasks · heroes · screen · incentives · coins · lists · stats · gifs |
+| 🎒 **École** (was Devoirs) | `#homework/…` | school · grades |
+| 📄 **Documents** | `#documents/…` | scans · rules · files |
+| ⚙️ **Système** | `#system/…` | modules · settings (language included) · offline · debug |
+
+- **Superheroes and screen time have their own places** in Famille. "Incentives" keeps bonuses and
+  rewards.
+- **Phone:** main tabs in a bar at the bottom. The bar at the top names the page and holds ☰ (links,
+  versions). **Sections are tiles on as many lines as needed: nothing scrolls sideways.**
+- **From 1024 px:** one column on the left with every section.
+- The Back button goes to the previous section. Old addresses still work, those of ADR-0065 included.
+- **A tab shows a number when something waits, and a dot only when a container has a problem.** A green
+  dot on every working tab said nothing.
+
+### 2. Rules for every Admin page
+
+- Fields have at least 16 px text, so the phone never zooms by itself. Users can still zoom.
+- Reading text is 16 px, details 14 px; only tile, tab and chart labels are 13 px.
+- Buttons are at least 44 px high.
+- One column. A row's rare actions open under it instead of squeezing beside it.
+- What is set once is folded; what is used daily is open. Explanations are behind a **?**.
+- The parts are in `ui.tsx` (`Section`, `Field`, `Choice`, `RowFold`, `SubNav`…): use them, don't
+  restyle.
+
+### 3. Every history can be deleted
+
+Each entry has a 🗑 and each history a « delete all », both asking once more. **Coins, stats and what is
+still running do not change.** Rows that coins or stats are counted from are hidden (table
+`hidden_history`) rather than deleted. `HistoryList` requires both functions, so a new history without
+them doesn't compile; the skill `admin-history-lists` says the same.
+
+Latest scans, kept GIFs and offline packs are deleted one by one only: they are the things
+themselves, not a log of them.
+
+### 4. A superhero's typed task: 100 characters
+
+Letters and icons each count as one. The kiosk and Admin stop there and show the count; the backend
+cuts anything longer.
+
+### 5. The grade scale has a worst and a best grade
+
+`scale_worst` joins `scale_max` (which holds the **best** grade; its name stays, for older screens).
+One tap sets France (0 → 20) or Germany (6 → 1). The range that earns a coin is chosen on that scale
+and follows it when the scale changes. Existing settings stay as they are, with 0 as the worst grade.
+When the best grade is the smaller number, the kiosk shows the grade alone ("2+"), not "2/1".
+
+## Alternatives considered
+
+- **Everything behind ☰.** One bar less, but every change of page costs two taps and nothing shows
+  that something waits.
+- **Sub-tabs that scroll sideways, with a hint.** The hidden part of a menu is not found.
+- **Blocking zoom in the page.** It hides the symptom and takes zoom from those who need it.
+- **Really deleting history rows.** The balance and the stats are counted from them.
+
+## Consequences
+
+- One more main tab, and "Devoirs" is now "École": how-tos name the new paths. The pictures in
+  [the reward walkthrough](../how-to/reward-a-finished-list.md) still show the earlier layout.
+- The Schulmanager scale has not been checked against a real German account (ADR-0055).
+- `scripts/admin_demo_backend.py` runs the backend with a made-up family, to look at Admin without
+  real data.

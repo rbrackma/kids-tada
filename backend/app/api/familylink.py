@@ -57,6 +57,17 @@ def familylink_sessions() -> dict:
     return _call("GET", "/admin/sessions")
 
 
+@router.delete("/familylink/sessions/history")
+def delete_familylink_sessions() -> dict:
+    """Empties the journal, except the session in use now (ADR-0067)."""
+    return _call("DELETE", "/admin/sessions/history")
+
+
+@router.delete("/familylink/sessions/{session_id}")
+def delete_familylink_session(session_id: int) -> dict:
+    return _call("DELETE", f"/admin/sessions/{session_id}")
+
+
 @router.get("/children/{child_id}/familylink/schedule")
 def get_schedule(child_id: str) -> dict:
     return _call("GET", f"/people/{child_id}/schedule")

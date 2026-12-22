@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { API, ChildSummary, dayNames } from '../shared'
+import { API, ChildSummary, dayNames, sendDelete } from '../shared'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
-import { Rich } from '../ui'
-import { AddMinutes, minutesText } from './steam'
+import { Check, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
+import { AddMinutes, SaveBar, minutesText } from './steam'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
 // the daily limit for each weekday, plus the bedtime hours (shown only -- still changed
@@ -68,30 +68,20 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
   const flChildren = children.filter(c => status?.configured_children.includes(c.id))
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">📱 {t('familyLink.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('familyLink.help')}
-      </p>
-      <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 items-center">
+    <Section fold="familylink" icon="📱" title={t('familyLink.title')} help={t('familyLink.help')}>
+      <StatusLine>
         {state === 'loading' && <span>{t('common.loading')}</span>}
         {state === 'down' && <span className="text-amber-300">{t('familyLink.down')}</span>}
         {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ {t('familyLink.connected')}</span>}
-        {state === 'ready' && !status?.cookie_valid && (
-          <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>
-        )}
-        <a className="underline" href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
-        <button
-          onClick={check} disabled={checking}
-          className="ml-auto px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 disabled:opacity-60"
-          title={t('familyLink.checkHelp')}
-        >
+        {state === 'ready' && !status?.cookie_valid && <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>}
+        <button onClick={check} disabled={checking} className={STATUS_LINK} title={t('familyLink.checkHelp')}>
           {checking ? '…' : `↻ ${t('familyLink.check')}`}
         </button>
-      </div>
-      {state === 'ready' && <SessionJournal reloadKey={status} />}
+        <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
+      </StatusLine>
       {state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
-    </section>
+      {state === 'ready' && <SessionJournal reloadKey={status} onChanged={check} />}
+    </Section>
   )
 }
 
@@ -118,8 +108,8 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
 
   if (!draft || !saved) {
     return (
-      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 text-sm text-gray-500">
-        {child.name} — {message ? <span className="text-red-500">{message.text}</span> : t('common.loading')}
+      <div className="card mb-3 text-sm">
+        {child.name} — {message ? <span className="text-red-700">{message.text}</span> : t('common.loading')}
       </div>
     )
   }
@@ -153,69 +143,65 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
   }
 
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 flex flex-col gap-3 text-sm">
+    <div className="card mb-3 flex flex-col gap-3 text-sm">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-gray-800">{child.name}</h3>
-        <button className="text-xs text-gray-400 hover:text-gray-600" onClick={load} disabled={busy}>↻ {t('common.refresh')}</button>
+        <h3 className="text-base font-bold" style={{ color: child.color }}>{child.name}</h3>
+        <button className="btn btn-soft !px-3" onClick={load} disabled={busy}>↻ {t('common.refresh')}</button>
       </div>
 
       <TodayBonus child={child} live={live} />
 
-      <div className={`rounded-xl px-3 py-2 text-xs ${live ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-amber-50 text-amber-800 border border-amber-300'}`}>
+      <p className={`rounded-xl px-3 py-2 ${live ? 'bg-green-50 text-green-900' : 'bg-amber-50 text-amber-900 border border-amber-300'}`}>
         {live
           ? t('familyLink.synced', { date: syncedText(saved.synced_at, locale) })
           : t('familyLink.readOnly', { error: scheduleError(saved, t), date: syncedText(saved.synced_at, locale) })}
-      </div>
+      </p>
 
-      <label className="flex items-center justify-between">
-        <span className="font-medium text-gray-700">{t('familyLink.dailyLimit')}</span>
-        <input
-          type="checkbox" className="w-5 h-5 accent-sky-500" checked={draft.limits_on} disabled={!live}
-          onChange={e => setDraft({ ...draft, limits_on: e.target.checked })}
-        />
-      </label>
+      <Check checked={draft.limits_on} disabled={!live} onChange={limits_on => setDraft({ ...draft, limits_on })}>
+        <span className="font-semibold">{t('familyLink.dailyLimit')}</span>
+      </Check>
 
-      <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40'}`}>
+      <div className={`flex flex-col divide-y divide-gray-200 ${draft.limits_on ? '' : 'opacity-50'}`}>
         {draft.days.map((d, i) => (
-          <div key={d.day} className="py-2 flex flex-wrap items-center gap-2">
-            <span className="w-24 font-medium text-gray-700">{dayNames(t)[WEEK.indexOf(d.day)] ?? d.day}</span>
-            {/* Shown the way a child reads it, like Steam: when they *can* use the device.
-                Family Link stores the opposite — a bedtime per evening, running into the next
-                morning (Monday 21:40 → Tuesday 06:30). So a day's play starts when the
-                *previous* evening's bedtime ends and stops when this evening's starts;
-                changing the start changes yesterday's bedtime end. */}
-            <PlayHours days={draft.days} index={i} live={live} onChange={setBedtime} />
-            {d.school?.on && d.school.from && d.school.to && (
-              <span className="text-xs text-gray-500">{t('familyLink.exceptSchool', { from: d.school.from, to: d.school.to })}</span>
-            )}
-            <span className="text-gray-400 ml-auto">{t('limits.limit')}</span>
-            {d.minutes === null ? (
-              <span className="text-xs text-gray-500">{t('limits.notRead')}</span>
-            ) : (
-              <select
-                className="border rounded-lg px-2 py-1" value={d.minutes} disabled={!live || !draft.limits_on}
-                onChange={e => setMinutes(d.day, Number(e.target.value))}
-              >
-                {[...new Set([...LIMIT_OPTIONS, d.minutes])].sort((a, b) => a - b)
-                  .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
-              </select>
-            )}
-          </div>
+          <RowFold
+            key={d.day} title={dayNames(t)[WEEK.indexOf(d.day)] ?? d.day}
+            summary={<>
+              {d.minutes === null ? t('limits.notRead') : minutesText(d.minutes, t)}
+              <span className="block text-xs text-gray-600">{playHoursText(draft.days, i, t)}</span>
+            </>}
+          >
+            <div className="flex flex-col gap-2">
+              {/* Shown the way a child reads it, like Steam: when they *can* use the device.
+                  Family Link stores the opposite — a bedtime per evening, running into the next
+                  morning (Monday 21:40 → Tuesday 06:30). So a day's play starts when the
+                  *previous* evening's bedtime ends and stops when this evening's starts;
+                  changing the start changes yesterday's bedtime end. */}
+              <PlayHours days={draft.days} index={i} live={live} onChange={setBedtime} />
+              {d.school?.on && d.school.from && d.school.to && (
+                <p className="text-gray-700">{t('familyLink.exceptSchool', { from: d.school.from, to: d.school.to })}</p>
+              )}
+              {d.minutes !== null && (
+                <Field label={t('limits.limit')}>
+                  <select
+                    className="field" value={d.minutes} disabled={!live || !draft.limits_on}
+                    onChange={e => setMinutes(d.day, Number(e.target.value))}
+                  >
+                    {[...new Set([...LIMIT_OPTIONS, d.minutes])].sort((a, b) => a - b)
+                      .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
+                  </select>
+                </Field>
+              )}
+            </div>
+          </RowFold>
         ))}
       </div>
 
-      {saved.resets_at && <p className="text-xs text-gray-400">{t('familyLink.resetsAt', { time: saved.resets_at })}</p>}
+      {saved.resets_at && <p className="text-xs text-gray-600">{t('familyLink.resetsAt', { time: saved.resets_at })}</p>}
 
-      <div className="flex items-center gap-2">
-        <button
-          onClick={save} disabled={!dirty || busy || !live}
-          className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 disabled:opacity-40"
-        >
-          {busy ? t('familyLink.sending') : t('familyLink.save')}
-        </button>
-        {dirty && !busy && <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">{t('common.cancel')}</button>}
-        {message && <span className={`text-xs ${message.ok ? 'text-green-600' : 'text-red-500'}`}>{message.text}</span>}
-      </div>
+      <SaveBar
+        dirty={dirty && live} busy={busy} onSave={save} onCancel={() => setDraft(saved)} message={message}
+        label={busy ? t('familyLink.sending') : t('familyLink.save')}
+      />
     </div>
   )
 }
@@ -249,21 +235,21 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
   }
 
   return (
-    <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-gray-700">
-        <span className="font-semibold">{t('familyLink.bonusTitle')}</span>
-        {devices && devices.length > 1 && (
-          <select className="border rounded-lg px-2 py-1 text-xs" value={device} onChange={e => setDevice(e.target.value)}>
-            {devices.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
-          </select>
-        )}
-        {devices && devices.length === 1 && <span className="text-xs text-gray-500">{t('familyLink.onDevice', { device: devices[0].label })}</span>}
-      </div>
-      {!live && <p className="text-xs text-amber-700">{t('familyLink.bonusUnavailable')}</p>}
-      {live && devices === null && <p className="text-xs text-gray-500">{t('familyLink.loadingDevices')}</p>}
-      {live && devices?.length === 0 && <p className="text-xs text-amber-700">{t('familyLink.noDevice', { name: child.name })}</p>}
+    <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 flex flex-col gap-2">
+      <p className="font-semibold">
+        {t('familyLink.bonusTitle')}
+        {devices?.length === 1 && <span className="font-normal"> {t('familyLink.onDevice', { device: devices[0].label })}</span>}
+      </p>
+      {devices && devices.length > 1 && (
+        <select className="field" value={device} aria-label={t('screenTime.device')} onChange={e => setDevice(e.target.value)}>
+          {devices.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
+        </select>
+      )}
+      {!live && <p className="text-amber-800">{t('familyLink.bonusUnavailable')}</p>}
+      {live && devices === null && <p>{t('familyLink.loadingDevices')}</p>}
+      {live && devices?.length === 0 && <p className="text-amber-800">{t('familyLink.noDevice', { name: child.name })}</p>}
       {live && !!devices?.length && <AddMinutes disabled={busy || !device} onAdd={add} />}
-      {message && <p className={`text-xs ${message.ok ? 'text-green-700' : 'text-red-600'}`}>{message.text}</p>}
+      {message && <Note ok={message.ok}>{message.text}</Note>}
     </div>
   )
 }
@@ -271,40 +257,50 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const crossesMidnight = (b: Bedtime) => !!(b?.on && b.from && b.to && minutesOf(b.from) > minutesOf(b.to))
 
-// "🎮 can play from [06:30] to [21:40]" for one weekday. Start = yesterday evening's bedtime
-// end, end = this evening's bedtime start. A bedtime that doesn't cross midnight (rare) is
-// shown as Family Link has it, read-only here.
-function PlayHours({ days, index, live, onChange }: {
-  days: Day[]; index: number; live: boolean; onChange: (day: string, field: 'from' | 'to', value: string) => void
-}) {
-  const t = useT()
+// The play hours of one weekday. Start = yesterday evening's bedtime end, end = this evening's
+// bedtime start. A bedtime that doesn't cross midnight (rare) is shown as Family Link has it.
+function playHours(days: Day[], index: number) {
   const today = days[index]
   const yesterday = days[(index + 6) % 7]
   const tonight = today.bedtime
   const lastNight = yesterday.bedtime
   const tonightOk = !!(tonight?.on && tonight.from && tonight.to && tonight.slot) && crossesMidnight(tonight)
   const lastNightOk = !!(lastNight?.on && lastNight.slot) && crossesMidnight(lastNight)
-
-  if (!tonight?.on && !lastNight?.on) return <span className="text-xs text-gray-500">🎮 {t('familyLink.allDay')}</span>
-  if ((tonight?.on && !tonightOk) || (lastNight?.on && !lastNightOk)) {
-    return <span className="text-xs text-gray-500">🌙 {t('familyLink.bedtime', { from: tonight?.from ?? '—', to: tonight?.to ?? '—' })}</span>
+  return {
+    today, yesterday, tonight,
+    allDay: !tonight?.on && !lastNight?.on,
+    odd: (!!tonight?.on && !tonightOk) || (!!lastNight?.on && !lastNightOk),
+    // Null: that end is midnight, and there is no bedtime to change.
+    from: lastNightOk ? lastNight!.to! : null,
+    to: tonightOk ? tonight!.from! : null,
   }
-  const select = (value: string, onPick: (v: string) => void, label: string) => (
-    <select className="border rounded px-1 py-0.5" value={value} disabled={!live} aria-label={label}
-      onChange={e => onPick(e.target.value)}>
-      {[...new Set([...TIMES, value])].sort().map(time => <option key={time} value={time}>{time}</option>)}
-    </select>
+}
+
+function playHoursText(days: Day[], index: number, t: T): string {
+  const h = playHours(days, index)
+  if (h.allDay) return t('familyLink.allDay')
+  if (h.odd) return t('familyLink.bedtime', { from: h.tonight?.from ?? '—', to: h.tonight?.to ?? '—' })
+  return `${h.from ?? '00:00'} – ${h.to ?? '24:00'}`
+}
+
+function PlayHours({ days, index, live, onChange }: {
+  days: Day[]; index: number; live: boolean; onChange: (day: string, field: 'from' | 'to', value: string) => void
+}) {
+  const t = useT()
+  const h = playHours(days, index)
+  if (h.allDay || h.odd) return <p className="text-gray-700">{playHoursText(days, index, t)}</p>
+  const select = (value: string | null, midnight: string, onPick: (v: string) => void) => (
+    value === null ? <span className="field !bg-gray-100 flex items-center min-h-[2.75rem] rounded-xl">{midnight}</span> : (
+      <select className="field" value={value} disabled={!live} onChange={e => onPick(e.target.value)}>
+        {[...new Set([...TIMES, value])].sort().map(time => <option key={time} value={time}>{time}</option>)}
+      </select>
+    )
   )
   return (
-    <span className="flex items-center gap-1 text-xs text-gray-600">
-      🎮 <Rich
-        text={t('familyLink.play')}
-        nodes={{
-          from: lastNightOk ? select(lastNight!.to!, v => onChange(yesterday.day, 'to', v), t('familyLink.playStart')) : <span>00:00</span>,
-          to: tonightOk ? select(tonight!.from!, v => onChange(today.day, 'from', v), t('familyLink.playEnd')) : <span>{t('familyLink.midnight')}</span>,
-        }}
-      />
-    </span>
+    <div className="grid grid-cols-2 gap-2">
+      <Field label={t('familyLink.playStart')}>{select(h.from, '00:00', v => onChange(h.yesterday.day, 'to', v))}</Field>
+      <Field label={t('familyLink.playEnd')}>{select(h.to, t('familyLink.midnight'), v => onChange(h.today.day, 'from', v))}</Field>
+    </div>
   )
 }
 
@@ -351,11 +347,11 @@ function diagnosis(s: CookieSessionInfo, t: T): string | null {
   return null
 }
 
-function SessionJournal({ reloadKey }: { reloadKey: unknown }) {
+function SessionJournal({ reloadKey, onChanged }: { reloadKey: unknown; onChanged: () => void }) {
   const t = useT()
   const locale = useLocale()
   const [journal, setJournal] = useState<Journal | null>(null)
-  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     call<Journal>('/familylink/sessions').then(setJournal).catch(() => setJournal(null))
@@ -366,46 +362,64 @@ function SessionJournal({ reloadKey }: { reloadKey: unknown }) {
   const ended = past.filter(s => s.end_reason && s.end_reason !== 'replaced')
   const typical = ended.length ? [...ended].sort((a, b) => a.lasted_minutes - b.lasted_minutes)[Math.floor(ended.length / 2)].lasted_minutes : null
 
+  // The session in use stays: only the past ones can go (ADR-0067).
+  const deletable = (s: CookieSessionInfo) => s !== now || s.ended_at !== null
+  const remove = (path: string) => {
+    setFailed(false)
+    sendDelete(`/familylink/sessions/${path}`).then(onChanged).catch(() => setFailed(true))
+  }
+
   return (
-    <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-semibold text-white">🕘 {t('familyLink.session.title')}</span>
-        {now.ended_at
-          ? <span className="text-amber-300">{t('familyLink.session.ended', { duration: duration(now.lasted_minutes, t), reason: word('end', now.end_reason, t) })}</span>
-          : <span className="text-green-300">{t('familyLink.session.active', { duration: duration(now.lasted_minutes, t) })}{now.last_ok_at && <> · {t('familyLink.session.lastOk', { when: when(now.last_ok_at, locale) })}</>}</span>}
-        <span>{t('familyLink.session.renewed', { count: now.psidts_renewed ?? 0, total: now.rotated })}{now.refused ? `, ${t('familyLink.session.refused', { count: now.refused })}` : ''}</span>
-        {typical !== null && <span className="text-white/60">· {t('familyLink.session.typical', { duration: duration(typical, t) })}</span>}
-        <button onClick={() => setOpen(o => !o)} className="ml-auto underline" aria-expanded={open}>
-          {open ? t('familyLink.session.hide') : t('familyLink.session.show', { count: journal.sessions.length })}
-        </button>
-      </div>
-      {diagnosis(now, t) && <p className="text-amber-200">💡 {diagnosis(now, t)}</p>}
-      {open && (
-        <div className="flex flex-col gap-2">
-          <p className="text-white/60">
+    <div className="card !py-1 text-sm">
+      <RowFold
+        title={`🕘 ${t('familyLink.session.title')}`}
+        summary={now.ended_at
+          ? <span className="text-amber-800">{t('familyLink.session.ended', { duration: duration(now.lasted_minutes, t), reason: word('end', now.end_reason, t) })}</span>
+          : <span className="text-green-800">{t('familyLink.session.active', { duration: duration(now.lasted_minutes, t) })}</span>}
+      >
+        <div className="flex flex-col gap-3">
+          <p>
+            {now.last_ok_at && !now.ended_at && <>{t('familyLink.session.lastOk', { when: when(now.last_ok_at, locale) })} · </>}
+            {t('familyLink.session.renewed', { count: now.psidts_renewed ?? 0, total: now.rotated })}
+            {now.refused ? `, ${t('familyLink.session.refused', { count: now.refused })}` : ''}
+            {typical !== null && ` · ${t('familyLink.session.typical', { duration: duration(typical, t) })}`}
+          </p>
+          {diagnosis(now, t) && <p className="text-amber-800">💡 {diagnosis(now, t)}</p>}
+          <p className="text-xs text-gray-600">
             {t('familyLink.session.rhythm', {
               check: Math.round(journal.check_seconds / 60), renew: Math.round(journal.rotate_seconds / 60),
             })}
           </p>
+          {failed && <Note>{t('history.deleteFailed')}</Note>}
           {journal.sessions.map(s => (
-            <div key={s.id} className="bg-black/20 rounded-lg px-2 py-1.5">
-              <div className="flex flex-wrap gap-x-2">
-                <span className="font-semibold text-white">{when(s.started_at, locale)}</span>
-                <span>({word('source', s.source, t)}, {t('familyLink.session.cookies', { count: s.cookie_count })})</span>
-                <span>— {s.ended_at ? t('familyLink.session.lasted', { duration: duration(s.lasted_minutes, t), reason: word('end', s.end_reason, t) })
-                  : t('familyLink.session.active', { duration: duration(s.lasted_minutes, t) })}</span>
-                <span className="text-white/60">· 🔄 {s.psidts_renewed ?? 0}/{s.rotated} · {t('familyLink.session.refused', { count: s.refused })} · {t('familyLink.session.errors', { count: s.failed })}</span>
+            <div key={s.id} className="rounded-xl bg-gray-100 px-3 py-2 flex flex-col gap-1">
+              <div className="flex items-start gap-2">
+                <p className="flex-1 min-w-0">
+                  <span className="font-semibold">{when(s.started_at, locale)}</span>
+                  {' '}({word('source', s.source, t)}, {t('familyLink.session.cookies', { count: s.cookie_count })})
+                  {' — '}{s.ended_at ? t('familyLink.session.lasted', { duration: duration(s.lasted_minutes, t), reason: word('end', s.end_reason, t) })
+                    : t('familyLink.session.active', { duration: duration(s.lasted_minutes, t) })}
+                </p>
+                {deletable(s) && <DeleteButton onDelete={() => remove(String(s.id))} />}
               </div>
-              <ul className="mt-1 text-white/70">
+              <p className="text-xs text-gray-600">
+                🔄 {s.psidts_renewed ?? 0}/{s.rotated} · {t('familyLink.session.refused', { count: s.refused })} · {t('familyLink.session.errors', { count: s.failed })}
+              </p>
+              <ul className="text-xs text-gray-700">
                 {s.events.map((e, i) => (
                   <li key={i}>{when(e.at, locale)} — {word('event', e.kind, t)}{e.detail ? ` (${e.detail})` : ''}</li>
                 ))}
               </ul>
-              {s !== now && diagnosis(s, t) && <p className="text-amber-200 mt-1">💡 {diagnosis(s, t)}</p>}
+              {s !== now && diagnosis(s, t) && <p className="text-xs text-amber-800">💡 {diagnosis(s, t)}</p>}
             </div>
           ))}
+          {journal.sessions.some(deletable) && (
+            <button onClick={() => { if (confirm(t('history.confirmAll'))) remove('history') }} className="btn btn-softbad">
+              🗑 {t('history.deleteAll')}
+            </button>
+          )}
         </div>
-      )}
+      </RowFold>
     </div>
   )
 }

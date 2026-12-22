@@ -21,6 +21,8 @@ from app.services.homework import (
     HomeworkNotOwnedError,
     ProviderUnavailableError,
     complete_homework,
+    delete_completion_from_history,
+    delete_completion_history,
     get_homework,
     list_completions,
     provider_covers_child,
@@ -232,6 +234,21 @@ def list_homework_completions(
     if before is not None and before.tzinfo is not None:
         before = before.astimezone(UTC).replace(tzinfo=None)  # stored as naive UTC
     return [_completion_out(row) for row in list_completions(db, limit, scope, before, before_id)]
+
+
+@router.delete("/homework/completions/history")
+def admin_delete_homework_completion_history(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    """Empties Admin's history: everything the folded list shows (ADR-0067)."""
+    return {"deleted": delete_completion_history(db)}
+
+
+@router.delete("/homework/completions/{entry_id}", status_code=204)
+def admin_delete_homework_completion(entry_id: str, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
+    """One entry off Admin's history; coins and Stats don't change (ADR-0067)."""
+    try:
+        delete_completion_from_history(db, entry_id)
+    except HomeworkNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown entry")
 
 
 @router.post(

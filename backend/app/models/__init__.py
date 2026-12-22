@@ -405,12 +405,17 @@ class GradeSettings(Base):
     to show a child at all and to pay a coin for — one slider serving both
     purposes, per how the feature was asked for. A single row, not per child:
     confirmed as the simpler, sufficient scope for this household.
+
+    `scale_max` is the best grade and `scale_worst` the worst (0 when unset, ADR-0067). In
+    Germany the best one is the smaller number: worst 6, best 1. The two thresholds are plain
+    numbers on that scale, the smaller one first whichever way the scale runs.
     """
 
     __tablename__ = "grade_settings"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
     scale_max: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
+    scale_worst: Mapped[float | None] = mapped_column(Float, nullable=True)
     coin_threshold_min: Mapped[float] = mapped_column(Float, nullable=False, default=16.0)
     coin_threshold_max: Mapped[float] = mapped_column(Float, nullable=False, default=20.0)
 
@@ -666,3 +671,18 @@ class PlayTimeDay(Base):
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class HiddenHistoryEntry(Base):
+    """A history entry a parent deleted in Admin (ADR-0067).
+
+    The entry's own row stays, because Stats count it and some rows still decide something
+    (a homework completion is what stops the same homework from paying twice). It is only left
+    out of Admin's lists. `item_id` is text because homework ids are the provider's own.
+    """
+
+    __tablename__ = "hidden_history"
+
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
+    item_id: Mapped[str] = mapped_column(String, primary_key=True)
+    hidden_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import CoinBonus, CoinTransaction
+from app.services import history
 from app.services.coins import get_balance, get_todays_earned, start_of_today_utc_naive
 from app.services.tasks import UnknownChildError
 
@@ -52,7 +53,7 @@ def list_bonuses(
 ) -> list[CoinBonus]:
     """Newest first, revoked included — the admin view. `scope` "current" (given today) or
     "history" (before today); None, every bonus ever. `limit` / `before_id` page (ADR-0053)."""
-    query = db.query(CoinBonus)
+    query = db.query(CoinBonus).filter(history.not_hidden(history.BONUS, CoinBonus.id))
     if scope == "current":
         query = query.filter(CoinBonus.created_at >= start_of_today_utc_naive())
     elif scope == "history":
@@ -62,6 +63,25 @@ def list_bonuses(
     if limit:
         return query.order_by(CoinBonus.id.desc()).limit(limit).all()
     return query.order_by(CoinBonus.created_at.desc()).all()
+
+
+def delete_bonus_from_history(db: Session, bonus_id: int) -> None:
+    """Off Admin's list for good. The coins it gave, and its place in Stats, stay (ADR-0067)."""
+    bonus = db.get(CoinBonus, bonus_id)
+    if bonus is None:
+        raise BonusNotFoundError(bonus_id)
+    waiting = bonus.claimed_at is None and bonus.revoked_at is None
+    if waiting and bonus.created_at >= start_of_today_utc_naive():
+        raise history.HistoryEntryInUseError(bonus_id)  # the child can still tap it
+    history.hide(db, history.BONUS, [bonus_id])
+    db.commit()
+
+
+def delete_bonus_history(db: Session) -> int:
+    """Everything given before today."""
+    deleted = history.hide(db, history.BONUS, [b.id for b in list_bonuses(db, "history")])
+    db.commit()
+    return deleted
 
 
 def list_bonuses_for_child(db: Session, child_id: str) -> list[CoinBonus]:

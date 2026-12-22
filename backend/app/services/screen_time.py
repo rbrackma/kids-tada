@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import ScreenTimeReward, ScreenTimeRule
+from app.services import history
 from app.services.task_provider import ProviderTask, TaskGroup
 from app.utils import make_occurrence_id
 
@@ -743,6 +744,50 @@ def attempt_automatic_grant(db: Session, reward: ScreenTimeReward) -> bool:
 # ─── Admin: history and grant ─────────────────────────────────────────────────
 
 
+def _waiting():
+    """Claimed, and no parent has decided yet: never history, however old."""
+    return (
+        ScreenTimeReward.claimed_at.is_not(None)
+        & ScreenTimeReward.granted_at.is_(None)
+        & ScreenTimeReward.declined_at.is_(None)
+    )
+
+
+def list_reward_history(
+    db: Session, limit: int | None = None, before_id: int | None = None,
+) -> list[ScreenTimeReward]:
+    """Rewards from before today that nobody waits for any more, newest first, paged (ADR-0053)."""
+    from app.services.tasks import _today_local
+
+    query = db.query(ScreenTimeReward).filter(
+        ScreenTimeReward.reward_date < _today_local(), ~_waiting(),
+        history.not_hidden(history.SCREEN_TIME, ScreenTimeReward.id),
+    )
+    if before_id is not None:
+        query = query.filter(ScreenTimeReward.id < before_id)
+    query = query.order_by(ScreenTimeReward.id.desc())
+    return query.limit(limit).all() if limit else query.all()
+
+
+def delete_reward_from_history(db: Session, reward_id: int) -> None:
+    """Off Admin's list only: Stats count the time it gave (ADR-0067)."""
+    from app.services.tasks import _today_local
+
+    reward = db.get(ScreenTimeReward, reward_id)
+    if reward is None:
+        raise ScreenTimeRewardNotFoundError(reward_id)
+    if reward_status(reward) in ("claimed", "on_hold") or reward.reward_date >= _today_local():
+        raise history.HistoryEntryInUseError(reward_id)
+    history.hide(db, history.SCREEN_TIME, [reward_id])
+    db.commit()
+
+
+def delete_reward_history(db: Session) -> int:
+    deleted = history.hide(db, history.SCREEN_TIME, [r.id for r in list_reward_history(db)])
+    db.commit()
+    return deleted
+
+
 def list_recent_rewards(db: Session) -> list[ScreenTimeReward]:
     """Every reward of the last `ADMIN_HISTORY_DAYS` days, newest first — plus any claimed
     reward still waiting to be granted, however old, so none is ever forgotten."""
@@ -752,12 +797,8 @@ def list_recent_rewards(db: Session) -> list[ScreenTimeReward]:
     return (
         db.query(ScreenTimeReward)
         .filter(
-            (ScreenTimeReward.reward_date >= since)
-            | (
-                ScreenTimeReward.claimed_at.is_not(None)
-                & ScreenTimeReward.granted_at.is_(None)
-                & ScreenTimeReward.declined_at.is_(None)
-            )
+            (ScreenTimeReward.reward_date >= since) | _waiting(),
+            history.not_hidden(history.SCREEN_TIME, ScreenTimeReward.id),
         )
         .order_by(ScreenTimeReward.reward_date.desc(), ScreenTimeReward.id.desc())
         .all()

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LANGUAGES, LANGUAGE_NAMES, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import { API } from '../shared'
+import { Check, Note, Section } from '../ui'
 import { useT } from '../i18n'
 
 // System: kiosk behaviour settings, the language, the debug resets — and the database
@@ -17,40 +18,16 @@ export function SettingsSection({
 }) {
   const t = useT()
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">{t('settings.title')}</h2>
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex items-center justify-between">
-        <div>
-          <p className="font-medium text-gray-800">{t('settings.strict')} 🔒</p>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {t('settings.strictHelp')}
-          </p>
-        </div>
-        <button
-          onClick={() => onToggle(!strictMode)}
-          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-            strictMode ? 'bg-blue-500' : 'bg-gray-200'
-          }`}
-          role="switch"
-          aria-checked={strictMode} aria-label={t('settings.strict')}
-        >
-          <span
-            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-              strictMode ? 'translate-x-6' : 'translate-x-1'
-            }`}
-          />
-        </button>
+    <Section icon="🔒" title={t('settings.title')}>
+      <div className="card">
+        <Check checked={strictMode} onChange={onToggle}>
+          <span className="block font-semibold">{t('settings.strict')}</span>
+          <span className="block text-xs text-gray-600">{t('settings.strictHelp')}</span>
+        </Check>
       </div>
-      {strictMode && (
-        <p className="text-xs text-blue-400 mt-2 ml-1">
-          ✓ {t('settings.strictOn')}
-        </p>
-      )}
-    </section>
+    </Section>
   )
 }
-
-// ─── Debug ──────────────────────────────────────────────────────────────────
 
 // ─── Database schema (ADR-0025) ─────────────────────────────────────────────
 //
@@ -118,18 +95,18 @@ export function SchemaSection() {
       {count > 0 && (
         <>
           <p className="text-sm">{t('database.why', { count })}</p>
-          <p className="text-xs text-amber-800">{t('database.safe')}</p>
+          <p className="text-sm">{t('database.safe')}</p>
           <ol className="flex flex-col gap-1.5">
             {status.pending.map((p, i) => {
               const id = `${p.table}.${p.column}`
               return (
-                <li key={id} className="flex items-center gap-2 bg-white rounded-lg px-3 py-1.5">
-                  <span className="text-xs font-bold text-gray-400 w-5">{i + 1}.</span>
-                  <code className="flex-1 text-xs text-gray-700">ALTER TABLE {p.table} ADD COLUMN {p.definition}</code>
+                <li key={id} className="flex items-center gap-2 bg-white rounded-xl px-3 py-1.5">
+                  <span className="text-xs font-bold text-gray-700 w-5">{i + 1}.</span>
+                  <code className="flex-1 min-w-0 text-xs break-words">ALTER TABLE {p.table} ADD COLUMN {p.definition}</code>
                   <button
                     disabled={working !== null}
                     onClick={() => apply(id, [id])}
-                    className="shrink-0 text-xs font-semibold px-3 py-1 rounded-lg bg-blue-100 text-blue-800 hover:bg-blue-200 disabled:opacity-50"
+                    className="btn btn-soft shrink-0"
                   >
                     {working === id ? '…' : t('database.applyOne')}
                   </button>
@@ -140,7 +117,7 @@ export function SchemaSection() {
           <button
             disabled={working !== null}
             onClick={() => apply('all')}
-            className="px-4 py-2 rounded-xl font-semibold self-start bg-green-600 text-white hover:bg-green-500 disabled:opacity-60"
+            className="btn btn-good"
           >
             {working === 'all' ? t('database.working') : t('database.applyAll', { count })}
           </button>
@@ -151,7 +128,7 @@ export function SchemaSection() {
       {status.blocked.length > 0 && (
         <div className="text-sm text-red-700">
           <p className="font-semibold">{t('database.manualTitle')}</p>
-          <ul className="text-xs font-mono mt-1">
+          <ul className="text-xs font-mono mt-1 break-words">
             {status.blocked.map(b => (
               <li key={`${b.table}.${b.column}`}>{b.table}.{b.column} — {b.reason}</li>
             ))}
@@ -171,43 +148,20 @@ export function DebugSection({ onResetTasks, onResetCoins }: {
   onResetCoins: () => void
 }) {
   const t = useT()
+  const row = (title: string, help: string, onReset: () => void) => (
+    <div className="card flex flex-col gap-2">
+      <h3 className="text-base font-bold">{title}</h3>
+      <p className="text-sm text-gray-700">{help}</p>
+      <button onClick={onReset} className="btn btn-softbad">🔄 {t('debug.reset')}</button>
+    </div>
+  )
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🛠️ {t('debug.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('debug.help')}
-      </p>
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="font-medium text-gray-800">{t('debug.tasks')}</p>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {t('debug.tasksHelp')}
-            </p>
-          </div>
-          <button
-            onClick={onResetTasks}
-            className="shrink-0 text-xs px-3 py-2 rounded-lg bg-orange-100 text-orange-700 hover:bg-orange-200 font-semibold transition-colors"
-          >
-            🔄 {t('debug.reset')}
-          </button>
-        </div>
-        <div className="flex items-center justify-between gap-4 pt-3 border-t border-gray-100">
-          <div>
-            <p className="font-medium text-gray-800">{t('debug.coins')}</p>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {t('debug.coinsHelp')}
-            </p>
-          </div>
-          <button
-            onClick={onResetCoins}
-            className="shrink-0 text-xs px-3 py-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 font-semibold transition-colors"
-          >
-            🔄 {t('debug.reset')}
-          </button>
-        </div>
+    <Section icon="🛠️" title={t('debug.title')} help={t('debug.help')}>
+      <div className="flex flex-col gap-3">
+        {row(t('debug.tasks'), t('debug.tasksHelp'), onResetTasks)}
+        {row(t('debug.coins'), t('debug.coinsHelp'), onResetCoins)}
       </div>
-    </section>
+    </Section>
   )
 }
 
@@ -239,28 +193,20 @@ export function LanguageSection({ onSaved }: { onSaved: (language: Language) => 
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🌐 {t('language.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">{t('language.help')}</p>
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-wrap items-center gap-3">
+    <Section icon="🌐" title={t('language.title')} help={t('language.help')}>
+      <div className="card flex flex-col gap-3">
         <select
-          className="border rounded-lg px-2 py-2 text-sm"
-          value={choice}
+          className="field" value={choice} aria-label={t('language.title')}
           onChange={e => { setChoice(toLanguage(e.target.value)); setState('idle') }}
-          aria-label={t('language.title')}
         >
           {LANGUAGES.map(l => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
         </select>
-        <button
-          onClick={save}
-          disabled={choice === current || state === 'saving'}
-          className="px-4 py-2 rounded-lg bg-blue-500 text-white text-sm font-semibold disabled:opacity-40"
-        >
+        {state === 'saved' && <Note ok>{t('language.saved')}</Note>}
+        {state === 'failed' && <Note>{t('language.failed')}</Note>}
+        <button onClick={save} disabled={choice === current || state === 'saving'} className="btn btn-main">
           {state === 'saving' ? t('language.saving') : t('language.save')}
         </button>
-        {state === 'saved' && <span className="text-sm text-green-600">{t('language.saved')}</span>}
-        {state === 'failed' && <span className="text-sm text-red-600">{t('language.failed')}</span>}
       </div>
-    </section>
+    </Section>
   )
 }

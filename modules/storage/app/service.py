@@ -244,6 +244,19 @@ class WatchService:
                 query = query.filter(earlier)
             return query.order_by(Event.at.desc(), Event.id.desc()).limit(limit).all()
 
+    def delete_events(self, before: datetime | None = None, event_id: int | None = None) -> int:
+        """Empties Admin's history: one event, or everything before a time (naive UTC). Only the
+        note that a file changed goes; the files and what is known of them don't (ADR-0067)."""
+        with self._store.session() as db:
+            query = db.query(Event)
+            if event_id is not None:
+                query = query.filter(Event.id == event_id)
+            if before is not None:
+                query = query.filter(Event.at < before)
+            deleted = query.delete()
+            db.commit()
+            return deleted
+
     def statuses(self) -> list[ChildStatus]:
         """Each known child, and whether their folder is there and being watched."""
         result = []

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { FoldedList, Rich } from '../ui'
+import { Check, Field, FoldedList, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 
@@ -395,57 +395,36 @@ function AddInput({ placeholder, buttonLabel, onAdd, disabled }: {
     setValue('')
   }
   return (
-    <div className="flex items-center gap-2 mt-2">
+    <div className="flex flex-col min-[480px]:flex-row gap-2 mt-2">
       <input
-        type="text"
-        className="flex-1 min-w-0 border rounded-lg px-3 py-1.5 text-sm"
-        placeholder={placeholder}
-        value={value}
-        disabled={disabled}
-        onChange={e => setValue(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && submit()}
+        type="text" className="field flex-1" placeholder={placeholder} aria-label={placeholder}
+        value={value} disabled={disabled}
+        onChange={e => setValue(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()}
       />
-      <button
-        disabled={disabled || !value.trim()}
-        onClick={submit}
-        className="shrink-0 text-xs px-3 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold
-          disabled:bg-gray-200 disabled:text-gray-400 transition-colors"
-      >
-        {buttonLabel}
-      </button>
+      <button disabled={disabled || !value.trim()} onClick={submit} className="btn btn-main shrink-0">{buttonLabel}</button>
     </div>
   )
 }
 
+// One word, a whole button: the ✕ alone is too small for a finger.
 function Chip({ word, onRemove, onRestore, disabled }: {
   word: Word; disabled: boolean; onRemove: () => void; onRestore: () => void
 }) {
   const t = useT()
   if (word.removed) {
     return (
-      <button
-        disabled={disabled}
-        onClick={onRestore}
-        title={t('scans.words.restore')}
-        className="text-xs px-2.5 py-1 rounded-full bg-gray-100 text-gray-400 line-through hover:bg-gray-200"
-      >
+      <button disabled={disabled} onClick={onRestore} title={t('scans.words.restore')} className="rounded-xl px-3 text-sm bg-gray-100 text-gray-600 line-through">
         {word.word} ↺
       </button>
     )
   }
-  const style = word.source === 'custom' ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-700'
   return (
-    <span className={`inline-flex items-center gap-1 text-xs pl-2.5 pr-1.5 py-1 rounded-full ${style}`}>
-      {word.word}
-      <button
-        disabled={disabled}
-        onClick={onRemove}
-        title={word.source === 'custom' ? t('scans.words.deleteWord') : t('scans.words.removeWord')}
-        className="font-bold opacity-60 hover:opacity-100 px-0.5"
-      >
-        ×
-      </button>
-    </span>
+    <button
+      disabled={disabled} onClick={onRemove} title={word.source === 'custom' ? t('scans.words.deleteWord') : t('scans.words.removeWord')}
+      className={`rounded-xl px-3 text-sm ${word.source === 'custom' ? 'bg-indigo-100 text-indigo-900' : 'bg-gray-200 text-gray-800'}`}
+    >
+      {word.word} <span aria-hidden="true" className="ml-1 font-bold">×</span>
+    </button>
   )
 }
 
@@ -459,61 +438,37 @@ function ChildrenNames({ rules, colors, busy, onAdd, onRemove, onForce }: {
   const t = useT()
   const hasForced = rules.children.some(c => c.forced)
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('scans.names.title')}</h3>
-      <p className="text-xs text-gray-500 mb-3">
-        {t('scans.names.help')}
-      </p>
-      {rules.children.length === 0 && (
-        <p className="text-xs text-gray-400">
-          {t('scans.names.noChild')}
-        </p>
-      )}
-      <div className="flex flex-col gap-3">
+    <Section icon="🧒" title={t('scans.names.title')} help={t('scans.names.help')}>
+      {rules.children.length === 0 && <p className="text-sm text-white/85">{t('scans.names.noChild')}</p>}
+      <div className="flex flex-col gap-2">
         {rules.children.map(child => (
-          <div key={child.id}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold w-24 shrink-0 truncate" style={{ color: colors[child.id] }}>
-                {child.name}
-              </span>
+          <div key={child.id} className="card">
+            <h3 className="mb-2 text-base font-bold" style={{ color: colors[child.id] }}>{child.name}</h3>
+            <div className="flex flex-wrap gap-2">
               {child.aliases.map(alias => (
-                <span key={alias} className="inline-flex items-center gap-1 text-xs pl-2.5 pr-1.5 py-1 rounded-full bg-blue-100 text-blue-800">
-                  {alias}
-                  <button
-                    disabled={busy}
-                    onClick={() => onRemove(child.id, alias)}
-                    title={t('scans.names.delete')}
-                    className="font-bold opacity-60 hover:opacity-100 px-0.5"
-                  >
-                    ×
-                  </button>
-                </span>
+                <button
+                  key={alias} disabled={busy} onClick={() => onRemove(child.id, alias)} title={t('scans.names.delete')}
+                  className="rounded-xl px-3 text-sm bg-indigo-100 text-indigo-900"
+                >
+                  {alias} <span aria-hidden="true" className="ml-1 font-bold">×</span>
+                </button>
               ))}
-              {child.aliases.length === 0 && <span className="text-xs text-gray-400">{t('scans.names.none')}</span>}
+              {child.aliases.length === 0 && <span className="text-sm text-gray-600">{t('scans.names.none')}</span>}
             </div>
             <AddInput
               placeholder={t('scans.names.placeholder', { name: child.name })}
-              buttonLabel={`＋ ${t('common.add')}`}
-              disabled={busy}
-              onAdd={value => onAdd(child.id, value)}
+              buttonLabel={t('common.add')} disabled={busy} onAdd={value => onAdd(child.id, value)}
             />
-            <label className="flex items-start gap-1.5 text-xs text-gray-500 mt-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={child.forced}
-                disabled={busy || (hasForced && !child.forced)}
-                onChange={e => onForce(child.id, e.target.checked)}
-              />
-              <span>
+            <div className="mt-2">
+              <Check checked={child.forced} disabled={busy || (hasForced && !child.forced)} onChange={on => onForce(child.id, on)}>
                 {t('scans.names.forced', { name: child.name })}
                 {hasForced && !child.forced && ` ${t('scans.names.forcedElsewhere')}`}
-              </span>
-            </label>
+              </Check>
+            </div>
           </div>
         ))}
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -525,10 +480,10 @@ function WordGroup({ title, hint, kind, subject, busy, onAdd, onRemove, onRestor
 }) {
   const t = useT()
   return (
-    <div className="mb-3">
-      <div className="text-xs font-semibold text-gray-700">{title}</div>
-      <div className="text-xs text-gray-400 mb-1.5">{hint}</div>
-      <div className="flex flex-wrap gap-1.5">
+    <div className="mb-5">
+      <h3 className="text-sm font-bold">{title}</h3>
+      <p className="text-xs text-gray-600 mb-2">{hint}</p>
+      <div className="flex flex-wrap gap-2">
         {subject[kind].map(w => (
           <Chip
             key={w.word}
@@ -540,7 +495,7 @@ function WordGroup({ title, hint, kind, subject, busy, onAdd, onRemove, onRestor
         ))}
         {subject[kind].length === 0 && <span className="text-xs text-gray-400">{t('scans.none')}</span>}
       </div>
-      <AddInput placeholder={t('scans.words.addPlaceholder')} buttonLabel={`＋ ${t('common.add')}`} disabled={busy} onAdd={word => onAdd(kind, word)} />
+      <AddInput placeholder={t('scans.words.addPlaceholder')} buttonLabel={t('common.add')} disabled={busy} onAdd={word => onAdd(kind, word)} />
     </div>
   )
 }
@@ -561,21 +516,18 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
   if (!subject) return null
 
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('scans.words.title')}</h3>
-      <p className="text-xs text-gray-500 mb-3">
+    <Section
+      icon="🔤" title={t('scans.words.title')}
+      help={(
         <Rich
           text={t('scans.words.help')}
           nodes={{ strong: <b>{t('scans.words.strongWord')}</b>, keyword: <b>{t('scans.words.keyword')}</b> }}
         />
-      </p>
-
-      <div className="flex items-center gap-2 mb-3">
-        <select
-          className="flex-1 border rounded-lg px-3 py-2 text-sm"
-          value={subject.name}
-          onChange={e => setSelected(e.target.value)}
-        >
+      )}
+    >
+      <div className="card">
+      <div className="flex flex-col gap-2 mb-4">
+        <select className="field font-semibold" value={subject.name} aria-label={t('scans.words.title')} onChange={e => setSelected(e.target.value)}>
           {rules.subjects.map(s => (
             <option key={s.name} value={s.name}>
               {s.name}{s.customised ? ' ✎' : ''}{s.builtin ? '' : ` ${t('scans.words.yours')}`}
@@ -584,9 +536,7 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
         </select>
         {(subject.customised || !subject.builtin) && (
           <button
-            disabled={busy}
-            onClick={() => onReset(subject.name)}
-            className="shrink-0 text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold"
+            disabled={busy} onClick={() => onReset(subject.name)} className="btn btn-soft"
             title={subject.builtin ? t('scans.words.resetHelp') : t('scans.words.deleteHelp')}
           >
             {subject.builtin ? `↺ ${t('scans.words.reset')}` : `🗑 ${t('common.delete')}`}
@@ -607,31 +557,24 @@ function SubjectWords({ rules, busy, onEdit, onCreate, onReset }: {
         onRestore={(kind, word) => onEdit(restoreWord(rules, subject.name, kind, word))}
       />
 
-      <div className="border-t pt-3 mt-1">
-        <div className="text-xs font-semibold text-gray-700 mb-1">{t('scans.words.newTitle')}</div>
-        <p className="text-xs text-gray-400 mb-2">
-          {t('scans.words.newHelp')}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text" className="flex-1 min-w-[8rem] border rounded-lg px-3 py-1.5 text-sm" placeholder={t('scans.words.newName')}
-            value={newName} disabled={busy} onChange={e => setNewName(e.target.value)}
-          />
-          <input
-            type="text" className="flex-1 min-w-[8rem] border rounded-lg px-3 py-1.5 text-sm" placeholder={t('scans.words.newWord')}
-            value={newWord} disabled={busy} onChange={e => setNewWord(e.target.value)}
-          />
-          <button
-            disabled={busy || !newName.trim() || !newWord.trim()}
-            onClick={() => { onCreate(newName, newWord); setNewName(''); setNewWord(''); setSelected(newName.trim()) }}
-            className="shrink-0 text-xs px-3 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold
-              disabled:bg-gray-200 disabled:text-gray-400"
-          >
-            ＋ {t('scans.words.create')}
-          </button>
-        </div>
+      <div className="border-t border-gray-200 pt-4 flex flex-col gap-2">
+        <h3 className="text-sm font-bold">{t('scans.words.newTitle')}</h3>
+        <p className="text-xs text-gray-600">{t('scans.words.newHelp')}</p>
+        <Field label={t('scans.words.newName')}>
+          <input type="text" className="field" value={newName} disabled={busy} onChange={e => setNewName(e.target.value)} />
+        </Field>
+        <Field label={t('scans.words.newWord')}>
+          <input type="text" className="field" value={newWord} disabled={busy} onChange={e => setNewWord(e.target.value)} />
+        </Field>
+        <button
+          disabled={busy || !newName.trim() || !newWord.trim()} className="btn btn-main"
+          onClick={() => { onCreate(newName, newWord); setNewName(''); setNewWord(''); setSelected(newName.trim()) }}
+        >
+          + {t('scans.words.create')}
+        </button>
       </div>
-    </div>
+      </div>
+    </Section>
   )
 }
 
@@ -649,109 +592,55 @@ function RecentDocuments({
   const pending = docs.filter(d => d.state === 'pending').length
 
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <h3 className="text-sm font-semibold text-gray-700">{t('scans.docs.title')}</h3>
-        <div className="flex gap-2">
-          <button
-            disabled={busy || pending === 0}
-            onClick={onReclassify}
-            title={t('scans.docs.reclassifyHelp')}
-            className="text-xs px-3 py-1.5 rounded-lg bg-blue-500 text-white hover:bg-blue-600 font-semibold
-              disabled:bg-gray-200 disabled:text-gray-400"
-          >
-            🔄 {t('scans.docs.reclassify', { count: pending })}
-          </button>
-          <button
-            disabled={busy}
-            onClick={onRefresh}
-            className="text-xs px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold"
-          >
-            {t('scans.docs.refresh')}
-          </button>
-        </div>
+    <Section icon="🖨️" title={t('scans.docs.title')} help={t('scans.docs.help')}>
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 mb-3">
+        <button disabled={busy || pending === 0} onClick={onReclassify} title={t('scans.docs.reclassifyHelp')} className="btn btn-glass">
+          🔄 {t('scans.docs.reclassify', { count: pending })}
+        </button>
+        <button disabled={busy} onClick={onRefresh} className="btn btn-glass">↻ {t('scans.docs.refresh')}</button>
       </div>
-      <p className="text-xs text-gray-500 mb-3">
-        {t('scans.docs.help')}
-      </p>
-      {docs.length === 0 && (
-        <p className="text-xs text-gray-400">{t('scans.docs.empty')}</p>
-      )}
-      <div className="flex flex-col divide-y">
+      {docs.length === 0 && <p className="card text-sm">{t('scans.docs.empty')}</p>}
+      <div className="flex flex-col gap-2">
         {/* The latest five open; the rest behind one control (ADR-0053's "current open, rest folded") */}
         <FoldedList items={docs} visible={5} render={d => {
           const status = statusLabel(d.status, t)
           const corrected = d.state === 'filed' && d.filedSubject && d.filedSubject !== d.subject
           return (
-            <details key={d.id} className="py-2">
-              <summary className="flex flex-wrap items-center gap-x-2 gap-y-1 cursor-pointer text-sm list-none">
-                <span className="text-xs text-gray-500 w-24 shrink-0">{formatWhen(d.scannedAt, locale)}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${status.className}`}>{status.text}</span>
-                {d.childId
-                  ? <span className="text-sm font-semibold" style={{ color: colors[d.childId] }}>{nameOf(d.childId)}</span>
-                  : <span className="text-xs text-gray-400">{t('scans.docs.noChild')}</span>}
-                <span className="text-gray-800">{d.subject ?? '—'}</span>
-                {d.subject && <span className="text-xs text-gray-400">{Math.round(d.confidence * 100)} %</span>}
-                {d.docType && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{docTypeLabel(d.docType, t)}</span>}
-                <span className="ml-auto text-xs text-gray-400">{stateLabel(d.state, t)}</span>
-                {d.state === 'pending' && (
-                  <button
-                    disabled={busy}
-                    onClick={e => {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      if (window.confirm(t('scans.docs.confirmTrash'))) {
-                        onTrash(d.id)
-                      }
-                    }}
-                    title={t('scans.docs.trashHelp')}
-                    className="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-40"
-                  >
-                    🗑️ {t('common.delete')}
-                  </button>
-                )}
-                {d.state === 'trashed' && (
-                  <button
-                    disabled={busy}
-                    onClick={e => {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      onRestore(d.id)
-                    }}
-                    className="text-xs px-2 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40"
-                  >
-                    ↩ {t('scans.docs.restore')}
-                  </button>
-                )}
+            <details key={d.id} className="card !py-1 group">
+              <summary className="py-2 flex items-start gap-2 cursor-pointer list-none">
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold">
+                    {d.childId
+                      ? <span style={{ color: colors[d.childId] }}>{nameOf(d.childId)}</span>
+                      : t('scans.docs.noChild')}
+                    {' · '}{d.subject ?? '—'}
+                  </span>
+                  <span className="block text-xs text-gray-600">
+                    {[formatWhen(d.scannedAt, locale), d.docType && docTypeLabel(d.docType, t), d.subject && `${Math.round(d.confidence * 100)} %`].filter(Boolean).join(' · ')}
+                  </span>
+                  <span className={`chip mt-1 ${status.className}`}>{status.text}</span>
+                  <span className="chip mt-1 ml-1.5 bg-gray-100 text-gray-800">{stateLabel(d.state, t)}</span>
+                </span>
+                <span aria-hidden="true" className="text-xl text-gray-500 transition-transform group-open:rotate-90">›</span>
               </summary>
-              <div className="mt-2 ml-1 pl-3 border-l-2 border-gray-200 text-xs text-gray-600 flex flex-col gap-1">
-                <div className="font-mono text-gray-400">{d.filename}</div>
+              <div className="pt-2 pb-3 border-t border-gray-200 text-sm flex flex-col gap-2">
+                {d.state === 'pending' && (
+                  <Field label={t('scans.docs.assignTo')}>
+                    <select className="field" value={d.childId ?? ''} disabled={busy} onChange={e => onAssign(d.id, e.target.value || null)}>
+                      <option value="">— {t('scans.docs.noChild')} —</option>
+                      {rules.children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </Field>
+                )}
                 {d.state === 'filed' && d.filedPath && (
                   <div>
                     <Rich text={t('scans.docs.filedIn')} nodes={{ subject: <b>{d.filedSubject}</b> }} />
                     {corrected
-                      ? <> — <span className="text-amber-700">
+                      ? <> — <span className="text-amber-800">
                           {t('scans.docs.corrected', { subject: d.subject ?? t('scans.docs.nothing') })}
                         </span></>
                       : ` — ${t('scans.docs.accepted')}`}
-                    <div className="font-mono text-gray-400">{d.filedPath}</div>
-                  </div>
-                )}
-                {d.reasons.length === 0 && <div className="text-gray-400">{t('scans.docs.noWord')}</div>}
-                {d.reasons.map(reason => <div key={reason}>• {reasonText(reason, t, locale, rules.children)}</div>)}
-                {d.alternatives.length > 0 && <div>{t('scans.docs.alternatives', { subjects: d.alternatives.join(', ') })}</div>}
-                {d.state === 'filed' && (
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm(t('scans.docs.confirmTrashFiled'))) onTrash(d.id)
-                      }}
-                      className="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-40"
-                    >
-                      🗑️ {t('scans.docs.trashFiled')}
-                    </button>
-                    <span className="text-gray-400">{t('scans.docs.trashFiledNote')}</span>
+                    <p className="font-mono text-xs text-gray-600 break-words">{d.filedPath}</p>
                   </div>
                 )}
                 {d.state === 'trashed' && (
@@ -761,31 +650,41 @@ function RecentDocuments({
                     {d.purgeAt
                       ? t('scans.docs.purgeAt', { date: formatWhen(d.purgeAt, locale) })
                       : t('scans.docs.keptForever')}
-                    {d.filedPath && <div className="font-mono text-gray-400">{t('scans.docs.returnsTo', { path: d.filedPath })}</div>}
+                    {d.filedPath && <p className="font-mono text-xs text-gray-600 break-words">{t('scans.docs.returnsTo', { path: d.filedPath })}</p>}
                   </div>
                 )}
+                {d.reasons.length === 0 && <p className="text-gray-600">{t('scans.docs.noWord')}</p>}
+                {d.reasons.length > 0 && <ul>{d.reasons.map(reason => <li key={reason}>• {reasonText(reason, t, locale, rules.children)}</li>)}</ul>}
+                {d.alternatives.length > 0 && <p>{t('scans.docs.alternatives', { subjects: d.alternatives.join(', ') })}</p>}
+                <p className="font-mono text-xs text-gray-600 break-words">{d.filename}</p>
                 {d.state === 'pending' && (
-                  <div className="flex items-center gap-2 mt-1">
-                    <span>{t('scans.docs.assignTo')}</span>
-                    <select
-                      className="border rounded-lg px-2 py-1 text-xs text-gray-700"
-                      value={d.childId ?? ''}
-                      disabled={busy}
-                      onChange={e => onAssign(d.id, e.target.value || null)}
+                  <button
+                    disabled={busy} className="btn btn-softbad" title={t('scans.docs.trashHelp')}
+                    onClick={() => { if (window.confirm(t('scans.docs.confirmTrash'))) onTrash(d.id) }}
+                  >
+                    🗑 {t('common.delete')}
+                  </button>
+                )}
+                {d.state === 'filed' && (
+                  <>
+                    <button
+                      disabled={busy} className="btn btn-softbad"
+                      onClick={() => { if (window.confirm(t('scans.docs.confirmTrashFiled'))) onTrash(d.id) }}
                     >
-                      <option value="">— {t('scans.docs.noChild')} —</option>
-                      {rules.children.map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
+                      🗑 {t('scans.docs.trashFiled')}
+                    </button>
+                    <p className="text-xs text-gray-600">{t('scans.docs.trashFiledNote')}</p>
+                  </>
+                )}
+                {d.state === 'trashed' && (
+                  <button disabled={busy} onClick={() => onRestore(d.id)} className="btn btn-soft">↩ {t('scans.docs.restore')}</button>
                 )}
               </div>
             </details>
           )
         }} />
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -801,81 +700,53 @@ function CourseFolders({ courses, colors, busy, onToggle, onReset }: {
   const t = useT()
   const edited = courses.children.some(c => c.subjects.some(s => s.override))
   return (
-    <div className="bg-white rounded-2xl px-4 py-4 shadow mb-4 flex flex-col gap-3">
-      <h3 className="text-sm font-semibold text-gray-700">📁 {t('scans.folders.title')}</h3>
-      <p className="text-xs text-gray-500">
-        {t('scans.folders.help')}
-      </p>
-      {courses.children.map(child => {
-        const unmatched = child.subjects.filter(s => s.effective.length === 0).length
-        return (
-          <details key={child.id} className="border border-gray-100 rounded-xl">
-            <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-gray-700 flex items-center gap-2">
-              <span
-                className="inline-block w-2.5 h-2.5 rounded-full"
-                style={{ background: colors[child.id] ?? '#9ca3af' }}
-              />
-              {child.name}
-              <span className="text-xs text-gray-400 font-normal">
-                {child.folders.length === 0
-                  ? t('scans.folders.noneYet')
-                  : t('scans.folders.count', { count: child.folders.length })}
-              </span>
-            </summary>
-            {child.folders.length === 0 ? (
-              <p className="px-3 pb-3 text-xs text-gray-500">
-                {t('scans.folders.noneHelp')}
-              </p>
-            ) : (
-              <div className="px-3 pb-3 flex flex-col gap-2">
-                {child.subjects.map(s => (
-                  <div key={s.name} className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-gray-600 w-40 shrink-0">
-                      {s.name}
-                      {s.override && <span className="ml-1 text-blue-500" title={t('scans.folders.edited')}>✎</span>}
-                    </span>
-                    {child.folders.map(folder => {
-                      const on = s.effective.includes(folder)
-                      return (
-                        <button
-                          key={folder}
-                          disabled={busy}
-                          onClick={() => onToggle(child.id, s.name, folder)}
-                          className={`text-xs px-2 py-1 rounded-full border ${
-                            on
-                              ? 'bg-blue-500 border-blue-500 text-white'
-                              : 'bg-white border-gray-200 text-gray-500 hover:border-blue-300'
-                          }`}
-                        >
-                          {folder}
-                        </button>
-                      )
-                    })}
-                    {s.effective.length === 0 && (
-                      <span className="text-xs text-gray-400 italic">{t('scans.folders.none')}</span>
-                    )}
-                  </div>
-                ))}
-                {unmatched > 0 && (
-                  <p className="text-xs text-gray-400 mt-1">
-                    {t('scans.folders.unmatched', { count: unmatched })}
-                  </p>
-                )}
-              </div>
-            )}
-          </details>
-        )
-      })}
-      {edited && (
-        <button
-          disabled={busy}
-          onClick={onReset}
-          className="text-xs px-3 py-2 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold self-start"
-        >
-          ↺ {t('scans.folders.reset')}
-        </button>
-      )}
-    </div>
+    <Section fold="scans.folders" icon="📁" title={t('scans.folders.title')} help={t('scans.folders.help')}>
+      <div className="flex flex-col gap-2">
+        {courses.children.map(child => {
+          const unmatched = child.subjects.filter(s => s.effective.length === 0).length
+          return (
+            <details key={child.id} className="card !py-1">
+              <summary className="min-h-[3rem] cursor-pointer flex items-center gap-2 text-base font-bold list-none">
+                <span className="flex-1" style={{ color: colors[child.id] }}>{child.name}</span>
+                <span className="text-sm text-gray-600 font-normal">
+                  {child.folders.length === 0
+                    ? t('scans.folders.noneYet')
+                    : t('scans.folders.count', { count: child.folders.length })} ▾
+                </span>
+              </summary>
+              {child.folders.length === 0 ? <p className="pb-3 text-sm">{t('scans.folders.noneHelp')}</p> : (
+                <div className="pb-3 divide-y divide-gray-200">
+                  {child.subjects.map(s => (
+                    <div key={s.name} className="py-3">
+                      <p className="mb-2 text-sm font-semibold">
+                        {s.name}
+                        {s.override && <span className="ml-1 text-indigo-700" title={t('scans.folders.edited')}>✎</span>}
+                        {s.effective.length === 0 && <span className="font-normal text-gray-600"> · {t('scans.folders.none')}</span>}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {child.folders.map(folder => {
+                          const on = s.effective.includes(folder)
+                          return (
+                            <button
+                              key={folder} disabled={busy} aria-pressed={on} onClick={() => onToggle(child.id, s.name, folder)}
+                              className={`rounded-xl px-3 text-sm border ${on ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-800'}`}
+                            >
+                              {folder}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {unmatched > 0 && <p className="pt-3 text-xs text-gray-600">{t('scans.folders.unmatched', { count: unmatched })}</p>}
+                </div>
+              )}
+            </details>
+          )
+        })}
+        {edited && <button disabled={busy} onClick={onReset} className="btn btn-glass">↺ {t('scans.folders.reset')}</button>}
+      </div>
+    </Section>
   )
 }
 
@@ -905,14 +776,14 @@ function ClassifySchemaSection() {
   if (status === null || (status.upToDate && status.blocked.length === 0)) return null
 
   return (
-    <div className="bg-white rounded-2xl px-4 py-4 shadow mb-4 flex flex-col gap-3">
-      <h3 className="text-sm font-semibold text-gray-700">🗄️ {t('scans.database.title')}</h3>
+    <div className="card mb-4 flex flex-col gap-3">
+      <h3 className="text-base font-bold">🗄️ {t('scans.database.title')}</h3>
       {status.pending.length > 0 && (
         <>
-          <p className="text-xs text-gray-500">
+          <p className="text-sm">
             {t('scans.database.behind', { count: status.pending.length })}
           </p>
-          <ul className="text-xs font-mono text-gray-500 bg-gray-50 rounded-lg p-2">
+          <ul className="text-xs font-mono bg-gray-100 rounded-lg p-2 break-words">
             {status.pending.map(p => (
               <li key={`${p.table}.${p.column}`}>
                 <code>ALTER TABLE {p.table} ADD COLUMN {p.definition}</code>
@@ -922,16 +793,14 @@ function ClassifySchemaSection() {
           <button
             disabled={applying}
             onClick={apply}
-            className={`text-xs px-3 py-2 rounded-lg font-semibold self-start ${
-              applying ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
-            }`}
+            className="btn btn-main"
           >
             {applying ? t('database.working') : t('scans.database.update')}
           </button>
         </>
       )}
       {status.blocked.length > 0 && (
-        <div className="text-xs text-red-600">
+        <div className="text-sm text-red-700">
           <p className="font-semibold">{t('database.manualTitle')}</p>
           <ul className="font-mono mt-1">
             {status.blocked.map(b => (
@@ -1048,47 +917,27 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
 
   if (reachable === 'down') {
     return (
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">🗂️ {t('scans.title')}</h2>
-        <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500">
-          <Rich
-            text={t('scans.down')}
-            nodes={{
-              url: <code className="font-mono">{CLASSIFY_API}</code>,
-              container: <code className="font-mono">kids-tada-scanner-classifier</code>,
-              profiles: <code className="font-mono">COMPOSE_PROFILES=scan,classify</code>,
-            }}
-          />
-        </div>
-      </section>
+      <div className="card text-sm">
+        <Rich
+          text={t('scans.down')}
+          nodes={{
+            url: <code className="font-mono">{CLASSIFY_API}</code>,
+            container: <code className="font-mono">kids-tada-scanner-classifier</code>,
+            profiles: <code className="font-mono">COMPOSE_PROFILES=scan,classify</code>,
+          }}
+        />
+      </div>
     )
   }
 
-  if (!rules) {
-    return (
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">🗂️ {t('scans.title')}</h2>
-        <div className="text-sm text-white/50">{t('common.loading')}</div>
-      </section>
-    )
-  }
+  if (!rules) return <p className="card text-sm">{t('common.loading')}</p>
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🗂️ {t('scans.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('scans.help')}
-      </p>
-
-      {message && (
-        <div className={`rounded-xl px-4 py-2 text-sm mb-3 ${
-          message.kind === 'ok' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-        }`}>
-          {message.text}
-        </div>
-      )}
+    <>
+      {message && <div className="card mb-3"><Note ok={message.kind === 'ok'}>{message.text}</Note></div>}
 
       <div className={sub === 'rules' ? '' : 'hidden'}>
+        <p className="mb-5 text-sm text-white/90">{t('scans.help')}</p>
       <ChildrenNames
         rules={rules} colors={colors} busy={busy}
         onAdd={(id, alias) => save(addAlias(rules, id, alias))}
@@ -1126,7 +975,7 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
               apply(() => sendRules(t, 'DELETE'))
             }
           }}
-          className="text-xs px-3 py-2 rounded-lg bg-white/10 text-white/70 hover:bg-white/20 font-semibold"
+          className="btn btn-glass w-full mb-4"
         >
           ↺ {t('scans.resetAll')}
         </button>
@@ -1140,6 +989,6 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
           onTrash={id => documentAction(id, 'trash')} onRestore={id => documentAction(id, 'restore')}
         />
       </div>
-    </section>
+    </>
   )
 }

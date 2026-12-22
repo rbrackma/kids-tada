@@ -7,6 +7,12 @@ import { useT, type T } from './i18n'
 // by IP must reach the backend on the NAS too, not its own localhost.
 export const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
+// Deletes, or throws when the backend refuses: HistoryList says so instead of dropping the line.
+export async function sendDelete(path: string, base = API): Promise<void> {
+  const res = await fetch(`${base}${path}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`DELETE ${path} failed: ${res.status}`)
+}
+
 // ─── Reward unit icon (admin-configurable: coin/star/heart/poop or custom emoji, ADR-0036) ──────
 //
 // Purely cosmetic — the ledger underneath is always "coins", and every label

@@ -139,10 +139,10 @@ function MemoryLine({ memory, days }: { memory: MemoryInfo; days: number }) {
   const t = useT()
   const locale = useLocale()
   return (
-    <div className="flex items-center gap-2 text-[11px] text-gray-600">
+    <div className="flex items-center gap-2 text-xs text-gray-600">
       <span className="flex-1">
         🧠 <span className="font-semibold">{mib(memory.latestMib, t, locale)}</span>
-        <span className="text-gray-400"> · {t('modulePanel.memoryUsual', {
+        <span className="text-gray-600"> · {t('modulePanel.memoryUsual', {
           typical: mib(memory.typicalMib, t, locale), days, highest: mib(memory.highestMib, t, locale),
         })}</span>
       </span>
@@ -159,21 +159,18 @@ function MemoryLine({ memory, days }: { memory: MemoryInfo; days: number }) {
 const STATE_STYLE: Record<ModuleState, { colour: string; ink: string }> = {
   up: { colour: '#16a34a', ink: 'text-green-700' },
   down: { colour: '#dc2626', ink: 'text-red-700' },
-  off: { colour: '#9ca3af', ink: 'text-gray-500' },
+  off: { colour: '#9ca3af', ink: 'text-gray-600' },
   unknown: { colour: '#64748b', ink: 'text-slate-600' },
 }
 const WARNING_COLOUR = '#f59e0b'
 
-// The colour a module's tab (or card) should wear: a problem outranks everything, then a warning,
-// then "answering", then "cannot tell", and "switched off" only when nothing in it is on.
-export function healthColour(modules: ModuleInfo[], containers: string[]): string | undefined {
+// The dot on a main tab: only when one of its containers needs a look. A dot on every tab that
+// works says nothing (ADR-0067).
+export function problemColour(modules: ModuleInfo[], containers: string[]): string | undefined {
   const mine = modules.filter(m => containers.includes(m.container))
-  if (mine.length === 0) return undefined
   if (mine.some(m => m.state === 'down')) return STATE_STYLE.down.colour
   if (mine.some(m => m.warning)) return WARNING_COLOUR
-  if (mine.some(m => m.state === 'up')) return STATE_STYLE.up.colour
-  if (mine.some(m => m.state === 'unknown')) return STATE_STYLE.unknown.colour
-  return STATE_STYLE.off.colour
+  return undefined
 }
 
 const REPO = 'https://github.com/rbrackma/kids-tada/blob/main/'
@@ -280,35 +277,35 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
   const detail = moduleDetail(m, t)
   return (
     <div
-      className={`rounded-xl bg-white p-3 shadow flex flex-col gap-1 ${m.state === 'off' ? 'opacity-70' : ''}`}
+      className={`card flex flex-col gap-1.5 ${m.state === 'off' ? 'opacity-70' : ''}`}
       style={{ borderLeft: `6px solid ${m.warning ? WARNING_COLOUR : style.colour}` }}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-bold text-sm text-gray-900"><WithFlags text={moduleTitle(m, t)} /></div>
-          <div className="font-mono text-[11px] text-gray-500 break-all">{m.container}</div>
+          <div className="font-bold text-base"><WithFlags text={moduleTitle(m, t)} /></div>
+          <div className="font-mono text-xs text-gray-600 break-all">{m.container}</div>
         </div>
         <span className={`shrink-0 text-xs font-semibold ${style.ink}`}>{t(`modulePanel.state.${m.state}`)}</span>
       </div>
 
-      <div className="text-xs text-gray-600">{moduleDescription(m, t)}</div>
+      <div className="text-sm text-gray-700">{moduleDescription(m, t)}</div>
 
       {m.version && (
-        <div className="text-[11px] text-gray-500">
+        <div className="text-xs text-gray-600">
           <span className="font-mono">{formatVersion(m.version, t)}</span>
           {shortSha(m.gitSha) && <span className="font-mono"> ({shortSha(m.gitSha)})</span>}
           {m.startedAt && <> · {t('version.started', { when: formatRelativeTime(m.startedAt, t) })}</>}
         </div>
       )}
       {memory && m.state !== 'off' && <MemoryLine memory={memory} days={memoryDays} />}
-      {detail && <div className="text-xs text-gray-500">{detail}</div>}
+      {detail && <div className="text-xs text-gray-600">{detail}</div>}
       {m.warning && (
-        <div className="text-xs rounded-md bg-amber-50 text-amber-800 px-2 py-1">⚠️ {moduleWarning(m, t)}</div>
+        <div className="text-xs rounded-md bg-amber-50 text-amber-900 px-3 py-2 break-words">⚠️ {moduleWarning(m, t)}</div>
       )}
 
       <button
         onClick={() => setOpen(o => !o)}
-        className="self-start mt-1 text-[11px] font-semibold text-blue-600 hover:underline"
+        className="btn btn-soft mt-1"
         aria-expanded={open}
       >
         {open ? `▾ ${t('modulePanel.hide')}` : `▸ ${t(m.state === 'off' ? 'modulePanel.howToEnable' : 'modulePanel.stopStart')}`}
@@ -359,11 +356,11 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
             ))}
           </p>
         )}
-        <div className="ml-auto flex items-center gap-2 text-xs text-white/60">
+        <div className="w-full flex items-center justify-between gap-2 text-sm text-white/80">
           {checkedAt && <span>{t('modules.checked', { when: formatRelativeTime(checkedAt.toISOString(), t) })}</span>}
           <button
             onClick={onRefresh} disabled={refreshing}
-            className="px-3 py-1.5 rounded-xl bg-white text-gray-900 font-bold shadow hover:bg-gray-100 active:scale-95 disabled:opacity-60"
+            className="btn btn-glass"
           >
             {refreshing ? '…' : `↻ ${t('modules.check')}`}
           </button>
@@ -379,12 +376,12 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
       )}
 
       {nas && (
-        <div className="mb-3 rounded-xl bg-white/10 text-white text-xs px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mb-3 rounded-xl bg-white/10 text-white text-sm px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
             🧠 {t('modulePanel.nasMemory')} <span className="font-semibold">{mib(nas.latestMib, t, locale)}</span>
-            <span className="text-white/60"> · {t('modulePanel.nasLowest', { days: memory!.summaryDays, lowest: mib(nas.lowestMib, t, locale) })}</span>
+            <span className="text-white/80"> · {t('modulePanel.nasLowest', { days: memory!.summaryDays, lowest: mib(nas.lowestMib, t, locale) })}</span>
           </span>
-          <span className="text-white/60">
+          <span className="text-white/80">
             <Rich
               text={t('modulePanel.measured', { minutes: Math.round(memory!.sampleSeconds / 60), days: memory!.keepDays })}
               nodes={{
@@ -401,13 +398,13 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
       )}
 
       {modules.length === 0 && !unreachable && (
-        <div className="text-sm text-white/70">{t('modules.checking')}</div>
+        <div className="text-sm text-white/85">{t('modules.checking')}</div>
       )}
 
       {core.length > 0 && (
         <>
-          <div className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1.5">{t('modules.core')}</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+          <div className="text-base font-bold text-white mb-2">{t('modules.core')}</div>
+          <div className="grid gap-3 xl:grid-cols-2 mb-4">
             {core.map(card)}
           </div>
         </>
@@ -422,17 +419,17 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
                 style={{ background: m.warning ? WARNING_COLOUR : STATE_STYLE[m.state].colour }} />
             ))}</span>}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">{optional.map(card)}</div>
+            <div className="grid gap-3 xl:grid-cols-2">{optional.map(card)}</div>
           </Fold>
         )}
         {optionalOff.length > 0 && (
           <Fold title={t('modules.optionalOff', { count: optionalOff.length })}>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">{optionalOff.map(card)}</div>
+            <div className="grid gap-3 xl:grid-cols-2">{optionalOff.map(card)}</div>
           </Fold>
         )}
       </div>
 
-      <p className="mt-3 text-xs text-white/60">
+      <p className="mt-3 text-xs text-white/80">
         <Rich
           text={t('modulePanel.noControl')}
           nodes={{

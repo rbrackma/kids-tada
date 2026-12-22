@@ -7,7 +7,9 @@ the left** (the parent), **the kiosk on the right** (the child).
 
 Every screenshot below comes from a local demo with made-up children (Lina and Hugo) and a
 household set to French. It shows the Admin Dashboard layout of
-[ADR-0065](../adr/0065-admin-dashboard-themed-tabs.md).
+[ADR-0065](../adr/0065-admin-dashboard-themed-tabs.md): since
+[ADR-0067](../adr/0067-admin-phone-first.md) Admin looks different and screen time has its own place,
+📱 Écrans. The paths in the text are the new ones; the steps are the same.
 
 ![The whole story, frame by frame](assets/reward-list/story.webp)
 
@@ -49,7 +51,7 @@ Two cases to know:
   unclaimed reward disappears and comes back as soon as the new task is ticked.
 - **A reward already claimed is never taken back.**
 
-## 2. Set the reward: Admin → Famille → 🎯 Incitations → 📱 Temps d'écran
+## 2. Set the reward: Admin → Famille → 📱 Écrans → 📱 Temps d'écran
 
 In **Nouvelle règle**:
 
@@ -100,7 +102,7 @@ The child taps the card. It turns into *Demandé … Maman ou Papa va l'activer*
 - **With the provider's module running** (Steam or Family Link), Kids-TaDa grants the minutes
   itself right away, and the card goes straight to the last state below.
 - **Without it**, or if the automatic grant fails, the reward waits in Admin → Famille →
-  Incitations → 📱 Temps d'écran → **À accorder**, with a red counter. Give the time in the
+  📱 Écrans → 📱 Temps d'écran → **À accorder**, with a red counter. Give the time in the
   provider's own app, then tap **✓ Accordé**.
 
 ![6. Admin: « À accorder » lists +15 min for Lina, with ✓ Accordé. Kiosk: « Demandé »](assets/reward-list/06-claimed.webp)

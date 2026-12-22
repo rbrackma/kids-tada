@@ -270,7 +270,7 @@ The rule itself, and what the child and the parent see, step by step with screen
 
 ## 6. Manage the daily limits from Admin
 
-Admin → Famille → Incitations → **📱 Temps d'écran Family Link** shows, for each child with a
+Admin → Famille → 📱 Écrans → **📱 Temps d'écran Family Link** shows, for each child with a
 `FAMILYLINK_CHILD_N_*` block, the same weekly schedule as the Family Link app:
 
 - **Limite quotidienne**: the daily limit on/off switch.
@@ -330,7 +330,7 @@ never renewed one. Firefox doesn't bind the session to the device, and Google re
 session on its very first refresh. Whether that holds for days is what the session journal
 below shows.
 
-To see how long a cookie lasts: Admin → Famille → Incitations → 📱 Temps d'écran Family Link → **🕘 Session Google**
+To see how long a cookie lasts: Admin → Famille → 📱 Écrans → 📱 Temps d'écran Family Link → **🕘 Session Google**
 (the session journal, [ADR-0052](../adr/0052-familylink-session-kept-alive.md)) — each
 session's age, how many times Google *really* renewed it (a new `__Secure-1PSIDTS`), and
 what happened before it ended.

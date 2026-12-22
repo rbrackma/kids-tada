@@ -1,7 +1,7 @@
 # ADR-0028: Grades on the Kiosk ("Mes Notes") — Admin-Filtered, Coin-Earning, and Self-Clearing
 
 **Date:** 2026-09-15
-**Status:** Accepted
+**Status:** Accepted, **amended** (2026-12-22) by [ADR-0067](0067-admin-phone-first.md): the scale has a worst and a best grade
 
 **See also:** [ADR-0022](0022-pluggable-homework-provider-module.md) (the module and contract this
 extends) · [ADR-0023](0023-homework-on-the-kiosk.md) (the completion/coin bookkeeping this

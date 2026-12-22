@@ -2,9 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body, #root { height: 100%; }
+@layer base {
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
 
-/* A deep navy canvas, not black (ADR-0065): each main tab lays its own colour over it
-   (src/theme.ts). The cards stay white with dark text, the headings white. */
-body { background: #121a2e; }
+  /* A deep navy canvas, not black (ADR-0065): each main tab lays its own colour over it
+     (src/theme.ts). The cards stay white with dark text, the headings white. */
+  body { background: #121a2e; overflow-wrap: break-word; }
+
+  /* A finger needs about 44 px, and a field under 16 px makes an iPhone zoom in (ADR-0067).
+     Here rather than on each element, so a new section gets both without thinking of it. */
+  button, select, summary,
+  input:not([type='checkbox'], [type='radio'], [type='range']) { min-height: 2.75rem; }
+  button { touch-action: manipulation; }
+  input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea {
+    font-size: 1rem;
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 0.75rem;
+    background-color: #fff;
+    color: #111827;
+  }
+  input[type='checkbox'], input[type='radio'] {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    accent-color: rgb(var(--accent-strong, 37 99 235));
+  }
+  input[type='range'] { height: 2.75rem; }
+  input::placeholder, textarea::placeholder { color: #6b7280; opacity: 1; }
+  :focus-visible { outline: 3px solid rgb(var(--accent)); outline-offset: 2px; }
+}
+
+@layer components {
+  /* The white block everything sits in, and what goes in it. */
+  .card { @apply rounded-2xl bg-white text-gray-900 p-4 shadow; }
+  .field { @apply w-full border border-gray-300 px-3 py-2; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-[2.75rem] rounded-xl px-4 py-2 text-sm font-semibold
+      transition active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100;
+  }
+  .btn-main { @apply bg-indigo-600 text-white hover:bg-indigo-700; }
+  .btn-good { @apply bg-green-700 text-white hover:bg-green-800; }
+  .btn-bad { @apply bg-red-600 text-white hover:bg-red-700; }
+  .btn-soft { @apply bg-gray-100 text-gray-800 hover:bg-gray-200; }
+  .btn-softbad { @apply bg-red-50 text-red-700 hover:bg-red-100; }
+  .btn-softwarn { @apply bg-amber-100 text-amber-900 hover:bg-amber-200; }
+  /* On the dark canvas. */
+  .btn-glass { @apply bg-white/15 text-white hover:bg-white/25; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+}

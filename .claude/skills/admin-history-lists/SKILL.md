@@ -1,9 +1,9 @@
 ---
 name: admin-history-lists
-description: Use whenever an Admin section (frontend/apps/admin) shows, or a backend endpoint returns, a list that keeps growing over time — countdowns, bonuses, claims, grants, completions, GIFs, logs, any "history". Keeps today's items open and folds the rest behind a paged "Historique" (10, then 100 more), per ADR-0053, so Admin never loads a whole table.
+description: Use whenever an Admin section (frontend/apps/admin) shows, or a backend endpoint returns, a list that keeps growing over time — countdowns, bonuses, claims, grants, completions, GIFs, logs, any "history". Keeps today's items open and folds the rest behind a paged "Historique" (10, then 100 more), per ADR-0053, so Admin never loads a whole table, and gives every history a delete button for one entry and for all (ADR-0067).
 ---
 
-# History lists in Admin (ADR-0053)
+# History lists in Admin (ADR-0053, ADR-0067)
 
 ## The rule
 
@@ -11,6 +11,11 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 - **Everything older** goes in `<HistoryList>` (`frontend/apps/admin/src/ui.tsx`): folded,
   10 most recent on opening, then « Afficher 100 de plus ».
 - **The backend never returns a whole history table.**
+- **Every history can be deleted**: a 🗑 on each entry, and « Tout effacer » for all of it, both asking
+  once more before they act. `deleteOne` and `deleteAll` are required props, so leaving them out is a
+  TypeScript error.
+- **Deleting a history never changes a coin balance, the stats or what is still running.** It only
+  removes lines from the list.
 
 ## Backend: a history endpoint
 
@@ -20,7 +25,14 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 3. Without `limit`, keep the endpoint's previous behaviour (an Admin tab open across a deploy).
 4. If the list has a "current" part, offer it separately (`?scope=current` / `?scope=history`,
    or a dedicated endpoint) so the open part doesn't page.
-5. Test: limit respected, `before_id` continues where the last page stopped, newest first.
+5. Add `DELETE …/history` (all) and `DELETE …/{id}` (one). Never touch a current entry: answer 409/404.
+   - If coins, stats or "already done" checks read the row, **don't delete the row**: hide it with
+     `services/history.py` (table `hidden_history`) and filter hidden ids out of the history query.
+   - If nothing else reads it (a log), delete the row.
+   - Declare the `/history` route before `/{id}`.
+6. Test: after deleting all, balance and stats are the same as before, and current entries are still there
+   (`backend/tests/unit/test_history_delete.py`).
+7. Test: limit respected, `before_id` continues where the last page stopped, newest first.
 
 ## Frontend
 
@@ -29,12 +41,17 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
   fetchPage={(beforeId, limit) => fetchCountdownHistory(beforeId, limit)}
   getId={c => c.id}
   renderItem={c => <CountdownRow countdown={c} />}
+  deleteOne={c => sendDelete(`/countdowns/${c.id}`)}
+  deleteAll={() => sendDelete('/countdowns/history')}
   reloadKey={version}   // bump after a change on the page
 />
 ```
 
 `fetchPage` must pass `limit` through: `HistoryList` asks for one more than it shows, to know
 whether a « plus » button is needed.
+
+A list that is not a log but the things themselves (scans, kept GIFs, offline packs) has a delete button per
+item and no "delete all": there, one tap would throw away real papers.
 
 ## Don't
 

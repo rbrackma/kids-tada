@@ -1,0 +1,127 @@
+import { ReactNode } from 'react'
+import { ChildSummary, useRewardUnitIcon } from '../shared'
+import { Section } from '../ui'
+import { useT } from '../i18n'
+import { TodaySummary } from './coins'
+import { Countdown, isRunning } from './heroes'
+import type { Task } from './tasks'
+import type { FamilySub } from './MainModule'
+
+// « Aujourd'hui », the page Admin opens on (ADR-0067): what a parent comes for. First whatever
+// waits for them, with the button that settles it; then each child's day at a glance; then the
+// four things a parent does most, one tap away.
+
+export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, toGrant, banner, onOpen }: {
+  children: ChildSummary[]
+  tasks: Task[]
+  countdowns: Countdown[]
+  gifsPending: number
+  // Coins and tasks have been read: before that, « no task » and « 0 » would be wrong.
+  loaded: boolean
+  // The screen time to grant, with its own buttons (screen_time.tsx). Null: nothing to grant.
+  toGrant: ReactNode | null
+  // The warning about badly named Google Tasks lists.
+  banner: ReactNode
+  onOpen: (sub: FamilySub) => void
+}) {
+  const t = useT()
+  const icon = useRewardUnitIcon()
+  const running = countdowns.filter(isRunning)
+  const pooled = children.filter(c => c.coinPool)
+  const nothing = !toGrant && gifsPending === 0 && running.length === 0
+
+  const quick: { sub: FamilySub; icon: string; label: string }[] = [
+    { sub: 'incentives', icon: '🎁', label: t('today.quick.bonus') },
+    { sub: 'heroes', icon: '🦸', label: t('today.quick.hero') },
+    { sub: 'coins', icon, label: t('today.quick.coins') },
+    { sub: 'lists', icon: '📋', label: t('today.quick.lists') },
+  ]
+
+  return (
+    <>
+      {banner}
+
+      <Section icon="🔔" title={t('today.waiting')}>
+        {nothing && <p className="card text-sm">✓ {t('today.nothing')}</p>}
+        <div className="flex flex-col gap-2">
+          {toGrant}
+          {running.map(c => (
+            <OpenRow key={c.id} icon={c.mode === 'listen' ? '👂' : '✋'} onClick={() => onOpen('heroes')}>
+              <span className="font-bold">{c.pool ? t('common.familyPot') : children.find(x => x.id === c.childId)?.name}</span>
+              {' · '}{c.mode === 'listen' ? t('superHeroes.listen') : c.label}
+              <span className="block text-xs text-gray-600">{t('superHeroes.status.running')}</span>
+            </OpenRow>
+          ))}
+          {gifsPending > 0 && (
+            <OpenRow icon="🎞️" onClick={() => onOpen('gifs')}>{t('today.gifs', { count: gifsPending })}</OpenRow>
+          )}
+        </div>
+      </Section>
+
+      <Section icon="👧" title={t('today.children')}>
+        <div className="flex flex-col gap-2">
+          {children.map(child => {
+            const mine = tasks.filter(task => task.childId === child.id)
+            const done = mine.filter(task => task.completed).length
+            return (
+              <button
+                key={child.id} onClick={() => onOpen('tasks')}
+                className="card w-full text-left flex flex-col gap-2 border-l-[6px]" style={{ borderColor: child.color }}
+              >
+                <span className="flex items-baseline gap-2">
+                  <span className="flex-1 text-lg font-bold">{child.name}</span>
+                  {!child.coinPool && <span className="text-lg font-bold">{icon} {loaded ? child.coins : '…'}</span>}
+                </span>
+                <span className="flex items-center gap-3 text-sm">
+                  <span className="flex-1 h-2.5 rounded-full bg-gray-200 overflow-hidden" aria-hidden="true">
+                    <span className="block h-full rounded-full bg-green-600" style={{ width: `${mine.length ? (done / mine.length) * 100 : 0}%` }} />
+                  </span>
+                  <span>{mine.length ? t('today.tasksDone', { done, total: mine.length }) : t(loaded ? 'today.noTask' : 'common.loading')}</span>
+                </span>
+                {loaded && !child.coinPool && (
+                  <span className="text-xs text-gray-600">
+                    <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> {icon} {t('common.today')}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+          {pooled.length > 0 && (
+            <button onClick={() => onOpen('coins')} className="card w-full text-left border-l-[6px]" style={{ borderColor: '#a855f7' }}>
+              <span className="flex items-baseline gap-2">
+                <span className="flex-1 text-base font-bold">{t('common.familyPot')}</span>
+                <span className="text-lg font-bold">{icon} {loaded ? pooled[0].coins : '…'}</span>
+              </span>
+              <span className="text-xs text-gray-600">
+                {pooled.map(c => c.name).join(', ')}{loaded && <> · <TodaySummary gained={pooled[0].coinsGainedToday} lost={pooled[0].coinsLostToday} /> {icon} {t('common.today')}</>}
+              </span>
+            </button>
+          )}
+        </div>
+      </Section>
+
+      <Section icon="⚡" title={t('today.quickTitle')}>
+        <div className="grid grid-cols-2 gap-2">
+          {quick.map(q => (
+            <button
+              key={q.sub} onClick={() => onOpen(q.sub)}
+              className="min-h-[4.5rem] rounded-2xl bg-white/10 ring-1 ring-white/15 hover:bg-white/20 px-3 py-2 flex items-center gap-2.5 text-left text-sm font-semibold text-white"
+            >
+              <span aria-hidden="true" className="text-2xl">{q.icon}</span>{q.label}
+            </button>
+          ))}
+        </div>
+      </Section>
+    </>
+  )
+}
+
+function OpenRow({ icon, onClick, children }: { icon: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button onClick={onClick} className="card w-full flex items-center gap-3 text-left text-sm">
+      <span aria-hidden="true" className="text-2xl">{icon}</span>
+      <span className="flex-1 min-w-0">{children}</span>
+      <span aria-hidden="true" className="text-xl text-gray-500">›</span>
+    </button>
+  )
+}

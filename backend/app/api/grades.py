@@ -26,6 +26,7 @@ from app.services.grades import (
     provider_enabled,
     provider_supports_grades,
     update_grade_settings,
+    worst_grade,
 )
 
 router = APIRouter(tags=["grades"])
@@ -39,6 +40,7 @@ class GradeItemOut(BaseModel):
     out_of: float
     date: date
     coin_value: int
+    grade_text: str | None = None
 
 
 class GradesOut(BaseModel):
@@ -59,13 +61,15 @@ class AcknowledgeGradeResponse(BaseModel):
 
 
 class GradeSettingsOut(BaseModel):
-    scale_max: float
+    scale_max: float  # the best grade
+    scale_worst: float
     coin_threshold_min: float
     coin_threshold_max: float
 
 
 class GradeSettingsIn(BaseModel):
     scale_max: float
+    scale_worst: float | None = None  # not sent: unchanged
     coin_threshold_min: float
     coin_threshold_max: float
 
@@ -141,6 +145,7 @@ def read_grade_settings(
     row = get_grade_settings(db)
     return GradeSettingsOut(
         scale_max=row.scale_max,
+        scale_worst=worst_grade(row),
         coin_threshold_min=row.coin_threshold_min,
         coin_threshold_max=row.coin_threshold_max,
     )
@@ -153,13 +158,15 @@ def write_grade_settings(
 ) -> GradeSettingsOut:
     try:
         row = update_grade_settings(
-            db, payload.scale_max, payload.coin_threshold_min, payload.coin_threshold_max
+            db, payload.scale_max, payload.coin_threshold_min, payload.coin_threshold_max,
+            payload.scale_worst,
         )
     except InvalidGradeSettingsError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return GradeSettingsOut(
         scale_max=row.scale_max,
+        scale_worst=worst_grade(row),
         coin_threshold_min=row.coin_threshold_min,
         coin_threshold_max=row.coin_threshold_max,
     )

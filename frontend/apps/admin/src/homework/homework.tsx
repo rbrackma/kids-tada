@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { API, formatRelativeTime, useRewardUnitIcon } from '../shared'
-import { HistoryList, Rich } from '../ui'
+import { API, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
+import { Field, HistoryList, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
@@ -118,75 +118,56 @@ export function SubjectRow({ subject, onSave }: {
   const dirty = color !== subject.color || displayName !== subject.displayName
 
   return (
-    <div className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
-      <input
-        type="color"
-        className="w-9 h-9 rounded cursor-pointer border"
-        value={color}
-        onChange={e => setColor(e.target.value)}
-        aria-label={t('homework.colourOf', { subject: subject.name })}
-      />
-      <span className="text-sm font-mono text-gray-500 w-20 shrink-0">{color}</span>
-      <span className="text-sm font-semibold flex-1 min-w-[8rem]">{subject.name}</span>
-      <input
-        className="border rounded-lg px-2 py-1 text-sm w-44"
-        placeholder={t('homework.displayName')}
-        value={displayName}
-        onChange={e => setDisplayName(e.target.value)}
-      />
-      <span className="text-xs text-gray-400 min-w-[4rem] text-right">{t('homework.count', { count: subject.homeworkCount })}</span>
-      <button
-        disabled={!dirty}
-        onClick={() => onSave(subject.id, { color, display_name: displayName })}
-        className={`px-3 py-1 rounded-lg text-sm font-semibold ${
-          dirty ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
-        }`}
-      >
-        {t('common.save')}
-      </button>
+    <div className="py-3 flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <input
+          type="color" className="w-12 h-11 p-0.5 border shrink-0 cursor-pointer"
+          value={color} onChange={e => setColor(e.target.value)}
+          aria-label={t('homework.colourOf', { subject: subject.name })}
+        />
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold">{subject.name}</p>
+          <p className="text-xs text-gray-600">{t('homework.count', { count: subject.homeworkCount })}</p>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <input
+          className="field flex-1" placeholder={t('homework.displayName')} aria-label={t('homework.displayName')}
+          value={displayName} onChange={e => setDisplayName(e.target.value)}
+        />
+        {dirty && (
+          <button onClick={() => onSave(subject.id, { color, display_name: displayName })} className="btn btn-main shrink-0">{t('common.save')}</button>
+        )}
+      </div>
     </div>
   )
 }
 
-export function HomeworkCompletionRow({ c, undoing, onUndo }: {
+export function HomeworkCompletionRow({ c, undoing, onUndo, remove }: {
   c: HomeworkCompletion; undoing: string | null; onUndo: (c: HomeworkCompletion) => void
+  // The entry's own bin, in the history.
+  remove?: ReactNode
 }) {
   const icon = useRewardUnitIcon()
   const t = useT()
   const locale = useLocale()
   return (
-    <div className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
-      <span className={`text-sm font-semibold ${c.undoneAt ? 'line-through text-gray-400' : ''}`}>
-        {c.subject}
-      </span>
-      <span className="text-xs text-gray-400">
-        {t('homework.dueOn', {
-          date: new Date(`${c.dueDate}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
-        })}
-      </span>
-      {c.coinsAwarded > 0 && !c.undoneAt && (
-        <span className="text-xs font-semibold text-amber-600">
-          {icon} {c.coinsAwarded}{c.aheadOfHorizon ? ` ${t('homework.ahead')}` : ''}
-        </span>
+    <div className="flex items-center gap-2 min-h-[3rem] py-1.5">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm">
+          <span className={`font-semibold ${c.undoneAt ? 'line-through text-gray-600' : ''}`}>{c.subject}</span>
+          {c.coinsAwarded > 0 && !c.undoneAt && ` · ${icon} ${c.coinsAwarded}${c.aheadOfHorizon ? ` ${t('homework.ahead')}` : ''}`}
+        </p>
+        <p className="text-xs text-gray-600">
+          {t('homework.dueOn', {
+            date: new Date(`${c.dueDate}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
+          })} · {formatRelativeTime(c.completedAt, t)}{c.undoneAt && ` · ${t('homework.undone')}`}
+        </p>
+      </div>
+      {!c.undoneAt && (
+        <button disabled={undoing === c.id} onClick={() => onUndo(c)} className="btn btn-softwarn shrink-0 !px-3">↩ {t('common.undo')}</button>
       )}
-      <span className="text-xs text-gray-400">{formatRelativeTime(c.completedAt, t)}</span>
-      <span className="ml-auto">
-        {c.undoneAt ? (
-          <span className="text-xs text-gray-400">{t('homework.undone')}</span>
-        ) : (
-          <button
-            disabled={undoing === c.id}
-            onClick={() => onUndo(c)}
-            className={`px-3 py-1 rounded-lg text-sm font-semibold ${
-              undoing === c.id
-                ? 'bg-gray-100 text-gray-300'
-                : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-            }`}
-          >
-            ↩ {t('common.undo')}
-          </button>
-        )}
-      </span>
+      {remove}
     </div>
   )
 }
@@ -198,29 +179,23 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyK
 }) {
   const t = useT()
   return (
-    <div className="mb-4">
-      <div className="bg-white rounded-2xl px-4 py-3 shadow">
-        <h3 className="text-sm font-semibold text-gray-700 mb-1">{t('homework.tickedToday')}</h3>
-        <p className="text-xs text-gray-400 mb-2">
-          {t('homework.tickedHelp')}
-        </p>
-        {completions.length === 0 && (
-          <p className="text-sm text-gray-500">{t('homework.noneTicked')}</p>
-        )}
+    <Section icon="✅" title={t('homework.tickedToday')} help={t('homework.tickedHelp')}>
+      <div className="card !py-2 divide-y divide-gray-200">
+        {completions.length === 0 && <p className="text-sm py-2">{t('homework.noneTicked')}</p>}
         {completions.map(c => <HomeworkCompletionRow key={c.id} c={c} undoing={undoing} onUndo={onUndo} />)}
       </div>
       <HistoryList<HomeworkCompletion>
-        label={`🕘 ${t('homework.tickedBefore')}`}
+        label={t('homework.tickedBefore')}
         fetchPage={(_beforeId, limit, last) => fetchHomeworkCompletions('history', limit, last)}
         getId={c => c.id}
-        renderItem={c => (
-          <div className="bg-white rounded-xl px-3 shadow">
-            <HomeworkCompletionRow c={c} undoing={undoing} onUndo={onUndo} />
-          </div>
+        renderItem={(c, remove) => (
+          <div className="card !py-1"><HomeworkCompletionRow c={c} undoing={undoing} onUndo={onUndo} remove={remove} /></div>
         )}
+        deleteOne={c => sendDelete(`/homework/completions/${encodeURIComponent(c.id)}`)}
+        deleteAll={() => sendDelete('/homework/completions/history')}
         reloadKey={historyKey}
       />
-    </div>
+    </Section>
   )
 }
 
@@ -235,8 +210,6 @@ export function HomeworkModuleManager() {
   const [completions, setCompletions] = useState<HomeworkCompletion[]>([])
   const [undoing, setUndoing] = useState<string | null>(null)
   const [historyKey, setHistoryKey] = useState(0)
-  // Set once and rarely touched again: folded, with the colours themselves in the title bar.
-  const [coloursOpen, setColoursOpen] = useState(false)
 
   const reload = useCallback(() => {
     // Completions come from the backend and must not be lost just because the
@@ -311,9 +284,8 @@ export function HomeworkModuleManager() {
   // empty dashboard that reads as breakage.
   if (reachable === 'down') {
     return (
-      <section className="mb-8">
-        <h2 className="text-lg font-semibold text-white mb-3">📚 {t('homework.title')}</h2>
-        <div className="bg-white rounded-2xl px-4 py-3 shadow text-sm text-gray-500 mb-4">
+      <>
+        <div className="card text-sm mb-7">
           <Rich
             text={t('homework.down')}
             nodes={{
@@ -328,259 +300,252 @@ export function HomeworkModuleManager() {
         <HomeworkCompletionsCard
           completions={completions} undoing={undoing} onUndo={undoCompletion} historyKey={historyKey}
         />
-      </section>
+      </>
     )
   }
 
   const shownSubjects = subjects.filter(s => yearFilter === null || s.schoolYearId === yearFilter)
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">📚 {t('homework.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('homework.help')}
-      </p>
-
+    <>
       {/* Connection health, per child */}
-      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4 flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-700">{t('homework.connection')}</h3>
-          <button
-            disabled={syncing}
-            onClick={runSync}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${
-              syncing ? 'bg-gray-100 text-gray-400' : 'bg-blue-500 text-white hover:bg-blue-600'
-            }`}
-          >
+      <Section icon="🔌" title={t('homework.connection')} help={t('homework.help')}>
+        <div className="card flex flex-col gap-3">
+          {status.length === 0 && <p className="text-sm">{t('homework.noChild')}</p>}
+          {status.map(s => {
+            const label = syncStatusLabel(s.status, t)
+            return (
+              <div key={s.childId} className="text-sm">
+                <p className="flex items-center gap-2 flex-wrap">
+                  <span className="text-base font-bold">{s.name}</span>
+                  {s.schoolClass && <span className="text-gray-700">{s.schoolClass}</span>}
+                  <span className={`chip ml-auto ${label.className}`}>{label.text}</span>
+                </p>
+                <p className="text-xs text-gray-600">
+                  {t('homework.count', { count: s.homeworkTotal })}
+                  {s.pendingSync > 0 && ` · ${t('homework.pendingSync', { count: s.pendingSync })}`}
+                  {' · '}{s.lastSuccessAt ? t('homework.lastSync', { when: formatRelativeTime(s.lastSuccessAt, t) }) : t('homework.neverSynced')}
+                </p>
+                {s.status === 'error' && s.detail && <p className="text-xs text-red-700 font-mono break-words">{s.detail}</p>}
+              </div>
+            )
+          })}
+          <button disabled={syncing} onClick={runSync} className="btn btn-main">
             {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
           </button>
         </div>
-        {status.length === 0 && (
-          <p className="text-sm text-gray-500">{t('homework.noChild')}</p>
-        )}
-        {status.map(s => {
-          const label = syncStatusLabel(s.status, t)
-          return (
-            <div key={s.childId} className="flex items-center gap-2 flex-wrap text-sm border-t pt-2">
-              <span className="font-semibold">{s.name}</span>
-              {s.schoolClass && <span className="text-gray-500">{s.schoolClass}</span>}
-              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${label.className}`}>
-                {label.text}
-              </span>
-              <span className="text-xs text-gray-400">
-                {t('homework.count', { count: s.homeworkTotal })}
-                {s.pendingSync > 0 && ` · ${t('homework.pendingSync', { count: s.pendingSync })}`}
-              </span>
-              <span className="ml-auto text-xs text-gray-400">
-                {s.lastSuccessAt ? t('homework.lastSync', { when: formatRelativeTime(s.lastSuccessAt, t) }) : t('homework.neverSynced')}
-              </span>
-              {s.status === 'error' && s.detail && (
-                <p className="w-full text-xs text-red-500 font-mono break-all">{s.detail}</p>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      {/* School years */}
-      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-4">
-        <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('homework.years')}</h3>
-        {years.length === 0 && <p className="text-sm text-gray-500">{t('homework.noYear')}</p>}
-        {years.map(y => (
-          <div key={y.id} className="flex items-center gap-2 flex-wrap py-1.5 border-b last:border-b-0">
-            <input
-              className="border rounded-lg px-2 py-1 text-sm w-32"
-              defaultValue={y.label}
-              onBlur={e => e.target.value !== y.label && patchYear(y.id, { label: e.target.value })}
-            />
-            <span className="text-xs text-gray-400">{t('homework.count', { count: y.homeworkCount })}</span>
-            {y.isActive ? (
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                {t('homework.currentYear')}
-              </span>
-            ) : (
-              <button
-                onClick={() => patchYear(y.id, { is_active: true })}
-                className="px-3 py-1 rounded-lg text-sm bg-gray-100 hover:bg-gray-200"
-              >
-                {t('homework.makeCurrent')}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      </Section>
 
       <HomeworkCompletionsCard
         completions={completions} undoing={undoing} onUndo={undoCompletion} historyKey={historyKey}
       />
 
+      {/* Set once and rarely touched again: folded */}
+      <Section fold="school.years" icon="📅" title={t('homework.years')}>
+        <div className="card !py-2 divide-y divide-gray-200">
+          {years.length === 0 && <p className="text-sm py-2">{t('homework.noYear')}</p>}
+          {years.map(y => (
+            <div key={y.id} className="py-3 flex flex-col gap-2">
+              <input
+                className="field" defaultValue={y.label} aria-label={t('homework.years')}
+                onBlur={e => e.target.value !== y.label && patchYear(y.id, { label: e.target.value })}
+              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="flex-1 text-xs text-gray-600">{t('homework.count', { count: y.homeworkCount })}</span>
+                {y.isActive
+                  ? <span className="chip bg-green-100 text-green-900">{t('homework.currentYear')}</span>
+                  : <button onClick={() => patchYear(y.id, { is_active: true })} className="btn btn-soft">{t('homework.makeCurrent')}</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
       {/* Subject colours — what the kiosk renders on each homework card */}
-      <div className="bg-white rounded-2xl px-4 py-3 shadow">
-        <div className={`flex items-center justify-between gap-2 flex-wrap ${coloursOpen ? 'mb-2' : ''}`}>
-          <button
-            onClick={() => setColoursOpen(o => !o)}
-            aria-expanded={coloursOpen}
-            className="flex items-center gap-2 flex-wrap text-left min-w-0"
-          >
-            <span className="inline-block w-3 text-gray-500">{coloursOpen ? '▾' : '▸'}</span>
-            <h3 className="text-sm font-semibold text-gray-700">{t('homework.colours')}</h3>
-            {!coloursOpen && (
-              <span className="flex items-center gap-1 flex-wrap" aria-hidden="true">
-                {shownSubjects.map(s => (
-                  <span
-                    key={s.id}
-                    title={s.displayName || s.name}
-                    className="inline-block w-3.5 h-3.5 rounded-full border border-black/10"
-                    style={{ backgroundColor: s.color }}
-                  />
-                ))}
-              </span>
-            )}
-          </button>
-          {coloursOpen && years.length > 1 && (
-            <select
-              className="border rounded-lg px-2 py-1 text-sm"
-              value={yearFilter ?? ''}
-              onChange={e => setYearFilter(Number(e.target.value))}
-            >
+      <Section
+        fold="school.colours" icon="🎨" title={t('homework.colours')}
+        aside={(
+          <span className="hidden min-[420px]:flex gap-1" aria-hidden="true">
+            {shownSubjects.slice(0, 6).map(s => <span key={s.id} className="w-3 h-3 rounded-full" style={{ backgroundColor: s.color }} />)}
+          </span>
+        )}
+      >
+        <div className="card !py-2">
+          {years.length > 1 && (
+            <select className="field mt-2" value={yearFilter ?? ''} aria-label={t('homework.years')} onChange={e => setYearFilter(Number(e.target.value))}>
               {years.map(y => <option key={y.id} value={y.id}>{y.label}</option>)}
             </select>
           )}
+          {shownSubjects.length === 0 && <p className="text-sm py-2">{t('homework.noSubject')}</p>}
+          <div className="divide-y divide-gray-200">
+            {shownSubjects.map(s => <SubjectRow key={s.id} subject={s} onSave={saveSubject} />)}
+          </div>
         </div>
-        {coloursOpen && shownSubjects.length === 0 && (
-          <p className="text-sm text-gray-500">
-            {t('homework.noSubject')}
-          </p>
-        )}
-        {coloursOpen && shownSubjects.map(s => (
-          <SubjectRow key={s.id} subject={s} onSave={saveSubject} />
-        ))}
-      </div>
-    </section>
+      </Section>
+    </>
   )
 }
 
-// ─── Grades on the kiosk (ADR-0028) ─────────────────────────────────────────
+// ─── Grades on the kiosk (ADR-0028, ADR-0067) ───────────────────────────────
 //
-// One household-wide setting: the grading scale (e.g. France's 0-20) and the
-// range within it that is "good enough" — both to show a child at all, and
-// to pay a coin for. Lives on the backend (it's coin/display policy, not
-// Pronote data), unlike the module-hosted subject colours above.
+// One household-wide setting: the school's scale, from its worst grade to its best (France 0 to
+// 20, Germany 6 to 1), and the part of it that is "good enough" — both to show a child at all,
+// and to pay a coin for. Lives on the backend (it's coin/display policy, not school data), unlike
+// the module-hosted subject colours above.
 
-export type GradeSettings = { scaleMax: number; coinThresholdMin: number; coinThresholdMax: number }
-
-export type BackendGradeSettings = {
-  scale_max: number; coin_threshold_min: number; coin_threshold_max: number
+type GradeSettings = { worst: number; best: number; min: number; max: number }
+type BackendGradeSettings = {
+  scale_max: number; scale_worst?: number; coin_threshold_min: number; coin_threshold_max: number
 }
 
-export function fromBackendGradeSettings(d: BackendGradeSettings): GradeSettings {
-  return { scaleMax: d.scale_max, coinThresholdMin: d.coin_threshold_min, coinThresholdMax: d.coin_threshold_max }
-}
+const fromBackendGradeSettings = (d: BackendGradeSettings): GradeSettings => ({
+  worst: d.scale_worst ?? 0, best: d.scale_max, min: d.coin_threshold_min, max: d.coin_threshold_max,
+})
 
-export async function fetchGradeSettings(): Promise<GradeSettings> {
+async function fetchGradeSettings(): Promise<GradeSettings> {
   const res = await fetch(`${API}/admin/grade-settings`)
   if (!res.ok) throw new Error(`grade-settings ${res.status}`)
   return fromBackendGradeSettings(await res.json())
 }
 
-export function saveGradeSettings(settings: GradeSettings): Promise<Response> {
-  return fetch(`${API}/admin/grade-settings`, {
+const saveGradeSettings = (s: GradeSettings): Promise<Response> =>
+  fetch(`${API}/admin/grade-settings`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      scale_max: settings.scaleMax,
-      coin_threshold_min: settings.coinThresholdMin,
-      coin_threshold_max: settings.coinThresholdMax,
+      scale_worst: s.worst, scale_max: s.best, coin_threshold_min: s.min, coin_threshold_max: s.max,
     }),
   })
+
+const GRADE_SCALES = [
+  { country: 'fr', worst: 0, best: 20 },
+  { country: 'de', worst: 6, best: 1 },
+] as const
+
+// The same part of another scale: 16 to 20 out of 20 is 2 to 1 on Germany's 6 to 1.
+function onScale(from: GradeSettings, worst: number, best: number): GradeSettings {
+  if (from.worst === worst && from.best === best) return from
+  const [low, high] = [Math.min(worst, best), Math.max(worst, best)]
+  const move = (x: number) => {
+    const y = worst + ((x - from.worst) / (from.best - from.worst)) * (best - worst)
+    return Math.min(high, Math.max(low, Math.round(y * 2) / 2))
+  }
+  const [a, b] = [move(from.min), move(from.max)]
+  return { worst, best, min: Math.min(a, b), max: Math.max(a, b) }
 }
 
 export function GradeSettingsManager() {
   const t = useT()
+  const locale = useLocale()
   const [saved, setSaved] = useState<GradeSettings | null>(null)
-  const [scaleMax, setScaleMax] = useState(20)
-  const [min, setMin] = useState(16)
-  const [max, setMax] = useState(20)
+  // What the range was last set to, on the scale it was set for. The range shown follows from it
+  // and from the scale as typed, so a half-typed « 1 » on the way to « 15 » loses nothing.
+  const [base, setBase] = useState<GradeSettings | null>(null)
+  const [worstText, setWorstText] = useState('')
+  const [bestText, setBestText] = useState('')
   const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
-  useEffect(() => {
-    fetchGradeSettings().then(s => {
-      setSaved(s); setScaleMax(s.scaleMax); setMin(s.coinThresholdMin); setMax(s.coinThresholdMax)
-    }).catch(() => setSaved(null))
-  }, [])
+  const load = (s: GradeSettings) => {
+    setSaved(s); setBase(s); setWorstText(String(s.worst)); setBestText(String(s.best))
+  }
+  useEffect(() => { fetchGradeSettings().then(load).catch(() => {}) }, [])
 
-  const dirty = saved !== null && (
-    scaleMax !== saved.scaleMax || min !== saved.coinThresholdMin || max !== saved.coinThresholdMax
-  )
+  if (!base || !saved) return <p className="card text-sm">{t('common.loading')}</p>
+
+  const worst = Number(worstText)
+  const best = Number(bestText)
+  const valid = worstText !== '' && bestText !== '' && worst >= 0 && best >= 0 && worst !== best
+  const now = valid ? onScale(base, worst, best) : base
+  const smallIsBest = now.best < now.worst
+  const dirty = JSON.stringify(now) !== JSON.stringify(saved)
+  // The two ends of the range by how good they are, not by which number is larger.
+  const least = smallIsBest ? now.max : now.min
+  const top = smallIsBest ? now.min : now.max
+  const setEnds = (a: number, b: number) => setBase({ ...now, min: Math.min(a, b), max: Math.max(a, b) })
+  const better = (a: number, b: number) => (smallIsBest ? Math.min(a, b) : Math.max(a, b))
+  const worse = (a: number, b: number) => (smallIsBest ? Math.max(a, b) : Math.min(a, b))
+
+  const [low, high] = [Math.min(now.worst, now.best), Math.max(now.worst, now.best)]
+  // From the worst grade to the best one, whichever way the numbers go.
+  const steps: number[] = []
+  for (let g = low; g <= high; g += 0.5) steps.push(g)
+  if (steps[steps.length - 1] !== high) steps.push(high)
+  if (smallIsBest) steps.reverse()
+  const options = (keep: number) => (steps.includes(keep) ? steps : [...steps, keep].sort((a, b) => (smallIsBest ? b - a : a - b)))
+  const text = (g: number) => g.toLocaleString(locale)
 
   const save = async () => {
     setSaving(true)
+    setMessage(null)
     try {
-      const res = await saveGradeSettings({ scaleMax, coinThresholdMin: min, coinThresholdMax: max })
+      const res = await saveGradeSettings(now)
       if (res.ok) {
-        const updated = fromBackendGradeSettings(await res.json())
-        setSaved(updated)
+        load(fromBackendGradeSettings(await res.json()))
+        setMessage({ ok: true, text: t('grades.saved') })
       } else {
-        window.alert(t('grades.invalid'))
+        setMessage({ ok: false, text: t('grades.invalid') })
       }
+    } catch {
+      setMessage({ ok: false, text: t('common.failed') })
     } finally {
       setSaving(false)
     }
   }
 
-  // A slider's own onChange can't see the other slider's value mid-drag, so
-  // each clamps against the other's *current* state rather than trusting the
-  // dragged value alone — otherwise a fast drag could momentarily invert them.
-  const onMinChange = (value: number) => setMin(Math.min(value, max))
-  const onMaxChange = (value: number) => setMax(Math.max(value, min))
-
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🌟 {t('grades.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('grades.help')}
-      </p>
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-4">
-        <label className="flex items-center gap-3 text-sm">
-          <span className="font-medium text-gray-700 shrink-0">{t('grades.outOf')}</span>
-          <input
-            type="number"
-            min={1}
-            className="border rounded-lg px-2 py-1 w-20 text-sm"
-            value={scaleMax}
-            onChange={e => setScaleMax(Number(e.target.value))}
-          />
-        </label>
-
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-gray-700">{t('grades.range')}</span>
-            <span className="font-mono text-gray-500">{min} – {max} / {scaleMax}</span>
+    <Section icon="🌟" title={t('grades.title')} help={t('grades.help')}>
+      <div className="card flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-bold">{t('grades.scale')}</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {GRADE_SCALES.map(s => {
+              const chosen = now.worst === s.worst && now.best === s.best
+              return (
+                <button
+                  key={s.country} type="button" aria-pressed={chosen}
+                  onClick={() => { setWorstText(String(s.worst)); setBestText(String(s.best)) }}
+                  className={`py-2 rounded-xl border-2 text-sm font-semibold ${chosen ? 'border-indigo-600 bg-indigo-50' : 'border-gray-200'}`}
+                >
+                  {t(`common.flags.${s.country}`)}
+                  <span className="block text-xs font-normal text-gray-600">{s.worst} → {s.best}</span>
+                </button>
+              )
+            })}
           </div>
-          <input
-            type="range" min={0} max={scaleMax} step={0.5}
-            value={min}
-            onChange={e => onMinChange(Number(e.target.value))}
-            aria-label={t('grades.min')}
-          />
-          <input
-            type="range" min={0} max={scaleMax} step={0.5}
-            value={max}
-            onChange={e => onMaxChange(Number(e.target.value))}
-            aria-label={t('grades.max')}
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <Field label={`👎 ${t('grades.worst')}`}>
+              <input type="number" inputMode="decimal" min={0} step="any" className="field" value={worstText} onChange={e => setWorstText(e.target.value)} />
+            </Field>
+            <Field label={`👍 ${t('grades.best')}`}>
+              <input type="number" inputMode="decimal" min={0} step="any" className="field" value={bestText} onChange={e => setBestText(e.target.value)} />
+            </Field>
+          </div>
+          {!valid && <Note>{t('grades.scaleInvalid')}</Note>}
         </div>
 
-        <button
-          disabled={!dirty || saving}
-          onClick={save}
-          className={`px-4 py-2 rounded-xl font-semibold self-start ${
-            dirty && !saving ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
-          }`}
-        >
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-bold">{t('grades.range')}</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label={t('grades.from')}>
+              <select className="field" value={least} onChange={e => { const g = Number(e.target.value); setEnds(g, better(g, top)) }}>
+                {options(least).map(g => <option key={g} value={g}>{text(g)}</option>)}
+              </select>
+            </Field>
+            <Field label={t('grades.upTo')}>
+              <select className="field" value={top} onChange={e => { const g = Number(e.target.value); setEnds(worse(g, least), g) }}>
+                {options(top).map(g => <option key={g} value={g}>{text(g)}</option>)}
+              </select>
+            </Field>
+          </div>
+          <p className="text-sm text-gray-700">{t('grades.summary', { from: text(least), to: text(top), worst: text(now.worst), best: text(now.best) })}</p>
+        </div>
+
+        {message && <Note ok={message.ok}>{message.text}</Note>}
+        <button disabled={!dirty || !valid || saving} onClick={save} className="btn btn-main">
           {saving ? t('common.saving') : t('common.save')}
         </button>
       </div>
-    </section>
+    </Section>
   )
 }

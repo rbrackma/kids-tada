@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import CoinTransaction, HomeworkCompletion
+from app.services import history
 from app.services.coins import get_balance, get_todays_earned
 
 logger = logging.getLogger("uvicorn.error")
@@ -425,7 +426,9 @@ def list_completions(
     """
     from app.services.coins import start_of_today_utc_naive
 
-    query = db.query(HomeworkCompletion)
+    query = db.query(HomeworkCompletion).filter(
+        history.not_hidden(history.HOMEWORK, HomeworkCompletion.id)
+    )
     if scope == "current":
         query = query.filter(HomeworkCompletion.completed_at >= start_of_today_utc_naive())
     elif scope == "history":
@@ -441,3 +444,21 @@ def list_completions(
         .limit(limit)
         .all()
     )
+
+
+def delete_completion_from_history(db: Session, homework_id: str) -> None:
+    """Off Admin's list only: the row is what says this homework is done and already paid."""
+    if db.get(HomeworkCompletion, homework_id) is None:
+        raise HomeworkNotFoundError(homework_id)
+    history.hide(db, history.HOMEWORK, [homework_id])
+    db.commit()
+
+
+def delete_completion_history(db: Session) -> int:
+    """Every completion from before today."""
+    from app.services.coins import start_of_today_utc_naive
+
+    old = db.query(HomeworkCompletion.id).filter(HomeworkCompletion.completed_at < start_of_today_utc_naive())
+    deleted = history.hide(db, history.HOMEWORK, [row.id for row in old])
+    db.commit()
+    return deleted

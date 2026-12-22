@@ -345,6 +345,17 @@ const POOL = '__pool__'
 // One 🦸 per child, in that child's header: the dialog opens already aimed at them, so the
 // parent doesn't pick "for whom" first. A pooled child's dialog can still widen it to all
 // the siblings sharing the cagnotte.
+// What is typed here is a few words. Letters and icons count the same; the backend cuts at the
+// same length (MAX_TYPED_LENGTH in services/countdowns.py, ADR-0067).
+const MAX_TYPED_LENGTH = 100
+const shortText = (text: string) => [...text].slice(0, MAX_TYPED_LENGTH).join('')
+
+function TextLength({ text }: { text: string }) {
+  const length = [...text].length
+  if (length === 0) return null
+  return <span className={`text-sm self-end ${length >= MAX_TYPED_LENGTH ? 'font-bold text-red-600' : 'text-gray-500'}`}>{length}/{MAX_TYPED_LENGTH}</span>
+}
+
 export function SuperHeroLauncher({ api, child, children, icon, onStarted }: {
   api: string
   child: SuperHeroChild
@@ -576,11 +587,12 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
             </select>
             {stopChoice === '__free__' && (
               <input
-                autoFocus type="text" value={stopFreeText} onChange={e => setStopFreeText(e.target.value)}
+                autoFocus type="text" value={stopFreeText} onChange={e => setStopFreeText(shortText(e.target.value))}
                 placeholder={t('kiosk.superHero.otherPlaceholder')}
                 className="border-2 rounded-xl px-3 py-3 text-lg"
               />
             )}
+            {stopChoice === '__free__' && <TextLength text={stopFreeText} />}
             {stopLabels.length === 0 && (
               <span className="text-xs text-gray-400">{t('kiosk.superHero.tip')}</span>
             )}
@@ -614,13 +626,14 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
             </div>
             <div className="flex gap-2">
               <input
-                type="text" value={extraDraft} onChange={e => setExtraDraft(e.target.value)}
+                type="text" value={extraDraft} onChange={e => setExtraDraft(shortText(e.target.value))}
                 onKeyDown={e => e.key === 'Enter' && addExtra()}
                 placeholder={t('kiosk.superHero.extraPlaceholder')}
                 className="flex-1 border-2 rounded-xl px-3 py-2 text-lg"
               />
               <button onClick={addExtra} className="px-4 py-2 rounded-xl bg-gray-100 font-semibold hover:bg-gray-200">{t('kiosk.superHero.add')}</button>
             </div>
+            <TextLength text={extraDraft} />
           </div>
         )}
 

@@ -71,11 +71,11 @@ sudo docker compose up -d kids-tada-backend
 
 ## 5. Create the reward
 
-Admin → Famille → Incitations → **📱 Temps d'écran**. To open the PC **and** Steam with one finished list,
+Admin → Famille → 📱 Écrans → **📱 Temps d'écran**. To open the PC **and** Steam with one finished list,
 choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du temps ailleurs*. See
 [Reward a finished list](reward-a-finished-list.md#one-list-time-in-several-places).
 
-Admin → Famille → Incitations → **💻 Temps d'ordinateur** shows and changes the child's Windows limits, day
+Admin → Famille → 📱 Écrans → **💻 Temps d'ordinateur** shows and changes the child's Windows limits, day
 by day, and adds time for today.
 
 ## How the minutes are added

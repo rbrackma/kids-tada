@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChildSummary } from '../shared'
+import { STATUS_LINK, Section, StatusLine } from '../ui'
 import { useT } from '../i18n'
 import { call, ChildPlaytime, HttpError, PlaytimeService } from './steam'
 
@@ -30,24 +31,21 @@ export function FamilySafetyManager({ children }: { children: ChildSummary[] }) 
   const silent = state === 'ready' && status?.signed_in && status.sign_in_valid === null
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">💻 {t('familySafety.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">{t('familySafety.intro')}</p>
-
-      <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 gap-y-1 items-center">
+    <Section fold="family-safety" icon="💻" title={t('familySafety.title')} help={t('familySafety.intro')}>
+      <StatusLine>
         {state === 'loading' && <span>{t('familySafety.loading')}</span>}
         {state === 'down' && <span className="text-amber-300">{t('familySafety.moduleDown')}</span>}
         {connected && <span className="text-green-300">✓ {t('familySafety.connected')}</span>}
         {silent && <span className="text-amber-300">⚠️ {t('familySafety.microsoftSilent')}</span>}
         {state === 'ready' && !connected && !silent && <span className="text-amber-300">⚠️ {t('familySafety.notConnected')}</span>}
-        <a className="underline" href={LOGIN_URL} target="_blank" rel="noreferrer">
+        <a className={STATUS_LINK} href={LOGIN_URL} target="_blank" rel="noreferrer">
           {t(connected ? 'familySafety.signInAgain' : 'familySafety.signIn')}
         </a>
-        <a className="underline" href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>
-      </div>
+        <a className={STATUS_LINK} href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>
+      </StatusLine>
 
       {connected && linked.map(c => <ChildPlaytime key={c.id} child={c} service={FAMILY_SAFETY} />)}
-      {connected && linked.length === 0 && <p className="text-xs text-white/50">{t('familySafety.noChild')}</p>}
-    </section>
+      {connected && linked.length === 0 && <p className="text-sm text-white/80">{t('familySafety.noChild')}</p>}
+    </Section>
   )
 }

@@ -139,3 +139,50 @@ class TestSettings:
     def test_max_above_scale_is_rejected(self, db):
         with pytest.raises(InvalidGradeSettingsError):
             update_grade_settings(db, scale_max=20, coin_threshold_min=16, coin_threshold_max=25)
+
+
+class TestGermanScale:
+    """1 is the best grade and 6 the worst (ADR-0067). Schulmanager sends points out of 15."""
+
+    @pytest.fixture(autouse=True)
+    def scale(self, db):
+        update_grade_settings(db, scale_max=1, scale_worst=6, coin_threshold_min=1, coin_threshold_max=2)
+
+    @pytest.mark.parametrize(("points", "shown"), [
+        (15, True), (14, True), (13, True), (12, True), (11, True),  # 1+, 1, 1-, 2+, 2
+        (10, False), (8, False), (5, False), (0, False),  # 2-, 3, 4, 6
+    ])
+    def test_one_to_two_pays_for_exactly_those_grades(self, db, provider, points, shown):
+        provider["grades"] = [grade("DEUTSCH", points, out_of=15)]
+        assert bool(list_grades(db, "child1")) is shown
+
+    def test_the_kiosk_gets_the_grade_as_the_school_wrote_it(self, db, provider):
+        provider["grades"] = [{**grade("DEUTSCH", 12, out_of=15), "comment": "2+ · Diktat"}]
+        assert list_grades(db, "child1")[0].grade_text == "2+"
+
+    def test_without_the_written_grade_the_converted_one_is_shown(self, db, provider):
+        provider["grades"] = [{**grade("MATHE", 14, out_of=15), "comment": "10 Aufgaben"}]
+        assert list_grades(db, "child1")[0].grade_text == "1"
+
+    def test_a_grade_out_of_20_lands_on_the_scale_too(self, db, provider):
+        provider["grades"] = [grade("FRANCAIS", 20), grade("MATHS", 4)]
+        assert [i.subject for i in list_grades(db, "child1")] == ["FRANCAIS"]
+
+
+class TestScaleEnds:
+    def test_a_page_that_sends_no_worst_grade_keeps_it(self, db):
+        update_grade_settings(db, scale_max=1, scale_worst=6, coin_threshold_min=1, coin_threshold_max=2)
+        update_grade_settings(db, scale_max=1, coin_threshold_min=1, coin_threshold_max=3)
+        assert get_grade_settings(db).scale_worst == 6
+
+    def test_worst_and_best_must_differ(self, db):
+        with pytest.raises(InvalidGradeSettingsError):
+            update_grade_settings(db, scale_max=6, scale_worst=6, coin_threshold_min=6, coin_threshold_max=6)
+
+    def test_the_range_must_be_on_the_scale(self, db):
+        with pytest.raises(InvalidGradeSettingsError):
+            update_grade_settings(db, scale_max=1, scale_worst=6, coin_threshold_min=0, coin_threshold_max=2)
+
+    def test_where_higher_is_better_the_kiosk_text_is_unchanged(self, db, provider):
+        provider["grades"] = [grade("FRANCAIS", 18)]
+        assert list_grades(db, "child1")[0].grade_text is None

@@ -184,11 +184,33 @@ class TestScan:
 class TestThereIsNoWritingApi:
     """The module cannot change a file, and nothing in its API even tries to."""
 
-    def test_the_only_non_get_route_is_the_scan_trigger(self, client):
+    def test_the_only_other_routes_are_the_scan_and_emptying_the_list_of_changes(self, client):
         # Read from the published schema: it lists every route, however routers are nested.
         paths = client.get("/openapi.json").json()["paths"]
         changing = {
             (path, method) for path, ops in paths.items() for method in ops if method != "get"
         }
 
-        assert changing == {("/admin/scan", "post")}
+        # The two deletes remove notes that a file changed, never a file (ADR-0067).
+        assert changing == {
+            ("/admin/scan", "post"),
+            ("/admin/files/history", "delete"),
+            ("/admin/files/{event_id}", "delete"),
+        }
+
+
+class TestDeleteHistory:
+    def test_one_change_then_all_of_them_and_no_file_is_touched(self, client, lina):
+        prepare(client, lina)
+        first, second = client.get("/admin/files").json()
+
+        assert client.delete(f"/admin/files/{first['id']}").json() == {"deleted": 1}
+        assert client.delete(f"/admin/files/{first['id']}").status_code == 404
+        assert [f["id"] for f in client.get("/admin/files").json()] == [second["id"]]
+        kept = client.delete("/admin/files/history", params={"before": "2020-01-01T00:00:00Z"})
+        assert kept.json() == {"deleted": 0}
+        everything = client.delete("/admin/files/history", params={"before": "2100-01-01T00:00:00Z"})
+        assert everything.json() == {"deleted": 1}
+        assert client.get("/admin/files").json() == []
+        assert (lina / "maths" / "new.docx").exists()
+        assert scan(client) == {"new": 0, "updated": 0, "removed": 0, "children": 2}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, formatBytes } from '../shared'
 import { useT } from '../i18n'
-import { Rich } from '../ui'
+import { Field, Note, Rich, Section } from '../ui'
 
 // Offline kiosk export (ADR-0045): a self-contained zip a household takes on holiday, with
 // no internet, no Docker, and no credentials of any kind in it — just that period's tasks
@@ -135,64 +135,28 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
   const overAvailable = estimate !== null && gifCount > estimate.gifs_available
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🌴 {t('offline.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
+    <Section icon="🌴" title={t('offline.title')}>
+      <p className="mb-3 text-sm text-white/90">
         {t('offline.help')}{' '}
         <a
           href="https://github.com/rbrackma/kids-tada/blob/main/docs/adr/0045-offline-kiosk-export.md"
-          target="_blank" rel="noreferrer" className="underline hover:text-white/80"
+          target="_blank" rel="noreferrer" className="underline font-semibold"
         >
           {t('offline.how')}
         </a>
       </p>
 
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-4">
-        <div className="flex flex-wrap gap-6">
-          <label className="flex flex-col gap-1 text-sm text-gray-700">
-            {t('offline.days')}
-            <input
-              type="number" min={1} max={60} value={days}
-              onChange={e => setDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
-              className="w-24 px-3 py-2 rounded-lg border border-gray-300"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-gray-700">
-            {t('offline.gifs')}
-            <input
-              type="number" min={0} max={300} value={gifCount}
-              onChange={e => setGifCount(Math.max(0, Math.min(300, Number(e.target.value) || 0)))}
-              className="w-24 px-3 py-2 rounded-lg border border-gray-300"
-            />
-            {estimate && (
-              <span className="text-xs text-gray-400">
-                {t('offline.approved', { count: estimate.gifs_available })}
-              </span>
-            )}
-          </label>
-          <div className="flex flex-col gap-1 text-sm text-gray-700 justify-end">
-            <span className="text-xs text-gray-500">{t('offline.size')}</span>
-            <span className="text-lg font-bold text-gray-900">
-              {estimate ? `~${formatBytes(estimate.total_bytes, t, locale)}` : '…'}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-gray-500">{t('offline.who')}</span>
+      <div className="card flex flex-col gap-4">
+        <div role="group" aria-label={t('offline.who')} className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-gray-600">{t('offline.who')}</span>
           <div className="flex flex-wrap gap-2">
             {children.map(c => {
               const isOn = selected.has(c.id)
               return (
                 <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => toggleChild(c.id)}
-                  aria-pressed={isOn}
-                  className={`px-3 py-1.5 rounded-full text-sm font-semibold border transition-all ${
-                    isOn
-                      ? 'text-white border-transparent'
-                      : 'bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100'
+                  key={c.id} type="button" onClick={() => toggleChild(c.id)} aria-pressed={isOn}
+                  className={`flex-1 min-w-fit px-4 rounded-xl border-2 text-sm font-semibold ${
+                    isOn ? 'text-white border-transparent' : 'text-gray-800 border-gray-300'
                   }`}
                   style={isOn ? { backgroundColor: c.color } : undefined}
                 >
@@ -201,79 +165,74 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
               )
             })}
           </div>
-          {selectedIds.length === 0 && (
-            <span className="text-xs text-red-600">{t('offline.chooseChild')}</span>
-          )}
+          {selectedIds.length === 0 && <Note>{t('offline.chooseChild')}</Note>}
         </div>
 
+        <div className="grid grid-cols-2 gap-2 items-end">
+          <Field label={t('offline.days')}>
+            <input
+              type="number" inputMode="numeric" min={1} max={60} value={days} className="field"
+              onChange={e => setDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+            />
+          </Field>
+          <Field label={t('offline.gifs')}>
+            <input
+              type="number" inputMode="numeric" min={0} max={300} value={gifCount} className="field"
+              onChange={e => setGifCount(Math.max(0, Math.min(300, Number(e.target.value) || 0)))}
+            />
+          </Field>
+        </div>
+        <p className="text-sm">
+          {t('offline.size')} <b>{estimate ? `~${formatBytes(estimate.total_bytes, t, locale)}` : '…'}</b>
+          {estimate && <span className="block text-xs text-gray-600">{t('offline.approved', { count: estimate.gifs_available })}</span>}
+        </p>
+
         {overAvailable && (
-          <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+          <p className="text-sm text-amber-900 bg-amber-50 rounded-xl px-3 py-2">
             {estimate!.gifs_available === 0
               ? t('offline.noGif')
               : t('offline.fewerGifs', { count: estimate!.gifs_available })}
           </p>
         )}
 
-        <button
-          disabled={generating}
-          onClick={generate}
-          className={`self-start px-5 py-2.5 rounded-xl font-bold transition-all ${
-            generating ? 'bg-gray-100 text-gray-400' : 'bg-emerald-500 text-white hover:bg-emerald-600 active:scale-95'
-          }`}
-        >
+        {error && <Note>{error}</Note>}
+        <button disabled={generating} onClick={generate} className="btn btn-main">
           {generating ? t('offline.generating') : `📦 ${t('offline.generate')}`}
         </button>
 
-        {error && <p className="text-sm text-red-600">⚠️ {error}</p>}
-
         {justCreated && (
-          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900">
-            <p className="font-semibold">{t('offline.created', { file: justCreated.filename, size: formatBytes(justCreated.size_bytes, t, locale) })}</p>
-            <a
-              href={downloadUrl(justCreated.filename)} download={justCreated.filename}
-              className="inline-block mt-2 px-4 py-2 rounded-lg bg-emerald-500 text-white font-bold hover:bg-emerald-600"
-            >
-              ⬇️ {t('offline.download')}
-            </a>
-            <p className="mt-2 text-xs text-emerald-800">
+          <div className="rounded-xl bg-green-50 border border-green-200 p-3 text-sm flex flex-col gap-2">
+            <p className="font-semibold break-words">{t('offline.created', { file: justCreated.filename, size: formatBytes(justCreated.size_bytes, t, locale) })}</p>
+            <a href={downloadUrl(justCreated.filename)} download={justCreated.filename} className="btn btn-good">⬇️ {t('offline.download')}</a>
+            <p className="text-xs break-words">
               <Rich
                 text={t('offline.copyOnNas')}
-                nodes={{ path: <code className="font-mono bg-white/60 px-1 rounded">data/exports/{justCreated.filename}</code> }}
+                nodes={{ path: <code className="font-mono">data/exports/{justCreated.filename}</code> }}
               />
             </p>
           </div>
         )}
-
-        {exports.length > 0 && (
-          <div className="pt-3 border-t border-gray-100">
-            <p className="text-xs font-semibold text-gray-500 mb-2">{t('offline.existing')}</p>
-            <ul className="flex flex-col gap-2">
-              {exports.map(e => (
-                <li key={e.filename} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-gray-700 truncate">
-                    <span className="font-mono text-xs">{e.filename}</span>
-                    {' '}<span className="text-gray-400">· {formatBytes(e.size_bytes, t, locale)} · {formatDate(e.created_at, locale)}</span>
-                  </span>
-                  <span className="shrink-0 flex gap-2">
-                    <a
-                      href={downloadUrl(e.filename)} download={e.filename}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
-                    >
-                      {t('offline.download')}
-                    </a>
-                    <button
-                      onClick={() => remove(e.filename)}
-                      className="text-xs px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold"
-                    >
-                      {t('common.delete')}
-                    </button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
-    </section>
+
+      {exports.length > 0 && (
+        <div className="card !py-2 mt-3">
+          <h3 className="pt-2 text-sm font-bold">{t('offline.existing')}</h3>
+          <ul className="divide-y divide-gray-200">
+            {exports.map(e => (
+              <li key={e.filename} className="py-3 flex flex-col gap-2">
+                <p className="text-sm break-words">
+                  {e.filename}
+                  <span className="block text-xs text-gray-600">{formatBytes(e.size_bytes, t, locale)} · {formatDate(e.created_at, locale)}</span>
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <a href={downloadUrl(e.filename)} download={e.filename} className="btn btn-soft !px-2">⬇️ {t('offline.download')}</a>
+                  <button onClick={() => remove(e.filename)} className="btn btn-softbad !px-2">🗑 {t('common.delete')}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Section>
   )
 }

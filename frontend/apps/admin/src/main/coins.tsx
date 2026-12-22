@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API, ChildSummary, UNIT_ICONS, useRewardUnitIcon } from '../shared'
+import { Choice, Field, Note, Section } from '../ui'
 import { useT } from '../i18n'
 import type { fr } from '../i18n/fr'
 
@@ -24,8 +25,8 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
   const pooled = children.filter(c => c.coinPool)
   const individual = children.filter(c => !c.coinPool)
   const targets = [
-    ...individual.map(c => ({ value: c.id, label: c.name })),
-    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}` }] : []),
+    ...individual.map(c => ({ value: c.id, label: c.name, colour: c.color })),
+    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
   ]
 
   const [target, setTarget] = useState(targets[0]?.value ?? '')
@@ -59,89 +60,85 @@ export function CoinAdjustmentManager({ children, onAdjust }: {
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">{icon} {t('coins.adjustTitle')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('coins.adjustHelp')}
-      </p>
-
-      <div className="bg-white rounded-2xl px-4 py-3 shadow flex flex-col gap-2">
-        {error && <p className="text-red-500 text-xs">{error}</p>}
-        {status && <p className="text-green-600 text-xs font-semibold">{status}</p>}
-        <div className="flex gap-2 flex-wrap items-center">
-          <select
-            className="border rounded-lg px-2 py-2 text-sm"
-            value={target}
-            onChange={e => setTarget(e.target.value)}
-          >
-            {targets.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-          <input
-            type="number" min={1}
-            className="w-24 border rounded-lg px-2 py-2 text-sm text-center"
-            placeholder={`${icon} ${t('common.amount')}`}
-            value={amount}
-            onChange={e => setAmount(e.target.value)}
-          />
-          <select
-            className="border rounded-lg px-2 py-2 text-sm"
-            value={when}
-            onChange={e => setWhen(e.target.value as 'today' | 'yesterday')}
-            title={t('coins.whenHelp')}
-          >
-            <option value="today">{t('coins.today')}</option>
-            <option value="yesterday">{t('coins.yesterday')}</option>
-          </select>
-          <input
-            type="text"
-            className="flex-1 min-w-[10rem] border rounded-lg px-3 py-2 text-sm"
-            placeholder={t('common.whyOptional')}
-            value={reason}
-            onChange={e => setReason(e.target.value)}
-          />
-          <button
-            onClick={() => submit(-1)}
-            className="px-4 py-2 bg-red-500 text-white rounded-xl text-sm font-semibold hover:bg-red-600 active:scale-95 transition-all"
-          >
-            − {t('coins.remove')}
-          </button>
-          <button
-            onClick={() => submit(1)}
-            className="px-4 py-2 bg-green-500 text-white rounded-xl text-sm font-semibold hover:bg-green-600 active:scale-95 transition-all"
-          >
-            + {t('common.add')}
-          </button>
+    <Section icon="➕" title={t('coins.adjustTitle')} help={t('coins.adjustHelp')}>
+      <div className="card flex flex-col gap-3">
+        <Choice options={targets} value={target} onChange={setTarget} label={t('common.who')} />
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={`${icon} ${t('common.howMany')}`}>
+            <input
+              type="number" inputMode="numeric" min={1} className="field"
+              value={amount} onChange={e => setAmount(e.target.value)}
+            />
+          </Field>
+          <Field label={t('coins.countsFor')}>
+            <select
+              className="field" value={when} title={t('coins.whenHelp')}
+              onChange={e => setWhen(e.target.value as 'today' | 'yesterday')}
+            >
+              <option value="today">{t('coins.today')}</option>
+              <option value="yesterday">{t('coins.yesterday')}</option>
+            </select>
+          </Field>
+        </div>
+        <Field label={t('common.whyOptional')}>
+          <input type="text" className="field" value={reason} onChange={e => setReason(e.target.value)} />
+        </Field>
+        {error && <Note>{error}</Note>}
+        {status && <Note ok>{status}</Note>}
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => submit(-1)} className="btn btn-bad">− {t('coins.remove')}</button>
+          <button onClick={() => submit(1)} className="btn btn-good">+ {t('common.add')}</button>
         </div>
       </div>
-    </section>
+    </Section>
   )
 }
 
 export function TodaySummary({ gained, lost }: { gained: number; lost: number }) {
   return (
     <>
-      <span className="text-green-600">+{gained}</span>
-      {lost > 0 && <span className="text-red-500"> -{lost}</span>}
+      <span className="font-semibold text-green-700">+{gained}</span>
+      {lost > 0 && <span className="font-semibold text-red-700"> −{lost}</span>}
     </>
   )
 }
 
-export function ChildCard({ child }: { child: ChildSummary }) {
+function Balance({ name, colour, coins, gained, lost, who, loaded }: {
+  name: string; colour: string; coins: number; gained: number; lost: number; who?: string; loaded: boolean
+}) {
   const icon = useRewardUnitIcon()
   const t = useT()
   return (
-    <div
-      className="rounded-2xl p-5 shadow flex flex-col gap-2"
-      style={{ borderLeft: `6px solid ${child.color}`, background: '#fff' }}
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-xl font-bold">{child.name}</span>
-        <span className="text-2xl font-semibold">{icon} {child.coins}</span>
-      </div>
-      <span className="text-xs text-gray-400">
-        <TodaySummary gained={child.coinsGainedToday} lost={child.coinsLostToday} /> {icon} {t('common.today')}
-      </span>
+    <div className="card !py-3 border-l-[6px]" style={{ borderColor: colour }}>
+      <p className="flex items-baseline gap-2">
+        <span className="flex-1 min-w-0 text-lg font-bold">{name}</span>
+        <span className="text-xl font-bold">{icon} {loaded ? coins : '…'}</span>
+      </p>
+      {who && <p className="text-xs text-gray-600">{who}</p>}
+      {loaded && <p className="text-xs text-gray-600"><TodaySummary gained={gained} lost={lost} /> {icon} {t('common.today')}</p>}
     </div>
+  )
+}
+
+// One card per child, and one for the pot the pooled children share (ADR-0013).
+export function CoinBalances({ children, loaded }: { children: ChildSummary[]; loaded: boolean }) {
+  const t = useT()
+  const icon = useRewardUnitIcon()
+  const pooled = children.filter(c => c.coinPool)
+  return (
+    <Section icon={icon} title={t('coins.balance')}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {children.filter(c => !c.coinPool).map(c => (
+          <Balance key={c.id} name={c.name} colour={c.color} coins={c.coins} gained={c.coinsGainedToday} lost={c.coinsLostToday} loaded={loaded} />
+        ))}
+        {pooled.length > 0 && (
+          <Balance
+            name={`👨‍👩‍👧‍👦 ${t('common.familyPot')}`} colour="#a855f7" who={pooled.map(c => c.name).join(', ')}
+            coins={pooled[0].coins} gained={pooled[0].coinsGainedToday} lost={pooled[0].coinsLostToday} loaded={loaded}
+          />
+        )}
+      </div>
+    </Section>
   )
 }
 
@@ -214,39 +211,28 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
   }
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🪙 {t('coins.unit.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('coins.unit.help')}
-      </p>
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-wrap items-center gap-3">
-        <select
-          className="border rounded-lg px-2 py-2 text-sm"
-          value={choice}
-          onChange={e => setChoice(e.target.value)}
-        >
-          {REWARD_UNIT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.icon} {t(`coins.unit.${o.name}`)}</option>)}
-        </select>
+    <Section fold="coins.unit" icon="🎨" title={t('coins.unit.title')} help={t('coins.unit.help')}>
+      <div className="card flex flex-col gap-3">
+        <div role="group" aria-label={t('coins.unit.title')} className="grid grid-cols-3 gap-2">
+          {REWARD_UNIT_OPTIONS.map(o => (
+            <button
+              key={o.value} type="button" aria-pressed={choice === o.value} onClick={() => setChoice(o.value)}
+              className={`py-2 rounded-xl border-2 text-xs font-semibold ${choice === o.value ? 'border-indigo-600 bg-indigo-50' : 'border-gray-200'}`}
+            >
+              <span aria-hidden="true" className="block text-2xl">{o.icon}</span>
+              {t(`coins.unit.${o.name}`)}
+            </button>
+          ))}
+        </div>
         {choice === CUSTOM_UNIT && (
-          <input
-            className="border rounded-lg px-2 py-2 text-xl w-20 text-center"
-            value={custom}
-            onChange={e => setCustom(e.target.value)}
-            placeholder="🦄"
-            maxLength={16}
-            aria-label={t('coins.unit.customLabel')}
-          />
+          <Field label={t('coins.unit.customLabel')}>
+            <input className="field text-center !text-2xl" value={custom} onChange={e => setCustom(e.target.value)} placeholder="🦄" maxLength={16} />
+          </Field>
         )}
-        <button
-          disabled={!dirty || saving}
-          onClick={save}
-          className={`px-4 py-2 rounded-xl font-semibold ${
-            dirty && !saving ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-100 text-gray-300'
-          }`}
-        >
+        <button disabled={!dirty || saving} onClick={save} className="btn btn-main">
           {saving ? t('common.saving') : t('common.save')}
         </button>
       </div>
-    </section>
+    </Section>
   )
 }

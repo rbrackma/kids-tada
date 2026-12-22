@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Start everything the Admin dashboard talks to, with a made-up family and every module on.
+
+    backend/.venv/Scripts/python scripts/admin_demo_backend.py [fr|en|de] [--modules-off]
+
+To look at Admin with all its pages filled in — on a phone-sized window, for screenshots —
+without any account. It is the real backend on :8000 with a fresh temporary database, plus
+stand-ins for the optional modules (school 8001, scans 8002, OneDrive 8003, and one on 8010 for
+Family Link, Steam and Family Safety) that answer with invented data and forget what they are told.
+
+Never reads the household's .env and never talks to Google, Microsoft, Steam, Pronote or Giphy.
+Then run Admin as usual: `pnpm --filter admin dev`, http://localhost:9999.
+"""
+from __future__ import annotations
+
+import base64
+import copy
+import json
+import os
+import random
+import socket
+import sys
+import tempfile
+import threading
+from datetime import UTC, date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+NOW = datetime.now(UTC)
+TODAY = date.today()
+WEEKDAY = (TODAY.weekday() + 1) % 7  # Steam's order: 0 = Sunday
+PIXEL = base64.b64decode("R0lGODlhAQABAPAAAPWeC////ywAAAAAAQABAAACAkQBADs=")
+GOOGLE_WEEK = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def iso(**ago) -> str:
+    return (NOW - timedelta(**ago)).isoformat()
+
+
+# ─── The optional modules' answers ───────────────────────────────────────────────────────────
+
+
+def word(text: str, source: str = "builtin", removed: bool = False) -> dict:
+    return {"word": text, "source": source, "removed": removed}
+
+
+def playtime(child: str) -> dict:
+    days = [{"day": d, "minutes": m, "hours": h} for d, (m, h) in enumerate([
+        (120, {"mode": "range", "from": "10:00", "to": "20:00"}), (0, {"mode": "none"}),
+        (30, {"mode": "range", "from": "17:30", "to": "19:30"}), (90, {"mode": "range", "from": "14:00", "to": "20:00"}),
+        (30, {"mode": "range", "from": "17:30", "to": "19:30"}), (60, {"mode": "range", "from": "17:00", "to": "21:00"}),
+        (None, {"mode": "all"}),
+    ])]
+    return {"child": child, "limits_on": True, "days": days, "today": {
+        "day": WEEKDAY, "minutes": days[WEEKDAY]["minutes"], "playable": True, "locked": False, "extra": None}}
+
+
+def family_link(child: str) -> dict:
+    return {"child": child, "source": "live", "error": None, "synced_at": NOW.isoformat(), "limits_on": True,
+            "resets_at": "03:00", "bedtime_on": True, "days": [{
+                "day": day, "slot": f"s{i}", "limited": True, "minutes": 120 if i > 4 else 45,
+                "bedtime": {"on": True, "from": "21:40", "to": "06:30", "slot": f"b{i}"},
+                "school": {"on": i < 5, "from": "08:00", "to": "16:00"}} for i, day in enumerate(GOOGLE_WEEK)]}
+
+
+SIGNED_IN = {"configured_children": ["child1", "child2"], "signed_in": True, "sign_in_valid": True,
+             "account_name": "demo_parent", "expires_at": (NOW + timedelta(days=90)).isoformat(),
+             "cookie_valid": True, "detail": ""}
+SUBJECTS = [("Mathématiques", "#2563eb"), ("Français", "#dc2626"), ("Histoire-Géographie", "#d97706"),
+            ("Anglais LV1", "#7c3aed"), ("Sciences de la vie et de la Terre", "#059669")]
+FOLDERS = ["Maths", "Français", "Histoire-Géographie", "Anglais", "Sciences"]
+
+
+def scan(i: int, **changes) -> dict:
+    return {"id": f"d{i}", "filename": f"2026-12-{20 - i:02d}_17-4{i}-12.pdf", "scanned_at": iso(hours=5 + i * 20),
+            "state": "pending", "status": "ready", "child_id": "child1" if i % 2 else "child2",
+            "subject": SUBJECTS[i % 5][0], "confidence": 0.93 - i * 0.07, "alternatives": ["Physique-Chimie"],
+            "doc_type": "Contrôle", "reasons": ["child child1: Lina (en-tête)", "équation, fraction"],
+            "filed_subject": None, "filed_path": None, "trashed_at": None, "purge_at": None} | changes
+
+
+def filed_file(i: int, at: str) -> dict:
+    kind = ("new", "updated", "removed")[i % 3]
+    return {"id": 100 - i, "child_id": "child1" if i % 2 else "child2", "kind": kind, "at": at,
+            "path": f"Cours/{FOLDERS[i % 5]}/file{i}.docx", "folder": FOLDERS[i % 5],
+            "name": f"Exposé sur les volcans d'Auvergne, version {i + 1}.docx", "size": 184_000 + i * 90_000}
+
+
+# port -> {path: answer}. A path is matched without its query; anything else answers {}.
+SCANS_RULES = {
+    "children": [{"id": "child1", "name": "Lina", "aliases": ["Lili", "Lina M."], "forced": False},
+                 {"id": "child2", "name": "Hugo", "aliases": [], "forced": False}],
+    "subjects": [{"name": name, "builtin": True, "customised": i == 0, "language": None,
+                  "strong": [word("théorème de Pythagore"), word("équation"), word("Mme Bernard", "custom")],
+                  "keywords": [word(w) for w in ("calcul", "fraction", "géométrie", "triangle", "nombre")]
+                  + [word("problème", removed=True)]} for i, (name, _) in enumerate(SUBJECTS)],
+    "customised": True, "languages": ["fr", "en", "de"]}
+MODULES = {
+    8001: {
+        "/admin/status": [{"child_id": c, "name": n, "school_class": k, "status": s, "detail": d, "homework_total": 24,
+                           "last_run_at": iso(minutes=12), "last_success_at": iso(minutes=12), "pending_sync": p}
+                          for c, n, k, s, d, p in [("child1", "Lina", "4e B", "ok", "", 0),
+                                                   ("child2", "Hugo", "CM2", "error", "ConnectionError: timed out", 2)]],
+        "/admin/subjects": [{"id": i, "school_year_id": 1, "name": n.upper(), "display_name": n, "color": c,
+                             "homework_count": 9 - i} for i, (n, c) in enumerate(SUBJECTS)],
+        "/admin/school-years": [
+            {"id": 1, "label": "2026–2027", "starts_on": "2026-09-01", "ends_on": "2027-07-05", "is_active": True, "homework_count": 31},
+            {"id": 2, "label": "2025–2026", "starts_on": "2025-09-01", "ends_on": "2026-07-05", "is_active": False, "homework_count": 212}],
+    },
+    8002: {
+        "/admin/rules": SCANS_RULES,
+        "/admin/documents": [
+            scan(0), scan(1, status="needs_child", child_id=None), scan(2, status="needs_subject", subject=None),
+            scan(3, state="filed", filed_subject="Français", filed_path="Cours/Français/2026-12-17_17-43-12.pdf"),
+            scan(4, state="trashed", trashed_at=iso(days=1), purge_at=iso(days=-29)), scan(5), scan(6)],
+        "/admin/courses": {"enabled": True, "ignore": [], "children": [{
+            "id": c, "name": n, "folders": FOLDERS, "subjects": [
+                {"name": s, "suggested": [FOLDERS[i]], "override": None, "effective": [FOLDERS[i]] if i < 4 else []}
+                for i, (s, _) in enumerate(SUBJECTS)]} for c, n in [("child1", "Lina"), ("child2", "Hugo")]]},
+        "/admin/schema": {"up_to_date": True, "pending": [], "blocked": []},
+    },
+    8003: {
+        "/admin/provider": {"scan_seconds": 300, "children": [
+            {"id": c, "name": n, "folder": f"/data/{c}", "exists": True, "baselined": True, "truncated": False, "files": 420}
+            for c, n in [("child1", "Lina"), ("child2", "Hugo")]]},
+        "/admin/files": [filed_file(i, iso(minutes=9 + i * 11)) for i in range(8)],
+    },
+    8010: {
+        **{f"/{m}/admin/status": SIGNED_IN for m in ("steam", "familysafety", "familylink")},
+        **{f"/{m}/people/{c}/schedule": playtime(c) for m in ("steam", "familysafety") for c in ("child1", "child2")},
+        **{f"/familylink/people/{c}/schedule": family_link(c) for c in ("child1", "child2")},
+        **{f"/familylink/people/{c}/catalog": {
+            "devices": [{"id": "t1", "label": "Galaxy Tab A9"}, {"id": "p1", "label": "Pixel 8a"}],
+            "apps": [{"package": f"app.{a.lower()}", "label": a} for a in ("Minecraft", "YouTube", "Duolingo", "Spotify")]}
+           for c in ("child1", "child2")},
+        "/familylink/admin/sessions": {"check_seconds": 900, "rotate_seconds": 600, "sessions": [
+            {"id": i, "started_at": iso(hours=5 + i * 40), "source": "paste", "ended_at": iso(hours=i * 40) if i else None,
+             "end_reason": "check-failed" if i else None, "lasted_minutes": 300 + i * 60, "last_ok_at": iso(minutes=4),
+             "refreshable": True, "cookie_count": 21, "rotated": 28, "psidts_renewed": 28, "unchanged": 0, "refused": 0,
+             "failed": 1, "events": [{"at": iso(hours=4 + i * 40), "kind": "rotated", "detail": ""}]} for i in range(3)]},
+    },
+}
+
+
+DELETED: set[int] = set()
+FILE_HISTORY = [filed_file(i + 20, iso(days=1 + i)) for i in range(6)]
+
+
+def delete_history(path: str) -> dict:
+    """The two modules with a history: OneDrive's files, Family Link's sign-ins (never the one in use)."""
+    every = path.endswith("/history")
+    if path.startswith("/admin/files/"):
+        DELETED.update(f["id"] for f in FILE_HISTORY if every or path.endswith(f"/{f['id']}"))
+    elif path.startswith("/familylink/admin/sessions/"):
+        journal = MODULES[8010]["/familylink/admin/sessions"]
+        journal["sessions"] = [s for i, s in enumerate(journal["sessions"])
+                               if i == 0 or not (every or path.endswith(f"/{s['id']}"))]
+    return {"deleted": 1}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _answer(self) -> None:
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        path = self.path.split("?")[0]
+        body = MODULES[self.server.server_port].get(path, {})
+        if path == "/admin/files" and "before=" in self.path:
+            body = [f for f in FILE_HISTORY if f["id"] not in DELETED]
+        if self.command == "DELETE":
+            body = delete_history(path)
+        if path.endswith("/today"):  # Steam and Family Safety answer with the whole schedule
+            body = copy.deepcopy(MODULES[8010][path.replace("/today", "/schedule")])
+        if self.command != "GET" and path == "/admin/rules":
+            body = {"rules": SCANS_RULES, "reclassified": {"checked": 4, "changed": 1}}
+        payload = json.dumps(body).encode()
+        self.send_response(200)
+        self._cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _answer
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def _cors(self) -> None:
+        for name in ("Origin", "Methods", "Headers"):
+            self.send_header(f"Access-Control-Allow-{name}", "*")
+
+    def log_message(self, *_) -> None:
+        pass
+
+
+class ServerV6(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
+# ─── The family's database ───────────────────────────────────────────────────────────────────
+
+
+def seed(db, language: str) -> None:
+    from app import models as m
+    from app.services import gifs
+    from app.services.language import update_language
+
+    rng = random.Random(7)
+    naive = NOW.replace(tzinfo=None)
+    update_language(db, language)
+    db.add(m.TaskSourceSettings(id="global", source="builtin"))
+
+    lists = {
+        "child1": [("Matin", "1111111", ["Se brosser les dents 🪥", "S'habiller 👕", "Faire son lit"]),
+                   ("Devoirs et cartable", "1111100", ["Préparer le cartable pour demain", "Lire vingt minutes dans son livre"]),
+                   ("Soir", "1111111", ["Prendre la douche 🚿", "Mettre le linge sale dans le panier"])],
+        "child2": [("Matin", "1111111", ["Se brosser les dents 🪥", "Nourrir le chat 🐈"]),
+                   ("Rangement", "0010011", ["Ranger la chambre", "Vider le lave-vaisselle"])],
+    }
+    for child, child_lists in lists.items():
+        for position, (label, days, titles) in enumerate(child_lists):
+            list_id = f"{child}-l{position}"
+            db.add(m.TaskList(id=list_id, child_id=child, label=label, days=days, position=position, origin="builtin"))
+            for i, title in enumerate(titles):
+                db.add(m.TaskItem(id=f"{list_id}-t{i}", list_id=list_id, title=title, position=i,
+                                  time="07:30" if position == 0 and i == 0 else None))
+            for back in range(60):
+                day = TODAY - timedelta(days=back)
+                if days[day.weekday()] == "0":
+                    continue
+                done = 1 if back == 0 and position == 0 else 0 if back == 0 else rng.randint(1, len(titles))
+                db.add(m.TaskDayCount(child_id=child, list_id=list_id, day=day, label=label, tasks_total=len(titles),
+                                      tasks_done=done, updated_at=naive))
+                for i in range(done):
+                    occurrence = f"{list_id}-t{i}_{day.isoformat()}"
+                    at = naive - timedelta(days=back, minutes=5)
+                    db.add(m.TaskOccurrence(id=occurrence, child_id=child, google_task_id=f"{list_id}-t{i}",
+                                            occurrence_date=day, title=titles[i], completed_at=at))
+                    db.add(m.CoinTransaction(child_id=child, task_occurrence_id=occurrence, amount=1,
+                                             reason="task_completion", created_at=at))
+
+    for owner, titles in {"child1": [("Une glace chez le glacier", 15), ("Soirée cinéma avec une amie", 60), ("Nouveau livre de la série", 40)],
+                          "child2": [("Choisir le repas du samedi soir", 20)],
+                          "common": [("Journée au parc d'attractions", 300), ("Soirée pizza en famille", 80)]}.items():
+        for i, (title, cost) in enumerate(titles):
+            db.add(m.Reward(child_id=owner, title=title, coin_cost=cost, position=i + 1,
+                            redeemed_at=naive if i == 2 else None))
+    for i in range(14):
+        db.add(m.CoinBonus(child_id="child1" if i % 2 else "child2", amount=2 + i % 3, time_band="18:00",
+                           message="Tu as aidé ta sœur sans qu'on te le demande" if i % 3 == 0 else None,
+                           created_at=naive - timedelta(days=13 - i), claimed_at=naive if i % 4 == 1 else None))
+        db.add(m.Countdown(child_id="child1" if i % 2 else "child2", label="Éteindre la tablette et venir à table",
+                           duration_seconds=900, penalty_coins=3, mode="stop", source="kiosk",
+                           started_at=naive - timedelta(days=13 - i),
+                           acknowledged_at=naive - timedelta(days=13 - i) if 0 < 13 - i and i % 3 else None,
+                           cancelled_at=naive if 13 - i and i % 3 == 0 else None))
+        db.add(m.HomeworkCompletion(id=f"hw{i}", child_id="child1", subject=SUBJECTS[i % 5][0], due_date=TODAY + timedelta(days=2),
+                                    coins_awarded=1 + i % 2, ahead_of_horizon=bool(i % 2), completed_at=naive - timedelta(days=13 - i)))
+    for child, label in [("child1", "La tablette"), ("child1", "Lire une BD au lit"), ("child2", "La console")]:
+        db.add(m.SuperStopOption(child_id=child, label=label))
+
+    def rule(child, provider, position, label, device, minutes, bundle=None):
+        row = m.ScreenTimeRule(child_id=child, provider=provider, task_list_id=f"{child}-l{position}", task_list_label=label,
+                               device=device, minutes=minutes, bundle_id=bundle)
+        db.add(row)
+        db.flush()
+        return row
+    tablet = rule("child1", "family_link", 1, "Devoirs et cartable", "Galaxy Tab A9", 30)
+    computer = rule("child2", "family_safety", 1, "Rangement", "PC", 45, "b1")
+    steam = rule("child2", "steam", 1, "Rangement", "Steam", 45, "b1")
+    for i, (r, held) in enumerate([(tablet, None), (steam, "not_playable_today"), *[(tablet, None), (computer, None)] * 4]):
+        db.add(m.ScreenTimeReward(rule_id=r.id, child_id=r.child_id, reward_date=TODAY - timedelta(days=i), provider=r.provider,
+                                  task_list_id=r.task_list_id, task_list_label=r.task_list_label, device=r.device, minutes=r.minutes,
+                                  claimed_at=naive, held_reason=held, granted_at=naive if i > 1 else None))
+    for back in range(40):
+        db.add(m.PlayTimeDay(child_id="child2", provider="steam", day=TODAY - timedelta(days=back), minutes=rng.randint(0, 90), updated_at=naive))
+    for name in ("kids-tada-backend", "kids-tada-steam", "nas-available"):
+        for back in range(7 * 4):
+            db.add(m.MemorySample(container=name, taken_at=naive - timedelta(hours=6 * back), mib=rng.randint(90, 160) * (9 if name[0] == "n" else 1)))
+    for i in range(10):
+        child, status = ("child1", "child2")[i % 2], "pending" if i < 6 else "approved"
+        db.add(m.GifCandidate(giphy_id=f"g{i}", child_id=child, keyword="chat", title="Chat qui danse", status=status))
+        path = (gifs.pending_path if i < 6 else gifs.approved_path)(child, f"g{i}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(PIXEL)
+    db.commit()
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    language = next((a for a in args if a in ("fr", "en", "de")), "fr")
+    on = "--modules-off" not in args
+
+    work = Path(tempfile.mkdtemp(prefix="kids-tada-admin-demo-"))
+    env = [f"DATABASE_URL=sqlite:///{(work / 'demo.db').as_posix()}", f"SECRETS_DIR={work.as_posix()}", "MEMORY_SAMPLE_SECONDS=0",
+           "CHILD_1_ID=child1", "CHILD_1_NAME=Lina", "CHILD_1_COLOR=#e11d74", "CHILD_1_GIPHY_KEYWORDS=chat licorne",
+           "CHILD_2_ID=child2", "CHILD_2_NAME=Hugo", "CHILD_2_COLOR=#2563eb", "CHILD_2_GIPHY_KEYWORDS=football robot",
+           "CHILD_2_COIN_POOL=shared"]
+    if on:
+        env += [f"{name}_PROVIDER_URL=http://127.0.0.1:8010/{path}" for name, path in
+                (("STEAM", "steam"), ("FAMILYLINK", "familylink"), ("FAMILYSAFETY", "familysafety"))]
+    (work / ".env").write_text("\n".join(env) + "\n", encoding="utf-8")
+    os.environ["KIDS_TADA_ENV_FILE"] = str(work / ".env")
+    os.chdir(work)  # out of the repository, so no real token file is ever found
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+    import uvicorn
+    from app.api import modules as modules_api
+    from app.db.session import SessionLocal, init_db
+    from app.main import app
+    from app.services.modules import REGISTRY, ModuleStatus
+
+    # Nothing runs in Docker here: say what a household with every module on would see.
+    def statuses() -> list[ModuleStatus]:
+        out = []
+        for spec in REGISTRY:
+            state = "up" if not spec.optional else ("up" if on else "off")
+            if spec.container.endswith(("watchtower", "<id>")) and state == "up":
+                state = "unknown"
+            if spec.container.endswith("schulmanager"):
+                state = "off"
+            out.append(ModuleStatus(container=spec.container, title=spec.title, description=spec.description, optional=spec.optional,
+                                    profile=spec.profile, state=state, docs=spec.docs, version="1.150.0", git_sha="0000000", started_at=iso(hours=3)))
+        return out
+    modules_api.module_statuses = statuses
+    # A second Admin (another worktree) may run beside the usual one, on another port.
+    for layer in app.user_middleware:
+        if "allow_origin_regex" in layer.kwargs:
+            layer.kwargs["allow_origin_regex"] = r"^http://localhost:\d+$"
+
+    init_db()
+    with SessionLocal() as db:
+        seed(db, language)
+    if on:
+        for port in MODULES:
+            for server in (ThreadingHTTPServer, ServerV6):  # Windows tries ::1 first for "localhost"
+                host = "::1" if server is ServerV6 else "127.0.0.1"
+                threading.Thread(target=server((host, port), Handler).serve_forever, daemon=True).start()
+    print(f"Admin demo ({language}, modules {'on' if on else 'off'}), data in {work}", flush=True)
+    uvicorn.run(app, host="localhost", port=8000, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

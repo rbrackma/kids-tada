@@ -59,18 +59,17 @@ export function Rich({ text, nodes }: { text: string; nodes: Record<string, Reac
   )
 }
 
-// ─── Navigation (ADR-0065) ──────────────────────────────────────────────────────
+// ─── Navigation (ADR-0067) ──────────────────────────────────────────────────────
 //
-// Four main tabs, each with its own colour (theme.ts) and its sub-tabs. On a desktop the main
-// tabs sit under the header; on a phone they are a bar at the bottom of the screen, under the
-// thumb, like the phone's own apps. Sub-tabs are one scrolling row with an underline.
+// Made for a phone first. The main tabs are a bar at the bottom of the screen, under the thumb.
+// A tab's sub-sections are a grid of tiles that fits the width, on as many lines as it takes:
+// nothing to scroll sideways, everything visible. The top bar stays in place and says where you
+// are. On a computer the same tabs and sub-sections are one column on the left, all visible.
 
 export type TabDef<T extends string> = {
   id: T
   label: string
   icon?: string
-  // What is in there: under the label (desktop main tabs) or on hover.
-  hint?: string
   // A small number, e.g. what is waiting for the parent.
   badge?: number
   // A colour dot for the module's health, when this tab is a module.
@@ -82,12 +81,12 @@ export type TabDef<T extends string> = {
 }
 
 // Greyed out: no colour, and faded. Still readable, still a button.
-const INACTIVE = 'grayscale opacity-60'
+const INACTIVE = 'grayscale opacity-70'
 
-function Badge({ value }: { value?: number }) {
+export function Badge({ value }: { value?: number }) {
   if (value === undefined || value <= 0) return null
   return (
-    <span className="px-1.5 min-w-[1.25rem] text-center rounded-full bg-amber-400 text-amber-950 text-[11px] font-bold leading-[1.25rem]">
+    <span className="px-1.5 min-w-[1.375rem] text-center rounded-full bg-amber-400 text-amber-950 text-xs font-bold leading-[1.375rem]">
       {value}
     </span>
   )
@@ -103,136 +102,155 @@ function HealthDot({ colour }: { colour?: string }) {
   )
 }
 
-export function MainNav<T extends string>({ tabs, active, onChange, label }: {
+export function BottomNav<T extends string>({ tabs, active, onChange, label }: {
   tabs: TabDef<T>[]; active: T; onChange: (id: T) => void; label: string
 }) {
   return (
-    <>
-      {/* Desktop and tablet: a row of large tabs, each wearing its colour. */}
-      <nav aria-label={label} className="hidden md:block">
-        <div role="tablist" aria-label={label} className="grid grid-cols-4 gap-2 p-1.5 rounded-3xl bg-black/25 ring-1 ring-white/10">
-          {tabs.map(tab => {
-            const isActive = tab.id === active
-            return (
-              <button
-                key={tab.id} role="tab" aria-selected={isActive}
-                onClick={() => onChange(tab.id)}
-                className={`relative flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all active:scale-[0.97] ${
-                  isActive ? 'bg-white text-gray-900 shadow-lg' : 'text-white/85 hover:bg-white/10'
-                } ${tab.inactive ? INACTIVE : ''}`}
+    <nav
+      aria-label={label}
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-[#0d1424] border-t border-white/15"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="grid grid-flow-col auto-cols-fr max-w-2xl mx-auto">
+        {tabs.map(tab => {
+          const isActive = tab.id === active
+          return (
+            <button
+              key={tab.id} aria-current={isActive ? 'page' : undefined}
+              onClick={() => onChange(tab.id)}
+              className={`relative min-w-0 flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[13px] leading-4 font-semibold ${
+                isActive ? 'text-white' : 'text-white/75'
+              } ${tab.inactive ? INACTIVE : ''}`}
+            >
+              {isActive && (
+                <span className="absolute top-0 left-3 right-3 h-1 rounded-b-full" style={{ background: `rgb(${tab.accent})` }} />
+              )}
+              <span
+                aria-hidden="true" className="relative grid place-items-center w-12 h-8 rounded-full text-xl"
+                style={{ background: isActive ? `rgb(${tab.accent} / 0.4)` : 'transparent' }}
               >
-                <span
-                  className="grid place-items-center w-10 h-10 rounded-xl text-xl shrink-0"
-                  style={{ background: `rgb(${tab.accent} / ${isActive ? 1 : 0.22})` }}
-                >
-                  {tab.icon}
-                </span>
-                <span className="flex flex-col min-w-0 leading-tight">
-                  <span className="flex items-center gap-1.5 font-bold text-[15px]">
-                    {tab.label} <HealthDot colour={tab.dot} /> <Badge value={tab.badge} />
-                  </span>
-                  {tab.hint && (
-                    <span className={`text-[11px] truncate ${isActive ? 'text-gray-500' : 'text-white/55'}`}>
-                      <WithFlags text={tab.hint} />
-                    </span>
-                  )}
-                </span>
-                {isActive && (
-                  <span className="absolute left-4 right-4 -bottom-1.5 h-1 rounded-full" style={{ background: `rgb(${tab.accent})` }} />
+                {tab.icon}
+                {tab.dot && <span className="absolute top-0 left-0.5 leading-none"><HealthDot colour={tab.dot} /></span>}
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span className="absolute -top-1 -right-1.5"><Badge value={tab.badge} /></span>
                 )}
-              </button>
-            )
-          })}
-        </div>
-      </nav>
-
-      {/* Phone: a bottom bar, always in reach. */}
-      <nav
-        aria-label={label}
-        className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-[#0d1424]/95 backdrop-blur border-t border-white/10"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <div role="tablist" aria-label={label} className="grid grid-cols-4">
-          {tabs.map(tab => {
-            const isActive = tab.id === active
-            return (
-              <button
-                key={tab.id} role="tab" aria-selected={isActive}
-                onClick={() => onChange(tab.id)}
-                className={`relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-semibold transition-colors ${
-                  isActive ? 'text-white' : 'text-white/55'
-                } ${tab.inactive ? INACTIVE : ''}`}
-              >
-                {isActive && (
-                  <span className="absolute top-0 left-3 right-3 h-1 rounded-b-full" style={{ background: `rgb(${tab.accent})` }} />
-                )}
-                <span
-                  className="relative grid place-items-center w-11 h-8 rounded-full text-lg transition-colors"
-                  style={{ background: isActive ? `rgb(${tab.accent} / 0.35)` : 'transparent' }}
-                >
-                  {tab.icon}
-                  {tab.dot && <span className="absolute top-0 right-1"><HealthDot colour={tab.dot} /></span>}
-                  {tab.badge !== undefined && tab.badge > 0 && (
-                    <span className="absolute -top-1 -right-1"><Badge value={tab.badge} /></span>
-                  )}
-                </span>
-                <span className="truncate max-w-full px-0.5">{tab.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </nav>
-    </>
+              </span>
+              <span className="max-w-full truncate">{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </nav>
   )
+}
+
+// One to four sub-sections share a line; more go on two, never past the edge of the screen.
+function tileColumns(count: number): string {
+  if (count === 2) return 'grid-cols-2'
+  if (count === 3 || count === 5 || count === 6) return 'grid-cols-3'
+  return 'grid-cols-4'
 }
 
 export function SubNav<T extends string>({ tabs, active, onChange, label }: {
   tabs: TabDef<T>[]; active: T; onChange: (id: T) => void; label: string
 }) {
-  // One sub-section only: nothing to choose, no bar.
+  // One sub-section only: nothing to choose, no tiles.
   if (tabs.length < 2) return null
   return (
-    <div
-      role="tablist" aria-label={label}
-      className="flex gap-1 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 border-b border-white/15 [scrollbar-width:none]"
-    >
+    <nav aria-label={label} className={`lg:hidden mb-5 grid gap-1.5 ${tileColumns(tabs.length)}`}>
       {tabs.map(tab => {
         const isActive = tab.id === active
         return (
           <button
-            key={tab.id} role="tab" aria-selected={isActive} title={tab.hint} aria-label={tab.label}
+            key={tab.id} aria-current={isActive ? 'page' : undefined}
             onClick={() => onChange(tab.id)}
-            className={`relative shrink-0 flex items-center gap-1.5 px-3 pt-2 pb-2.5 text-sm font-semibold whitespace-nowrap transition-colors rounded-t-lg ${
-              isActive ? 'text-white bg-[rgb(var(--accent)/0.16)]' : 'text-white/60 hover:text-white hover:bg-white/5'
+            className={`relative min-w-0 flex flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-2 text-xs leading-4 font-semibold ${
+              isActive ? 'bg-white text-gray-900 shadow-lg ring-2 ring-[rgb(var(--accent))]' : 'bg-white/10 text-white hover:bg-white/20'
             } ${tab.inactive ? INACTIVE : ''}`}
           >
-            {tab.icon && <span aria-hidden="true">{tab.icon}</span>}
-            {tab.label}
-            <Badge value={tab.badge} />
-            {isActive && <span className="absolute left-2 right-2 bottom-0 h-[3px] rounded-full bg-[rgb(var(--accent))]" />}
+            {tab.icon && <span aria-hidden="true" className="text-xl leading-6">{tab.icon}</span>}
+            <span className="max-w-full text-center text-[13px] leading-4 [overflow-wrap:anywhere]">{tab.label}</span>
+            {tab.badge !== undefined && tab.badge > 0 && (
+              <span className="absolute -top-1 -right-1"><Badge value={tab.badge} /></span>
+            )}
           </button>
         )
       })}
-    </div>
+    </nav>
+  )
+}
+
+// The computer's column: every main tab with its sub-sections under it.
+export function SideNav<T extends string, S extends string>({ tabs, subTabs, active, activeSub, onChange, label }: {
+  tabs: TabDef<T>[]; subTabs: (tab: T) => TabDef<S>[]
+  active: T; activeSub: S; onChange: (tab: T, sub?: S) => void; label: string
+}) {
+  return (
+    <nav aria-label={label} className="flex flex-col gap-3">
+      {tabs.map(tab => {
+        const subs = subTabs(tab.id)
+        const single = subs.length < 2
+        const isActive = tab.id === active
+        return (
+          <div key={tab.id} className={tab.inactive ? INACTIVE : ''}>
+            <button
+              onClick={() => onChange(tab.id)} aria-current={single && isActive ? 'page' : undefined}
+              className={`w-full flex items-center gap-2.5 rounded-xl px-2.5 text-left text-sm font-bold text-white hover:bg-white/10 ${
+                single && isActive ? 'bg-white/20' : ''
+              }`}
+            >
+              <span
+                aria-hidden="true" className="grid place-items-center w-8 h-8 rounded-lg text-base"
+                style={{ background: `rgb(${tab.accent} / ${isActive ? 1 : 0.3})` }}
+              >{tab.icon}</span>
+              <span className="flex-1">{tab.label}</span>
+              <HealthDot colour={tab.dot} />
+              {single && <Badge value={tab.badge} />}
+            </button>
+            {!single && (
+              <div className="mt-0.5 ml-[1.6rem] pl-2 border-l border-white/20 flex flex-col">
+                {subs.map(sub => {
+                  const here = isActive && sub.id === activeSub
+                  return (
+                    <button
+                      key={sub.id} onClick={() => onChange(tab.id, sub.id)} aria-current={here ? 'page' : undefined}
+                      className={`min-h-[2.25rem] flex items-center gap-2 rounded-lg px-2.5 text-left text-sm ${
+                        here ? 'bg-white text-gray-900 font-semibold' : 'text-white/85 hover:bg-white/10'
+                      } ${sub.inactive ? INACTIVE : ''}`}
+                    >
+                      <span aria-hidden="true">{sub.icon}</span>
+                      <span className="flex-1">{sub.label}</span>
+                      <Badge value={sub.badge} />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </nav>
   )
 }
 
 // `#homework/grades`, in the address bar so a refresh, or a link one parent sends the other, lands
-// on the same place. Each main tab remembers its last sub-tab while the page is open. `legacy`
-// turns an address from before ADR-0065 (`#principal/gifs`) into today's.
+// on the same place, and the phone's Back button returns to the section before. Each main tab
+// remembers its last sub-tab while the page is open. `legacy` turns an address that no longer
+// exists (`#principal/gifs`, `#system/language`) into today's.
 export function useNavRoute<T extends string, S extends string>(
   nav: Record<T, readonly S[]>,
   legacy?: (tab: string, sub: string) => { tab: T; sub?: S } | null,
 ): { tab: T; sub: S; go: (tab: T, sub?: S) => void } {
   const tabs = Object.keys(nav) as T[]
+  const address = useCallback((tab: T, sub: S) => (nav[tab].length > 1 ? `#${tab}/${sub}` : `#${tab}`), [nav])
 
   const read = useCallback((): { tab: T; sub: S } => {
     const [rawTab = '', rawSub = ''] = window.location.hash.replace(/^#\/?/, '').split('/')
     let tab = rawTab as T
     let sub = rawSub as S | undefined
-    if (!(tabs as string[]).includes(rawTab)) {
+    if (!(tabs as string[]).includes(rawTab) || (rawSub && !(nav[tab] as readonly string[]).includes(rawSub))) {
       const moved = legacy?.(rawTab, rawSub)
-      tab = moved?.tab ?? tabs[0]
+      tab = moved?.tab ?? ((tabs as string[]).includes(rawTab) ? tab : tabs[0])
       sub = moved?.sub
     }
     const subs = nav[tab]
@@ -244,25 +262,195 @@ export function useNavRoute<T extends string, S extends string>(
   lastSub.current[route.tab] = route.sub
 
   useEffect(() => {
-    const onChange = () => setRoute(read())
+    const onChange = () => { setRoute(read()); window.scrollTo({ top: 0 }) }
+    window.addEventListener('popstate', onChange)
     window.addEventListener('hashchange', onChange)
     // An old address is rewritten once, so the bar shows where the page really is.
     const now = read()
-    if (window.location.hash && window.location.hash !== `#${now.tab}/${now.sub}`) {
-      window.history.replaceState(null, '', `#${now.tab}/${now.sub}`)
+    if (window.location.hash && window.location.hash !== address(now.tab, now.sub)) {
+      window.history.replaceState(null, '', address(now.tab, now.sub))
     }
-    return () => window.removeEventListener('hashchange', onChange)
-  }, [read])
+    return () => {
+      window.removeEventListener('popstate', onChange)
+      window.removeEventListener('hashchange', onChange)
+    }
+  }, [read, address])
 
   const go = useCallback((tab: T, sub?: S) => {
-    const next = sub ?? lastSub.current[tab] ?? nav[tab][0]
-    // replaceState, not `location.hash =`: switching tab is not a page the Back button should visit.
-    window.history.replaceState(null, '', `#${tab}/${next}`)
+    const next = address(tab, sub ?? lastSub.current[tab] ?? nav[tab][0])
+    if (window.location.hash !== next) window.history.pushState(null, '', next)
     setRoute(read())
     window.scrollTo({ top: 0 })
-  }, [read, nav])
+  }, [read, nav, address])
 
   return { ...route, go }
+}
+
+// ─── A block of a page ──────────────────────────────────────────────────────────
+//
+// Every block of every page has the same head: an icon, a title, and « ? » for the explanation,
+// so the page shows what a parent can do and not a wall of help. With `fold`, the block opens and
+// closes, and remembers which: for what is set once and rarely looked at again.
+
+export function Section({ icon, title, help, count, fold, defaultOpen = false, aside, children }: {
+  icon?: string; title: ReactNode; help?: ReactNode; count?: number
+  // A short id: this block's open or closed state is kept in the browser under it.
+  fold?: string
+  defaultOpen?: boolean
+  aside?: ReactNode
+  children: ReactNode
+}) {
+  const t = useT()
+  const key = fold && `admin.fold.${fold}`
+  const [open, setOpen] = useState(() => {
+    if (!key) return true
+    const saved = localStorage.getItem(key)
+    return saved === null ? defaultOpen : saved === '1'
+  })
+  const [helpOpen, setHelpOpen] = useState(false)
+  const toggle = () => {
+    if (key) localStorage.setItem(key, open ? '0' : '1')
+    setOpen(!open)
+  }
+  const head = (
+    <>
+      {icon && <span aria-hidden="true" className="text-xl leading-none">{icon}</span>}
+      <span className="flex-1 min-w-0 text-lg font-bold text-white">{title}</span>
+      <Badge value={count} />
+    </>
+  )
+  return (
+    <section className={fold ? 'mb-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3 py-1' : 'mb-7'}>
+      <div className={`flex items-center gap-2 ${fold ? '' : 'mb-2'}`}>
+        <h2 className="flex-1 min-w-0">
+          {fold ? (
+            <button onClick={toggle} aria-expanded={open} className="w-full min-h-[3rem] flex items-center gap-2.5 text-left text-white">
+              <Chevron open={open} />
+              {head}
+            </button>
+          ) : <span className="flex items-center gap-2.5">{head}</span>}
+        </h2>
+        {aside}
+        {help && open && (
+          <button
+            onClick={() => setHelpOpen(o => !o)} aria-expanded={helpOpen} aria-label={t('common.explain')}
+            className="shrink-0 grid place-items-center w-11 -mr-1.5"
+          >
+            <span className={`grid place-items-center w-7 h-7 rounded-full text-sm font-bold ${helpOpen ? 'bg-white text-gray-900' : 'bg-white/20 text-white'}`}>?</span>
+          </button>
+        )}
+      </div>
+      {help && open && helpOpen && <p className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-sm text-white/90">{help}</p>}
+      {/* Closed is hidden, not removed: a half-typed form or a running refresh is kept. */}
+      <div className={open ? (fold ? 'pb-3' : '') : 'hidden'}>{children}</div>
+    </section>
+  )
+}
+
+// A control with its name above it, full width: how every form stacks on a phone.
+export function Field({ label, children, className = '' }: { label: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <label className={`flex flex-col gap-1 min-w-0 ${className}`}>
+      <span className="text-xs font-semibold text-gray-600">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+// Pick one of a few (a child, a day): large buttons instead of a list to open.
+export function Choice<T extends string>({ options, value, onChange, label }: {
+  options: { value: T; label: ReactNode; colour?: string }[]; value: T; onChange: (value: T) => void; label: string
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map(o => {
+        const chosen = o.value === value
+        return (
+          <button
+            key={o.value} type="button" aria-pressed={chosen} onClick={() => onChange(o.value)}
+            className={`flex-1 min-w-fit px-4 rounded-xl border-2 text-sm font-semibold ${
+              chosen ? 'text-white border-transparent' : 'bg-white text-gray-800 border-gray-300'
+            }`}
+            style={chosen ? { background: o.colour ?? '#4f46e5' } : undefined}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// A square button with only a sign in it; its name is for a screen reader and on hover.
+export function IconButton({ label, onClick, disabled, children }: {
+  label: string; onClick: () => void; disabled?: boolean; children: ReactNode
+}) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="btn btn-soft w-11 shrink-0 !px-0">
+      {children}
+    </button>
+  )
+}
+
+// A line in a card that opens on its details: a weekday and its limits, a rule and its settings.
+export function RowFold({ title, summary, children }: { title: ReactNode; summary?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full min-h-[3rem] py-1.5 flex items-center gap-2 text-left text-sm">
+        <span className="shrink-0 font-semibold">{title}</span>
+        <span className="flex-1 min-w-0 text-right text-gray-700">{summary}</span>
+        <span aria-hidden="true" className={`text-lg text-gray-500 transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+      </button>
+      {open && <div className="pb-3">{children}</div>}
+    </div>
+  )
+}
+
+// A tick box with its text, the whole line being the target.
+export function Check({ checked, onChange, disabled, children }: {
+  checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode
+}) {
+  return (
+    <label className="flex items-center gap-3 min-h-[2.75rem] py-1 text-sm cursor-pointer">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+      <span className="flex-1 min-w-0">{children}</span>
+    </label>
+  )
+}
+
+// The line that says whether a service answers, with its links, on the dark canvas.
+export function StatusLine({ children }: { children: ReactNode }) {
+  return <div className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-sm text-white/90 flex flex-wrap items-center gap-x-4 gap-y-1">{children}</div>
+}
+export const STATUS_LINK = 'inline-flex items-center min-h-[2.75rem] underline text-white font-semibold'
+
+// Something to say after an action: green when it worked, red when it didn't.
+export function Note({ ok, children }: { ok?: boolean; children: ReactNode }) {
+  return (
+    <p role={ok ? 'status' : 'alert'} className={`text-sm font-semibold ${ok ? 'text-green-700' : 'text-red-700'}`}>{children}</p>
+  )
+}
+
+// One entry, deleted in two taps: the first turns the bin into « Supprimer ? » for a few seconds.
+// No dialog for each line, and a thumb brushing past deletes nothing.
+export function DeleteButton({ onDelete }: { onDelete: () => void | Promise<unknown> }) {
+  const t = useT()
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const id = window.setTimeout(() => setArmed(false), 4000)
+    return () => window.clearTimeout(id)
+  }, [armed])
+  return (
+    <button
+      type="button" aria-label={armed ? undefined : t('common.delete')}
+      onClick={() => { if (armed) { setArmed(false); onDelete() } else setArmed(true) }}
+      className={`shrink-0 min-w-[2.75rem] rounded-xl px-2.5 text-sm font-semibold ${armed ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+    >
+      {armed ? t('history.confirmOne') : <span aria-hidden="true">🗑</span>}
+    </button>
+  )
 }
 
 // ─── Folds ──────────────────────────────────────────────────────────────────────
@@ -327,24 +515,31 @@ export function FoldedList<T>({ items, visible = 5, render, as: Wrapper = 'div' 
   )
 }
 
-// ─── History lists (ADR-0053) ───────────────────────────────────────────────────
+// ─── History lists (ADR-0053, ADR-0067) ─────────────────────────────────────────
 //
 // A list that grows with time shows today's items on the page and folds the rest here:
 // closed by default, the 10 most recent on opening, then 100 more per tap. It asks the
 // backend for one more than it shows, to know whether there is more.
+//
+// Every history can be emptied: one entry, or all of it. `deleteOne` and `deleteAll` are not
+// optional, so a new history can't be added without them.
 
 const FIRST_PAGE = 10
 const NEXT_PAGE = 100
 
-export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label }: {
+export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, deleteAll, reloadKey, label }: {
   // Newest first, ids below `beforeId` when given, at most `limit`. `last` is the last item
   // shown, for lists whose cursor is not a number id (homework: its time and string id).
   fetchPage: (beforeId: number | null, limit: number, last: T | null) => Promise<T[]>
   getId: (item: T) => number | string
-  renderItem: (item: T) => ReactNode
+  // `remove` is the entry's own bin: the row puts it where it fits.
+  renderItem: (item: T, remove: ReactNode) => ReactNode
+  // Both reject when it didn't work.
+  deleteOne: (item: T) => Promise<unknown>
+  deleteAll: () => Promise<unknown>
   // Change it after an edit on the page: the history reloads from the top.
   reloadKey?: unknown
-  // Defaults to « 🕘 Historique ».
+  // Defaults to « Historique ».
   label?: string
 }) {
   const t = useT()
@@ -352,7 +547,7 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
   const [items, setItems] = useState<T[] | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'load' | 'delete' | null>(null)
   const fetchRef = useRef(fetchPage)
   fetchRef.current = fetchPage
 
@@ -361,7 +556,7 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
 
   const load = useCallback(async (last: T | null, size: number, append: boolean) => {
     setLoading(true)
-    setFailed(false)
+    setFailed(null)
     try {
       const id = last === null ? null : getIdRef.current(last)
       const page = await fetchRef.current(typeof id === 'number' ? id : null, size + 1, last)
@@ -369,7 +564,7 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
       const shown = page.slice(0, size)
       setItems(prev => (append && prev ? [...prev, ...shown] : shown))
     } catch {
-      setFailed(true)
+      setFailed('load')
     } finally {
       setLoading(false)
     }
@@ -387,32 +582,47 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, reloadKey, label 
     if (next && items === null) load(null, FIRST_PAGE, false)
   }
 
+  const removeOne = (item: T) => {
+    setFailed(null)
+    deleteOne(item)
+      .then(() => setItems(prev => prev && prev.filter(i => getId(i) !== getId(item))))
+      .catch(() => setFailed('delete'))
+  }
+  const removeAll = () => {
+    if (!confirm(t('history.confirmAll'))) return
+    setFailed(null)
+    deleteAll().then(() => { setItems([]); setHasMore(false) }).catch(() => setFailed('delete'))
+  }
+
   return (
-    <div className="mt-3">
+    <div className="mt-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3">
       <button
-        onClick={toggle}
-        className="text-sm font-semibold text-white/85 hover:text-white flex items-center gap-2"
-        aria-expanded={open}
+        onClick={toggle} aria-expanded={open}
+        className="w-full min-h-[3rem] text-sm font-semibold text-white flex items-center gap-2.5 text-left"
       >
-<Chevron open={open} />
-        {label ?? `🕘 ${t('history.title')}`}
-        {items !== null && <span className="ml-1 text-white/50">({items.length}{hasMore ? '+' : ''})</span>}
+        <Chevron open={open} />
+        <span className="flex-1">🕘 {label ?? t('history.title')}</span>
+        {items !== null && <span className="text-white/75">{items.length}{hasMore ? '+' : ''}</span>}
       </button>
       {open && (
-        <div className="flex flex-col gap-2 mt-2">
-          {items?.map(item => <div key={getId(item)}>{renderItem(item)}</div>)}
+        <div className="flex flex-col gap-2 pb-3">
+          {items?.map(item => <div key={getId(item)}>{renderItem(item, <DeleteButton onDelete={() => removeOne(item)} />)}</div>)}
           {items !== null && items.length === 0 && !loading && (
-            <p className="text-xs text-white/50">{t('history.empty')}</p>
+            <p className="text-sm text-white/80">{t('history.empty')}</p>
           )}
-          {failed && <p className="text-xs text-red-300">{t('history.failed')}</p>}
-          {loading && <p className="text-xs text-white/50">{t('common.loading')}</p>}
-          {hasMore && !loading && items && items.length > 0 && (
-            <button
-              onClick={() => load(items[items.length - 1], NEXT_PAGE, true)}
-              className="self-start text-sm px-3 py-1 rounded-lg bg-white/15 text-white hover:bg-white/25"
-            >
-              {t('history.more', { count: NEXT_PAGE })}
-            </button>
+          {failed && <p role="alert" className="text-sm text-red-200">{t(failed === 'load' ? 'history.failed' : 'history.deleteFailed')}</p>}
+          {loading && <p className="text-sm text-white/80">{t('common.loading')}</p>}
+          {items !== null && items.length > 0 && !loading && (
+            <div className="flex flex-wrap gap-2">
+              {hasMore && (
+                <button onClick={() => load(items[items.length - 1], NEXT_PAGE, true)} className="btn btn-glass flex-1">
+                  {t('history.more', { count: NEXT_PAGE })}
+                </button>
+              )}
+              <button onClick={removeAll} className="btn flex-1 bg-red-600/90 text-white hover:bg-red-600">
+                🗑 {t('history.deleteAll')}
+              </button>
+            </div>
           )}
         </div>
       )}

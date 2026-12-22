@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames } from '../shared'
 import { useT, type T } from '../i18n'
-import { Rich } from '../ui'
+import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 
 // Steam playtime, managed from Admin (ADR-0048 follow-up): the same settings as the
 // "Playtime Limits" page of Steam's family management -- limits on/off, and for each
@@ -68,38 +68,27 @@ export function minutesText(m: number | null, t: T): string {
 
 // "+15 min / +30 min / +1 h today", plus a box for any number of minutes. Shared by
 // Steam and Family Link.
-export function AddMinutes({ onAdd, disabled, colour = 'bg-sky-500 hover:bg-sky-600' }: {
-  onAdd: (minutes: number) => void; disabled?: boolean; colour?: string
-}) {
+export function AddMinutes({ onAdd, disabled }: { onAdd: (minutes: number) => void; disabled?: boolean }) {
   const t = useT()
   const [own, setOwn] = useState('')
   const value = Number(own)
   const valid = Number.isInteger(value) && value >= 1 && value <= 720
   const add = () => { if (valid) { onAdd(value); setOwn('') } }
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {[15, 30, 60].map(n => (
-        <button
-          key={n} disabled={disabled} onClick={() => onAdd(n)}
-          className={`px-3 py-1 rounded-lg text-white font-semibold disabled:opacity-50 ${colour}`}
-        >
-          +{minutesText(n, t)}
-        </button>
-      ))}
-      <span className="flex items-center gap-1">
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-3 gap-2">
+        {[15, 30, 60].map(n => (
+          <button key={n} disabled={disabled} onClick={() => onAdd(n)} className="btn btn-main !px-2">+{minutesText(n, t)}</button>
+        ))}
+      </div>
+      <div className="flex gap-2">
         <input
-          type="number" inputMode="numeric" min={1} max={720} step={1} placeholder="min"
+          type="number" inputMode="numeric" min={1} max={720} step={1} placeholder={t('limits.addLabel')}
           value={own} onChange={e => setOwn(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }}
-          className="w-20 border rounded-lg px-2 py-1" aria-label={t('limits.addLabel')} disabled={disabled}
+          className="field flex-1" aria-label={t('limits.addLabel')} disabled={disabled}
         />
-        <button
-          disabled={disabled || !valid} onClick={add}
-          className={`px-3 py-1 rounded-lg text-white font-semibold disabled:opacity-50 ${colour}`}
-        >
-          +{valid ? minutesText(value, t) : '…'}
-        </button>
-      </span>
-      <span className="text-xs text-gray-500">{t('common.today')}</span>
+        <button disabled={disabled || !valid} onClick={add} className="btn btn-main shrink-0">+{valid ? minutesText(value, t) : '…'}</button>
+      </div>
     </div>
   )
 }
@@ -131,13 +120,8 @@ export function SteamPlaytimeManager({ children }: { children: ChildSummary[] })
   const expires = status?.expires_at ? new Date(status.expires_at).toLocaleDateString(locale) : null
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">🎮 {t('steam.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('steam.help')}
-      </p>
-
-      <div className="bg-white/10 rounded-xl px-3 py-2 mb-3 text-xs text-white/80 flex flex-wrap gap-x-3 gap-y-1 items-center">
+    <Section fold="steam" icon="🎮" title={t('steam.title')} help={t('steam.help')}>
+      <StatusLine>
         {state === 'loading' && <span>{t('common.loading')}</span>}
         {state === 'down' && <span className="text-amber-300">{t('steam.down')}</span>}
         {state === 'ready' && status?.sign_in_valid && (
@@ -146,17 +130,17 @@ export function SteamPlaytimeManager({ children }: { children: ChildSummary[] })
         {state === 'ready' && !status?.sign_in_valid && (
           <span className="text-amber-300">⚠️ {t('steam.notConnected')}{status?.detail ? ` (${status.detail})` : ''}</span>
         )}
-        <a className="underline" href={STEAM_LOGIN_URL} target="_blank" rel="noreferrer">
+        <a className={STATUS_LINK} href={STEAM_LOGIN_URL} target="_blank" rel="noreferrer">
           {status?.sign_in_valid ? t('steam.reconnect') : t('steam.connect')}
         </a>
-        <a className="underline" href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
-      </div>
+        <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
+      </StatusLine>
 
       {state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
       {state === 'ready' && status?.sign_in_valid && steamChildren.length === 0 && (
-        <p className="text-xs text-white/50">{t('steam.noChild')}</p>
+        <p className="text-sm text-white/80">{t('steam.noChild')}</p>
       )}
-    </section>
+    </Section>
   )
 }
 
@@ -186,8 +170,8 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
 
   if (!draft || !saved) {
     return (
-      <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 text-sm text-gray-500">
-        {child.name} — {message ? <span className="text-red-500">{message.text}</span> : t('common.loading')}
+      <div className="card mb-3 text-sm">
+        {child.name} — {message ? <span className="text-red-700">{message.text}</span> : t('common.loading')}
       </div>
     )
   }
@@ -214,128 +198,123 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
 
   const today = saved.today
   return (
-    <div className="bg-white rounded-2xl px-4 py-3 shadow mb-3 flex flex-col gap-3 text-sm">
+    <div className="card mb-3 flex flex-col gap-3 text-sm">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-gray-800">{child.name}</h3>
-        <button className="text-xs text-gray-400 hover:text-gray-600" onClick={load} disabled={busy}>↻ {t('common.refresh')}</button>
+        <h3 className="text-base font-bold" style={{ color: child.color }}>{child.name}</h3>
+        <button className="btn btn-soft !px-3" onClick={load} disabled={busy}>↻ {t('common.refresh')}</button>
       </div>
 
       {/* Today */}
-      <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 flex flex-col gap-2">
-        <div className="text-gray-700">
+      <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 flex flex-col gap-2">
+        <p>
           <span className="font-semibold">
             {t('steam.todayIs', { day: t('lists.dayNames').split(',')[mondayFirst(today.day)] })}
           </span>
           {' — '}{saved.limits_on ? minutesText(today.minutes, t) : t('steam.limitsOff')}
-          {saved.limits_on && <span className="text-gray-500"> · {hoursText(saved.days[today.day].hours, t)}</span>}
+          {saved.limits_on && ` · ${hoursText(saved.days[today.day].hours, t)}`}
           {today.extra && (
-            <span className="text-sky-700"> · {t('steam.extraUntil', {
+            <span className="text-sky-800"> · {t('steam.extraUntil', {
               time: new Date(today.extra.until).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
             })}</span>
           )}
-        </div>
-        {!saved.limits_on && <div className="text-xs text-amber-700">{t('steam.limitsOffHelp', { service: service.name })}</div>}
-        {today.locked && (
-          <div className="text-xs text-amber-700">🔒 {t('steam.locked', { service: service.name })}</div>
-        )}
+        </p>
+        {!saved.limits_on && <p className="text-amber-800">{t('steam.limitsOffHelp', { service: service.name })}</p>}
+        {today.locked && <p className="text-amber-800">🔒 {t('steam.locked', { service: service.name })}</p>}
         {saved.limits_on && !today.playable && (
-          <div className="text-xs text-amber-700">
-            ⚠️ {t('steam.notPlayable', { name: child.name, service: service.name })}
-          </div>
+          <p className="text-amber-800">⚠️ {t('steam.notPlayable', { name: child.name, service: service.name })}</p>
         )}
         {saved.limits_on && today.minutes !== null && (
-          <div className="flex flex-wrap gap-2">
+          <>
             <AddMinutes
               disabled={busy}
               onAdd={n => setToday(Math.min((today.minutes ?? 0) + n, 1440), t('steam.added', { time: minutesText(n, t) }))}
             />
             {today.extra && (
-              <button
-                disabled={busy} onClick={() => setToday(null, t('steam.extraRemoved'))}
-                className="px-3 py-1 rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-50"
-              >
-                {t('steam.removeExtra')}
-              </button>
+              <button disabled={busy} onClick={() => setToday(null, t('steam.extraRemoved'))} className="btn btn-soft">{t('steam.removeExtra')}</button>
             )}
-          </div>
+          </>
         )}
       </div>
 
-      {/* Weekly limits, like Steam's Playtime Limits page */}
-      <label className="flex items-center justify-between">
-        <span className="font-medium text-gray-700">{t('steam.limitPlay')}</span>
-        <input
-          type="checkbox" className="w-5 h-5 accent-sky-500" checked={draft.limits_on}
-          onChange={e => setDraft({ ...draft, limits_on: e.target.checked })}
-        />
-      </label>
-      <p className="text-xs text-gray-500 -mt-2">
+      {/* Weekly limits, like Steam's Playtime Limits page: a line per day, opened to change it */}
+      <Check checked={draft.limits_on} onChange={limits_on => setDraft({ ...draft, limits_on })}>
+        <span className="font-semibold">{t('steam.limitPlay')}</span>
+      </Check>
+      <p className="text-xs text-gray-600 -mt-2">
         <Rich text={t('steam.zeroHelp', { name: child.name, service: service.name })} nodes={{ zero: <b>0 min</b> }} />
       </p>
 
-      <div className={`flex flex-col divide-y ${draft.limits_on ? '' : 'opacity-40 pointer-events-none'}`}>
+      <div className={`flex flex-col divide-y divide-gray-200 ${draft.limits_on ? '' : 'opacity-50 pointer-events-none'}`}>
         {WEEK_ORDER.map(i => {
           const d = draft.days[i]
-          const mode = d.hours.mode
+          const h = d.hours
           return (
-            <div key={i} className="py-2 flex flex-wrap items-center gap-2">
-              <span className={`w-24 font-medium ${i === today.day ? 'text-sky-700' : 'text-gray-700'}`}>
-                {dayNames(t)[mondayFirst(i)]}{i === today.day ? ' •' : ''}
-              </span>
-              <select
-                className="border rounded-lg px-2 py-1" value={mode}
-                onChange={e => {
-                  const m = e.target.value
-                  setDay(i, { hours: m === 'range' ? { mode: 'range', from: '14:00', to: '20:00' } : m === 'none' ? { mode: 'none' } : m === 'custom' ? saved.days[i].hours : { mode: 'all' } })
-                }}
-              >
-                <option value="all">{t('steam.optionAll')}</option>
-                <option value="none">{t('steam.optionNone')}</option>
-                <option value="range">{t('steam.optionRange')}</option>
-                {saved.days[i].hours.mode === 'custom' && <option value="custom">{t('steam.optionCustom', { service: service.name })}</option>}
-              </select>
-              {d.hours.mode === 'range' && (() => {
-                const h = d.hours
-                return (
-                  <>
-                    <select className="border rounded-lg px-2 py-1" value={h.from}
-                      onChange={e => setDay(i, { hours: { ...h, from: e.target.value } })}>
+            <RowFold
+              key={i} title={<>{dayNames(t)[mondayFirst(i)]}{i === today.day ? ' •' : ''}</>}
+              summary={<>{minutesText(d.minutes, t)}<span className="block text-xs text-gray-600">{hoursText(h, t)}</span></>}
+            >
+              <div className="flex flex-col gap-2">
+                <Field label={t('steam.hoursLabel')}>
+                  <select
+                    className="field" value={h.mode}
+                    onChange={e => {
+                      const m = e.target.value
+                      setDay(i, { hours: m === 'range' ? { mode: 'range', from: '14:00', to: '20:00' } : m === 'none' ? { mode: 'none' } : m === 'custom' ? saved.days[i].hours : { mode: 'all' } })
+                    }}
+                  >
+                    <option value="all">{t('steam.optionAll')}</option>
+                    <option value="none">{t('steam.optionNone')}</option>
+                    <option value="range">{t('steam.optionRange')}</option>
+                    {saved.days[i].hours.mode === 'custom' && <option value="custom">{t('steam.optionCustom', { service: service.name })}</option>}
+                  </select>
+                </Field>
+                {h.mode === 'range' && (
+                  <div className="flex items-center gap-2">
+                    <select className="field flex-1" value={h.from} aria-label={t('familyLink.playStart')} onChange={e => setDay(i, { hours: { ...h, from: e.target.value } })}>
                       {TIMES.slice(0, 48).map(time => <option key={time} value={time}>{time}</option>)}
                     </select>
-                    <span className="text-gray-400">{t('limits.to')}</span>
-                    <select className="border rounded-lg px-2 py-1" value={h.to}
-                      onChange={e => setDay(i, { hours: { ...h, to: e.target.value } })}>
+                    <span>{t('limits.to')}</span>
+                    <select className="field flex-1" value={h.to} aria-label={t('familyLink.playEnd')} onChange={e => setDay(i, { hours: { ...h, to: e.target.value } })}>
                       {TIMES.slice(1).map(time => <option key={time} value={time}>{time}</option>)}
                     </select>
-                  </>
-                )
-              })()}
-              {d.hours.mode === 'custom' && <span className="text-xs text-gray-500">{hoursText(d.hours, t)}</span>}
-              <span className="text-gray-400 ml-auto">{t('limits.limit')}</span>
-              <select
-                className="border rounded-lg px-2 py-1" value={d.minutes === null ? 'none' : String(d.minutes)}
-                onChange={e => setDay(i, { minutes: e.target.value === 'none' ? null : Number(e.target.value) })}
-              >
-                <option value="none">{t('steam.noLimit')}</option>
-                {[...new Set([...LIMIT_OPTIONS, ...(d.minutes === null ? [] : [d.minutes])])].sort((a, b) => a - b)
-                  .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
-              </select>
-            </div>
+                  </div>
+                )}
+                <Field label={t('limits.limit')}>
+                  <select
+                    className="field" value={d.minutes === null ? 'none' : String(d.minutes)}
+                    onChange={e => setDay(i, { minutes: e.target.value === 'none' ? null : Number(e.target.value) })}
+                  >
+                    <option value="none">{t('steam.noLimit')}</option>
+                    {[...new Set([...LIMIT_OPTIONS, ...(d.minutes === null ? [] : [d.minutes])])].sort((a, b) => a - b)
+                      .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
+                  </select>
+                </Field>
+              </div>
+            </RowFold>
           )
         })}
       </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          onClick={save} disabled={!dirty || busy}
-          className="px-4 py-2 bg-purple-500 text-white rounded-xl font-semibold hover:bg-purple-600 disabled:opacity-40"
-        >
-          {t(busy ? 'steam.sending' : 'steam.save', { service: service.name })}
-        </button>
-        {dirty && !busy && (
-          <button onClick={() => setDraft(saved)} className="px-3 py-2 text-gray-500 hover:text-gray-700">{t('common.cancel')}</button>
-        )}
-        {message && <span className={`text-xs ${message.ok ? 'text-green-600' : 'text-red-500'}`}>{message.text}</span>}
+      <SaveBar
+        dirty={dirty} busy={busy} onSave={save} onCancel={() => setDraft(saved)} message={message}
+        label={t(busy ? 'steam.sending' : 'steam.save', { service: service.name })}
+      />
+    </div>
+  )
+}
+
+// Save and cancel, with what came of it. Shared by the three weekly limits.
+export function SaveBar({ dirty, busy, onSave, onCancel, message, label }: {
+  dirty: boolean; busy: boolean; onSave: () => void; onCancel: () => void
+  message: { ok: boolean; text: string } | null; label: string
+}) {
+  const t = useT()
+  return (
+    <div className="flex flex-col gap-2">
+      {message && <Note ok={message.ok}>{message.text}</Note>}
+      <div className="flex gap-2">
+        <button onClick={onSave} disabled={!dirty || busy} className="btn btn-main flex-1">{label}</button>
+        {dirty && !busy && <button onClick={onCancel} className="btn btn-soft">{t('common.cancel')}</button>}
       </div>
     </div>
   )

@@ -743,6 +743,9 @@ function CountdownBanner({ countdown, childLabel, accent, onAcknowledge }: {
 type GradeItem = {
   id: string; subject: string; color: string
   gradeValue: number; outOf: number; date: string; coinValue: number
+  // The grade as the school writes it (« 2+ »), where the best grade is the smallest: « 2/1 »
+  // would say nothing. Optional: a kiosk's cached grades predate it.
+  gradeText?: string | null
 }
 
 type GradesView = { enabled: boolean; available: boolean; items: GradeItem[] }
@@ -750,6 +753,7 @@ type GradesView = { enabled: boolean; available: boolean; items: GradeItem[] }
 type BackendGrade = {
   id: string; subject: string; color: string
   grade_value: number; out_of: number; date: string; coin_value: number
+  grade_text?: string | null
 }
 
 type BackendGrades = { enabled: boolean; available: boolean; items: BackendGrade[] }
@@ -760,6 +764,7 @@ function gradeFromBackend(g: BackendGrade): GradeItem {
   return {
     id: g.id, subject: g.subject, color: g.color,
     gradeValue: g.grade_value, outOf: g.out_of, date: g.date, coinValue: g.coin_value,
+    gradeText: g.grade_text ?? null,
   }
 }
 
@@ -792,7 +797,7 @@ function GradeRow({ item, onAcknowledge }: { item: GradeItem; onAcknowledge: (id
         <div className="flex-1 min-w-0">
           <div className="text-sm font-bold truncate">{item.subject}</div>
           <div className="text-xs text-gray-600">
-            {formatGradeValue(item.gradeValue, locale)}/{formatGradeValue(item.outOf, locale)}
+            {item.gradeText || `${formatGradeValue(item.gradeValue, locale)}/${formatGradeValue(item.outOf, locale)}`}
           </div>
         </div>
         <span className="text-xs font-bold text-amber-600 shrink-0">{icon} +{item.coinValue}</span>

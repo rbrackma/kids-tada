@@ -136,7 +136,7 @@ Compose substitutes the real address (`http://kids-tada-steam:8005`). Restart th
 sudo docker compose up -d kids-tada-backend
 ```
 
-Then in Admin → Famille → Incitations → **📱 Temps d'écran**, create a rule with the provider
+Then in Admin → Famille → 📱 Écrans → **📱 Temps d'écran**, create a rule with the provider
 **Steam** (the whole story, with screenshots: [Reward a finished list](reward-a-finished-list.md)):
 
 - *Compte*: a label, e.g. "PC".
@@ -146,7 +146,7 @@ Then in Admin → Famille → Incitations → **📱 Temps d'écran**, create a 
 
 ## 6. Manage playtime from Admin (no Steam app needed)
 
-Admin → Famille → Incitations → **🎮 Temps de jeu Steam** shows, for each child linked to Steam,
+Admin → Famille → 📱 Écrans → **🎮 Temps de jeu Steam** shows, for each child linked to Steam,
 the same settings as the **Playtime Limits** page of Steam's family management, and changes them:
 
 - **Limiter le temps de jeu**: Steam's *Set playtime limits* switch.

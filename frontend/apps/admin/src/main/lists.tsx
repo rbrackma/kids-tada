@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
+import { Section } from '../ui'
 import { useT } from '../i18n'
 
 // Admin → Famille → 📋 Listes (ADR-0063): where the household's task lists come from (Google Tasks or
@@ -72,8 +73,8 @@ function moved<T>(list: T[], index: number, delta: number): T[] {
   return copy
 }
 
-const button = 'min-h-[40px] min-w-[40px] px-3 rounded-lg text-sm font-semibold disabled:opacity-40'
-const iconButton = 'h-10 w-10 shrink-0 rounded-full text-base text-gray-500 hover:bg-gray-100 active:bg-gray-200 disabled:opacity-30'
+const button = 'btn !px-3'
+const iconButton = 'h-11 w-11 shrink-0 rounded-full text-lg text-gray-700 hover:bg-gray-100 active:bg-gray-200 disabled:opacity-30'
 
 export function ListsSection({ children }: { children: ChildSummary[] }) {
   const t = useT()
@@ -127,9 +128,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
   const orphans = visible.filter(l => !shownChildren.some(c => c.id === l.childId) && !known.has(l.childId))
 
   return (
-    <section className="mb-8 max-w-2xl">
-      <h2 className="text-lg font-semibold text-white mb-1">📋 {t('lists.title')}</h2>
-      <p className="text-xs text-white/60 mb-3">{t('lists.intro')}</p>
+    <Section icon="📋" title={t('lists.title')} help={t('lists.intro')}>
 
       {failed && <p className="text-sm text-red-300 mb-3">{t('lists.loadFailed')}</p>}
       {source && <SourceCard info={source} onSwitched={reload} />}
@@ -153,7 +152,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
               )}
             </div>
             {childLists.length === 0 && (
-              <p className="text-sm text-white/60 bg-white/5 rounded-xl px-4 py-3">
+              <p className="text-sm text-white/85 bg-white/5 rounded-xl px-4 py-3">
                 {editable ? t('lists.noListYet') : t('lists.noCopyYet')}
               </p>
             )}
@@ -174,13 +173,13 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
       })}
 
       {orphans.length > 0 && (
-        <p className="text-xs text-white/50">{t('lists.orphans', { count: orphans.length })}</p>
+        <p className="text-xs text-white/85">{t('lists.orphans', { count: orphans.length })}</p>
       )}
 
       {setAside.length > 0 && (
         <details className="mt-4 text-white/80">
           <summary className="cursor-pointer text-sm">{t('lists.setAsideTitle', { count: setAside.length })}</summary>
-          <p className="text-xs text-white/60 my-2">{t('lists.setAsideHelp')}</p>
+          <p className="text-xs text-white/85 my-2">{t('lists.setAsideHelp')}</p>
           <div className="flex flex-col gap-3 opacity-80">
             {setAside.map(list => (
               <ListCard key={list.id} list={list} editable={false} children={shownChildren}
@@ -189,7 +188,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
           </div>
         </details>
       )}
-    </section>
+    </Section>
   )
 }
 
@@ -205,7 +204,7 @@ function SourceCard({ info, onSwitched }: { info: SourceInfo; onSwitched: () => 
 
   return (
     <div className="bg-white rounded-2xl shadow px-4 py-4 mb-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t('lists.source.title')}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-2">{t('lists.source.title')}</p>
       <div role="radiogroup" aria-label={t('lists.source.title')} className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-100">
         {(['google', 'builtin'] as const).map(s => (
           <button
@@ -224,7 +223,7 @@ function SourceCard({ info, onSwitched }: { info: SourceInfo; onSwitched: () => 
         {isGoogle ? t('lists.source.googleNow') : t('lists.source.builtinNow')}
       </p>
       {isGoogle && (
-        <p className="text-xs text-gray-500 mt-1">
+        <p className="text-xs text-gray-600 mt-1">
           {copiedAt
             ? t('lists.source.copiedAt', { time: new Date(copiedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })
             : t('lists.source.copyPending')}
@@ -289,7 +288,7 @@ function ToBuiltin({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () 
       {info.setAsideLists > 0 && <p>{t('lists.toBuiltin.setAsideBack', { count: info.setAsideLists })}</p>}
       {failed && <p className="text-red-600">{t('lists.errors.failed')}</p>}
       <div className="flex gap-2 mt-1">
-        <button className={`${button} bg-blue-500 text-white flex-1 sm:flex-none`} disabled={busy} onClick={go}>
+        <button className={`${button} bg-indigo-600 text-white flex-1`} disabled={busy} onClick={go}>
           {busy ? t('lists.working') : t('lists.toBuiltin.confirm')}
         </button>
         <button className={`${button} bg-gray-100 text-gray-700`} onClick={onCancel}>{t('lists.cancel')}</button>
@@ -328,7 +327,7 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
   return (
     <div className="mt-4 border-t pt-4 text-sm text-gray-700 flex flex-col gap-2">
       <p className="font-semibold text-gray-900">{t('lists.toGoogle.title')}</p>
-      {check === null && <p className="text-gray-500">{t('lists.toGoogle.checking')}</p>}
+      {check === null && <p className="text-gray-600">{t('lists.toGoogle.checking')}</p>}
       {check && !check.ok && (
         <div className="rounded-xl bg-red-50 text-red-800 px-3 py-3">
           <p className="font-semibold">{t('lists.toGoogle.notWorking')}</p>
@@ -358,11 +357,11 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
                 {t('lists.toGoogle.builtinQuestion', { count: info.builtinOnlyLists })}
               </legend>
               <label className="flex gap-3 items-start rounded-xl border px-3 py-3">
-                <input type="radio" className="mt-1 h-5 w-5" checked={choice === 'create_in_google'} onChange={() => setChoice('create_in_google')} />
+                <input type="radio"  checked={choice === 'create_in_google'} onChange={() => setChoice('create_in_google')} />
                 <span><b>{t('lists.toGoogle.create')}</b><br />{t('lists.toGoogle.createHelp')}</span>
               </label>
               <label className="flex gap-3 items-start rounded-xl border px-3 py-3">
-                <input type="radio" className="mt-1 h-5 w-5" checked={choice === 'keep_aside'} onChange={() => setChoice('keep_aside')} />
+                <input type="radio"  checked={choice === 'keep_aside'} onChange={() => setChoice('keep_aside')} />
                 <span><b>{t('lists.toGoogle.keepAside')}</b><br />{t('lists.toGoogle.keepAsideHelp')}</span>
               </label>
             </fieldset>
@@ -376,7 +375,7 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
         </p>
       )}
       <div className="flex gap-2 mt-1">
-        <button className={`${button} bg-blue-500 text-white flex-1 sm:flex-none`} disabled={busy || !check?.ok} onClick={go}>
+        <button className={`${button} bg-indigo-600 text-white flex-1`} disabled={busy || !check?.ok} onClick={go}>
           {busy ? t('lists.working') : t('lists.toGoogle.confirm')}
         </button>
         <button className={`${button} bg-gray-100 text-gray-700`} onClick={onCancel}>{t('lists.cancel')}</button>
@@ -416,7 +415,7 @@ function NewListButton({ onCreate }: { onCreate: (label: string, days: string) =
             autoFocus value={label} onChange={e => setLabel(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') submit() }}
             placeholder={t('lists.namePlaceholder')}
-            className="mt-1 w-full border rounded-lg px-3 py-2 text-base text-gray-900"
+            className="mt-1 w-full border px-3 py-2"
           />
         </label>
         <div>
@@ -424,7 +423,7 @@ function NewListButton({ onCreate }: { onCreate: (label: string, days: string) =
           <DayPicker days={days} onChange={setDays} />
         </div>
         <div className="flex gap-2">
-          <button className={`${button} bg-blue-500 text-white flex-1`} disabled={!label.trim()} onClick={submit}>{t('lists.create')}</button>
+          <button className={`${button} bg-indigo-600 text-white flex-1`} disabled={!label.trim()} onClick={submit}>{t('lists.create')}</button>
           <button className={`${button} bg-gray-100 text-gray-700`} onClick={() => setOpen(false)}>{t('lists.cancel')}</button>
         </div>
       </div>
@@ -446,8 +445,8 @@ function DayPicker({ days, onChange, disabled = false }: { days: string; onChang
           <button
             key={i} type="button" disabled={disabled} aria-pressed={on} aria-label={names[i]} title={names[i]}
             onClick={() => onChange(days.slice(0, i) + (on ? '0' : '1') + days.slice(i + 1))}
-            className={`h-9 w-9 sm:h-8 sm:w-8 rounded-full text-xs font-bold transition-colors ${
-              on ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-400'
+            className={`h-11 flex-1 max-w-[3rem] rounded-xl text-sm font-bold transition-colors ${
+              on ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'
             } ${disabled ? 'cursor-default' : ''}`}
           >
             {letters[i]}
@@ -489,12 +488,12 @@ function ListCard({ list, editable, children, canUp, canDown, onMove, run }: {
               value={label} onChange={e => setLabel(e.target.value)} onBlur={saveLabel}
               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
               aria-label={t('lists.name')}
-              className="w-full text-base font-semibold text-blue-700 bg-transparent rounded px-1 -mx-1 py-1 focus:bg-gray-50 focus:outline-none"
+              className="w-full text-base font-semibold text-blue-700 bg-transparent px-1 -mx-1 focus:bg-gray-50"
             />
           ) : (
             <p className="text-base font-semibold text-blue-700 py-1 truncate">{list.label}</p>
           )}
-          {list.googleTitle && <p className="text-[11px] text-gray-400 truncate" title={list.googleTitle}>☁️ {list.googleTitle}</p>}
+          {list.googleTitle && <p className="text-xs text-gray-600 truncate" title={list.googleTitle}>☁️ {list.googleTitle}</p>}
         </div>
         {editable && (
           <button className={iconButton} aria-label={t('lists.listMenu')} aria-expanded={menu} onClick={() => setMenu(!menu)}>⋮</button>
@@ -508,7 +507,7 @@ function ListCard({ list, editable, children, canUp, canDown, onMove, run }: {
           {children.length > 1 && (
             <select
               aria-label={t('lists.child')}
-              className="min-h-[40px] border rounded-lg px-2 text-sm text-gray-700"
+              className="border border-gray-300 px-2"
               value={list.childId}
               onChange={e => run(() => call('PATCH', `/admin/task-lists/${list.id}`, { child_id: e.target.value }))}
             >
@@ -544,7 +543,7 @@ function ListCard({ list, editable, children, canUp, canDown, onMove, run }: {
             run={run}
           />
         ))}
-        {items.length === 0 && <li className="px-4 py-3 text-sm text-gray-400">{t('lists.noTask')}</li>}
+        {items.length === 0 && <li className="px-4 py-3 text-sm text-gray-600">{t('lists.noTask')}</li>}
       </ul>
 
       {editable && <AddItem onAdd={title => run(() => call('POST', `/admin/task-lists/${list.id}/items`, { title }))} />}
@@ -587,7 +586,7 @@ function ItemRow({ item, editable, canUp, canDown, onMove, run }: {
           value={title} onChange={e => setTitle(e.target.value)} onBlur={saveTitle}
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
           aria-label={t('lists.taskTitle')}
-          className="flex-1 min-w-0 text-base sm:text-sm text-gray-900 bg-transparent rounded px-1 py-2 focus:bg-gray-50 focus:outline-none"
+          className="flex-1 min-w-0 text-base  text-gray-900 bg-transparent px-1 py-2 focus:bg-gray-50"
         />
         {item.time && !open && <span className="text-xs text-blue-600 font-semibold">{item.time}</span>}
         <button className={iconButton} aria-label={t('lists.taskMenu')} aria-expanded={open} onClick={() => setOpen(!open)}>⋮</button>
@@ -602,7 +601,7 @@ function ItemRow({ item, editable, canUp, canDown, onMove, run }: {
                 const value = e.target.value || null
                 if (value !== item.time) run(() => call('PATCH', `/admin/task-items/${item.id}`, { time: value }))
               }}
-              className="border rounded-lg px-2 py-1.5 text-base sm:text-sm"
+              className="border border-gray-300 px-2"
             />
           </label>
           <button className={iconButton} disabled={!canUp} aria-label={t('lists.up')} onClick={() => onMove(-1)}>↑</button>
@@ -633,9 +632,9 @@ function AddItem({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
         ref={input} value={title} onChange={e => setTitle(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') add() }}
         placeholder={t('lists.addTask')} aria-label={t('lists.addTask')}
-        className="flex-1 min-w-0 bg-transparent text-base sm:text-sm py-2 focus:outline-none"
+        className="flex-1 min-w-0 bg-transparent text-base  py-2"
       />
-      {title.trim() && <button className={`${button} bg-blue-500 text-white`} onClick={add}>{t('lists.add')}</button>}
+      {title.trim() && <button className={`${button} bg-indigo-600 text-white`} onClick={add}>{t('lists.add')}</button>}
     </div>
   )
 }

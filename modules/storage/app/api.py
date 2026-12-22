@@ -142,6 +142,28 @@ def recent_files(
     return [_event_out(request, e) for e in events]
 
 
+@router.delete("/files/history")
+def delete_history(
+    request: Request,
+    before: Annotated[
+        datetime, Query(description="Everything before this time (Admin sends today's midnight)")
+    ],
+) -> dict[str, int]:
+    """Empties the list of past changes. No file is touched (ADR-0067)."""
+    if before.tzinfo is not None:
+        before = before.astimezone(UTC).replace(tzinfo=None)
+    return {"deleted": _service(request).delete_events(before=before)}
+
+
+@router.delete("/files/{event_id}")
+def delete_event(request: Request, event_id: int) -> dict[str, int]:
+    """One past change off the list. No file is touched."""
+    deleted = _service(request).delete_events(event_id=event_id)
+    if not deleted:
+        raise HTTPException(404, "Unknown change")
+    return {"deleted": deleted}
+
+
 @router.post("/scan", response_model=ScanOut)
 def scan_now(request: Request) -> ScanOut:
     """Look at the folders now instead of waiting for the next poll."""

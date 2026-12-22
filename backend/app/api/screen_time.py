@@ -1,8 +1,9 @@
 """Screen-time rewards (ADR-0046, step 1): rules in Admin, claim on the kiosk, grant by hand."""
 from datetime import UTC, datetime
+from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -21,6 +22,7 @@ from app.schemas import (
     UpdateScreenTimeRuleRequest,
 )
 from app.services import screen_time
+from app.services.history import HistoryEntryInUseError
 from app.services.task_provider import TaskGroup, get_task_provider
 from app.services.tasks import UnknownChildError, _child_config
 
@@ -193,8 +195,34 @@ def admin_delete_rule(rule_id: int, db: Session = Depends(get_db)) -> None:  # n
 
 
 @router.get("/screen-time/rewards", response_model=list[ScreenTimeRewardOut])
-def admin_list_rewards(db: Session = Depends(get_db)) -> list[ScreenTimeRewardOut]:  # noqa: B008 - FastAPI DI idiom
+def admin_list_rewards(
+    scope: Literal["history"] | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    before_id: int | None = None,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> list[ScreenTimeRewardOut]:
+    """The last two weeks and whatever still waits for a parent. `scope=history`: only what is
+    over and from before today, paged with `limit` / `before_id` (ADR-0053)."""
+    if scope == "history":
+        return [_reward_out(r) for r in screen_time.list_reward_history(db, limit, before_id)]
     return [_reward_out(r) for r in screen_time.list_recent_rewards(db)]
+
+
+@router.delete("/screen-time/rewards/history")
+def admin_delete_reward_history(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    """Empties Admin's history: everything the folded list shows (ADR-0067)."""
+    return {"deleted": screen_time.delete_reward_history(db)}
+
+
+@router.delete("/screen-time/rewards/{entry_id}", status_code=204)
+def admin_delete_reward(entry_id: int, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
+    """One entry off Admin's history; coins and Stats don't change (ADR-0067)."""
+    try:
+        screen_time.delete_reward_from_history(db, entry_id)
+    except screen_time.ScreenTimeRewardNotFoundError:
+        raise HTTPException(status_code=404, detail="Unknown entry")
+    except HistoryEntryInUseError:
+        raise HTTPException(status_code=409, detail="Still running or waiting")
 
 
 @router.post("/screen-time/rewards/{reward_id}/grant", response_model=ScreenTimeRewardOut)

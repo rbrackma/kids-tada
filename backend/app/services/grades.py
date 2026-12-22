@@ -14,6 +14,7 @@ new remains.
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -56,6 +57,9 @@ class GradeItem:
     out_of: float
     date: date
     coin_value: int
+    # How to write the grade when "value/out of" would mean nothing to the family: "2-" where
+    # 1 is the best grade. None: show value/out of, as before.
+    grade_text: str | None = None
 
 
 def provider_enabled() -> bool:
@@ -96,16 +100,19 @@ def get_grade_settings(db: Session) -> GradeSettings:
 
 
 def update_grade_settings(
-    db: Session, scale_max: float, coin_threshold_min: float, coin_threshold_max: float
+    db: Session, scale_max: float, coin_threshold_min: float, coin_threshold_max: float,
+    scale_worst: float | None = None,
 ) -> GradeSettings:
-    if scale_max <= 0:
-        raise InvalidGradeSettingsError("scale_max must be positive")
-    if not (0 <= coin_threshold_min <= coin_threshold_max <= scale_max):
-        raise InvalidGradeSettingsError(
-            "thresholds must satisfy 0 <= min <= max <= scale_max"
-        )
-
+    """`scale_worst` None keeps the one in place (an Admin page opened before ADR-0067)."""
     row = get_grade_settings(db)
+    worst = worst_grade(row) if scale_worst is None else scale_worst
+    if worst < 0 or scale_max < 0 or worst == scale_max:
+        raise InvalidGradeSettingsError("the worst and the best grade must be two different positive numbers")
+    low, high = sorted((worst, scale_max))
+    if not (low <= coin_threshold_min <= coin_threshold_max <= high):
+        raise InvalidGradeSettingsError("thresholds must satisfy min <= max, both on the scale")
+
+    row.scale_worst = worst
     row.scale_max = scale_max
     row.coin_threshold_min = coin_threshold_min
     row.coin_threshold_max = coin_threshold_max
@@ -114,11 +121,37 @@ def update_grade_settings(
     return row
 
 
-def _normalize(grade_value: float, out_of: float, scale_max: float) -> float:
-    """A 9/10 test compares correctly against a 0-20 threshold."""
+def worst_grade(row: GradeSettings) -> float:
+    return row.scale_worst if row.scale_worst is not None else 0.0
+
+
+# School modules report "value out of", higher is better. Schulmanager's German grades arrive as
+# points out of 15 (ADR-0055), with the official table: 1 = 14, 2 = 11 ... 5 = 2, 6 = 0. That table
+# isn't a straight line from 6 to 1, so on the German scale it is read backwards, not scaled.
+_GERMAN_POINTS = 15.0
+_GERMAN_SCALE = (6.0, 1.0)
+_WRITTEN_NOTE_RE = re.compile(r"^\s*([1-6](?:[.,]\d+)?\s*[+-]?)\s*(?:·|$)")
+
+
+def _normalize(grade_value: float, out_of: float, worst: float, best: float) -> float:
+    """The grade on the household's own scale: a 9/10 test is an 18 from 0 to 20, and 11
+    German points are a 2 from 6 to 1."""
     if out_of <= 0:
-        return 0.0
-    return grade_value / out_of * scale_max
+        return worst
+    if out_of == _GERMAN_POINTS and (worst, best) == _GERMAN_SCALE:
+        if grade_value <= 0:
+            return worst
+        return min(worst, max(best, (17 - grade_value) / 3))
+    return worst + grade_value / out_of * (best - worst)
+
+
+def _grade_text(raw: dict, normalized: float, worst: float, best: float) -> str | None:
+    """Only where a smaller number is better: "11/15" says nothing to a family that counts from
+    1 to 6. The grade as the school wrote it when the module passes it on, else the converted one."""
+    if best > worst:
+        return None
+    written = _WRITTEN_NOTE_RE.match(raw.get("comment") or "")
+    return written.group(1).strip() if written else f"{round(normalized, 1):g}"
 
 
 def list_grades(db: Session, child_id: str) -> list[GradeItem]:
@@ -128,6 +161,7 @@ def list_grades(db: Session, child_id: str) -> list[GradeItem]:
     right now, or it is not shown at all."""
     raws = _get("/grades", {"child_id": child_id})
     grade_settings = get_grade_settings(db)
+    worst, best = worst_grade(grade_settings), grade_settings.scale_max
 
     acknowledged_ids = {
         row.id
@@ -140,8 +174,9 @@ def list_grades(db: Session, child_id: str) -> list[GradeItem]:
     for raw in raws:
         if raw["id"] in acknowledged_ids:
             continue
-        normalized = _normalize(raw["grade_value"], raw["out_of"], grade_settings.scale_max)
-        if not (grade_settings.coin_threshold_min <= normalized <= grade_settings.coin_threshold_max):
+        normalized = _normalize(raw["grade_value"], raw["out_of"], worst, best)
+        # The tolerance is for thirds (a 2+ is 1.666...), not for a more generous range.
+        if not (grade_settings.coin_threshold_min - 1e-9 <= normalized <= grade_settings.coin_threshold_max + 1e-9):
             continue
         items.append(
             GradeItem(
@@ -152,6 +187,7 @@ def list_grades(db: Session, child_id: str) -> list[GradeItem]:
                 out_of=raw["out_of"],
                 date=date.fromisoformat(raw["date"]),
                 coin_value=settings.grade_coin_value,
+                grade_text=_grade_text(raw, normalized, worst, best),
             )
         )
     items.sort(key=lambda i: i.date, reverse=True)

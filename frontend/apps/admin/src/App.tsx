@@ -1,13 +1,13 @@
-import { ReactNode, useEffect, useState } from 'react'
-import { LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
+import { useEffect, useState } from 'react'
+import { LanguageContext, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
   fetchVersion, unitIcon,
 } from './shared'
-import { MainNav, SubNav, TabDef, useNavRoute } from './ui'
+import { BottomNav, SideNav, SubNav, TabDef, useNavRoute } from './ui'
 import { useT } from './i18n'
 import { THEMES, themeStyle } from './theme'
-import ModulesPanel, { healthColour, useModules } from './modules/ModulesPanel'
+import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
@@ -16,24 +16,25 @@ import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework
 import ClassifyManager from './scans/ClassifyManager'
 import StorageManager from './storage/StorageManager'
 
-// The Admin is four main tabs, each with its own colour and its sub-tabs (ADR-0065). The first
-// two are always on: « Famille » is the household's day, held by the main module, and « Système »
-// is the state of every container plus the settings that concern all of Kids Tada. Then the
-// optional modules: « Devoirs », and « Documents » (the scans and the OneDrive folders). Those
-// are greyed out while switched off, with the steps to switch them on at the top.
+// Admin is made for a phone first (ADR-0067). Five main tabs, each with its own colour, in a bar
+// under the thumb. « Aujourd'hui » opens first: what waits for a parent, and the day at a glance.
+// « Famille » is the household, held by the main module. Then the optional modules, « École » and
+// « Documents », greyed out while switched off, with the steps to switch them on at the top. Last
+// « Système »: every container's state and the settings that concern all of Kids Tada.
 // The ids are in the address (`#homework/school`), so they are English like the code; the names
 // on screen are translated.
 
 const NAV = {
+  today: ['today'],
   family: FAMILY_SUBS,
-  system: ['modules', ...MAIN_SYSTEM_SUBS],
   homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
+  system: ['modules', ...MAIN_SYSTEM_SUBS],
 } as const
-type TabId = keyof typeof NAV
-type SubId = (typeof NAV)[TabId][number]
+export type TabId = keyof typeof NAV
+export type SubId = (typeof NAV)[TabId][number]
 
-const TAB_ICONS: Record<TabId, string> = { family: '👨‍👩‍👧', system: '🧩', homework: '📚', documents: '📄' }
+const TAB_ICONS: Record<TabId, string> = { today: '🏠', family: '👨‍👩‍👧', homework: '🎒', documents: '📄', system: '⚙️' }
 const MORE_SUB_ICONS: Record<string, string> = {
   school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩',
 }
@@ -49,18 +50,21 @@ const FRENCH_TABS: Record<string, TabId> = {
 }
 
 // Before ADR-0065 the first tab was `#principal`, and the settings were its `system` sub-tab.
-// « Scans » and « Stockage » were two tabs until they became « Documents ».
+// « Scans » and « Stockage » were two tabs until they became « Documents ». The language had a
+// sub-tab of its own until ADR-0067 put it with the settings.
 function legacyRoute(tab: string, sub: string): { tab: TabId; sub?: SubId } | null {
   if (tab === 'scans') return { tab: 'documents', sub: sub === 'rules' ? 'rules' : 'scans' }
   if (tab === 'stockage') return { tab: 'documents', sub: 'files' }
+  if ((tab === 'system' || tab === 'systeme') && sub === 'language') return { tab: 'system', sub: 'settings' }
   if (tab in FRENCH_TABS) return { tab: FRENCH_TABS[tab], sub: sub as SubId }
   if (tab !== 'principal') return null
-  if (sub === 'system') return { tab: 'system', sub: 'language' }
+  if (sub === 'system') return { tab: 'system', sub: 'settings' }
   return { tab: 'family', sub: sub as SubId }
 }
 
 // Which containers make up each tab — the dot on the tab is the worst state among them.
 const CONTAINERS: Record<TabId, string[]> = {
+  today: [],
   family: ['kids-tada-backend'],
   homework: ['kids-tada-school-pronote', 'kids-tada-school-schulmanager'],
   documents: [
@@ -70,18 +74,31 @@ const CONTAINERS: Record<TabId, string[]> = {
   system: [],
 }
 
-// The links at the top: the same white, rounded, bold buttons as the kiosk's (ADR-0065).
-function LinkButton({ href, icon, children }: { href: string; icon: string; children: ReactNode }) {
+// The kiosk and the documentation. On a computer they close the column on the left; on a phone they
+// are behind « ☰ », so no page starts with four links (ADR-0067).
+function Links() {
+  const t = useT()
+  const links: { href: string; icon: string; name: string }[] = [
+    { href: `${window.location.protocol}//${window.location.hostname}:12345/`, icon: '📺', name: t('shell.kiosk') },
+    { href: `${DOCS_ORIGIN}/doc-as-code-specifications/`, icon: '📐', name: t('shell.specifications') },
+    { href: `${DOCS_ORIGIN}/doc-as-code-architecture/`, icon: '🏗️', name: t('shell.architecture') },
+    { href: 'https://github.com/rbrackma/kids-tada', icon: '💻', name: t('shell.source') },
+  ]
   return (
-    <a
-      href={href} target="_blank" rel="noreferrer"
-      className="flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-white text-gray-900 whitespace-nowrap
-        text-[13px] sm:text-sm font-bold shadow-lg border-2 border-transparent hover:border-[rgb(var(--accent))] active:scale-95 transition-all"
-    >
-      <span aria-hidden="true" className="text-lg leading-none">{icon}</span>
-      <span className="flex-1">{children}</span>
-      <span aria-hidden="true" className="text-gray-400 text-xs">↗</span>
-    </a>
+    <ul className="flex flex-col">
+      {links.map(l => (
+        <li key={l.href}>
+          <a
+            href={l.href} target="_blank" rel="noreferrer"
+            className="flex items-center gap-2.5 min-h-[2.75rem] px-2.5 rounded-lg text-sm text-white hover:bg-white/10"
+          >
+            <span aria-hidden="true">{l.icon}</span>
+            <span className="flex-1">{l.name}</span>
+            <span aria-hidden="true" className="text-white/70 text-xs">↗</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -128,7 +145,12 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
   const [adminVersion, setAdminVersion] = useState<VersionInfo | null>(null)
   const modules = useModules()
   const route = useNavRoute<TabId, SubId>(NAV, legacyRoute)
-  const main = useMainModule({ children, onRewardUnitSaved, onLanguageSaved })
+  const main = useMainModule({ children, onRewardUnitSaved, onLanguageSaved, onOpen: sub => route.go('family', sub) })
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  // So the browser breaks words, and a screen reader reads them, in the household's language.
+  const language = useLanguage()
+  useEffect(() => { document.documentElement.lang = language }, [language])
 
   useEffect(() => {
     fetchVersion(`${API}/version`).then(setBackendVersion)
@@ -143,29 +165,31 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
 
   // Opening a tab lands on something that works when it can: with only OneDrive switched on,
   // « Documents » opens on the recent files, not on the greyed-out scans.
-  const openTab = (tab: TabId) => {
+  // Opening a tab lands on something that works when it can: with only OneDrive switched on,
+  // « Documents » opens on the recent files, not on the greyed-out scans.
+  const open = (tab: TabId, sub?: SubId) => {
     const subs = NAV[tab] as readonly SubId[]
-    route.go(tab, isOff(subs[0]) && !tabOff(tab) ? subs.find(s => !isOff(s)) : undefined)
+    route.go(tab, sub ?? (isOff(subs[0]) && !tabOff(tab) ? subs.find(s => !isOff(s)) : undefined))
+    setMenuOpen(false)
   }
 
   const tabIds = Object.keys(NAV) as TabId[]
   const tabs: TabDef<TabId>[] = tabIds.map(id => ({
     id,
     icon: TAB_ICONS[id],
-    label: t(`tabs.${id}.label`),
-    hint: t(`tabs.${id}.hint`),
+    label: t(`tabs.${id}`),
     accent: THEMES[id].accent,
-    dot: healthColour(modules.modules, id === 'system' ? modules.modules.map(m => m.container) : CONTAINERS[id]),
-    badge: id === 'family' ? main.gifsPending : undefined,
+    // Only a problem gets a dot: five green ones say nothing.
+    dot: problemColour(modules.modules, id === 'system' ? modules.modules.map(m => m.container) : CONTAINERS[id]),
+    badge: id === 'today' ? main.waiting : undefined,
     inactive: tabOff(id),
   }))
 
   const subTabs = (tab: TabId): TabDef<SubId>[] => (NAV[tab] as readonly SubId[]).map(id => ({
     id,
     icon: (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
-    label: t(`subs.${id}.label`),
-    hint: t(`subs.${id}.hint`),
-    badge: id === 'gifs' ? main.gifsPending : undefined,
+    label: t(`subs.${id}`),
+    badge: main.badges[id],
     inactive: isOff(id),
   }))
 
@@ -173,13 +197,6 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
   // forms, and switching must not throw either away.
   const shown = (tab: TabId, sub?: SubId) =>
     route.tab === tab && (sub === undefined || route.sub === sub) ? '' : 'hidden'
-
-  const intro = (tab: TabId) => (
-    <ModuleIntro
-      icon={TAB_ICONS[tab]} title={t(`tabs.${tab}.label`)} description={t(`intro.${tab}`)}
-      containers={CONTAINERS[tab]} modules={modules.modules}
-    />
-  )
 
   // At the very top of the page: the whole tab's features when none is on, else the open one's.
   const needed = [...new Set(
@@ -190,60 +207,95 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
   const content = (tab: TabId, sub: SubId) => (isOff(sub) ? 'hidden' : shown(tab, sub))
 
   const subNav = (tab: TabId) => (
-    <div className="mb-5">
-      <SubNav
-        tabs={subTabs(tab)} active={route.sub} onChange={sub => route.go(tab, sub)}
-        label={t('shell.subNav', { tab: t(`tabs.${tab}.label`) })}
-      />
+    <SubNav
+      tabs={subTabs(tab)} active={route.sub} onChange={sub => open(tab, sub)}
+      label={t('shell.subNav', { tab: t(`tabs.${tab}`) })}
+    />
+  )
+  // What the tab is and which containers it runs on: at the bottom, for whoever wonders.
+  const about = (tab: Exclude<TabId, 'today'>) => (
+    <ModuleIntro
+      tab={tab} title={t('intro.about', { tab: t(`tabs.${tab}`) })} description={t(`intro.${tab}`)}
+      containers={CONTAINERS[tab]} modules={modules.modules}
+    />
+  )
+  const deployment = (
+    <div className="flex flex-col gap-1 text-xs px-2.5">
+      <DeploymentBadge label="kids-tada-backend" info={backendVersion} />
+      <DeploymentBadge label="kids-tada-admin-ui" info={adminVersion} />
     </div>
   )
+  const single = NAV[route.tab].length < 2
 
   return (
-    <div
-      className="min-h-screen font-sans transition-[background] duration-500 pb-24 md:pb-8"
-      style={themeStyle(THEMES[route.tab])}
-    >
-      <div className="max-w-7xl mx-auto px-4 pt-5 md:px-6 md:pt-6">
-        <header className="flex flex-col gap-3 mb-5">
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">🏠 {t('shell.title')}</h1>
-          <nav aria-label={t('shell.links')} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
-            <LinkButton href={`${window.location.protocol}//${window.location.hostname}:12345/`} icon="📺">
-              {t('shell.kiosk')}
-            </LinkButton>
-            <LinkButton href="https://github.com/rbrackma/kids-tada" icon="💻">{t('shell.source')}</LinkButton>
-            <LinkButton href={`${DOCS_ORIGIN}/doc-as-code-architecture/`} icon="🏗️">{t('shell.architecture')}</LinkButton>
-            <LinkButton href={`${DOCS_ORIGIN}/doc-as-code-specifications/`} icon="📐">{t('shell.specifications')}</LinkButton>
-          </nav>
-        </header>
-
-        <div className="mb-6">
-          <MainNav tabs={tabs} active={route.tab} onChange={openTab} label={t('shell.mainNav')} />
+    <div className="min-h-screen font-sans" style={themeStyle(THEMES[route.tab])}>
+      {/* Always in place, and always says where you are. A tap on it goes back up to the tiles. */}
+      <header
+        className="lg:hidden sticky top-0 z-30 bg-[#0d1424]/95 backdrop-blur border-b-4 border-[rgb(var(--accent))]"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
+        <div className="max-w-2xl mx-auto flex items-center gap-1 pl-4 pr-1.5">
+          <h1 className="flex-1 min-w-0">
+            <button
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="w-full h-14 flex items-center gap-2.5 text-left text-white"
+            >
+              <span aria-hidden="true" className="text-2xl">{single ? TAB_ICONS[route.tab] : subTabs(route.tab).find(s => s.id === route.sub)?.icon}</span>
+              <span className="min-w-0 leading-tight">
+                {!single && <span className="block text-xs text-white/75">{t(`tabs.${route.tab}`)}</span>}
+                <span className="block text-lg leading-6 font-extrabold truncate">{single ? t(`tabs.${route.tab}`) : t(`subs.${route.sub}`)}</span>
+              </span>
+            </button>
+          </h1>
+          <button
+            onClick={() => setMenuOpen(o => !o)} aria-expanded={menuOpen} aria-label={t('shell.links')}
+            className="w-12 h-12 grid place-items-center text-white text-2xl"
+          >
+            <span aria-hidden="true">{menuOpen ? '✕' : '☰'}</span>
+          </button>
         </div>
+        {menuOpen && (
+          <nav aria-label={t('shell.links')} className="max-w-2xl mx-auto px-2 pb-3 flex flex-col gap-3 border-t border-white/15">
+            <Links />
+            {deployment}
+          </nav>
+        )}
+      </header>
 
-        {/* Database behind the code after an update: on every page until it's done (ADR-0025) */}
-        <SchemaSection />
+      <div className="mx-auto max-w-2xl px-4 pt-4 pb-32 lg:max-w-6xl lg:px-6 lg:py-8 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+        <aside className="hidden lg:flex flex-col gap-6 sticky top-8 self-start max-h-[calc(100vh-4rem)] overflow-y-auto pr-1">
+          <p className="px-2.5 text-xl font-extrabold text-white">{t('shell.title')}</p>
+          <SideNav
+            tabs={tabs} subTabs={subTabs} active={route.tab} activeSub={route.sub} onChange={open}
+            label={t('shell.mainNav')}
+          />
+          <nav aria-label={t('shell.links')} className="border-t border-white/15 pt-3"><Links /></nav>
+          {deployment}
+        </aside>
 
-        <main>
+        <main className="min-w-0 lg:max-w-3xl">
+          {/* Database behind the code after an update: on every page until it's done (ADR-0025) */}
+          <SchemaSection />
           <SetupNotice features={needed} modules={modules.modules} />
 
+          <div className={shown('today')}>{main.today}</div>
+
           <div className={shown('family')}>
-            {intro('family')}
-            {main.banner}
             {subNav('family')}
             {main.family.map(s => <div key={s.id} className={shown('family', s.id)}>{s.node}</div>)}
+            {about('family')}
           </div>
 
           <div className={shown('homework')}>
-            {intro('homework')}
             {!tabOff('homework') && subNav('homework')}
             {/* Homework provider module — its own container, its own admin surface */}
             <div className={content('homework', 'school')}><HomeworkModuleManager /></div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
             <div className={content('homework', 'grades')}><GradeSettingsManager /></div>
+            {about('homework')}
           </div>
 
           <div className={shown('documents')}>
-            {intro('documents')}
             {!tabOff('documents') && subNav('documents')}
             {/* Scanned-document classification — its own container and admin surface (ADR-0034) */}
             <div className={isOff('scans') || route.sub === 'files' ? 'hidden' : ''}>
@@ -251,10 +303,10 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
             </div>
             {/* Recently changed files in each child's synced folder (ADR-0038) */}
             <div className={content('documents', 'files')}><StorageManager children={children} /></div>
+            {about('documents')}
           </div>
 
           <div className={shown('system')}>
-            {intro('system')}
             {subNav('system')}
             <div className={shown('system', 'modules')}>
               <ModulesPanel
@@ -265,13 +317,9 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
             {main.system.map(s => <div key={s.id} className={shown('system', s.id)}>{s.node}</div>)}
           </div>
         </main>
-
-        {/* Deployment info — confirms which image/version Watchtower actually deployed */}
-        <footer className="mt-8 pt-4 border-t border-white/15 flex flex-wrap gap-x-6 gap-y-1 text-xs">
-          <DeploymentBadge label="kids-tada-backend" info={backendVersion} />
-          <DeploymentBadge label="kids-tada-admin-ui" info={adminVersion} />
-        </footer>
       </div>
+
+      <BottomNav tabs={tabs} active={route.tab} onChange={tab => open(tab)} label={t('shell.mainNav')} />
     </div>
   )
 }

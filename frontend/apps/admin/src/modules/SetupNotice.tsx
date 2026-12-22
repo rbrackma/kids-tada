@@ -67,7 +67,7 @@ const REPO = 'https://github.com/rbrackma/kids-tada/blob/main/'
 
 function Code({ lines }: { lines: string[] }) {
   return (
-    <pre className="mt-1.5 rounded-xl bg-gray-900 text-gray-100 text-xs px-3 py-2 overflow-x-auto select-all">{lines.join('\n')}</pre>
+    <pre className="mt-1.5 rounded-xl bg-gray-900 text-gray-100 text-xs px-3 py-2 whitespace-pre-wrap break-words select-all">{lines.join('\n')}</pre>
   )
 }
 
@@ -113,8 +113,8 @@ export default function SetupNotice({ features, modules }: { features: FeatureId
   return (
     <>
       {down.length > 0 && (
-        <section role="alert" className="mb-5 rounded-3xl bg-red-600 text-white px-4 py-4 md:px-6 md:py-5 shadow-lg">
-          <h3 className="text-xl md:text-2xl font-extrabold">
+        <section role="alert" className="mb-5 rounded-2xl bg-red-600 text-white px-4 py-4 md:px-6 md:py-5 shadow-lg">
+          <h3 className="text-xl font-extrabold">
             🔴 {t('setup.downTitle', { name: down.map(f => t(`setup.features.${f}`)).join(' + ') })}
           </h3>
           <p className="mt-1 text-sm">{t('setup.downLead')}</p>
@@ -124,8 +124,8 @@ export default function SetupNotice({ features, modules }: { features: FeatureId
         </section>
       )}
       {off.length > 0 && (
-        <section role="status" className="mb-5 rounded-3xl bg-amber-400 text-amber-950 px-4 py-4 md:px-6 md:py-5 shadow-lg">
-          <h3 className="text-xl md:text-2xl font-extrabold">
+        <section role="status" className="mb-5 rounded-2xl bg-amber-400 text-amber-950 px-4 py-4 md:px-6 md:py-5 shadow-lg">
+          <h3 className="text-xl font-extrabold">
             ⚠️ {t('setup.offTitle', { name: off.map(f => t(`setup.features.${f}`)).join(' + ') })}
           </h3>
           <p className="mt-1 text-sm">{t(options.length > 1 ? 'setup.offLeadMany' : 'setup.offLead')}</p>

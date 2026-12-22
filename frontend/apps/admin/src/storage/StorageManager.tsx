@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { FoldedList, HistoryList } from '../ui'
-import { formatBytes } from '../shared'
+import { FoldedList, HistoryList, Section } from '../ui'
+import { formatBytes, sendDelete } from '../shared'
 import { useT, type T } from '../i18n'
 
 // Fichiers récents (ADR-0038).
@@ -117,128 +117,67 @@ export default function StorageManager({ children }: { children: ChildColor[] })
   const watched = provider.children.filter(c => c.exists)
 
   return (
-    <section className="mb-8">
-      <h2 className="text-lg font-semibold text-white mb-3">☁️ {t('storage.title')}</h2>
-      <p className="text-xs text-white/50 mb-3">
-        {t('storage.help')}
-      </p>
-
-      <div className="bg-white rounded-2xl px-4 py-4 shadow flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+    <Section icon="☁️" title={t('storage.title')} help={t('storage.help')}>
+      <div className="flex flex-wrap gap-2 mb-3">
+        {[{ id: null, name: t('storage.all'), exists: true, folder: '' }, ...provider.children].map(child => (
           <button
-            onClick={() => setSelected(null)}
-            className={`text-xs px-3 py-1.5 rounded-full border ${
-              selected === null
-                ? 'bg-blue-500 border-blue-500 text-white'
-                : 'bg-white border-gray-200 text-gray-600 hover:border-blue-300'
-            }`}
+            key={child.id ?? ''} onClick={() => setSelected(child.id)} disabled={!child.exists} aria-pressed={selected === child.id}
+            title={child.exists ? undefined : t('storage.folderMissing', { folder: child.folder })}
+            className={`btn ${selected === child.id ? 'bg-white text-gray-900' : 'btn-glass'}`}
           >
-            {t('storage.all')}
+            {child.id && <span aria-hidden="true" className="w-3 h-3 rounded-full" style={{ background: colors[child.id] ?? '#9ca3af' }} />}
+            {child.name}
           </button>
-          {provider.children.map(child => (
-            <button
-              key={child.id}
-              onClick={() => setSelected(child.id)}
-              disabled={!child.exists}
-              title={child.exists ? undefined : t('storage.folderMissing', { folder: child.folder })}
-              className={`text-xs px-3 py-1.5 rounded-full border flex items-center gap-1.5 ${
-                selected === child.id
-                  ? 'bg-blue-500 border-blue-500 text-white'
-                  : 'bg-white border-gray-200 text-gray-600 hover:border-blue-300'
-              } ${child.exists ? '' : 'opacity-40 cursor-not-allowed'}`}
-            >
-              <span
-                className="inline-block w-2 h-2 rounded-full"
-                style={{ background: colors[child.id] ?? '#9ca3af' }}
-              />
-              {child.name}
-            </button>
-          ))}
-          <button
-            onClick={scanNow}
-            disabled={busy}
-            className="ml-auto text-xs px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold"
-          >
-            {busy ? t('storage.scanning') : `🔄 ${t('common.refresh')}`}
-          </button>
-        </div>
+        ))}
+      </div>
 
+      <div className="card flex flex-col gap-3">
         {watched.length === 0 && (
-          <p className="text-xs text-gray-500">
+          <p className="text-sm">
             {t('storage.noFolder')}
             {provider.children[0] && ` ${t('storage.folderExample', { folder: provider.children[0].folder })}`}
           </p>
         )}
-        {watched.filter(c => !c.baselined).map(c => (
-          <p key={c.id} className="text-xs text-gray-500">
-            {t('storage.observing', { name: c.name })}
-          </p>
-        ))}
-        {watched.filter(c => c.truncated).map(c => (
-          <p key={c.id} className="text-xs text-amber-600">
-            {t('storage.truncated', { name: c.name })}
-          </p>
-        ))}
+        {watched.filter(c => !c.baselined).map(c => <p key={c.id} className="text-sm">{t('storage.observing', { name: c.name })}</p>)}
+        {watched.filter(c => c.truncated).map(c => <p key={c.id} className="text-sm text-amber-800">{t('storage.truncated', { name: c.name })}</p>)}
 
-        {files.length === 0 ? (
-          <p className="text-sm text-gray-400 py-2">{t('storage.noChange')}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-gray-100">
+        {files.length === 0 ? <p className="text-sm">{t('storage.noChange')}</p> : (
+          <ul className="flex flex-col divide-y divide-gray-200">
             {/* A sync can bring dozens of files in one day: the five latest open, the rest folded. */}
-            <FoldedList
-              as="li" items={files} visible={5}
-              render={file => <FileRow key={file.id} file={file} colors={colors} />}
-            />
+            <FoldedList as="li" items={files} visible={5} render={file => <li key={file.id}><FileRow file={file} colors={colors} /></li>} />
           </ul>
         )}
+        <button onClick={scanNow} disabled={busy} className="btn btn-soft">{busy ? t('storage.scanning') : `🔄 ${t('common.refresh')}`}</button>
       </div>
 
+      {/* Emptying it forgets the lines only: no file is touched (ADR-0067). */}
       <HistoryList<FileEvent>
-        label={`🕘 ${t('storage.before')}`}
+        label={t('storage.before')}
         fetchPage={(_beforeId, limit, last) => fetchFiles(selected, 'history', limit, last)}
         getId={f => f.id}
-        renderItem={file => (
-          <ul className="bg-white rounded-xl px-3 shadow">
-            <FileRow file={file} colors={colors} />
-          </ul>
-        )}
+        renderItem={(file, remove) => <div className="card !py-1"><FileRow file={file} colors={colors} remove={remove} /></div>}
+        deleteOne={file => sendDelete(`/admin/files/${file.id}`, STORAGE_API)}
+        deleteAll={() => sendDelete(`/admin/files/history?before=${encodeURIComponent(startOfToday())}`, STORAGE_API)}
         reloadKey={selected}
       />
-    </section>
+    </Section>
   )
 }
 
-function FileRow({ file, colors }: { file: FileEvent; colors: Record<string, string> }) {
+function FileRow({ file, colors, remove }: { file: FileEvent; colors: Record<string, string>; remove?: ReactNode }) {
   const t = useT()
   const locale = useLocale()
-  const dimmed = file.kind === 'removed'
   return (
-    <li className="py-2 flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
-      {/* On a phone the name gets a line to itself; the details sit below it. */}
-      <div className="flex items-center gap-2 min-w-0 flex-1">
-        <span title={t(`storage.kind.${file.kind}`)} className="w-6 text-center shrink-0">{KIND_ICON[file.kind]}</span>
-        <span
-          className="inline-block w-2 h-2 rounded-full shrink-0"
-          style={{ background: colors[file.child_id] ?? '#9ca3af' }}
-        />
-        <span
-          title={file.path}
-          className={`min-w-0 flex-1 truncate ${dimmed ? 'text-gray-400 line-through' : 'text-gray-800'}`}
-        >
-          {file.name}
-        </span>
+    <div className="py-2.5 flex items-start gap-2.5">
+      <span role="img" aria-label={t(`storage.kind.${file.kind}`)} className="text-lg shrink-0">{KIND_ICON[file.kind]}</span>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-semibold break-words ${file.kind === 'removed' ? 'line-through text-gray-600' : ''}`}>{file.name}</p>
+        <p className="text-xs text-gray-600">
+          <span aria-hidden="true" className="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style={{ background: colors[file.child_id] ?? '#9ca3af' }} />
+          {[file.folder, file.size === null ? '' : formatBytes(file.size, t, locale), formatWhen(file.at, t, locale)].filter(Boolean).join(' · ')}
+        </p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-8 text-xs text-gray-500 sm:flex-nowrap sm:pl-0 sm:shrink-0">
-        {file.folder && (
-          <span className="bg-gray-100 text-gray-600 rounded-full px-2 py-0.5 whitespace-nowrap">
-            {file.folder}
-          </span>
-        )}
-        <span className="text-gray-400 whitespace-nowrap sm:w-16 sm:text-right">
-          {file.size === null ? '' : formatBytes(file.size, t, locale)}
-        </span>
-        <span className="whitespace-nowrap sm:w-32 sm:text-right">{formatWhen(file.at, t, locale)}</span>
-      </div>
-    </li>
+      {remove}
+    </div>
   )
 }

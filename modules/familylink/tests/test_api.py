@@ -225,3 +225,15 @@ def test_a_paste_opens_a_session_in_the_journal(api, tmp_path, monkeypatch):
     (session,) = body["sessions"]
     assert session["source"] == "paste" and session["ended_at"] is None and session["refreshable"] is True
     assert "abc" not in str(body)  # never a cookie value
+
+
+def test_the_journal_can_be_emptied_but_keeps_the_session_in_use(api, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.admin.settings.familylink_module_cookie_file", str(tmp_path / "pasted.txt"))
+    for _ in range(3):
+        api.post("/admin/cookie", json={"cookie": "SID=abc"})
+    current, _, first = api.get("/admin/sessions").json()["sessions"]
+
+    assert api.delete(f"/admin/sessions/{first['id']}").json() == {"deleted": 1}
+    assert api.delete(f"/admin/sessions/{current['id']}").status_code == 404
+    assert api.delete("/admin/sessions/history").json() == {"deleted": 1}
+    assert [s["id"] for s in api.get("/admin/sessions").json()["sessions"]] == [current["id"]]

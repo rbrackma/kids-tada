@@ -1,46 +1,35 @@
 import { useT } from '../i18n'
-import { WithFlags } from '../ui'
+import { Section, WithFlags } from '../ui'
 import { ModuleInfo } from './ModulesPanel'
 
-// The top of every main tab (ADR-0065): its icon and name in the tab's colour, what it is, which
-// containers make it up and whether they are on. The states are plain text with a dot:
-// information, not buttons. How to switch a module on is SetupNotice's job, above this.
+// The end of every main tab: what it is for, which containers make it up and whether they are on.
+// Folded, because it is read once (ADR-0067). How to switch a module on is SetupNotice's job, at
+// the top of the page.
 
 const STATE_DOT: Record<ModuleInfo['state'], string> = {
   up: '#16a34a', down: '#dc2626', off: '#9ca3af', unknown: '#64748b',
 }
 
-export default function ModuleIntro({ icon, title, description, containers, modules }: {
-  icon: string; title: string; description: string; containers: string[]; modules: ModuleInfo[]
+export default function ModuleIntro({ tab, title, description, containers, modules }: {
+  tab: string; title: string; description: string; containers: string[]; modules: ModuleInfo[]
 }) {
   const t = useT()
   const mine = containers.map(name => modules.find(m => m.container === name)).filter((m): m is ModuleInfo => !!m)
 
   return (
-    <header className="mb-4">
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="grid place-items-center w-12 h-12 rounded-2xl text-2xl shrink-0 bg-[rgb(var(--accent))] shadow-lg shadow-[rgb(var(--accent)/0.35)]"
-        >
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-2xl font-extrabold text-white leading-tight">{title}</h2>
-          {mine.length > 0 && (
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-white/70">
-              {mine.map(m => (
-                <span key={m.container} className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full" style={{ background: STATE_DOT[m.state] }} aria-hidden="true" />
-                  <code className="font-mono">{m.container}</code>
-                  <span className="text-white/55">· {t(`intro.state.${m.state}`)}</span>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-      <p className="mt-2 text-sm text-white/80 max-w-4xl"><WithFlags text={description} /></p>
-    </header>
+    <div className="mt-8">
+      <Section fold={`about.${tab}`} icon="ℹ️" title={title}>
+        <p className="text-sm text-white/90"><WithFlags text={description} /></p>
+        <ul className="mt-3 flex flex-col gap-1.5 text-xs text-white/85">
+          {mine.map(m => (
+            <li key={m.container} className="flex flex-wrap items-center gap-x-2">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ background: STATE_DOT[m.state] }} aria-hidden="true" />
+              <code className="font-mono break-all">{m.container}</code>
+              <span>· {t(`intro.state.${m.state}`)}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
   )
 }

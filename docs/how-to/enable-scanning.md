@@ -322,7 +322,7 @@ then `docker compose up -d` again. What changes:
 - **One matching folder → it is proposed. Two (say two German teachers) → nothing is proposed and
   the child taps the right one.** A subject with no folder proposes nothing either. It never guesses
   between folders, and it never creates a course folder — « Autre » is the only one it can add.
-- **Correct the matching in Admin → Documents → 🧭 Règles → Dossiers par matière.** Each subject
+- **Correct the matching in Admin → Documents → 🧭 Classement → Dossiers par matière.** Each subject
   shows the folders it was matched to; pick others, or none. Saving applies to the documents already
   waiting.
 - **Each school year the folders change.** Point the folder sync at the new year's folder; the
@@ -343,7 +343,7 @@ button  →  PDF at the top of the share  →  classify proposes  →  the child
 ```
 
 and what the child saves on their computer travels back down through the same folder. The kiosk
-shows nothing extra; parents see what changed in **Admin → Documents → 🗂️ Fichiers récents**.
+shows nothing extra; parents see what changed in **Admin → Documents → 🗂️ Fichiers**.
 
 **What it takes, in this order.** The full walk-through, with every command and what to expect, is
 [Enable OneDrive sync](enable-storage.md); in short:

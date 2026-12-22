@@ -1,7 +1,7 @@
 # ADR-0053: History Lists in Admin — Today Open, the Rest Folded, Loaded 10 Then 100 at a Time
 
 **Date:** 2026-12-13
-**Status:** **Accepted**
+**Status:** **Accepted**, **amended** (2026-12-22) by [ADR-0067](0067-admin-phone-first.md): every history can be deleted
 
 **See also:** [ADR-0047](0047-super-stop-and-super-listen.md) (superhero countdowns) ·
 [ADR-0024](0024-homework-undo.md) (homework completions) ·

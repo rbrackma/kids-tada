@@ -160,7 +160,7 @@ step-by-step walkthrough, with Admin and the kiosk side by side:
 - **Group** = exactly **one task list** of the child (a Kids-TaDa list, or a Google Tasks list,
   ADR-0063). It is the same thing the kiosk shows as one section, shown only on the weekdays
   the list is active.
-- **Rule** (set by a parent in Admin → Famille → Incitations → 📱 Temps d'écran):
+- **Rule** (set by a parent in Admin → Famille → 📱 Écrans → 📱 Temps d'écran):
   *provider* + *child* + one or more *lists* + *minutes* + *device* (or Steam account) + optional *app*. Example: "Google Family
   Link — when Lina has finished *Après l'école*, Lina gets 20 min on Minecraft (Tablette)".
 - **Provider** = the system the time is granted in: **Google Family Link**, **Steam**
