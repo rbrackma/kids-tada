@@ -64,7 +64,6 @@ class TestRunDailyGifDownload:
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
         monkeypatch.setattr(settings, "giphy_max_downloads_a_day", 3)
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
         _children(monkeypatch, keywords={"child1": ["ferrari"]})
 
         monkeypatch.setattr(
@@ -88,7 +87,6 @@ class TestRunDailyGifDownload:
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
         monkeypatch.setattr(settings, "giphy_max_downloads_a_day", 4)
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
         _children(monkeypatch, keywords={"child1": ["ferrari"], "child2": ["minions"]})
 
         monkeypatch.setattr(
@@ -112,7 +110,6 @@ class TestRunDailyGifDownload:
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
         monkeypatch.setattr(settings, "giphy_max_downloads_a_day", 1)
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
         _children(monkeypatch, keywords={"child1": ["ferrari"]})
 
         db.add(GifCandidate(
@@ -140,7 +137,7 @@ class TestRunDailyGifDownload:
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
         monkeypatch.setattr(settings, "giphy_max_downloads_a_day", 10)
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 1)
+        gifs_module.set_max_kept(db, 1)
         _children(monkeypatch, keywords={"child1": ["ferrari"]})
 
         db.add(GifCandidate(
@@ -169,7 +166,6 @@ class TestRunManualGifDownloadForChild:
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
         monkeypatch.setattr(
             gifs_module, "search_giphy",
             lambda api_key, term, offset=0, limit=25: [_fake_gif(f"g{offset + i}") for i in range(10)],
@@ -188,7 +184,6 @@ class TestRunManualGifDownloadForChild:
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 300)
         set_giphy_keywords_override(db, "child1", ["dinosaurs"])
 
         seen_terms = []
@@ -230,7 +225,7 @@ class TestRunManualGifDownloadForChild:
 
         _patch_storage(monkeypatch, gifs_module, tmp_path)
         monkeypatch.setattr(settings, "giphy_api_key", "key")
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 1)
+        gifs_module.set_max_kept(db, 1)
         db.add(GifCandidate(
             giphy_id="kept1", child_id="child1", keyword="ferrari", title="x", status="approved",
         ))
@@ -285,7 +280,7 @@ class TestDecideGif:
         assert db.query(GifCandidate).filter_by(giphy_id="g1", child_id="child1").count() == 1
 
     def test_discard_from_approved_frees_disk_slot(self, db, monkeypatch, tmp_path):
-        """Re-review path — retiring an already-kept GIF (GIPHY_MAX_KEPT_ON_DISK recovery)."""
+        """Re-review path — retiring an already-kept GIF (back under the limit of kept GIFs)."""
         import app.services.gifs as gifs_module
         from app.models import GifCandidate
 

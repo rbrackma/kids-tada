@@ -152,7 +152,7 @@ flowchart TD
     GIFDECIDE{{32. POST /gifs/id/decide\nkeep or discard}}
     GIFAPPROVED[(33. Approved GIF file\ndata/gifs/approved/)]
     GIFCELEB(["34. Celebration overlay\nGET /children/id/gifs — same overlay as node 13"])
-    SCHED -->|G.1 runs 03:00 daily, skipped if GIPHY_MAX_KEPT_ON_DISK already reached| GIFSEARCH
+    SCHED -->|G.1 runs 03:00 daily, skipped if the limit of kept GIFs is reached| GIFSEARCH
     GIFSEARCH -->|G.2 new giphy_id only, quota split evenly across children with keywords| GIFROW
     GIFROW -->|G.3 shown in 'Charger les GIFs à valider'| PARENT_GIF
     PARENT_GIF -->|G.4 keep or discard| GIFDECIDE
@@ -279,7 +279,7 @@ flowchart TD
   click SCHED href "#flow-step28" "AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0, timezone=settings.timezone) — app/services/gifs.py::run_daily_gif_download"
   click GIFSEARCH href "#flow-step29" "Round-robins through a child's CHILD_N_GIPHY_KEYWORDS, paginating the Giphy search API via offset until quota new GIFs are found or a safety attempt-cap is hit"
   click GIFROW href "#flow-step30" "UNIQUE(child_id, giphy_id) — the row is never deleted, even once discarded, so a rejected id is never re-downloaded"
-  click PARENT_GIF href "#flow-step31" "Both sections are click-to-load (GIFs are heavy) — 'GIFs à valider' for the first pass, 'GIFs gardés' to re-review already-approved GIFs and free room under GIPHY_MAX_KEPT_ON_DISK"
+  click PARENT_GIF href "#flow-step31" "Both sections are click-to-load (GIFs are heavy) — 'GIFs à valider' for the first pass, 'GIFs gardés' to re-review already-approved GIFs and free room under the limit set in the same section"
   click GIFDECIDE href "#flow-step32" "Single endpoint for both review sections — app/services/gifs.py::decide_gif. A decided GIF is filtered out of the Admin list client-side immediately"
   click GIFAPPROVED href "#flow-step33" "Served to the kiosk via a StaticFiles mount at /gif-files/<child_id>/<giphy_id>.gif"
   click GIFCELEB href "#flow-step34" "Celebration.tsx fetches GET /children/{id}/gifs and picks one at random — falls back to a static ⭐️ if the child has no approved GIFs yet"

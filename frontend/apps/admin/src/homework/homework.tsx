@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
-import { Field, HistoryList, Note, Rich, Section } from '../ui'
+import { DeleteButton, Field, HistoryList, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
@@ -145,7 +145,7 @@ export function SubjectRow({ subject, onSave }: {
 
 export function HomeworkCompletionRow({ c, undoing, onUndo, remove }: {
   c: HomeworkCompletion; undoing: string | null; onUndo: (c: HomeworkCompletion) => void
-  // The entry's own bin, in the history.
+  // The entry's own bin.
   remove?: ReactNode
 }) {
   const icon = useRewardUnitIcon()
@@ -165,16 +165,19 @@ export function HomeworkCompletionRow({ c, undoing, onUndo, remove }: {
         </p>
       </div>
       {!c.undoneAt && (
-        <button disabled={undoing === c.id} onClick={() => onUndo(c)} className="btn btn-softwarn shrink-0 !px-3">↩ {t('common.undo')}</button>
+        <button disabled={undoing === c.id} onClick={() => onUndo(c)} aria-label={t('common.undo')} className="btn btn-softwarn shrink-0 !px-3">↩<span className="hidden sm:inline">{t('common.undo')}</span></button>
       )}
       {remove}
     </div>
   )
 }
 
-export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyKey }: {
+const deleteCompletion = (c: HomeworkCompletion) => sendDelete(`/homework/completions/${encodeURIComponent(c.id)}`)
+
+export function HomeworkCompletionsCard({ completions, undoing, onUndo, onDeleted, historyKey }: {
   completions: HomeworkCompletion[]; undoing: string | null
   onUndo: (c: HomeworkCompletion) => void
+  onDeleted: () => void
   historyKey: number
 }) {
   const t = useT()
@@ -182,7 +185,12 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyK
     <Section icon="✅" title={t('homework.tickedToday')} help={t('homework.tickedHelp')}>
       <div className="card !py-2 divide-y divide-gray-200">
         {completions.length === 0 && <p className="text-sm py-2">{t('homework.noneTicked')}</p>}
-        {completions.map(c => <HomeworkCompletionRow key={c.id} c={c} undoing={undoing} onUndo={onUndo} />)}
+        {completions.map(c => (
+          <HomeworkCompletionRow
+            key={c.id} c={c} undoing={undoing} onUndo={onUndo}
+            remove={<DeleteButton onDelete={() => deleteCompletion(c).catch(() => {}).finally(onDeleted)} />}
+          />
+        ))}
       </div>
       <HistoryList<HomeworkCompletion>
         label={t('homework.tickedBefore')}
@@ -191,7 +199,7 @@ export function HomeworkCompletionsCard({ completions, undoing, onUndo, historyK
         renderItem={(c, remove) => (
           <div className="card !py-1"><HomeworkCompletionRow c={c} undoing={undoing} onUndo={onUndo} remove={remove} /></div>
         )}
-        deleteOne={c => sendDelete(`/homework/completions/${encodeURIComponent(c.id)}`)}
+        deleteOne={deleteCompletion}
         deleteAll={() => sendDelete('/homework/completions/history')}
         reloadKey={historyKey}
       />
@@ -298,7 +306,7 @@ export function HomeworkModuleManager() {
             usually here *because* something went wrong. The undo itself needs
             the module (it un-ticks upstream too) and will say so if it fails. */}
         <HomeworkCompletionsCard
-          completions={completions} undoing={undoing} onUndo={undoCompletion} historyKey={historyKey}
+          completions={completions} undoing={undoing} onUndo={undoCompletion} onDeleted={reload} historyKey={historyKey}
         />
       </>
     )
@@ -337,7 +345,7 @@ export function HomeworkModuleManager() {
       </Section>
 
       <HomeworkCompletionsCard
-        completions={completions} undoing={undoing} onUndo={undoCompletion} historyKey={historyKey}
+        completions={completions} undoing={undoing} onUndo={undoCompletion} onDeleted={reload} historyKey={historyKey}
       />
 
       {/* Set once and rarely touched again: folded */}

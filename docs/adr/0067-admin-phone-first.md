@@ -61,8 +61,11 @@ colours but kept pages drawn for a computer, and using it meant zooming in and o
 
 ### 3. Every history can be deleted
 
-Each entry has a 🗑 and each history a « delete all », both asking once more. **Coins, stats and what is
-still running do not change.** Rows that coins or stats are counted from are hidden (table
+Each entry has a 🗑, today's included, and each history a « delete all » **beside its title, so it works
+without opening it**. Both ask once more. **Coins and stats do not change.** « Delete all » takes only
+what the folded history holds. The 🗑 of something still going on ends it first, and its question says
+so: a running superhero is called off without penalty, a bonus not yet tapped is taken back. Screen
+time has no 🗑 until it is given or refused. Rows that coins or stats are counted from are hidden (table
 `hidden_history`) rather than deleted. `HistoryList` requires both functions, so a new history without
 them doesn't compile; the skill `admin-history-lists` says the same.
 
@@ -80,6 +83,12 @@ cuts anything longer.
 One tap sets France (0 → 20) or Germany (6 → 1). The range that earns a coin is chosen on that scale
 and follows it when the scale changes. Existing settings stay as they are, with 0 as the worst grade.
 When the best grade is the smaller number, the kiosk shows the grade alone ("2+"), not "2/1".
+
+### 6. How many GIFs to keep is set in Admin
+
+It was `GIPHY_MAX_KEPT_ON_DISK` in `.env`: changing it meant editing a file on the NAS and restarting.
+It is now a field in Famille → GIFs → GIFs gardés, kept in the database (table `gif_settings`), 300 until
+a parent changes it. The old variable is ignored. At the limit downloads stop; no GIF is deleted.
 
 ## Alternatives considered
 

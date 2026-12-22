@@ -66,13 +66,14 @@ def list_bonuses(
 
 
 def delete_bonus_from_history(db: Session, bonus_id: int) -> None:
-    """Off Admin's list for good. The coins it gave, and its place in Stats, stay (ADR-0067)."""
+    """Off Admin's list for good. The coins it gave, and its place in Stats, stay (ADR-0067).
+    One the child can still tap is taken back first."""
     bonus = db.get(CoinBonus, bonus_id)
     if bonus is None:
         raise BonusNotFoundError(bonus_id)
     waiting = bonus.claimed_at is None and bonus.revoked_at is None
     if waiting and bonus.created_at >= start_of_today_utc_naive():
-        raise history.HistoryEntryInUseError(bonus_id)  # the child can still tap it
+        revoke_bonus(db, bonus_id)
     history.hide(db, history.BONUS, [bonus_id])
     db.commit()
 

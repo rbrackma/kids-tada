@@ -3,7 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames, sendDelete } from '../shared'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
-import { Check, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
+import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { AddMinutes, SaveBar, minutesText } from './steam'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
@@ -80,7 +80,7 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
       </StatusLine>
       {state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
-      {state === 'ready' && <SessionJournal reloadKey={status} onChanged={check} />}
+      {state === 'ready' && <SessionJournal reloadKey={status} />}
     </Section>
   )
 }
@@ -347,15 +347,16 @@ function diagnosis(s: CookieSessionInfo, t: T): string | null {
   return null
 }
 
-function SessionJournal({ reloadKey, onChanged }: { reloadKey: unknown; onChanged: () => void }) {
+function SessionJournal({ reloadKey }: { reloadKey: unknown }) {
   const t = useT()
   const locale = useLocale()
   const [journal, setJournal] = useState<Journal | null>(null)
   const [failed, setFailed] = useState(false)
 
-  useEffect(() => {
-    call<Journal>('/familylink/sessions').then(setJournal).catch(() => setJournal(null))
-  }, [reloadKey])
+  const load = useCallback(
+    () => call<Journal>('/familylink/sessions').then(setJournal).catch(() => setJournal(null)), [],
+  )
+  useEffect(() => { load() }, [load, reloadKey])
 
   if (!journal || journal.sessions.length === 0) return null
   const [now, ...past] = journal.sessions
@@ -366,13 +367,14 @@ function SessionJournal({ reloadKey, onChanged }: { reloadKey: unknown; onChange
   const deletable = (s: CookieSessionInfo) => s !== now || s.ended_at !== null
   const remove = (path: string) => {
     setFailed(false)
-    sendDelete(`/familylink/sessions/${path}`).then(onChanged).catch(() => setFailed(true))
+    return sendDelete(`/familylink/sessions/${path}`).then(load).catch(() => setFailed(true))
   }
 
   return (
     <div className="card !py-1 text-sm">
       <RowFold
         title={`🕘 ${t('familyLink.session.title')}`}
+        action={journal.sessions.some(deletable) && <DeleteAllButton onDelete={() => remove('history')} />}
         summary={now.ended_at
           ? <span className="text-amber-800">{t('familyLink.session.ended', { duration: duration(now.lasted_minutes, t), reason: word('end', now.end_reason, t) })}</span>
           : <span className="text-green-800">{t('familyLink.session.active', { duration: duration(now.lasted_minutes, t) })}</span>}
@@ -390,7 +392,6 @@ function SessionJournal({ reloadKey, onChanged }: { reloadKey: unknown; onChange
               check: Math.round(journal.check_seconds / 60), renew: Math.round(journal.rotate_seconds / 60),
             })}
           </p>
-          {failed && <Note>{t('history.deleteFailed')}</Note>}
           {journal.sessions.map(s => (
             <div key={s.id} className="rounded-xl bg-gray-100 px-3 py-2 flex flex-col gap-1">
               <div className="flex items-start gap-2">
@@ -413,13 +414,9 @@ function SessionJournal({ reloadKey, onChanged }: { reloadKey: unknown; onChange
               {s !== now && diagnosis(s, t) && <p className="text-xs text-amber-800">💡 {diagnosis(s, t)}</p>}
             </div>
           ))}
-          {journal.sessions.some(deletable) && (
-            <button onClick={() => { if (confirm(t('history.confirmAll'))) remove('history') }} className="btn btn-softbad">
-              🗑 {t('history.deleteAll')}
-            </button>
-          )}
         </div>
       </RowFold>
+      {failed && <div className="pb-2"><Note>{t('history.deleteFailed')}</Note></div>}
     </div>
   )
 }

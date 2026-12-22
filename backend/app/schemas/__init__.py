@@ -1,7 +1,7 @@
 """Pydantic response models for the public API."""
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 TimeBand = Literal[
     "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00",
@@ -224,6 +224,10 @@ class GifStatsOut(BaseModel):
     giphy_max_kept_on_disk: int
     daily_download_hour: int  # local to `timezone` — when run_daily_gif_download fires next
     timezone: str
+
+
+class UpdateGifSettingsRequest(BaseModel):
+    max_kept: int = Field(ge=1, le=10_000)
 
 
 class DecideGifRequest(BaseModel):

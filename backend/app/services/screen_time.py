@@ -776,7 +776,11 @@ def delete_reward_from_history(db: Session, reward_id: int) -> None:
     reward = db.get(ScreenTimeReward, reward_id)
     if reward is None:
         raise ScreenTimeRewardNotFoundError(reward_id)
-    if reward_status(reward) in ("claimed", "on_hold") or reward.reward_date >= _today_local():
+    status = reward_status(reward)
+    # Today's can go once settled; before that the child can still claim it.
+    if status in ("claimed", "on_hold") or (
+        status not in ("granted", "declined") and reward.reward_date >= _today_local()
+    ):
         raise history.HistoryEntryInUseError(reward_id)
     history.hide(db, history.SCREEN_TIME, [reward_id])
     db.commit()

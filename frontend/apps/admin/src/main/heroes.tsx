@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, SuperHeroImages, sendDelete, useRewardUnitIcon } from '../shared'
-import { Choice, Field, HistoryList, Note, Section } from '../ui'
+import { Choice, DeleteButton, Field, HistoryList, Note, Section } from '../ui'
 import { useT, type T } from '../i18n'
 
 // The superheroes: Super stop and Super j'écoute. Their own place in Family since ADR-0067; they
@@ -255,7 +255,7 @@ function CountdownCard({ c, children, onCancel, onEnforce, onUpdate, remove, dat
   onCancel: (id: number) => void
   onEnforce: (id: number, cheat: boolean) => void
   onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void
-  // The entry's own bin, in the history.
+  // The entry's own bin.
   remove?: ReactNode
   // Show the day too: in the history, « 15:20 » alone says nothing.
   dated?: boolean
@@ -335,7 +335,7 @@ function CountdownCard({ c, children, onCancel, onEnforce, onUpdate, remove, dat
 
 export function SuperHeroesPage({
   children, countdowns, stopOptions, onStart, onCancel, onEnforce, onUpdate, onAddOption, onDeleteOption,
-  onToggleSuperHero, onSetSuperHeroImage,
+  onToggleSuperHero, onSetSuperHeroImage, onDelete,
 }: {
   children: ChildSummary[]
   countdowns: Countdown[]
@@ -344,6 +344,8 @@ export function SuperHeroesPage({
   onCancel: (id: number) => void | Promise<unknown>
   onEnforce: (id: number, cheat: boolean) => void | Promise<unknown>
   onUpdate: (id: number, changes: { minutes?: number; penaltyCoins?: number }) => void | Promise<unknown>
+  // Off the list for good; one still running is called off first.
+  onDelete: (id: number) => void
   onAddOption: (childId: string, label: string) => void
   onDeleteOption: (id: number) => void
   onToggleSuperHero: (childId: string, enabled: boolean) => void
@@ -397,7 +399,16 @@ export function SuperHeroesPage({
       <Section icon="🦸" title={t('superHeroes.todayTitle')} help={t('superHeroes.help')} count={sorted.filter(isRunning).length}>
         {sorted.length === 0
           ? <p className="text-sm text-white/80">{t('superHeroes.noneToday')}</p>
-          : <div className="flex flex-col gap-2">{sorted.map(c => <CountdownCard key={c.id} c={c} {...actions} />)}</div>}
+          : (
+            <div className="flex flex-col gap-2">
+              {sorted.map(c => (
+                <CountdownCard
+                  key={c.id} c={c} {...actions}
+                  remove={<DeleteButton onDelete={() => onDelete(c.id)} question={isRunning(c) ? t('history.stopAndDelete') : undefined} />}
+                />
+              ))}
+            </div>
+          )}
 
         {/* Finished before today: folded, 10 then 100 at a time (ADR-0053) */}
         <HistoryList<Countdown>

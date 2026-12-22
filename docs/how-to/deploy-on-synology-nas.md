@@ -320,8 +320,9 @@ GIPHY_API_KEY=<the key you copied>
 CHILD_1_GIPHY_KEYWORDS=ferrari lamborgini
 CHILD_2_GIPHY_KEYWORDS=super minions
 GIPHY_MAX_DOWNLOADS_A_DAY=30
-GIPHY_MAX_KEPT_ON_DISK=300
 ```
+
+How many GIFs are kept at most (300 to begin with) is set in Admin: Famille → GIFs → GIFs gardés.
 
 The free tier's rate limits are per-request and generous — the daily job makes at most a
 handful of search calls per configured child, well under quota. See `.env.example` for

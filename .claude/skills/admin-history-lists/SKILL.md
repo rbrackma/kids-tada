@@ -11,11 +11,14 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 - **Everything older** goes in `<HistoryList>` (`frontend/apps/admin/src/ui.tsx`): folded,
   10 most recent on opening, then « Afficher 100 de plus ».
 - **The backend never returns a whole history table.**
-- **Every history can be deleted**: a 🗑 on each entry, and « Tout effacer » for all of it, both asking
-  once more before they act. `deleteOne` and `deleteAll` are required props, so leaving them out is a
+- **Every history can be deleted**: a 🗑 on each entry, and « Tout supprimer » for all of it, beside the
+  title so it works while the history is folded (`HistoryList` draws it). Both ask once more. `deleteOne` and `deleteAll` are required props, so leaving them out is a
   TypeScript error.
-- **Deleting a history never changes a coin balance, the stats or what is still running.** It only
-  removes lines from the list.
+- **Today's entries have the 🗑 too** (`<DeleteButton>` on the row). If the entry is still going on, deleting
+  ends it first without costing anything, and `question` says so (« Arrêter et supprimer ? »). If ending it
+  would take something from a child, show no 🗑 until it is settled (screen time).
+- **« Tout supprimer » never touches today or what is still running, and no deletion changes a coin
+  balance or the stats.**
 
 ## Backend: a history endpoint
 
@@ -25,7 +28,8 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 3. Without `limit`, keep the endpoint's previous behaviour (an Admin tab open across a deploy).
 4. If the list has a "current" part, offer it separately (`?scope=current` / `?scope=history`,
    or a dedicated endpoint) so the open part doesn't page.
-5. Add `DELETE …/history` (all) and `DELETE …/{id}` (one). Never touch a current entry: answer 409/404.
+5. Add `DELETE …/history` (all: only what the history lists, with its filters) and `DELETE …/{id}`
+   (one, today's included: end it first, or answer 409).
    - If coins, stats or "already done" checks read the row, **don't delete the row**: hide it with
      `services/history.py` (table `hidden_history`) and filter hidden ids out of the history query.
    - If nothing else reads it (a log), delete the row.
@@ -40,7 +44,7 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 <HistoryList<Countdown>
   fetchPage={(beforeId, limit) => fetchCountdownHistory(beforeId, limit)}
   getId={c => c.id}
-  renderItem={c => <CountdownRow countdown={c} />}
+  renderItem={(c, remove) => <CountdownRow countdown={c} remove={remove} />}
   deleteOne={c => sendDelete(`/countdowns/${c.id}`)}
   deleteAll={() => sendDelete('/countdowns/history')}
   reloadKey={version}   // bump after a change on the page

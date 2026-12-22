@@ -209,6 +209,8 @@ class TestDeleteHistory:
         assert [f["id"] for f in client.get("/admin/files").json()] == [second["id"]]
         kept = client.delete("/admin/files/history", params={"before": "2020-01-01T00:00:00Z"})
         assert kept.json() == {"deleted": 0}
+        other = {"before": "2100-01-01T00:00:00Z", "child": "someone-else"}
+        assert client.delete("/admin/files/history", params=other).json() == {"deleted": 0}
         everything = client.delete("/admin/files/history", params={"before": "2100-01-01T00:00:00Z"})
         assert everything.json() == {"deleted": 1}
         assert client.get("/admin/files").json() == []

@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete } from '../shared'
-import { Check, Choice, Field, Fold, FoldedList, HistoryList, Note, RowFold, Section } from '../ui'
+import { Check, Choice, DeleteButton, Field, Fold, FoldedList, HistoryList, Note, RowFold, Section } from '../ui'
 import { useT, type T } from '../i18n'
 
 // Screen-time rewards (ADR-0046, step 1). A rule says: when every task of one Google
@@ -262,6 +262,11 @@ export function ScreenTimeManager({ children, rewards, pollMs }: {
     </div>
   )
 
+  // Only once it is settled: until then the child can still ask for it.
+  const removeToday = (r: Reward) => (r.status === 'granted' || r.status === 'declined') && (
+    <DeleteButton onDelete={() => sendDelete(`/screen-time/rewards/${r.id}`).catch(() => {}).finally(rewards.refresh)} />
+  )
+
   return (
     <>
       <Section icon="🔔" title={t('screenTime.toGrant')} count={rewards.toGrant.length}>
@@ -295,7 +300,7 @@ export function ScreenTimeManager({ children, rewards, pollMs }: {
       <Section icon="🕘" title={t('screenTime.earned')}>
         {today.length === 0
           ? <p className="text-sm text-white/80">{t('screenTime.noneToday')}</p>
-          : <div className="flex flex-col gap-2">{today.map(r => <div key={r.id}>{row(r)}</div>)}</div>}
+          : <div className="flex flex-col gap-2">{today.map(r => <div key={r.id}>{row(r, removeToday(r))}</div>)}</div>}
         {/* Before today: folded, 10 then 100 at a time (ADR-0053) */}
         <HistoryList<Reward>
           fetchPage={fetchRewardHistory} getId={r => r.id} renderItem={row}

@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { FoldedList, HistoryList, Section } from '../ui'
+import { DeleteButton, FoldedList, HistoryList, Section } from '../ui'
 import { formatBytes, sendDelete } from '../shared'
 import { useT, type T } from '../i18n'
 
@@ -144,7 +144,11 @@ export default function StorageManager({ children }: { children: ChildColor[] })
         {files.length === 0 ? <p className="text-sm">{t('storage.noChange')}</p> : (
           <ul className="flex flex-col divide-y divide-gray-200">
             {/* A sync can bring dozens of files in one day: the five latest open, the rest folded. */}
-            <FoldedList as="li" items={files} visible={5} render={file => <li key={file.id}><FileRow file={file} colors={colors} /></li>} />
+            <FoldedList as="li" items={files} visible={5} render={file => (
+              <li key={file.id}>
+                <FileRow file={file} colors={colors} remove={<DeleteButton onDelete={() => deleteFile(file).catch(() => {}).finally(reload)} />} />
+              </li>
+            )} />
           </ul>
         )}
         <button onClick={scanNow} disabled={busy} className="btn btn-soft">{busy ? t('storage.scanning') : `🔄 ${t('common.refresh')}`}</button>
@@ -156,13 +160,18 @@ export default function StorageManager({ children }: { children: ChildColor[] })
         fetchPage={(_beforeId, limit, last) => fetchFiles(selected, 'history', limit, last)}
         getId={f => f.id}
         renderItem={(file, remove) => <div className="card !py-1"><FileRow file={file} colors={colors} remove={remove} /></div>}
-        deleteOne={file => sendDelete(`/admin/files/${file.id}`, STORAGE_API)}
-        deleteAll={() => sendDelete(`/admin/files/history?before=${encodeURIComponent(startOfToday())}`, STORAGE_API)}
+        deleteOne={deleteFile}
+        deleteAll={() => sendDelete(
+          `/admin/files/history?before=${encodeURIComponent(startOfToday())}${selected ? `&child=${encodeURIComponent(selected)}` : ''}`, STORAGE_API,
+        )}
         reloadKey={selected}
       />
     </Section>
   )
 }
+
+// The line only, not the file.
+const deleteFile = (file: FileEvent) => sendDelete(`/admin/files/${file.id}`, STORAGE_API)
 
 function FileRow({ file, colors, remove }: { file: FileEvent; colors: Record<string, string>; remove?: ReactNode }) {
   const t = useT()

@@ -6,14 +6,22 @@ import pytest
 
 from app.models import CoinBonus, CoinTransaction, Countdown, HomeworkCompletion, ScreenTimeReward
 from app.services import stats
-from app.services.bonuses import delete_bonus_from_history, delete_bonus_history, list_bonuses
+from app.services.bonuses import (
+    BonusUnavailableError,
+    claim_bonus,
+    delete_bonus_from_history,
+    delete_bonus_history,
+    list_bonuses,
+)
 from app.services.coins import get_balance, start_of_today_utc_naive
 from app.services.countdowns import (
     MAX_TYPED_LENGTH,
     CountdownNotFoundError,
     delete_countdown_from_history,
     delete_countdown_history,
+    enforce_penalty,
     extra_tasks_of,
+    list_active_countdowns_for_child,
     list_countdowns,
     start_countdown,
 )
@@ -109,13 +117,44 @@ def test_one_entry_at_a_time(db, past):
     assert list_reward_history(db) == []
 
 
-def test_what_still_runs_or_waits_is_not_history(db, past):
+def test_deleting_one_of_today_stops_it_first_and_costs_nothing(db, past):
+    before = get_balance(db, "child1")
     running = next(c for c in list_countdowns(db) if c.label == "running")
-    with pytest.raises(HistoryEntryInUseError):
-        delete_countdown_from_history(db, running.id)
-    with pytest.raises(HistoryEntryInUseError):
-        delete_bonus_from_history(db, list_bonuses(db, "current")[0].id)
+    assert [c.id for c in list_active_countdowns_for_child(db, "child1")] == [running.id]
+    for countdown in list_countdowns(db, "current"):
+        delete_countdown_from_history(db, countdown.id)
+    waiting = list_bonuses(db, "current")[0]
+    delete_bonus_from_history(db, waiting.id)
 
+    assert list_countdowns(db, "current") == [] and list_bonuses(db, "current") == []
+    assert list_active_countdowns_for_child(db, "child1") == []
+    assert running.cancelled_at is not None and running.penalty_applied_at is None
+    with pytest.raises(BonusUnavailableError):
+        claim_bonus(db, "child1", waiting.id)
+    assert get_balance(db, "child1") == before
+
+
+def test_a_superhero_just_finished_leaves_the_kiosk_when_deleted(db):
+    countdown = start_countdown(db, child_id="child1", pool=False, label="x", duration_seconds=60, penalty_coins=1)
+    enforce_penalty(db, countdown.id)
+    assert len(list_active_countdowns_for_child(db, "child1")) == 1
+    balance = get_balance(db, "child1")
+    delete_countdown_from_history(db, countdown.id)
+    assert list_active_countdowns_for_child(db, "child1") == []
+    assert get_balance(db, "child1") == balance
+
+
+def test_a_reward_of_today_goes_once_it_is_settled(db, past):
+    today = next(r for r in list_recent_rewards(db) if r.reward_date == _today_local())
+    with pytest.raises(HistoryEntryInUseError):
+        delete_reward_from_history(db, today.id)  # the child can still claim it
+    today.claimed_at = today.granted_at = start_of_today_utc_naive()
+    db.commit()
+    delete_reward_from_history(db, today.id)
+    assert today not in list_recent_rewards(db)
+
+
+def test_a_reward_waiting_for_a_parent_is_not_history(db, past):
     waiting = next(r for r in list_recent_rewards(db) if r.claimed_at and not r.granted_at)
     with pytest.raises(HistoryEntryInUseError):
         delete_reward_from_history(db, waiting.id)
@@ -161,7 +200,7 @@ def test_the_endpoints(client, api_db):
     running = next(c.id for c in list_countdowns(api_db) if c.label == "running")
     old = list_countdowns(api_db, "history")[0].id
 
-    assert client.delete(f"/countdowns/{running}").status_code == 409
+    assert client.delete(f"/countdowns/{running}").status_code == 204
     assert client.delete(f"/countdowns/{old}").status_code == 204
     assert client.delete("/countdowns/9999").status_code == 404
     assert client.delete("/countdowns/history").json() == {"deleted": 2}

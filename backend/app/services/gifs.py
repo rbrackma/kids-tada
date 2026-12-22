@@ -33,7 +33,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
-from app.models import GifCandidate
+from app.models import GifCandidate, GifSettings
 from app.services.child_settings import effective_giphy_keywords
 from app.utils import split_evenly
 
@@ -56,6 +56,11 @@ DAILY_DOWNLOAD_HOUR = 3
 # so a parent can test the pipeline right after setting a child's keywords,
 # not to compete with the nightly job's GIPHY_MAX_DOWNLOADS_A_DAY budget.
 MANUAL_DOWNLOAD_QUOTA = 5
+
+# How many approved GIFs are kept at most, until a parent chooses another number in Admin
+# (Famille → GIFs). Once reached, downloads pause; nothing is ever deleted because of it.
+DEFAULT_MAX_KEPT = 300
+_SETTINGS_ID = "global"
 
 GIF_DATA_DIR = Path("data/gifs")
 GIF_PENDING_ROOT = GIF_DATA_DIR / "pending"
@@ -150,6 +155,16 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
     return downloaded
 
 
+def get_max_kept(db: Session) -> int:
+    row = db.get(GifSettings, _SETTINGS_ID)
+    return DEFAULT_MAX_KEPT if row is None else row.max_kept
+
+
+def set_max_kept(db: Session, max_kept: int) -> None:
+    db.merge(GifSettings(id=_SETTINGS_ID, max_kept=max_kept))
+    db.commit()
+
+
 def run_daily_gif_download(db: Session) -> dict[str, int]:
     """Entry point called by the scheduler (see app/main.py). Returns how many
     new candidates were downloaded per child — empty dict if nothing ran."""
@@ -164,11 +179,12 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
         return {}
 
     approved_count = db.query(GifCandidate).filter_by(status="approved").count()
-    if approved_count >= settings.giphy_max_kept_on_disk:
+    max_kept = get_max_kept(db)
+    if approved_count >= max_kept:
         logger.info(
-            "GIPHY_MAX_KEPT_ON_DISK reached (%d/%d approved) — skipping daily GIF download "
-            "until a parent frees room via the Admin 'kept GIFs' section",
-            approved_count, settings.giphy_max_kept_on_disk,
+            "Limit of kept GIFs reached (%d/%d approved) — skipping daily GIF download until a "
+            "parent removes some or raises the limit in Admin's 'kept GIFs' section",
+            approved_count, max_kept,
         )
         return {}
 
@@ -183,7 +199,7 @@ def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
     """Admin-triggered immediate download for one child (see the "Télécharger
     maintenant" button in the Admin app) — lets a parent test the pipeline
     right away instead of waiting for the next `run_daily_gif_download` run
-    at `DAILY_DOWNLOAD_HOUR`. Still respects GIPHY_MAX_KEPT_ON_DISK so a test
+    at `DAILY_DOWNLOAD_HOUR`. Still respects the limit of kept GIFs so a test
     run can't push past the configured cap; returns 0 rather than raising
     when that cap is already reached, since it's not an error the parent
     needs to fix (freeing room via the "kept GIFs" section is the fix)."""
@@ -195,7 +211,7 @@ def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
         raise NoGiphyKeywordsError(child.id)
 
     approved_count = db.query(GifCandidate).filter_by(status="approved").count()
-    if approved_count >= settings.giphy_max_kept_on_disk:
+    if approved_count >= get_max_kept(db):
         return 0
 
     return _download_for_child(db, child, keywords, MANUAL_DOWNLOAD_QUOTA)
@@ -204,7 +220,7 @@ def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
 def decide_gif(db: Session, candidate_id: int, decision: str) -> GifCandidate:
     """Applies a parent's keep/discard decision — used both for the initial
     review (from `pending`) and for re-reviewing an already-`approved` GIF to
-    free disk space (see GIPHY_MAX_KEPT_ON_DISK). Never deletes the DB row, so a
+    free disk space (see `get_max_kept`). Never deletes the DB row, so a
     discarded `giphy_id` is never re-downloaded for that child."""
     row = db.get(GifCandidate, candidate_id)
     if row is None or row.status not in ("pending", "approved"):

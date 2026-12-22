@@ -673,6 +673,17 @@ class PlayTimeDay(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class GifSettings(Base):
+    """How many approved GIFs are kept at most, chosen in Admin (ADR-0067). A single row, written
+    the first time a parent changes it; without it, the default in `services/gifs.py` applies.
+    """
+
+    __tablename__ = "gif_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    max_kept: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class HiddenHistoryEntry(Base):
     """A history entry a parent deleted in Admin (ADR-0067).
 

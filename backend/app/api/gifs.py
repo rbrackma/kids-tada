@@ -12,6 +12,7 @@ from app.schemas import (
     GifDownloadResultOut,
     GifStatsOut,
     GiphyKeywordsOut,
+    UpdateGifSettingsRequest,
     UpdateGiphyKeywordsRequest,
 )
 from app.services.child_settings import (
@@ -24,8 +25,10 @@ from app.services.gifs import (
     GifNotFoundError,
     NoGiphyKeywordsError,
     decide_gif,
+    get_max_kept,
     pending_path,
     run_manual_gif_download_for_child,
+    set_max_kept,
 )
 
 router = APIRouter(tags=["gifs"])
@@ -88,9 +91,18 @@ def gif_stats(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - Fas
     approved_count = db.query(GifCandidate).filter_by(status="approved").count()
     return GifStatsOut(
         pending_count=pending_count, approved_count=approved_count,
-        giphy_max_kept_on_disk=settings.giphy_max_kept_on_disk,
+        giphy_max_kept_on_disk=get_max_kept(db),
         daily_download_hour=DAILY_DOWNLOAD_HOUR, timezone=settings.timezone,
     )
+
+
+@router.put("/gifs/settings", response_model=GifStatsOut)
+def update_gif_settings(
+    body: UpdateGifSettingsRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> GifStatsOut:
+    """Below what is already kept, nothing is deleted: downloads pause (ADR-0067)."""
+    set_max_kept(db, body.max_kept)
+    return gif_stats(db)
 
 
 @router.post("/gifs/{candidate_id}/decide", response_model=GifCandidateOut)

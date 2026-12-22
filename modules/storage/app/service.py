@@ -244,7 +244,9 @@ class WatchService:
                 query = query.filter(earlier)
             return query.order_by(Event.at.desc(), Event.id.desc()).limit(limit).all()
 
-    def delete_events(self, before: datetime | None = None, event_id: int | None = None) -> int:
+    def delete_events(
+        self, before: datetime | None = None, event_id: int | None = None, child_id: str | None = None,
+    ) -> int:
         """Empties Admin's history: one event, or everything before a time (naive UTC). Only the
         note that a file changed goes; the files and what is known of them don't (ADR-0067)."""
         with self._store.session() as db:
@@ -253,6 +255,8 @@ class WatchService:
                 query = query.filter(Event.id == event_id)
             if before is not None:
                 query = query.filter(Event.at < before)
+            if child_id is not None:
+                query = query.filter(Event.child_id == child_id)
             deleted = query.delete()
             db.commit()
             return deleted

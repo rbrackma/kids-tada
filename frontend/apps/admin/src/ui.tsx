@@ -393,15 +393,24 @@ export function IconButton({ label, onClick, disabled, children }: {
 }
 
 // A line in a card that opens on its details: a weekday and its limits, a rule and its settings.
-export function RowFold({ title, summary, children }: { title: ReactNode; summary?: ReactNode; children: ReactNode }) {
+// `action` is a button of its own beside the line, there whether it is open or not.
+export function RowFold({ title, summary, action, children }: { title: ReactNode; summary?: ReactNode; action?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full min-h-[3rem] py-1.5 flex items-center gap-2 text-left text-sm">
-        <span className="shrink-0 font-semibold">{title}</span>
-        <span className="flex-1 min-w-0 text-right text-gray-700">{summary}</span>
-        <span aria-hidden="true" className={`text-lg text-gray-500 transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
-      </button>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex-1 min-w-0 min-h-[3rem] py-1.5 flex items-center gap-2 text-left text-sm">
+          {action ? (
+            // The button takes the right-hand side: the summary goes under the title.
+            <span className="flex-1 min-w-0"><span className="block font-semibold">{title}</span>{summary}</span>
+          ) : <>
+            <span className="shrink-0 font-semibold">{title}</span>
+            <span className="flex-1 min-w-0 text-right text-gray-700">{summary}</span>
+          </>}
+          <span aria-hidden="true" className={`text-lg text-gray-500 transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+        </button>
+        {action}
+      </div>
       {open && <div className="pb-3">{children}</div>}
     </div>
   )
@@ -434,7 +443,8 @@ export function Note({ ok, children }: { ok?: boolean; children: ReactNode }) {
 
 // One entry, deleted in two taps: the first turns the bin into « Supprimer ? » for a few seconds.
 // No dialog for each line, and a thumb brushing past deletes nothing.
-export function DeleteButton({ onDelete }: { onDelete: () => void | Promise<unknown> }) {
+// `question` replaces « Supprimer ? » when deleting does more than that (stops what is running).
+export function DeleteButton({ onDelete, question }: { onDelete: () => void | Promise<unknown>; question?: string }) {
   const t = useT()
   const [armed, setArmed] = useState(false)
   useEffect(() => {
@@ -446,9 +456,26 @@ export function DeleteButton({ onDelete }: { onDelete: () => void | Promise<unkn
     <button
       type="button" aria-label={armed ? undefined : t('common.delete')}
       onClick={() => { if (armed) { setArmed(false); onDelete() } else setArmed(true) }}
-      className={`shrink-0 min-w-[2.75rem] rounded-xl px-2.5 text-sm font-semibold ${armed ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700'}`}
+      className={`shrink-0 min-w-[2.75rem] rounded-xl px-2.5 text-sm font-semibold ${armed ? 'max-w-[9.5rem] bg-red-600 text-white' : 'bg-gray-100 text-gray-700'}`}
     >
-      {armed ? t('history.confirmOne') : <span aria-hidden="true">🗑</span>}
+      {armed ? question ?? t('history.confirmOne') : <span aria-hidden="true">🗑</span>}
+    </button>
+  )
+}
+
+// A whole history, deleted without opening it: it sits beside the history's title (ADR-0067).
+// A dialog here, not a second tap on the same spot: this one can't be undone line by line.
+export function DeleteAllButton({ onDelete }: { onDelete: () => Promise<unknown> }) {
+  const t = useT()
+  const [busy, setBusy] = useState(false)
+  const run = () => {
+    if (!confirm(t('history.confirmAll'))) return
+    setBusy(true)
+    onDelete().finally(() => setBusy(false))
+  }
+  return (
+    <button type="button" onClick={run} disabled={busy} className="btn btn-softbad shrink-0 !px-3 whitespace-nowrap">
+      <span aria-hidden="true">🗑</span> {t('history.deleteAll')}
     </button>
   )
 }
@@ -589,40 +616,36 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
       .catch(() => setFailed('delete'))
   }
   const removeAll = () => {
-    if (!confirm(t('history.confirmAll'))) return
     setFailed(null)
-    deleteAll().then(() => { setItems([]); setHasMore(false) }).catch(() => setFailed('delete'))
+    return deleteAll().then(() => { setItems([]); setHasMore(false) }).catch(() => setFailed('delete'))
   }
 
   return (
     <div className="mt-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3">
-      <button
-        onClick={toggle} aria-expanded={open}
-        className="w-full min-h-[3rem] text-sm font-semibold text-white flex items-center gap-2.5 text-left"
-      >
-        <Chevron open={open} />
-        <span className="flex-1">🕘 {label ?? t('history.title')}</span>
-        {items !== null && <span className="text-white/75">{items.length}{hasMore ? '+' : ''}</span>}
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={toggle} aria-expanded={open}
+          className="flex-1 min-w-0 min-h-[3.5rem] text-sm font-semibold text-white flex items-center gap-2.5 text-left"
+        >
+          <Chevron open={open} />
+          <span className="flex-1 min-w-0">🕘 {label ?? t('history.title')}</span>
+          {items !== null && <span className="text-white/75">{items.length}{hasMore ? '+' : ''}</span>}
+        </button>
+        {/* Before it is opened, nobody knows whether it is empty: the button is there anyway. */}
+        {items?.length !== 0 && <DeleteAllButton onDelete={removeAll} />}
+      </div>
+      {failed && <p role="alert" className="pb-3 text-sm text-red-200">{t(failed === 'load' ? 'history.failed' : 'history.deleteFailed')}</p>}
       {open && (
         <div className="flex flex-col gap-2 pb-3">
           {items?.map(item => <div key={getId(item)}>{renderItem(item, <DeleteButton onDelete={() => removeOne(item)} />)}</div>)}
           {items !== null && items.length === 0 && !loading && (
             <p className="text-sm text-white/80">{t('history.empty')}</p>
           )}
-          {failed && <p role="alert" className="text-sm text-red-200">{t(failed === 'load' ? 'history.failed' : 'history.deleteFailed')}</p>}
           {loading && <p className="text-sm text-white/80">{t('common.loading')}</p>}
-          {items !== null && items.length > 0 && !loading && (
-            <div className="flex flex-wrap gap-2">
-              {hasMore && (
-                <button onClick={() => load(items[items.length - 1], NEXT_PAGE, true)} className="btn btn-glass flex-1">
-                  {t('history.more', { count: NEXT_PAGE })}
-                </button>
-              )}
-              <button onClick={removeAll} className="btn flex-1 bg-red-600/90 text-white hover:bg-red-600">
-                🗑 {t('history.deleteAll')}
-              </button>
-            </div>
+          {items !== null && items.length > 0 && hasMore && !loading && (
+            <button onClick={() => load(items[items.length - 1], NEXT_PAGE, true)} className="btn btn-glass">
+              {t('history.more', { count: NEXT_PAGE })}
+            </button>
           )}
         </div>
       )}

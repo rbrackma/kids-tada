@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete, useRewardUnitIcon } from '../shared'
-import { Choice, Field, HistoryList, IconButton, Note, Section } from '../ui'
+import { Choice, DeleteButton, Field, HistoryList, IconButton, Note, Section } from '../ui'
 import { useT } from '../i18n'
 
 // Incentives: what coins are given for and what they buy. Coin bonuses and the rewards catalogue;
@@ -53,11 +53,13 @@ export async function fetchBonusHistory(beforeId: number | null, limit: number):
   return data.map(fromBackendBonus)
 }
 
-export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
+export function BonusManager({ children, bonuses, onCreate, onRevoke, onDelete }: {
   children: ChildSummary[]
   bonuses: Bonus[]
   onCreate: (childId: string, amount: number, timeBand: string, message: string) => void
   onRevoke: (bonusId: number) => void | Promise<unknown>
+  // Off the list for good; one the child hasn't tapped yet is taken back first.
+  onDelete: (bonusId: number) => void
 }) {
   const t = useT()
   const locale = useLocale()
@@ -89,7 +91,7 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
   const sorted = [...bonuses].sort((a, b) => b.id - a.id)
 
-  const bonusRow = (b: Bonus, remove?: ReactNode) => {
+  const bonusRow = (b: Bonus, remove: ReactNode, past = true) => {
     const child = children.find(c => c.id === b.childId)
     const state = b.revoked ? t('bonuses.revoked') : b.claimed ? `${t('bonuses.claimed')} ✓` : t('common.waiting')
     return (
@@ -102,16 +104,19 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
             </p>
             {b.message && <p className="text-sm">{b.message}</p>}
             <p className="text-xs text-gray-600">
-              {remove && `${new Date(`${b.createdAt}Z`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} · `}
+              {past && `${new Date(`${b.createdAt}Z`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })} · `}
               {b.timeBand} · {state}
             </p>
           </div>
-          {!b.revoked && !remove && (
-            <button onClick={() => revoke(b.id)} className="btn btn-softbad !px-3" title={t('bonuses.revokeHelp')}>{t('bonuses.revoke')}</button>
-          )}
-          {!b.revoked && remove && <IconButton label={t('bonuses.revoke')} onClick={() => revoke(b.id)}>↩</IconButton>}
-          {remove}
+          {!b.revoked && past && <IconButton label={t('bonuses.revoke')} onClick={() => revoke(b.id)}>↩</IconButton>}
+          {(past || b.revoked) && remove}
         </div>
+        {!past && !b.revoked && (
+          <div className="flex gap-2">
+            <button onClick={() => revoke(b.id)} className="btn btn-softbad flex-1 min-w-0 !px-3" title={t('bonuses.revokeHelp')}>{t('bonuses.revoke')}</button>
+            {remove}
+          </div>
+        )}
       </div>
     )
   }
@@ -148,13 +153,17 @@ export function BonusManager({ children, bonuses, onCreate, onRevoke }: {
 
       {sorted.length > 0 && (
         <div className="flex flex-col gap-2">
-          {sorted.map(b => <div key={b.id}>{bonusRow(b)}</div>)}
+          {sorted.map(b => (
+            <div key={b.id}>
+              {bonusRow(b, <DeleteButton onDelete={() => onDelete(b.id)} question={b.revoked || b.claimed ? undefined : t('history.takeBackAndDelete')} />, false)}
+            </div>
+          ))}
         </div>
       )}
 
       {/* Before today: folded, 10 then 100 at a time (ADR-0053) */}
       <HistoryList<Bonus>
-        fetchPage={fetchBonusHistory} getId={b => b.id} renderItem={bonusRow}
+        fetchPage={fetchBonusHistory} getId={b => b.id} renderItem={(b, remove) => bonusRow(b, remove)}
         deleteOne={b => sendDelete(`/bonuses/${b.id}`)}
         deleteAll={() => sendDelete('/bonuses/history')}
         reloadKey={historyVersion}

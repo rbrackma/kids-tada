@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
-import { Section } from '../ui'
+import { Field, Note, Section } from '../ui'
 import { useT } from '../i18n'
 
 // Celebration GIFs: the Giphy search words and the parent's keep-or-discard review.
@@ -10,7 +10,7 @@ import { useT } from '../i18n'
 // Two independent review queues, both gated behind an explicit "load" click
 // since GIFs are heavy: GifPendingReview is the first pass on freshly
 // downloaded candidates, GifKeptReview lets a parent re-open already-approved
-// GIFs at any time to free room under GIPHY_MAX_KEPT_ON_DISK. A decided GIF is
+// GIFs at any time to free room under the limit set here. A decided GIF is
 // removed from whichever list it came from immediately (client-side filter),
 // so the dashboard never accumulates already-handled items.
 
@@ -177,6 +177,46 @@ export function GifPendingReview({ children, pendingCount, dailyDownloadHour, ti
   )
 }
 
+const MAX_GIF_LIMIT = 10_000 // the backend's own bound (UpdateGifSettingsRequest)
+
+// How many GIFs to keep at most: downloads pause there, and nothing is ever deleted (ADR-0067).
+function GifLimit({ limit, approvedCount, onSaved }: { limit: number; approvedCount: number; onSaved: () => void }) {
+  const t = useT()
+  const [text, setText] = useState(String(limit))
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setText(String(limit)), [limit])
+
+  const value = Number(text)
+  const valid = Number.isInteger(value) && value >= 1 && value <= MAX_GIF_LIMIT
+  const save = () => {
+    if (!valid || value === limit) return
+    setFailed(false)
+    fetch(`${API}/gifs/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ max_kept: value }),
+    })
+      .then(res => { if (!res.ok) throw new Error(`PUT gifs/settings failed: ${res.status}`); onSaved() })
+      .catch(() => setFailed(true))
+  }
+
+  return (
+    <div className="card flex flex-col gap-2 mb-3">
+      <Field label={t('gifs.limit')}>
+        <div className="flex gap-2">
+          <input
+            type="number" inputMode="numeric" min={1} max={MAX_GIF_LIMIT} className="field flex-1 min-w-0"
+            value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()}
+          />
+          <button type="button" onClick={save} disabled={!valid || value === limit} className="btn btn-main shrink-0">{t('common.save')}</button>
+        </div>
+      </Field>
+      <p className="text-sm text-gray-700">{t('gifs.limitHelp')}</p>
+      {!valid && <Note>{t('gifs.limitWrong', { max: MAX_GIF_LIMIT })}</Note>}
+      {failed && <Note>{t('gifs.limitFailed')}</Note>}
+      {approvedCount >= limit && <p className="text-sm text-amber-800">⏸ {t('gifs.limitReached')}</p>}
+    </div>
+  )
+}
+
 export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onDecided }: {
   children: ChildSummary[]
   approvedCount: number
@@ -200,6 +240,7 @@ export function GifKeptReview({ children, approvedCount, giphyMaxKeptOnDisk, onD
       fold="gifs.kept" icon="🗂️" title={t('gifs.keptTitle')} help={t('gifs.keptHelp')}
       aside={<span className="text-sm text-white/85">{approvedCount} / {giphyMaxKeptOnDisk}</span>}
     >
+      <GifLimit limit={giphyMaxKeptOnDisk} approvedCount={approvedCount} onSaved={onDecided} />
       {!loaded ? (
         <button onClick={load} className="btn btn-glass w-full">🗂️ {t('gifs.loadKept')}</button>
       ) : gifs.length === 0 ? (

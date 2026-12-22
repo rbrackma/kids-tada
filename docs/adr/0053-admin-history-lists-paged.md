@@ -41,7 +41,7 @@ the counts and the buttons; a section only says how to fetch a page and how to d
 | 🦸 Super stop & Super j'écoute | Running, or started today | Older ones | Built (`GET /countdowns?scope=…`) |
 | 🎁 Coin bonuses | Given today | Older ones | Built (`GET /bonuses?scope=…`) |
 | 📚 Homework completions (undo list) | — | Last 30 today | Bounded already; to move to `HistoryList` |
-| 🎞️ Approved GIFs | — | — | Bounded by `GIPHY_MAX_KEPT_ON_DISK`; not a history |
+| 🎞️ Approved GIFs | — | — | Bounded by the limit set in Admin (ADR-0067); not a history |
 | ⏱️ Screen-time grants | — | Last 14 days | Bounded already |
 
 New lists of this kind follow the same rule; the `admin-history-lists` skill is the checklist.

@@ -15,7 +15,7 @@ import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
 import { useT } from '../i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
-import { API, ChildSummary, SuperHeroImages } from '../shared'
+import { API, ChildSummary, SuperHeroImages, sendDelete } from '../shared'
 
 // The main module (kids-tada-backend), as the sections it gives the Admin: « Aujourd'hui », the
 // household under « Famille », and the settings that concern all of Kids Tada under « Système ».
@@ -358,6 +358,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
             bonuses={bonuses}
             onCreate={handleCreateBonus}
             onRevoke={handleRevokeBonus}
+            onDelete={id => sendDelete(`/bonuses/${id}`).catch(() => {}).finally(refreshBonuses)}
           />
 
           {/* Rewards (recompensations) management — numbered per-child + common bucket lists */}
@@ -409,6 +410,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
             onCancel={handleCancelCountdown}
             onEnforce={handleEnforceCountdown}
             onUpdate={handleUpdateCountdown}
+            onDelete={id => sendDelete(`/countdowns/${id}`).catch(() => {}).finally(refreshCountdowns)}
             onAddOption={handleAddStopOption}
             onDeleteOption={handleDeleteStopOption}
             onToggleSuperHero={handleToggleSuperHero}

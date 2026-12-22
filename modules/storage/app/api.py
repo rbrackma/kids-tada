@@ -148,11 +148,12 @@ def delete_history(
     before: Annotated[
         datetime, Query(description="Everything before this time (Admin sends today's midnight)")
     ],
+    child: str | None = None,
 ) -> dict[str, int]:
-    """Empties the list of past changes. No file is touched (ADR-0067)."""
+    """Empties the list of past changes, one child's or everyone's. No file is touched (ADR-0067)."""
     if before.tzinfo is not None:
         before = before.astimezone(UTC).replace(tzinfo=None)
-    return {"deleted": _service(request).delete_events(before=before)}
+    return {"deleted": _service(request).delete_events(before=before, child_id=child)}
 
 
 @router.delete("/files/{event_id}")

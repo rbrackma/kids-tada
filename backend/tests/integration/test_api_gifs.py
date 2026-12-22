@@ -139,7 +139,7 @@ class TestDecide:
             session.close()
 
     def test_re_review_discard_from_approved(self, client, gif_db):
-        """The GIPHY_MAX_KEPT_ON_DISK recovery path — retiring an already-kept GIF."""
+        """Back under the limit of kept GIFs — retiring an already-kept GIF."""
         candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="approved")
         import app.services.gifs as gifs_module
 
@@ -250,13 +250,31 @@ class TestTriggerGifDownload:
 
         _one_child(monkeypatch, ["ferrari"])
         monkeypatch.setattr(settings, "giphy_api_key", "key")
-        monkeypatch.setattr(settings, "giphy_max_kept_on_disk", 1)
+        client.put("/gifs/settings", json={"max_kept": 1})
         _add_candidate(gif_db, giphy_id="kept1", child_id="child1", status="approved")
 
         response = client.post("/children/child1/gifs/download")
 
         assert response.status_code == 200
         assert response.json() == {"child_id": "child1", "downloaded": 0}
+
+
+class TestKeptLimit:
+    def test_300_until_a_parent_changes_it_and_no_gif_is_deleted(self, client, gif_db):
+        for i in range(3):
+            _add_candidate(gif_db, giphy_id=f"kept{i}", child_id="child1", status="approved")
+        assert client.get("/gifs/stats").json()["giphy_max_kept_on_disk"] == 300
+
+        assert client.put("/gifs/settings", json={"max_kept": 2}).json()["giphy_max_kept_on_disk"] == 2
+        assert client.put("/gifs/settings", json={"max_kept": 1}).status_code == 200
+
+        stats = client.get("/gifs/stats").json()
+        assert (stats["giphy_max_kept_on_disk"], stats["approved_count"]) == (1, 3)
+
+    def test_a_number_that_makes_no_sense_is_refused(self, client, gif_db):
+        for wrong in (0, -5, 10_001, "many"):
+            assert client.put("/gifs/settings", json={"max_kept": wrong}).status_code == 422
+        assert client.get("/gifs/stats").json()["giphy_max_kept_on_disk"] == 300
 
 
 class TestGiphyKeywords:

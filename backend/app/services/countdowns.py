@@ -300,11 +300,12 @@ def _delete_from_history(db: Session, countdowns: list[Countdown]) -> int:
 
 
 def delete_countdown_from_history(db: Session, countdown_id: int) -> None:
+    """One entry, today's included. One still running is called off first: no penalty."""
     countdown = db.get(Countdown, countdown_id)
     if countdown is None:
         raise CountdownNotFoundError(countdown_id)
     if _is_unresolved(countdown):
-        raise history.HistoryEntryInUseError(countdown_id)
+        cancel_countdown(db, countdown_id)
     _delete_from_history(db, [countdown])
 
 
@@ -318,12 +319,14 @@ def _recent_rows_for_child(db: Session, child_id: str, limit: int) -> list[Count
         raise UnknownChildError(child_id)
     in_pool = any(c.id == child_id and c.coin_pool for c in settings.children)
 
+    # One a parent just deleted goes at once, without its last 20 seconds of result.
+    visible = history.not_hidden(history.COUNTDOWN, Countdown.id)
     # LIMIT per scope, not the whole table: this is polled every few seconds
     # per child, and only ever needs "recent enough to still matter" — the
     # countdowns table otherwise grows unbounded.
     rows = (
         db.query(Countdown)
-        .filter(Countdown.child_id == child_id, Countdown.pool.is_(False))
+        .filter(Countdown.child_id == child_id, Countdown.pool.is_(False), visible)
         .order_by(Countdown.started_at.desc())
         .limit(limit)
         .all()
@@ -331,7 +334,7 @@ def _recent_rows_for_child(db: Session, child_id: str, limit: int) -> list[Count
     if in_pool:
         rows += (
             db.query(Countdown)
-            .filter(Countdown.pool.is_(True))
+            .filter(Countdown.pool.is_(True), visible)
             .order_by(Countdown.started_at.desc())
             .limit(limit)
             .all()
