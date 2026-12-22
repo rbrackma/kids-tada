@@ -163,8 +163,8 @@ accorder** list until you scan a new QR code.
 ## Renewing from the kiosk
 
 The kiosk's top bar has a small **⚙️**. It turns orange with **🎮⚠️** when the Steam connection
-has expired or ends within two weeks. Tap it: *Connexion Steam · Réservé aux parents* shows until
-when it's valid, and **Afficher le QR code** shows the same QR code as the module's page. Scan it
+has expired or ends within two weeks. Tap it: *Connexions · Réservé aux parents* shows until
+when it's valid and four steps, and **Afficher le QR code** shows the same QR code as the module's page. Scan it
 with your Steam app, as in steps 2 to 4 above. No Admin, no computer needed.
 
 **Why that's safe on a child's screen:** the QR code is only a *request*.

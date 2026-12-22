@@ -13,7 +13,8 @@ This module gives a child extra time on a **Windows PC** when they claim a rewar
 Before this, in Microsoft Family Safety: the child signs in to Windows with their **own Microsoft account**,
 that account is a *member* of your family, and **Screen time** is on with a limit for Windows.
 
-Why it works this way: [ADR-0066](../adr/0066-microsoft-family-safety-and-combined-rewards.md).
+Why it works this way: [ADR-0066](../adr/0066-microsoft-family-safety-and-combined-rewards.md). How the pieces
+fit together: the [connection diagram](../../doc-as-code-architecture/) (*Family Safety Connection*).
 
 ## 1. Start the module
 
@@ -30,7 +31,8 @@ sudo docker compose up -d kids-tada-familysafety
 
 ## 2. Sign in
 
-On a computer, open **`http://<nas>:8008/admin/login`** and follow the page:
+On a computer or a phone at home, open **`http://<nas>:8008/admin/login`** and follow the page. Once step 4 is
+done, it also opens from Admin → Famille → 📱 Écrans → 💻 Temps d'ordinateur → **Se connecter**.
 
 1. Open Microsoft's sign-in page from there, and sign in as the **parent**.
 2. You land on a **blank page**. That is normal.
@@ -39,6 +41,8 @@ On a computer, open **`http://<nas>:8008/admin/login`** and follow the page:
 - **Kids-TaDa never sees your password.** The address holds a code that works once.
 - **It opens Family Safety only**, not your mail or files.
 - **It is stored only on the module's volume**, never in `.env`.
+- **When it stops working**, the kiosk's ⚙️ turns orange with 💻⚠️ and shows these steps, with a QR code to
+  this page. Do them again; nothing else to change.
 - **To cut it off:** change the Microsoft password, or delete the module's volume.
 
 ## 3. Map each child

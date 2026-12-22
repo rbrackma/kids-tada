@@ -1815,7 +1815,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean
   onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
-  // This child and every child the parent left on the superhero picker (Admin → Famille → Incitations → Super stop);
+  // This child and every child the parent left on the superhero picker (Admin → Famille → Super-héros);
   // undefined when this child isn't on it, so no 🦸.
   superHero?: { child: SuperHeroChild; children: SuperHeroChild[] }
   onSuperHeroStarted: () => void

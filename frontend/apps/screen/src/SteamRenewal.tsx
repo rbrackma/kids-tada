@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocale } from '@kids-tada/i18n'
 import { DatabaseSection, DatabaseStatus, needsDatabaseUpdate } from './DatabaseUpdate'
-import { LinkQrCode } from './HomeworkLinks'
+import { ConnectionCard, GuideQr, QR_SIZE, QrSlot, guideUrl } from './ConnectionCard'
 import { useT } from './i18n'
 
 // ⚙️ in the kiosk's top bar: "Connexions · Réservé aux parents". It shows whether the
@@ -13,12 +13,14 @@ import { useT } from './i18n'
 //   by a parent approving it in their own Steam app; the module keeps it only if that
 //   account is an adult of the children's Steam Family. A child approving it with their
 //   own account is refused and nothing changes.
-// - Family Link can't: Google's cookies are exported from a desktop browser. The kiosk
-//   lists the steps and shows a QR code to the guide (docs/how-to/enable-familylink.md),
-//   to read on a phone while doing it on the PC.
+// - Family Link can't: Google's cookies come from a desktop browser, through
+//   scripts/renew_familylink_cookie.py. The kiosk lists the steps and shows a QR code to the
+//   guide (docs/how-to/enable-familylink.md), to read on a phone while doing it on the PC.
 //
 // - Microsoft Family Safety (ADR-0066) can't either: the parent signs in on Microsoft's own
-//   page and pastes an address, so the kiosk only says where to go.
+//   page and pastes an address, so the kiosk lists the steps and shows the guide's QR code.
+//
+// All three share one look: `ConnectionCard`, steps 1-2-3-4 then a QR code.
 //
 // Safe on a child's screen: /kiosk/steam/*, /kiosk/familylink/status and
 // /kiosk/familysafety/status return a state
@@ -33,10 +35,9 @@ type Poll = { status: 'pending' | 'done' | 'expired' | 'idle' | 'refused'; qr_sv
 
 const STATUS_REFRESH_MS = 5 * 60_000
 const POLL_MS = 3_000
-// The guide's "Renew the cookie" section -- a link carrying no secret; the repository is
-// private, so it opens for a parent signed in to GitHub, and shows nothing to anyone else.
-const FAMILYLINK_GUIDE_URL =
-  'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/enable-familylink.md#renew-with-firefox-instead-try-this-first'
+const STEAM_GUIDE_URL = guideUrl('how-to/steam-connection-explained.md#renewing-from-the-kiosk')
+const FAMILYLINK_GUIDE_URL = guideUrl('how-to/enable-familylink.md#renew-the-cookie-when-it-expires')
+const FAMILYSAFETY_GUIDE_URL = guideUrl('how-to/enable-familysafety.md#2-sign-in')
 
 function dateText(iso: string | null, locale: string): string {
   return iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : ''
@@ -102,12 +103,12 @@ export function ConnectionsButton({ api, database }: {
       {open && createPortal(
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => { setOpen(false); loadStatus() }}>
           <div
-            className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
+            className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-bold">⚙️ {t('connections.title')}</h2>
-              <button onClick={() => { setOpen(false); loadStatus() }} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('connections.close')}>✕</button>
+              <button onClick={() => { setOpen(false); loadStatus() }} className="w-11 h-11 text-2xl leading-none text-gray-500 hover:text-gray-700" aria-label={t('connections.close')}>✕</button>
             </div>
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 -mt-3">{t('connections.parentsOnly')}</p>
             {databaseAlert && database?.status && (
@@ -115,7 +116,7 @@ export function ConnectionsButton({ api, database }: {
                 <DatabaseSection status={database.status} apply={database.apply} />
               </div>
             )}
-            {steamOn && <SteamSection api={api} status={steam} highlight={steamAlert} />}
+            {steamOn && <SteamSection api={api} status={steam} alert={steamAlert} onConnected={loadStatus} />}
             {familyLinkOn && <FamilyLinkSection state={familyLink} />}
             {familySafetyOn && <FamilySafetySection state={familySafety} />}
           </div>
@@ -126,8 +127,11 @@ export function ConnectionsButton({ api, database }: {
   )
 }
 
-function SteamSection({ api, status, highlight }: { api: string; status: SteamStatus; highlight: boolean }) {
+function SteamSection({ api, status, alert, onConnected }: {
+  api: string; status: SteamStatus; alert: boolean; onConnected: () => void
+}) {
   const [qr, setQr] = useState<string | null>(null)
+  const [guide, setGuide] = useState(false) // one QR code at a time, or Steam gets shown the wrong one
   const [message, setMessage] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
   const t = useT()
@@ -138,6 +142,7 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
 
   const start = async () => {
     stop()
+    setGuide(false)
     setMessage({ tone: 'info', text: t('connections.steam.asking') })
     try {
       const r = await fetch(`${api}/kiosk/steam/login/start`, { method: 'POST' })
@@ -151,6 +156,7 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
           if (p.status === 'done') {
             stop(); setQr(null)
             setMessage({ tone: 'ok', text: t('connections.steam.connected', { date: dateText(p.until, locale) }) })
+            onConnected()
           } else if (p.status === 'refused') {
             stop(); setQr(null)
             setMessage({ tone: 'err', text: t('connections.steam.refused') })
@@ -176,74 +182,67 @@ function SteamSection({ api, status, highlight }: { api: string; status: SteamSt
   }[status.state]
 
   return (
-    <section className={`rounded-2xl px-4 py-3 flex flex-col items-center gap-3 text-center border ${highlight ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`}>
-      <h3 className="font-bold self-start">🎮 Steam</h3>
-      <p className="text-sm">{statusText}</p>
-      {qr ? (
-        <img src={qr} alt={t('connections.steam.qrAlt')} className="w-60 h-60 rounded-xl border" />
-      ) : (
-        <button onClick={start} className="px-5 py-3 rounded-2xl bg-sky-500 text-white font-bold hover:bg-sky-600 active:scale-95">
-          {status.state === 'ok' ? t('connections.steam.reconnect') : t('connections.steam.showQr')}
+    <ConnectionCard
+      icon="🎮" name="Steam" status={statusText} alert={alert} intro={t('connections.steam.intro')}
+      steps={[t('connections.steam.step1'), t('connections.steam.step2'), t('connections.steam.step3'), t('connections.steam.step4')]}
+    >
+      {guide ? <GuideQr url={STEAM_GUIDE_URL} /> : (
+        <QrSlot caption={message && (
+          <span className={message.tone === 'ok' ? 'text-green-700' : message.tone === 'err' ? 'text-red-600' : ''}>{message.text}</span>
+        )}>
+          {qr ? (
+            <img src={qr} alt={t('connections.steam.qrAlt')} width={QR_SIZE} height={QR_SIZE} className="rounded-lg" />
+          ) : (
+            <button onClick={start} className="px-5 py-3 rounded-2xl bg-sky-600 text-white font-bold hover:bg-sky-700 active:scale-95">
+              {t('connections.steam.showQr')}
+            </button>
+          )}
+        </QrSlot>
+      )}
+      {!qr && (
+        <button onClick={() => setGuide(!guide)} className="self-center min-h-[2.75rem] px-3 text-sm text-sky-700 underline">
+          {guide ? t('connections.steam.backToSignIn') : `📖 ${t('connections.steam.showGuide')}`}
         </button>
       )}
-      {message && (
-        <p className={`text-sm ${message.tone === 'ok' ? 'text-green-600' : message.tone === 'err' ? 'text-red-600' : 'text-gray-600'}`}>
-          {message.text}
-        </p>
-      )}
-      <p className="text-xs text-gray-500">{t('connections.steam.howTo')}</p>
-    </section>
+    </ConnectionCard>
   )
 }
 
 function FamilySafetySection({ state }: { state: FamilySafetyState }) {
-  const expired = state === 'expired'
   const t = useT()
+  const status = {
+    ok: t('connections.familySafety.ok'), expired: t('connections.familySafety.expired'),
+    unreachable: t('connections.familySafety.unreachable'), off: '',
+  }[state]
   return (
-    <section className={`rounded-2xl px-4 py-3 flex flex-col gap-2 border ${expired ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`}>
-      <h3 className="font-bold">💻 Microsoft Family Safety</h3>
-      <p className="text-sm">
-        {state === 'ok' && t('connections.familySafety.ok')}
-        {expired && t('connections.familySafety.expired')}
-        {state === 'unreachable' && t('connections.familySafety.unreachable')}
-      </p>
-      {expired && <p className="text-sm font-semibold">{t('connections.familySafety.howTo')}</p>}
-    </section>
+    <ConnectionCard
+      icon="💻" name="Microsoft Family Safety" status={status} alert={state === 'expired'} intro={t('connections.familySafety.intro')}
+      steps={[t('connections.familySafety.step1'), t('connections.familySafety.step2'), t('connections.familySafety.step3'), t('connections.familySafety.step4')]}
+      note={t('connections.familySafety.note')}
+    >
+      <GuideQr url={FAMILYSAFETY_GUIDE_URL} />
+    </ConnectionCard>
   )
 }
 
 function FamilyLinkSection({ state }: { state: FamilyLinkState }) {
-  const expired = state === 'expired'
-  const [showSteps, setShowSteps] = useState(expired)
   const t = useT()
-
+  const status = {
+    ok: t('connections.familyLink.ok'), expired: t('connections.familyLink.expired'),
+    unreachable: t('connections.familyLink.unreachable'), off: '',
+  }[state]
   return (
-    <section className={`rounded-2xl px-4 py-3 flex flex-col gap-2 border ${expired ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`}>
-      <h3 className="font-bold">📱 Family Link</h3>
-      <p className="text-sm">
-        {state === 'ok' && t('connections.familyLink.ok')}
-        {expired && t('connections.familyLink.expired')}
-        {state === 'unreachable' && t('connections.familyLink.unreachable')}
-      </p>
-      {!showSteps ? (
-        <button onClick={() => setShowSteps(true)} className="self-start text-sm text-sky-600 underline">{t('connections.familyLink.howToRenew')}</button>
-      ) : (
-        <>
-          <p className="text-sm font-semibold">{t('connections.familyLink.stepsTitle')}</p>
-          <ol className="text-sm list-decimal pl-5 flex flex-col gap-1">
-            <li>{t('connections.familyLink.step1')}</li>
-            <li>{t('connections.familyLink.step2')}</li>
-            <li>{t('connections.familyLink.step3')} <code className="text-xs bg-gray-100 px-1 rounded break-all">Get-Clipboard | Set-Content -Encoding utf8 scripts\live_cookies.txt</code></li>
-            <li>{t('connections.familyLink.step4')}</li>
-          </ol>
-          <div className="flex flex-col items-center gap-1 pt-1">
-            <LinkQrCode url={FAMILYLINK_GUIDE_URL} size={180} />
-            <p className="text-xs text-gray-500 text-center">
-              {t('connections.familyLink.guideQr')} {t('connections.familyLink.desktopOnly')}
-            </p>
-          </div>
-        </>
-      )}
-    </section>
+    <ConnectionCard
+      icon="📱" name="Google Family Link" status={status} alert={state === 'expired'} intro={t('connections.familyLink.intro')}
+      steps={[
+        t('connections.familyLink.step1'),
+        <>{t('connections.familyLink.step2')} <code className="block mt-1 text-xs bg-gray-100 px-2 py-1.5 rounded break-words">python scripts/renew_familylink_cookie.py</code></>,
+        t('connections.familyLink.step3'),
+        t('connections.familyLink.step4'),
+      ]}
+      note={t('connections.familyLink.desktopOnly')}
+    >
+      <GuideQr url={FAMILYLINK_GUIDE_URL} />
+    </ConnectionCard>
   )
 }

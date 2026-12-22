@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { LinkQrCode } from './HomeworkLinks'
+import { GuideQr, guideUrl } from './ConnectionCard'
 import { useT } from './i18n'
 
 // A database left behind by an update (ADR-0025, "From the kiosk").
@@ -19,8 +19,7 @@ export type DatabaseChange = { id: string; table: string; column: string }
 export type DatabaseStatus = { upToDate: boolean; changes: DatabaseChange[]; manual: DatabaseChange[] }
 
 const STATUS_REFRESH_MS = 5 * 60_000
-const MANUAL_GUIDE_URL =
-  'https://github.com/rbrackma/kids-tada/blob/main/docs/adr/0025-additive-schema-repair.md#by-hand'
+const MANUAL_GUIDE_URL = guideUrl('adr/0025-additive-schema-repair.md#by-hand')
 
 type Raw = { up_to_date: boolean; changes: DatabaseChange[]; manual: DatabaseChange[] }
 const fromRaw = (d: Raw): DatabaseStatus => ({ upToDate: d.up_to_date, changes: d.changes, manual: d.manual })
@@ -124,10 +123,7 @@ export function DatabaseSection({ status, apply }: {
             {status.manual.map(c => <li key={c.id}>{t('database.change', { table: c.table, column: c.column })}</li>)}
           </ul>
           <p className="text-xs">{t('database.manualWhy')}</p>
-          <div className="flex items-center gap-3">
-            <LinkQrCode url={MANUAL_GUIDE_URL} size={110} />
-            <p className="text-xs">{t('database.manualQr')}</p>
-          </div>
+          <GuideQr url={MANUAL_GUIDE_URL} caption={t('database.manualQr')} />
         </div>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { LinkQrCode } from './HomeworkLinks'
+import { GuideQr, Steps, guideUrl } from './ConnectionCard'
 import { useT } from './i18n'
 
 // The Google Tasks connection pop-up (ADR-0063, section 5). While Google is the household's
@@ -10,8 +10,7 @@ import { useT } from './i18n'
 // rejected, API off) and after 10 minutes for an outage. The pop-up is for a parent: a QR
 // code to the how-to, and the two ways out. "Later" hides it for an hour.
 
-export const GOOGLE_CONNECTION_GUIDE_URL =
-  'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/fix-the-google-tasks-connection.md'
+export const GOOGLE_CONNECTION_GUIDE_URL = guideUrl('how-to/fix-the-google-tasks-connection.md')
 
 export type GoogleConnection = { state: string; failingSince: string; alert: boolean }
 
@@ -79,7 +78,7 @@ export function GoogleConnectionPopup({ connections, names }: {
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="google-connection-title"
-        className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4">
+        className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4">
         <h2 id="google-connection-title" className="text-xl font-bold">☁️ {t('googleConnection.title')}</h2>
         <ul className="text-sm flex flex-col gap-1">
           {[...byState].map(([state, children]) => (
@@ -87,15 +86,9 @@ export function GoogleConnectionPopup({ connections, names }: {
           ))}
         </ul>
         <p className="text-sm text-green-700">✅ {t('googleConnection.stillShowing')}</p>
-        <div className="rounded-xl bg-gray-50 px-4 py-3 flex flex-col gap-2 text-sm">
-          <p className="font-semibold">{t('googleConnection.forParent')}</p>
-          <p>1. {t('googleConnection.fix')}</p>
-          <p>2. {t('googleConnection.switch')}</p>
-        </div>
-        <div className="flex items-center gap-4">
-          <LinkQrCode url={GOOGLE_CONNECTION_GUIDE_URL} size={120} />
-          <p className="text-sm text-gray-600">{t('googleConnection.qr')}</p>
-        </div>
+        <p className="text-sm font-semibold">{t('googleConnection.forParent')}</p>
+        <Steps steps={[t('googleConnection.fix'), t('googleConnection.switch')]} />
+        <GuideQr url={GOOGLE_CONNECTION_GUIDE_URL} caption={t('googleConnection.qr')} />
         <div className="flex flex-col items-center gap-1">
           <button onClick={later} className="px-4 py-2 rounded-xl text-gray-600 bg-gray-100 hover:bg-gray-200 font-semibold">
             {t('googleConnection.later')}

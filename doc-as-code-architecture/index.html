@@ -147,6 +147,8 @@
   &nbsp;·&nbsp;
   <a href="#steam-connection">Steam Connection</a>
   &nbsp;·&nbsp;
+  <a href="#familysafety-connection">Family Safety Connection</a>
+  &nbsp;·&nbsp;
   <a href="#nas-deployment">NAS Deployment</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/rbrackma/kids-tada" target="_blank">GitHub</a>
@@ -403,6 +405,47 @@
     </div>
   </section>
 
+  <section id="familysafety-connection" style="margin-top:3rem">
+    <h2>The Microsoft Family Safety Connection</h2>
+    <p class="section-intro">
+      The third provider gives time on a <strong>Windows PC</strong>
+      (<a href="../docs/adr/0066-microsoft-family-safety-and-combined-rewards.md">ADR-0066</a>).
+      The parent signs in on Microsoft's own page and pastes one address back; a claim then
+      raises today's Windows limit, and the module puts it back after midnight. Click a node in
+      the diagram to see its details in the table below.
+    </p>
+
+    <h3>Connection and grant diagram</h3>
+    <div id="fs-diagram-container" class="diagram-container">
+      <div class="mermaid" id="fs-diagram">Loading diagram…</div>
+    </div>
+
+    <h3>Node reference</h3>
+    <div id="fs-table" class="detail-table"><p style="padding:1rem;color:#888">Loading table…</p></div>
+
+    <div class="prose">
+      <h3>Why an address to paste, and not a QR code</h3>
+      <p>
+        Microsoft offers no sign-in for apps like this one. The module uses the Family Safety
+        phone app's own, which ends on a blank page whose address holds a one-use code. Only the
+        parent's browser sees that page, so the parent copies its address. The password stays on
+        Microsoft's page.
+      </p>
+
+      <h3>What is not proven yet</h3>
+      <p>
+        Reading and changing the limits work on a real family. Whether a PC that is
+        <strong>already locked</strong> opens when time is added still has to be checked.
+      </p>
+
+      <h3>For parents</h3>
+      <p>
+        <a href="../docs/how-to/enable-familysafety.md">Enable the Family Safety module</a>:
+        set-up, signing in again, and what to do when something fails.
+      </p>
+    </div>
+  </section>
+
   <section id="nas-deployment" style="margin-top:3rem">
     <h2>NAS Deployment</h2>
     <p class="section-intro">
@@ -466,6 +509,7 @@
   , <a href="../doc-as-code-architecture/assets/mermaid-homework-modules-diagram.mmd">mermaid-homework-modules-diagram.mmd</a>
   , <a href="../doc-as-code-architecture/assets/mermaid-documents-modules-diagram.mmd">mermaid-documents-modules-diagram.mmd</a>
   , <a href="../doc-as-code-architecture/assets/mermaid-steam-connection-diagram.mmd">mermaid-steam-connection-diagram.mmd</a>
+  , <a href="../doc-as-code-architecture/assets/mermaid-familysafety-connection-diagram.mmd">mermaid-familysafety-connection-diagram.mmd</a>
   and <a href="../doc-as-code-architecture/assets/mermaid-nas-deployment-diagram.mmd">mermaid-nas-deployment-diagram.mmd</a>
   — edit the <code>.mmd</code> files, never this HTML file.
 </footer>
@@ -549,6 +593,8 @@
   initTable('./assets/mermaid-documents-modules-table.md', 'doc-table', 'doc');
   initDiagram('./assets/mermaid-steam-connection-diagram.mmd', 'steam-diagram');
   initTable('./assets/mermaid-steam-connection-table.md', 'steam-table', 'steam');
+  initDiagram('./assets/mermaid-familysafety-connection-diagram.mmd', 'fs-diagram');
+  initTable('./assets/mermaid-familysafety-connection-table.md', 'fs-table', 'fs');
   initDiagram('./assets/mermaid-nas-deployment-diagram.mmd', 'deploy-diagram');
   initTable('./assets/mermaid-nas-deployment-table.md', 'deploy-table', 'deploy');
 </script>

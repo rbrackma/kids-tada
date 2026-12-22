@@ -193,7 +193,7 @@ the implementation changes nothing else.
 
 - **Turn it on:** [Enable the Family Link module](docs/how-to/enable-familylink.md) · **Why it is built this way, and what's still open:** [ADR-0046](docs/adr/0046-screen-time-rewards-and-family-link.md)
 - **Steam:** [Set up a Steam Family](docs/how-to/set-up-steam-family.md) (parent + supervised child accounts) · [How the Steam connection works](docs/how-to/steam-connection-explained.md) (for parents, with screenshots) · [Enable the Steam module](docs/how-to/enable-steam.md) · [ADR-0048](docs/adr/0048-steam-playtime-rewards.md) · [Spike runbook](docs/spikes/steam-playtime-spike.md)
-- **Microsoft Family Safety:** [Enable the Family Safety module](docs/how-to/enable-familysafety.md) · [ADR-0066](docs/adr/0066-microsoft-family-safety-and-combined-rewards.md) · [Spike runbook](docs/spikes/familysafety-spike.md)
+- **Microsoft Family Safety:** [Enable the Family Safety module](docs/how-to/enable-familysafety.md) · [ADR-0066](docs/adr/0066-microsoft-family-safety-and-combined-rewards.md) · [Spike runbook](docs/spikes/familysafety-spike.md) · [Connection diagram](doc-as-code-architecture/) (*Family Safety Connection*)
 
 Supporting a different country's school system means writing a sibling container that
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
@@ -218,6 +218,9 @@ and the kiosk looks exactly as it did before.
 | [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
 | [Classify scans](docs/how-to/classify-scans.md) | Run the rule-based document classifier over your scanned PDFs and tune it: which child, which subject, and exactly why (not yet part of the running stack) |
 | [Enable OneDrive sync](docs/how-to/enable-storage.md) | Keep each child's school folder on the NAS and in their OneDrive in step, both ways, and see what changed in Admin: sign-in, the safe first sync, permissions, what to verify |
+| [Enable the Family Link module](docs/how-to/enable-familylink.md) | Screen time granted by itself on Android and Chromebook: the Google session, each child's devices, renewing it |
+| [Enable the Steam module](docs/how-to/enable-steam.md) | Playtime granted by itself on Steam: the QR sign-in, each child's account |
+| [Enable the Family Safety module](docs/how-to/enable-familysafety.md) | Time granted by itself on a Windows PC: signing in to Microsoft, each child's account, what to do when it stops |
 | [Enable scanning](docs/how-to/enable-scanning.md) | Press a ScanSnap iX500's button, get a searchable PDF in a NAS folder: USB check, share folder, `.env`, first-scan checklist |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
 | [Add an extra child](docs/how-to/add-an-extra-child.md) | One `.env` block, then the child's lists in Admin (or in Google Tasks), no code changes |
@@ -269,6 +272,8 @@ Then open in a browser:
 | **Technical Architecture** | <http://localhost:9998/doc-as-code-architecture/> | Technical building blocks: backend, frontend, DB, infra, tests, and the optional modules |
 | **Homework, Timetable & Grades Modules** | <http://localhost:9998/doc-as-code-architecture/#homework-modules> | The homework + timetable + grades module contract and its Pronote implementation — see [Modules](#modules) |
 | **Scanning, Sorting & OneDrive Sync Modules** | <http://localhost:9998/doc-as-code-architecture/#documents-modules> | How a scan travels from the ScanSnap's button to the child's OneDrive: the scan, classify and storage modules, the sync engine, and the NAS folder they meet in — see [Modules](#modules) |
+| **Steam Connection** | <http://localhost:9998/doc-as-code-architecture/#steam-connection> | The QR sign-in, and what a claimed Steam reward does |
+| **Family Safety Connection** | <http://localhost:9998/doc-as-code-architecture/#familysafety-connection> | The Microsoft sign-in, what a claimed Windows reward does, and how the limit is put back after midnight |
 | **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today, including the scanner, classify, storage and OneDrive sync containers |
 | **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 9 flows (tasks through to scan-and-sync) + race conditions + strict mode detail |
 

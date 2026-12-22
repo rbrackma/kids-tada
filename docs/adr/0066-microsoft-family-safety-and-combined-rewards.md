@@ -52,7 +52,8 @@ it waits in Admin's "to grant" list.
   blank page. The token is kept only if that account's family contains the configured children, it may read
   their limits, and it isn't recognised as a child's account. It lives in one file on the module's volume, never in `.env`, never in a log.
 - **No kiosk renewal** like Steam's QR code: pasting an address isn't a tap on a wall screen. The kiosk's ⚙️
-  turns orange (💻⚠️) and says where to go.
+  turns orange (💻⚠️) and shows the steps and the guide's QR code, on the same card as Steam and Family Link
+  (`ConnectionCard.tsx`; a new provider uses it too).
 
 ### Step 2: how the minutes are added
 

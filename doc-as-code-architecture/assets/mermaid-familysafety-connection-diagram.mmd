@@ -1,0 +1,94 @@
+flowchart TD
+%% ============================================================
+%% Diagram : the Microsoft Family Safety Connection
+%% Page    : doc-as-code-architecture/index.html  (#familysafety-connection)
+%% Rendered : http://localhost:9998/doc-as-code-architecture/#familysafety-connection
+%% Table   : mermaid-familysafety-connection-table.md
+%% ============================================================
+%%
+%% What this diagram shows:
+%%   How the optional Family Safety module (ADR-0066) is connected to the parent's
+%%   Microsoft account, and what happens when a child claims Windows time.
+%%
+%%   Connecting: the parent opens the module's /admin/login page, signs in on
+%%   Microsoft's own page, lands on a blank page and pastes its address back. The
+%%   address holds a one-use code; the module turns it into a sign-in, checks that it is
+%%   a parent of the configured children, and keeps it on its own volume.
+%%
+%%   Granting: a claim reaches POST /grant (only if FAMILYSAFETY_PROVIDER_URL is set).
+%%   `daily` raises today's Windows limit and a job puts it back after midnight;
+%%   `window` opens Windows from now for the minutes. A PC locked by a parent, or a day
+%%   with no hours left, waits for a parent. Any failure leaves the reward in Admin's
+%%   "à accorder" list.
+%%
+%% Subgraphs:
+%%   A: Parent        — the module's sign-in page, the kiosk's settings dialog and its guide
+%%   B: Kids-TaDa     — the module, its sign-in file and database, the backend, kiosk, Admin
+%%   C: Microsoft     — the sign-in service, the Family Safety app's API, the child's PC
+%%
+%% Source:
+%%   modules/familysafety/app/api/admin.py, app/services/familysafety_client.py,
+%%   app/services/grants.py, app/main.py, backend/app/services/screen_time.py,
+%%   frontend/apps/screen/src/ConnectionCard.tsx,
+%%   docs/adr/0066-microsoft-family-safety-and-combined-rewards.md
+%%
+%% ⚠ Keep in sync: node numbers, click anchors (#fs-stepN)
+%%   and rows in mermaid-familysafety-connection-table.md must match 1:1.
+%% ============================================================
+
+  subgraph A["A: Parent"]
+    KIOSKCARD([1. ⚙️ on the kiosk\n💻⚠️ when disconnected: steps 1-4 and the guide's QR code])
+    LOGINPAGE([2. Sign-in page\nmodule /admin/login, opened from Admin])
+  end
+
+  subgraph B["B: Kids-TaDa — at home"]
+    MOD{{3. familysafety module · :8008\nprofile familysafety, off by default}}
+    CREDS[(4. Sign-in file\nmodule volume only)]
+    GRANT{{5. POST /grant\nraise today's limit, or open Windows now}}
+    RAISED[(6. Raised days\nwhat to put back)]
+    RESTORE[[7. Restore job\nputs the limit back after midnight]]
+    BACKEND{{8. Backend screen_time\nonly if FAMILYSAFETY_PROVIDER_URL}}
+    KIOSK([9. 💻 card on the kiosk\nchild taps to claim])
+    ADMIN([10. Admin\nÀ accorder, decisions, Windows limits])
+  end
+
+  subgraph C["C: Microsoft — undocumented API"]
+    AUTH[[11. login.live.com\nsign-in page, one-use code, tokens]]
+    API[[12. Family Safety app's API\nmembers, Windows limits, lock state]]
+    PC([13. Child's Windows PC\nenforces the limit])
+  end
+
+  KIOSKCARD -.->|"W.1 tells where to go, opens nothing"| LOGINPAGE
+  LOGINPAGE -->|"W.2 the parent signs in there"| AUTH
+  AUTH -->|"W.3 blank page, its address is pasted back"| LOGINPAGE
+  LOGINPAGE -->|"W.4 POST /admin/login"| MOD
+  MOD -->|"W.5 code for tokens, then renewals"| AUTH
+  MOD -->|"W.6 is it a parent of these children?"| API
+  MOD -->|"W.7 kept only if yes"| CREDS
+  KIOSK -->|"W.8 POST .../claim"| BACKEND
+  BACKEND -->|"W.9 POST /grant"| GRANT
+  CREDS --> GRANT
+  GRANT -->|"W.10 write, then read back"| API
+  GRANT -->|"daily method"| RAISED
+  RAISED --> RESTORE
+  RESTORE -->|"W.11 normal limit again"| API
+  API -->|"W.12 today's limit"| PC
+  BACKEND -.->|"failed, locked PC or no hours left"| ADMIN
+
+  click KIOSKCARD href "#fs-step1" "Same card as Steam and Family Link (ConnectionCard.tsx); no link into Admin or the module"
+  click LOGINPAGE href "#fs-step2" "The password is typed on Microsoft's page, never here"
+  click MOD href "#fs-step3" "modules/familysafety — the only place the Microsoft sign-in lives"
+  click CREDS href "#fs-step4" "Never in .env, the backend or a log"
+  click GRANT href "#fs-step5" "Keyed on reward_id, so a retry never grants twice"
+  click RAISED href "#fs-step6" "The normal limit of each raised day"
+  click RESTORE href "#fs-step7" "Also runs at start-up, if the NAS was off at midnight"
+  click BACKEND href "#fs-step8" "Never blocks or fails the claim"
+  click KIOSK href "#fs-step9" "One card and one tap, even when the reward also gives Steam time"
+  click ADMIN href "#fs-step10" "Every reward the module could not grant waits here"
+  click AUTH href "#fs-step11" "oauth20_authorize.srf, oauth20_desktop.srf, oauth20_token.srf"
+  click API href "#fs-step12" "mobileaggregator.family.microsoft.com — no public documentation"
+  click PC href "#fs-step13" "Whether a locked PC opens at once is not verified yet"
+
+  style A fill:#f3e8fc,stroke:#7b2a8f
+  style B fill:#eef7f0,stroke:#3f7d5a
+  style C fill:#e8f0fc,stroke:#2a5f8f

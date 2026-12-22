@@ -221,6 +221,8 @@ flowchart TD
     ST_AUTOGRANT{{65. Automatic grant attempt\nfamilylink, steam or familysafety module, only if configured}}
     ST_TO_GRANT([63. Admin — À accorder\nlists provider, device, app])
     ST_GRANT([64. Parent grants it by hand in Family Link, Steam or Family Safety\nfallback only — taps ✓ Accordé])
+    ST_GEAR([66. ⚙️ Connexions on the kiosk\norange when a provider is disconnected])
+    ST_RECONNECT(["67. Parent reconnects\nsteps 1-4, then a QR code"])
     ST_RULE -->|J.1 POST /children/id/screen-time/rules| ST_RULE_ROW
     ST_LAST_TICK -->|J.2 completion| ST_SYNC
     ST_RULE_ROW --> ST_SYNC
@@ -232,6 +234,9 @@ flowchart TD
     ST_AUTOGRANT -.->|J.8 not configured, or the attempt failed| ST_TO_GRANT
     ST_TO_GRANT --> ST_GRANT
     ST_GRANT -->|J.9 POST /screen-time/rewards/id/grant| ST_REWARD_ROW
+    ST_AUTOGRANT -.->|J.10 sign-in no longer accepted| ST_GEAR
+    ST_GEAR --> ST_RECONNECT
+    ST_RECONNECT -.->|J.11 automatic again| ST_AUTOGRANT
   end
 
   GTASKS_T -->|lists and tasks, live read| SYNC
@@ -299,7 +304,9 @@ flowchart TD
   click OBSERVER href "#flow-step53" "Read-only mount; reports a file only once it has held still for two scans (ADR-0038)"
   click ADMIN_FILES href "#flow-step54" "Hidden when the storage container is not running"
   click ADMIN_SORT href "#flow-step55" "A document with no child is on no kiosk until a parent assigns one (ADR-0037); the Dossiers par matiere card appears when course folders are on (ADR-0039)"
-  click ST_RULE href "#flow-step57" "Admin → Incitations → 📱 Temps d'écran. The provider comes first: Google Family Link, Steam or Microsoft Family Safety (ADR-0046, ADR-0048, ADR-0066); a rule can be linked to others, so one list gives time in several. Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
+  click ST_GEAR href "#flow-step66" "GET /kiosk/steam/status, /kiosk/familylink/status, /kiosk/familysafety/status: a state only, no account name, no link into Admin"
+  click ST_RECONNECT href "#flow-step67" "One card for every provider (ConnectionCard.tsx): Steam is done on the kiosk, the two others on another device with the guide"
+  click ST_RULE href "#flow-step57" "Admin → Famille → 📱 Écrans → 📱 Temps d'écran. The provider comes first: Google Family Link, Steam or Microsoft Family Safety (ADR-0046, ADR-0048, ADR-0066); a rule can be linked to others, so one list gives time in several. Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
   click ST_RULE_ROW href "#flow-step58" "Keyed by the primary list's own Google id; any extra lists are stored alongside it, so renaming a list does not break the rule"
   click ST_LAST_TICK href "#flow-step59" "Finished = every targeted list that has at least one task today has every one of them ticked today — a list with nothing scheduled today never blocks it (a rule whose every list is inactive today never earns)"
   click ST_SYNC href "#flow-step60" "app/services/screen_time.py::sync_rewards — idempotent, never fails the tick or the poll it runs in"

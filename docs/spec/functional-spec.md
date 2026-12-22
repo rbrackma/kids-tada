@@ -184,6 +184,9 @@ step-by-step walkthrough, with Admin and the kiosk side by side:
   - a claimed reward is never taken back;
   - an unclaimed reward expires at the end of the day;
   - a claimed, not-yet-granted reward stays in Admin until granted, however old.
+- **Connections:** when a provider's sign-in stops working, the kiosk's **⚙️** turns orange. Each
+  provider has the same card there: its state, numbered steps, then a QR code (the sign-in for
+  Steam, the guide for Family Link and Family Safety).
 
 ---
 
