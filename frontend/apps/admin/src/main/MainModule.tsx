@@ -380,7 +380,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       node: (
         <>
           {/* Screen-time rewards earned by finishing a whole Google Tasks list (ADR-0046) */}
-          <ScreenTimeManager children={childrenWithCoins} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />
+          <ScreenTimeManager children={childrenWithCoins} tasks={tasks} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />
 
           {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
           <SteamPlaytimeManager children={childrenWithCoins} />

@@ -51,7 +51,7 @@ Two cases to know:
   unclaimed reward disappears and comes back as soon as the new task is ticked.
 - **A reward already claimed is never taken back.**
 
-## 2. Set the reward: Admin → Famille → 📱 Écrans → 📱 Temps d'écran
+## 2. Set the reward: Admin → Famille → 📱 Écrans → 🎯 Liste finie = temps d'écran
 
 In **Nouvelle règle**:
 
@@ -102,7 +102,7 @@ The child taps the card. It turns into *Demandé … Maman ou Papa va l'activer*
 - **With the provider's module running** (Steam or Family Link), Kids-TaDa grants the minutes
   itself right away, and the card goes straight to the last state below.
 - **Without it**, or if the automatic grant fails, the reward waits in Admin → Famille →
-  📱 Écrans → 📱 Temps d'écran → **À accorder**, with a red counter. Give the time in the
+  📱 Écrans → **À accorder**, with a red counter. Give the time in the
   provider's own app, then tap **✓ Accordé**.
 
 ![6. Admin: « À accorder » lists +15 min for Lina, with ✓ Accordé. Kiosk: « Demandé »](assets/reward-list/06-claimed.webp)

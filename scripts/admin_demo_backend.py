@@ -55,6 +55,17 @@ def playtime(child: str) -> dict:
         "day": WEEKDAY, "minutes": days[WEEKDAY]["minutes"], "playable": True, "locked": False, "extra": None}}
 
 
+def play_today(path: str) -> dict:
+    """How the day stands: Lina's tablet in use, Hugo's PC nearly used up and no Steam hours today."""
+    if path.startswith("/familylink"):
+        return {"hours": {"mode": "range", "from": "06:30", "to": "21:40"}, "limit_minutes": 75, "used_minutes": 30,
+                "remaining_minutes": 45, "locked": False}
+    if path.startswith("/steam"):
+        return {"hours": {"mode": "none"}, "playable": False, "limit_minutes": 0, "played_minutes": 0, "remaining_minutes": 0}
+    return {"hours": {"mode": "range", "from": "17:00", "to": "21:00"}, "playable": True, "limit_minutes": 90,
+            "played_minutes": 80, "played_is_estimate": True, "remaining_minutes": 10, "locked": "child1" in path}
+
+
 def family_link(child: str) -> dict:
     return {"child": child, "source": "live", "error": None, "synced_at": NOW.isoformat(), "limits_on": True,
             "resets_at": "03:00", "bedtime_on": True, "days": [{
@@ -167,7 +178,9 @@ class Handler(BaseHTTPRequestHandler):
             body = [f for f in FILE_HISTORY if f["id"] not in DELETED]
         if self.command == "DELETE":
             body = delete_history(path)
-        if path.endswith("/today"):  # Steam and Family Safety answer with the whole schedule
+        if path.endswith("/today") and self.command == "GET":  # the kiosk's 🎮, and Admin's overview
+            body = play_today(path)
+        elif path.endswith("/today"):  # Steam and Family Safety answer with the whole schedule
             body = copy.deepcopy(MODULES[8010][path.replace("/today", "/schedule")])
         if self.command != "GET" and path == "/admin/rules":
             body = {"rules": SCANS_RULES, "reclassified": {"checked": 4, "changed": 1}}

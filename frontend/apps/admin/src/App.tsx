@@ -4,7 +4,7 @@ import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
   fetchVersion, unitIcon,
 } from './shared'
-import { BottomNav, SideNav, SubNav, TabDef, useNavRoute } from './ui'
+import { BottomNav, PageIntro, SideNav, SubNav, TabDef, useNavRoute } from './ui'
 import { useT } from './i18n'
 import { THEMES, themeStyle } from './theme'
 import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
@@ -226,6 +226,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
     </div>
   )
   const single = NAV[route.tab].length < 2
+  const pageIntro = <PageIntro text={t(`pageIntro.${route.sub}`)} />
 
   return (
     <div className="min-h-screen font-sans" style={themeStyle(THEMES[route.tab])}>
@@ -278,16 +279,18 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
           <SchemaSection />
           <SetupNotice features={needed} modules={modules.modules} />
 
-          <div className={shown('today')}>{main.today}</div>
+          <div className={shown('today')}>{pageIntro}{main.today}</div>
 
           <div className={shown('family')}>
             {subNav('family')}
+            {pageIntro}
             {main.family.map(s => <div key={s.id} className={shown('family', s.id)}>{s.node}</div>)}
             {about('family')}
           </div>
 
           <div className={shown('homework')}>
             {!tabOff('homework') && subNav('homework')}
+            {pageIntro}
             {/* Homework provider module — its own container, its own admin surface */}
             <div className={content('homework', 'school')}><HomeworkModuleManager /></div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
@@ -297,6 +300,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
 
           <div className={shown('documents')}>
             {!tabOff('documents') && subNav('documents')}
+            {pageIntro}
             {/* Scanned-document classification — its own container and admin surface (ADR-0034) */}
             <div className={isOff('scans') || route.sub === 'files' ? 'hidden' : ''}>
               <ClassifyManager children={children} sub={route.sub === 'rules' ? 'rules' : 'documents'} />
@@ -308,6 +312,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
 
           <div className={shown('system')}>
             {subNav('system')}
+            {pageIntro}
             <div className={shown('system', 'modules')}>
               <ModulesPanel
                 modules={modules.modules} checkedAt={modules.checkedAt}

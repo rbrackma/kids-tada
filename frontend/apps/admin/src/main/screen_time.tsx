@@ -1,8 +1,10 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete } from '../shared'
-import { Check, Choice, DeleteButton, Field, Fold, FoldedList, HistoryList, Note, RowFold, Section } from '../ui'
+import { Check, Choice, DeleteButton, Field, Chevron, Fold, FoldedList, HistoryList, IconButton, Note, Section } from '../ui'
 import { useT, type T } from '../i18n'
+import { PlayTodayOverview, placeIcon } from './play_today'
+import type { Task } from './tasks'
 
 // Screen-time rewards (ADR-0046, step 1). A rule says: when every task of one Google
 // Tasks list (one kiosk section) is done today, the child earns N minutes in a provider
@@ -228,8 +230,8 @@ function todayIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function ScreenTimeManager({ children, rewards, pollMs }: {
-  children: ChildSummary[]; rewards: ScreenTimeRewards; pollMs: number
+export function ScreenTimeManager({ children, tasks, rewards, pollMs }: {
+  children: ChildSummary[]; tasks: Task[]; rewards: ScreenTimeRewards; pollMs: number
 }) {
   const t = useT()
   const [rules, setRules] = useState<Rule[]>([])
@@ -262,6 +264,11 @@ export function ScreenTimeManager({ children, rewards, pollMs }: {
     </div>
   )
 
+  // A rule outlives a child taken out of .env: still listed, so that it can be deleted.
+  const owners: RuleOwner[] = [
+    ...children,
+    ...[...new Set(rules.map(r => r.childId))].filter(id => !childOf(id)).map(id => ({ id, name: id, color: '#9ca3af' })),
+  ]
   // Only once it is settled: until then the child can still ask for it.
   const removeToday = (r: Reward) => (r.status === 'granted' || r.status === 'declined') && (
     <DeleteButton onDelete={() => sendDelete(`/screen-time/rewards/${r.id}`).catch(() => {}).finally(rewards.refresh)} />
@@ -275,22 +282,20 @@ export function ScreenTimeManager({ children, rewards, pollMs }: {
           : <ToGrant children={children} rewards={rewards} />}
       </Section>
 
-      <Section icon="📱" title={t('screenTime.title')} help={t('screenTime.help')}>
+      <PlayTodayOverview
+        children={children} tasks={tasks}
+        reloadKey={[...rules.map(r => `${r.id}:${r.minutes}:${r.active}`), ...rewards.rewards.map(r => `${r.id}:${r.status}`)].join(',')}
+      />
+
+      <Section icon="🎯" title={t('screenTime.title')} help={t('screenTime.help')}>
+        <p className="mb-3 text-sm text-white/90">{t('screenTime.lead')}</p>
         <div className="flex flex-col gap-2">
-          {groupRules(rules).map(parts => (
-            <div key={parts[0].id} className="card !py-2">
-              {parts.length > 1 && <p className="pt-1 text-xs text-gray-600">🔗 {t('screenTimeAlso.linked')}</p>}
-              <div className="divide-y divide-gray-200">
-                {parts.map(rule => (
-                  <RuleRow
-                    key={rule.id} rule={rule} child={childOf(rule.childId)}
-                    providerLabel={providerLabel(rule.provider)} onChanged={refresh}
-                  />
-                ))}
-              </div>
-              <ExtendRule parts={parts} providers={providers} onChanged={refresh} />
-            </div>
-          ))}
+          {owners.flatMap(child => groupRules(rules.filter(r => r.childId === child.id)).map(parts => (
+            <RuleCard
+              key={parts[0].id} parts={parts} child={child} providers={providers}
+              providerLabel={providerLabel} onChanged={refresh}
+            />
+          )))}
           <Fold title={`+ ${t('screenTime.newRule')}`}>
             <RuleForm children={children} providers={providers} onCreated={refresh} />
           </Fold>
@@ -588,42 +593,91 @@ function RuleForm({ children, providers, onCreated }: {
 
 // ─── One rule ─────────────────────────────────────────────────────────────────
 
-function RuleRow({ rule, child, providerLabel, onChanged }: {
-  rule: Rule; child?: ChildSummary; providerLabel: string; onChanged: () => void
+type RuleOwner = Pick<ChildSummary, 'id' | 'name' | 'color'>
+
+// Closed, it reads as a sentence: who, whether it is on, which list, what it gives and where.
+// Open, everything that can be done with it: minutes, pause, another place, delete.
+function RuleCard({ parts, child, providers, providerLabel, onChanged }: {
+  parts: Rule[]; child: RuleOwner; providers: Provider[]; providerLabel: (id: string) => string; onChanged: () => void
 }) {
   const t = useT()
-  const update = (changes: Partial<Pick<Rule, 'minutes' | 'active'>>) => {
+  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [first] = parts
+  const on = parts.some(p => p.active)
+  const several = parts.length > 1
+
+  const send = (requests: Promise<void>[]) => {
+    setFailed(false)
+    Promise.all(requests).catch(() => setFailed(true)).finally(onChanged)
+  }
+  const change = (rule: Rule, changes: Partial<Pick<Rule, 'minutes' | 'active'>>) =>
     sendJson(`/screen-time/rules/${rule.id}`, 'PUT', {
       device: rule.device, app: rule.app, device_id: rule.deviceId,
       app_choices: rule.appChoices, offer_whole_device: rule.offerWholeDevice,
       minutes: rule.minutes, active: rule.active, ...changes,
-    }).then(onChanged).catch(() => {})
-  }
-  const remove = () => {
-    if (!confirm(t('screenTime.confirmDeleteRule'))) return
-    sendJson(`/screen-time/rules/${rule.id}`, 'DELETE').then(onChanged).catch(() => {})
-  }
+    })
+  const remove = (rule: Rule) => sendJson(`/screen-time/rules/${rule.id}`, 'DELETE')
 
   return (
-    <RowFold
-      title={<span style={{ color: child?.color }}>{child?.name ?? rule.childId}</span>}
-      summary={<>
-        {rule.active ? `+${rule.minutes} min · ${providerLabel}` : t('screenTime.off')}
-        <span className="block text-xs text-gray-600">{describeTaskLists(rule.taskLists, rule.taskListLabel, t)}</span>
-      </>}
-    >
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-gray-700">
-          {t('screenTime.ruleDone', {
-            count: Math.max(1, rule.taskLists.length), lists: describeTaskLists(rule.taskLists, rule.taskListLabel, t),
-          })} → {describeAppChoices(rule, t)}{rule.device} · {providerLabel}
-        </p>
-        <Check checked={rule.active} onChange={active => update({ active })}>{t('screenTime.active')}</Check>
-        <div className="flex gap-2">
-          <div className="flex-1"><MinutesSelect value={rule.minutes} label={t('screenTimeAlso.minutes')} onChange={minutes => update({ minutes })} /></div>
-          <button onClick={remove} className="btn btn-softbad">🗑 {t('common.delete')}</button>
+    <div className="card !p-0 overflow-hidden border-l-[6px]" style={{ borderColor: child.color }}>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full px-4 py-3 flex flex-col gap-1.5 text-left">
+        <span className="w-full flex items-center gap-2">
+          <span className="flex-1 min-w-0 text-base font-bold">{child.name}</span>
+          <span className={`chip ${on ? 'bg-green-100 text-green-900' : 'bg-gray-200 text-gray-800'}`}>
+            {on ? `✓ ${t('screenTime.onNow')}` : `⏸ ${t('screenTime.off')}`}
+          </span>
+          <Chevron open={open} dark />
+        </span>
+        <span className={`text-sm ${on ? '' : 'text-gray-600'}`}>
+          📋 {t('screenTime.ruleWhen', {
+            count: Math.max(1, first.taskLists.length), lists: describeTaskLists(first.taskLists, first.taskListLabel, t),
+          })}
+        </span>
+        {parts.map(p => (
+          <span key={p.id} className={`text-sm font-semibold ${p.active ? '' : 'text-gray-600'}`}>
+            → {t('screenTime.gives', { minutes: p.minutes })} · {placeIcon(p.provider)} {providerLabel(p.provider)}
+            {on && !p.active && ` (${t('screenTime.off')})`}
+          </span>
+        ))}
+      </button>
+
+      {open && (
+        <div className="px-4 pb-3 flex flex-col gap-3">
+          <div className="border-t border-gray-200 divide-y divide-gray-200">
+            {parts.map(p => (
+              <div key={p.id} className="py-3 flex flex-col gap-1.5">
+                <p className="text-sm">
+                  {placeIcon(p.provider)} <span className="font-semibold">{providerLabel(p.provider)}</span>
+                  <span className="text-gray-600"> · {describeAppChoices(p, t)}{p.device}</span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <MinutesSelect value={p.minutes} label={`${t('screenTimeAlso.minutes')} ${providerLabel(p.provider)}`} onChange={minutes => send([change(p, { minutes })])} />
+                  </div>
+                  {several && (
+                    <>
+                      <IconButton label={t(p.active ? 'screenTime.pause' : 'screenTime.resume')} onClick={() => send([change(p, { active: !p.active })])}>
+                        {p.active ? '⏸' : '▶'}
+                      </IconButton>
+                      <DeleteButton onDelete={() => send([remove(p)])} />
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {several && <p className="text-xs text-gray-600">🔗 {t('screenTimeAlso.linked')}</p>}
+          <ExtendRule parts={parts} providers={providers} onChanged={onChanged} />
+          {failed && <Note>{t('screenTime.changeFailed')}</Note>}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => send(parts.map(p => change(p, { active: !on })))} className={`btn flex-1 ${on ? 'btn-soft' : 'btn-good'}`}>
+              {on ? `⏸ ${t('screenTime.pause')}` : `▶ ${t('screenTime.resume')}`}
+            </button>
+            <DeleteButton onDelete={() => send(parts.map(remove))} question={t('screenTime.confirmDeleteRule')} />
+          </div>
         </div>
-      </div>
-    </RowFold>
+      )}
+    </div>
   )
 }

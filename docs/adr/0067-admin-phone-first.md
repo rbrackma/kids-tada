@@ -90,6 +90,17 @@ It was `GIPHY_MAX_KEPT_ON_DISK` in `.env`: changing it meant editing a file on t
 It is now a field in Famille → GIFs → GIFs gardés, kept in the database (table `gif_settings`), 300 until
 a parent changes it. The old variable is ignored. At the limit downloads stop; no GIF is deleted.
 
+### 7. Every page says what it is for, and Écrans shows what the child sees
+
+- Under the tiles, two lines say what the page is for (`pageIntro`, 140 characters at most).
+- Écrans opens on each child's screen time today: the numbers behind the kiosk's 🎮, from the same
+  endpoint. Reading them asks Steam, Microsoft and Google, so it happens on opening the page and on ↻,
+  not on a timer.
+- A rule reads as a sentence while closed: the child, on or paused, which list, what it gives and where.
+  Open, it holds every action: minutes, pause, another place, delete.
+- No child switch at the top of the pages. With one block per child everything fits below each other,
+  and a hidden child is one a parent forgets.
+
 ## Alternatives considered
 
 - **Everything behind ☰.** One bar less, but every change of page costs two taps and nothing shows

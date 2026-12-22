@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
 import { useT, type T } from '../i18n'
-import { Rich, Section } from '../ui'
+import { Rich, Section, useOnShown } from '../ui'
 
 // Today's tasks and the Google Tasks list-title warnings — read from the main module's task endpoints.
 
@@ -116,8 +116,6 @@ function NoTask({ onShown }: { onShown: () => void }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'checking' | 'noList' | 'emptyLists' | 'notToday'>('checking')
-  const onShownRef = useRef(onShown)
-  onShownRef.current = onShown
   const check = () => {
     fetch(`${API}/admin/task-lists`)
       .then(res => { if (!res.ok) throw new Error(`GET task-lists failed: ${res.status}`); return res.json() })
@@ -128,13 +126,7 @@ function NoTask({ onShown }: { onShown: () => void }) {
       .catch(() => setState('notToday'))
   }
   // This section stays loaded while a parent is in Listes: look again each time it is back on screen.
-  useEffect(() => {
-    const seen = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { check(); onShownRef.current() }
-    })
-    if (box.current) seen.observe(box.current)
-    return () => seen.disconnect()
-  }, [])
+  useOnShown(box, shown => { if (shown) { check(); onShown() } })
 
   const start = state === 'noList' || state === 'emptyLists'
   return (

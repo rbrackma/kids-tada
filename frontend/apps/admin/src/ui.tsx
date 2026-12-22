@@ -1,4 +1,4 @@
-import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, ReactNode, RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { useT } from './i18n'
 
 // ─── Country flags for the school providers ─────────────────────────────────────
@@ -178,6 +178,28 @@ export function SubNav<T extends string>({ tabs, active, onChange, label }: {
       })}
     </nav>
   )
+}
+
+// What this page is for, in about two lines, right under the tiles: a parent sees where they
+// landed. Every section has one (`pageIntro` in the catalogs, 140 characters at most).
+export function PageIntro({ text }: { text: string }) {
+  return (
+    <p className="mb-6 rounded-r-xl border-l-4 border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.14)] px-3.5 py-2.5 text-sm text-white">
+      {text}
+    </p>
+  )
+}
+
+// Every section stays mounted while it is hidden: this says when one comes on screen, or leaves it.
+export function useOnShown(box: RefObject<HTMLElement | null>, onChange: (shown: boolean) => void) {
+  const latest = useRef(onChange)
+  latest.current = onChange
+  useEffect(() => {
+    if (!box.current) return
+    const seen = new IntersectionObserver(([entry]) => latest.current(entry.isIntersecting))
+    seen.observe(box.current)
+    return () => seen.disconnect()
+  }, [box])
 }
 
 // The computer's column: every main tab with its sub-sections under it.
@@ -483,9 +505,10 @@ export function DeleteAllButton({ onDelete }: { onDelete: () => Promise<unknown>
 // ─── Folds ──────────────────────────────────────────────────────────────────────
 
 // Drawn, not the ▶ character: Windows shows that one as a blue emoji box.
-export function Chevron({ open }: { open: boolean }) {
+// `dark`: on a white card.
+export function Chevron({ open, dark = false }: { open: boolean; dark?: boolean }) {
   return (
-    <span aria-hidden="true" className="grid place-items-center w-6 h-6 rounded-full bg-[rgb(var(--accent)/0.3)] shrink-0">
+    <span aria-hidden="true" className={`grid place-items-center w-6 h-6 rounded-full shrink-0 ${dark ? 'bg-gray-200 text-gray-800' : 'bg-[rgb(var(--accent)/0.3)]'}`}>
       <svg viewBox="0 0 12 12" className={`w-3 h-3 transition-transform ${open ? 'rotate-90' : ''}`}>
         <path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

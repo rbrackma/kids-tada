@@ -136,7 +136,7 @@ Compose substitutes the real address (`http://kids-tada-steam:8005`). Restart th
 sudo docker compose up -d kids-tada-backend
 ```
 
-Then in Admin → Famille → 📱 Écrans → **📱 Temps d'écran**, create a rule with the provider
+Then in Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**, create a rule with the provider
 **Steam** (the whole story, with screenshots: [Reward a finished list](reward-a-finished-list.md)):
 
 - *Compte*: a label, e.g. "PC".
