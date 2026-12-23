@@ -300,7 +300,7 @@ export function ScreenTimeManager({ children, tasks, rewards, pollMs }: {
       </Section>
 
       <PlayTodayOverview
-        children={children} tasks={tasks}
+        children={children} tasks={tasks} managed={id => providers.find(p => p.id === id)?.managed !== false}
         reloadKey={[...providers.map(p => `${p.id}:${p.managed}`), ...rules.map(r => `${r.id}:${r.minutes}:${r.active}`), ...rewards.rewards.map(r => `${r.id}:${r.status}`)].join(',')}
       />
 

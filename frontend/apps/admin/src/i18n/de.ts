@@ -210,6 +210,13 @@ export const de: Same<typeof fr> = {
     failed: 'Die heutige Zeit konnte nicht gelesen werden — versuche es mit ↻ erneut.',
     notLinked: 'Kein Konto verknüpft: Die Bildschirmzeit dieses Kindes wird nicht verfolgt.',
     byLists: 'Dank der Listen',
+    extra: {
+      button: 'Mehr Zeit',
+      opensSteam: 'Gerade geschlossen: Mehr Zeit öffnet auch Steam wieder, bis Mitternacht.',
+      opensWindows: 'Gerade geschlossen: Mehr Zeit öffnet auch den Computer wieder, sofort und für diese Dauer.',
+      opensFamilyLink: 'Gerade gesperrt: Mehr Zeit entsperrt auch das Gerät, sofort und für diese Dauer.',
+      anyway: '+{time} geben und öffnen',
+    },
     earned: {
       pending: 'verdient, noch nicht abgeholt',
       claimed: 'angefragt, du entscheidest',

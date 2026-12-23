@@ -143,6 +143,36 @@ def test_a_parent_override_opens_today_only(db, monkeypatch):
     assert (result.method, result.new_minutes) == ("temporary", 150)
 
 
+# 14:00-20:00 on Monday; NOW is 17:00 in Paris.
+AFTERNOON = [ALL_DAY_MASK, sum(1 << s for s in range(28, 40)), *[ALL_DAY_MASK] * 5]
+
+
+def outside(db, steam, now, rid="r1"):
+    return grant_reward(db, steam, reward_id=rid, child_id="child1", minutes=30, now=now, allow_outside_hours=True)
+
+
+def test_after_todays_hours_a_parent_opens_the_rest_of_the_day(db):
+    steam = FakeSteam(daily=0, windows=AFTERNOON)
+    outside(db, steam, NOW + timedelta(hours=3))  # 20:00, just over
+    p = steam.get_playtime(CHILD)
+    assert (p.temporary.minutes, p.temporary.windows) == (30, ALL_DAY_MASK)
+    assert p.days[MONDAY].windows == AFTERNOON[MONDAY]
+
+
+def test_while_hours_are_left_today_they_stay_as_they_are(db):
+    steam = FakeSteam(daily=60, windows=AFTERNOON)
+    outside(db, steam, NOW + timedelta(hours=2, minutes=45))  # 19:45
+    p = steam.get_playtime(CHILD)
+    assert (p.temporary.minutes, p.temporary.windows) == (90, AFTERNOON[MONDAY])
+
+
+def test_a_day_without_a_limit_keeps_none_when_its_hours_reopen(db):
+    steam = FakeSteam(daily=1440, windows=AFTERNOON)
+    outside(db, steam, NOW + timedelta(hours=4))
+    p = steam.get_playtime(CHILD)
+    assert (p.temporary.minutes, p.temporary.windows) == (1440, ALL_DAY_MASK)
+
+
 def test_on_a_zero_day_a_reward_is_exactly_the_minutes_earned(db):
     steam = FakeSteam(daily=0)
     result = grant(db, steam, minutes=30)

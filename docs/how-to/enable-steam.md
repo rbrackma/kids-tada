@@ -159,6 +159,8 @@ the same settings as the **Playtime Limits** page of Steam's family management, 
   ranges shows as *Plusieurs plages* and is never flattened when you save another day.
 - **Aujourd'hui**: what applies right now, **+15 min / +30 min / +1 h** for today only (Steam's
   one-day extra time, the same thing a reward writes), and **Retirer le temps en plus**.
+  The same choices are under **Temps en plus** in *Temps d'écran aujourd'hui*, higher on the page. There, once
+  today's hours are over, the extra time also opens Steam again until midnight.
 - A warning when today's hours are **None**: the child can't play at all that day, so a Steam
   reward earned today can't be used.
 

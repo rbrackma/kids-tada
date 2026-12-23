@@ -213,6 +213,13 @@ export const fr = {
     failed: 'Le temps du jour n’a pas pu être lu — réessaie avec ↻.',
     notLinked: 'Aucun compte relié : pas de temps d’écran suivi pour cet enfant.',
     byLists: 'Grâce aux listes',
+    extra: {
+      button: 'Temps en plus',
+      opensSteam: 'C’est fermé en ce moment : du temps en plus rouvre aussi Steam, jusqu’à minuit.',
+      opensWindows: 'C’est fermé en ce moment : du temps en plus rouvre aussi l’ordinateur, tout de suite et pour cette durée.',
+      opensFamilyLink: 'C’est bloqué en ce moment : le temps en plus débloque aussi l’appareil, tout de suite et pour cette durée.',
+      anyway: 'Donner +{time} et rouvrir',
+    },
     earned: {
       pending: 'gagné, pas encore réclamé',
       claimed: 'demandé, à toi d’accorder',

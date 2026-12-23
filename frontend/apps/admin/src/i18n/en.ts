@@ -210,6 +210,13 @@ export const en: Same<typeof fr> = {
     failed: 'Today’s time couldn’t be read — try again with ↻.',
     notLinked: 'No linked account: this child’s screen time isn’t followed.',
     byLists: 'Thanks to the lists',
+    extra: {
+      button: 'Extra time',
+      opensSteam: 'It’s closed right now: extra time also reopens Steam, until midnight.',
+      opensWindows: 'It’s closed right now: extra time also reopens the computer, straight away and for that long.',
+      opensFamilyLink: 'It’s locked right now: extra time also unlocks the device, straight away and for that long.',
+      anyway: 'Give +{time} and reopen',
+    },
     earned: {
       pending: 'earned, not claimed yet',
       claimed: 'asked for, yours to give',

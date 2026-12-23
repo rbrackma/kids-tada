@@ -707,7 +707,7 @@ def _grant_position(reward: ScreenTimeReward) -> int:
 HOLD_CODES = {"not_playable_today", "locked_by_parent"}
 
 
-def _hold_code(response: httpx.Response) -> str | None:
+def hold_code(response: httpx.Response) -> str | None:
     if response.status_code != 409:
         return None
     try:
@@ -752,7 +752,7 @@ def attempt_automatic_grant(db: Session, reward: ScreenTimeReward) -> bool:
 
     try:
         response = _call_grant(reward, url)
-        hold = _hold_code(response)
+        hold = hold_code(response)
         if hold:
             # Not a failure: the module wants a parent to decide. The reward stays claimed,
             # marked on hold, so Admin and the kiosk can say so.

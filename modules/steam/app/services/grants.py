@@ -18,7 +18,8 @@ such a grant is refused with ``NotPlayableToday`` -- the backend puts the
 reward on hold for a parent to decide. A parent's override
 (``allow_outside_hours``) then writes the one-day override with today's hours
 opened ("All day"), whatever the method: Steam drops it at midnight, so the
-weekly schedule is never touched.
+weekly schedule is never touched. The same goes for a day whose hours are
+**over**, when a parent gives more time in the evening (ADR-0077).
 """
 
 from __future__ import annotations
@@ -63,6 +64,12 @@ def _naive_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC).replace(tzinfo=None)
 
 
+def _hours_over(windows: int | None, now_local: datetime) -> bool:
+    """No allowed half hour left today, the current one included. None = all day."""
+    slot = now_local.hour * 2 + now_local.minute // 30
+    return windows is not None and windows >> slot == 0
+
+
 def grant_reward(
     db: Session,
     client: SteamClient,
@@ -103,9 +110,12 @@ def grant_reward(
             base_minutes=base.minutes, method=method,
         )
 
-        if no_hours_today:
+        if no_hours_today or (allow_outside_hours and playtime.apply and _hours_over(windows_today, now_local)):
             # A parent's override: open today's hours too, in the one-day override only.
-            new_minutes = min((base.minutes or 0) + minutes, UNLIMITED_MINUTES)
+            if base.minutes is None and not no_hours_today:
+                new_minutes = UNLIMITED_MINUTES  # only the hours were in the way
+            else:
+                new_minutes = min((base.minutes or 0) + minutes, UNLIMITED_MINUTES)
             client.set_settings(
                 child.steamid, with_temporary(playtime, new_minutes, ALL_DAY_MASK, midnight), pin,
             )

@@ -212,7 +212,7 @@ type Device = { id: string; label: string }
 
 // Extra time today on one device — Family Link's "bonus time", like Steam's "+15 min today".
 // Each press is a grant of its own, kept in the module's log.
-function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
+export function TodayBonus({ child, live, onGiven }: { child: ChildSummary; live: boolean; onGiven?: () => void }) {
   const t = useT()
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [device, setDevice] = useState('')
@@ -231,7 +231,7 @@ function TodayBonus({ child, live }: { child: ChildSummary; live: boolean }) {
     if (!chosen) return
     setBusy(true); setMessage(null)
     call('/children/' + child.id + '/familylink/bonus', 'POST', { minutes, device_id: chosen.id, device_label: chosen.label })
-      .then(() => setMessage({ ok: true, text: t('familyLink.bonusAdded', { time: minutesText(minutes, t), device: chosen.label }) }))
+      .then(() => { setMessage({ ok: true, text: t('familyLink.bonusAdded', { time: minutesText(minutes, t), device: chosen.label }) }); onGiven?.() })
       .catch(e => setMessage({ ok: false, text: e.message }))
       .finally(() => setBusy(false))
   }

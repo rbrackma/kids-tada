@@ -13,8 +13,10 @@ WRITES = [
     ("family_link", "POST", "/children/child1/familylink/bonus", {"minutes": 15, "device_id": "d"}),
     ("steam", "PUT", "/children/child1/steam/schedule", {}),
     ("steam", "PUT", "/children/child1/steam/today", {"minutes": 60}),
+    ("steam", "POST", "/children/child1/extra-time/steam", {"minutes": 15}),
     ("family_safety", "PUT", "/children/child1/familysafety/schedule", {}),
     ("family_safety", "PUT", "/children/child1/familysafety/today", {"minutes": 60}),
+    ("family_safety", "POST", "/children/child1/extra-time/family_safety", {"minutes": 15}),
 ]
 
 

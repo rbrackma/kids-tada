@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API, ChildSummary } from '../shared'
 import { Note, Section, useOnShown } from '../ui'
 import { useT, type T } from '../i18n'
+import { TodayBonus } from './familylink'
+import { AddMinutes, call } from './steam'
 import type { Task } from './tasks'
 
 // What a child sees behind 🎮 on the kiosk, for every child at once (ADR-0067 §7): how much time
@@ -38,8 +40,56 @@ function hoursText(h: Hours | null | undefined, t: T): string | null {
   return h.ranges.map(([a, b]) => `${a}–${b}`).join(', ')
 }
 
-function PlaceRow({ place }: { place: Place }) {
+// The day's last allowed hour is behind us. "HH:MM" compares as text, "24:00" included.
+function hoursOver(h: Hours | null | undefined): boolean {
+  const end = h?.mode === 'range' ? h.to : h?.mode === 'custom' ? h.ranges.map(r => r[1]).sort().slice(-1)[0] : undefined
+  return end !== undefined && new Date().toTimeString().slice(0, 5) >= end
+}
+
+// More time today in Steam or on Windows (ADR-0077). When today's hours are over or the PC is locked,
+// more minutes alone would change nothing: the text says that giving them also opens it.
+function ExtraTime({ child, place, onGiven }: { child: ChildSummary; place: Place; onGiven: () => void }) {
   const t = useT()
+  const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState<number | null>(null)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const closed = place.playable === false || place.hours?.mode === 'none' || hoursOver(place.hours) || !!place.locked
+  const opens = t(place.provider === 'steam' ? 'playToday.extra.opensSteam' : 'playToday.extra.opensWindows')
+
+  const give = (minutes: number, outside: boolean) => {
+    setBusy(true); setMessage(null); setAsk(null)
+    call<{ given: boolean }>(`/children/${child.id}/extra-time/${place.provider}`, 'POST', { minutes, outside_hours: outside })
+      .then(r => {
+        if (!r.given) { setAsk(minutes); return }
+        setMessage({ ok: true, text: t('steam.added', { time: mins(minutes) }) })
+        onGiven()
+      })
+      .catch(e => setMessage({ ok: false, text: e.message }))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 flex flex-col gap-2 text-sm">
+      <p className="font-semibold">{t('familyLink.bonusTitle')}</p>
+      {(closed || ask !== null) && <p className="text-amber-800">⚠️ {opens}</p>}
+      {ask === null
+        ? <AddMinutes disabled={busy} onAdd={n => give(n, closed)} />
+        : (
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-main flex-1" onClick={() => give(ask, true)}>{t('playToday.extra.anyway', { time: mins(ask) })}</button>
+            <button type="button" className="btn btn-soft" onClick={() => setAsk(null)}>{t('common.cancel')}</button>
+          </div>
+        )}
+      {message && <Note ok={message.ok}>{message.text}</Note>}
+    </div>
+  )
+}
+
+function PlaceRow({ child, place, managed, onGiven }: {
+  child: ChildSummary; place: Place; managed: boolean; onGiven: (provider: string) => void
+}) {
+  const t = useT()
+  const [giving, setGiving] = useState(false)
   const closed = place.playable === false || place.hours?.mode === 'none'
   const limit = place.limit_minutes ?? null
   const used = place.used_minutes ?? place.played_minutes ?? null
@@ -53,6 +103,8 @@ function PlaceRow({ place }: { place: Place }) {
     hoursText(place.hours, t),
   ].filter(Boolean)
   const known = place.state === 'ok' && !closed
+  // Without a limit and within the hours there is nothing to add to.
+  const canGive = managed && place.state === 'ok' && (limit !== null || closed || !!place.locked || hoursOver(place.hours))
 
   return (
     <div className="py-2.5 flex flex-col gap-1.5">
@@ -67,6 +119,20 @@ function PlaceRow({ place }: { place: Place }) {
       )}
       {details.length > 0 && <p className="text-xs text-gray-600">{details.join(' · ')}</p>}
       {place.locked && <p className="text-xs text-amber-800">🔒 {t('playToday.locked')}</p>}
+      {canGive && (
+        <button
+          type="button" onClick={() => setGiving(!giving)} aria-expanded={giving}
+          aria-label={`${t('playToday.extra.button')} — ${child.name}, ${place.label}`} className="btn btn-soft self-start !px-3 text-sm"
+        >
+          {giving ? '▴' : '＋'} {t('playToday.extra.button')}
+        </button>
+      )}
+      {giving && managed && (place.provider === 'family_link' ? (
+        <>
+          {place.locked && <p className="text-sm text-amber-800">⚠️ {t('playToday.extra.opensFamilyLink')}</p>}
+          <TodayBonus child={child} live onGiven={() => onGiven(place.provider)} />
+        </>
+      ) : <ExtraTime child={child} place={place} onGiven={() => onGiven(place.provider)} />)}
     </div>
   )
 }
@@ -104,7 +170,10 @@ function EarnRow({ parts, labels }: { parts: Earn[]; labels: Record<string, stri
 
 const PLACE_NAMES: Record<string, string> = { steam: 'Steam', family_safety: 'Windows', family_link: 'Family Link' }
 
-function ChildPlay({ child, data, tasks }: { child: ChildSummary; data: PlayToday | 'failed' | undefined; tasks: Task[] }) {
+function ChildPlay({ child, data, tasks, managed, onGiven }: {
+  child: ChildSummary; data: PlayToday | 'failed' | undefined; tasks: Task[]
+  managed: (provider: string) => boolean; onGiven: (provider: string) => void
+}) {
   const t = useT()
   // Like the kiosk: a list that isn't on screen today can't earn anything today.
   const onScreen = new Set(tasks.filter(task => task.childId === child.id).map(task => task.sectionId))
@@ -118,7 +187,7 @@ function ChildPlay({ child, data, tasks }: { child: ChildSummary; data: PlayToda
         <>
           {data.providers.length === 0 && <p className="text-sm text-gray-600">{t('playToday.notLinked')}</p>}
           <div className="divide-y divide-gray-200">
-            {data.providers.map(p => <PlaceRow key={p.provider} place={p} />)}
+            {data.providers.map(p => <PlaceRow key={p.provider} child={child} place={p} managed={managed(p.provider)} onGiven={onGiven} />)}
           </div>
           {earn.length > 0 && (
             <div className="mt-1 rounded-xl bg-amber-50 px-3 py-2 flex flex-col gap-2">
@@ -132,8 +201,9 @@ function ChildPlay({ child, data, tasks }: { child: ChildSummary; data: PlayToda
   )
 }
 
-export function PlayTodayOverview({ children, tasks, reloadKey }: {
+export function PlayTodayOverview({ children, tasks, managed, reloadKey }: {
   children: ChildSummary[]; tasks: Task[]
+  managed: (provider: string) => boolean // handed back to its own app: nothing to give here (ADR-0070)
   // Changes when a rule or a reward does: the answers are then read again.
   reloadKey: string
 }) {
@@ -146,17 +216,20 @@ export function PlayTodayOverview({ children, tasks, reloadKey }: {
   const ids = children.map(c => c.id).join(',')
   const key = `${ids}|${reloadKey}`
 
+  const loadOne = useCallback((id: string) =>
+    fetch(`${API}/kiosk/children/${id}/playtime`)
+      .then(res => { if (!res.ok) throw new Error(`GET playtime failed: ${res.status}`); return res.json() })
+      .catch(() => 'failed' as const)
+      .then(answer => setData(prev => ({ ...prev, [id]: answer }))), [])
+
   const load = useCallback(() => {
     if (!ids) return
     loaded.current = { at: Date.now(), key }
     setBusy(true)
-    Promise.all(ids.split(',').map(id =>
-      fetch(`${API}/kiosk/children/${id}/playtime`)
-        .then(res => { if (!res.ok) throw new Error(`GET playtime failed: ${res.status}`); return res.json() })
-        .catch(() => 'failed' as const)
-        .then(answer => setData(prev => ({ ...prev, [id]: answer }))),
-    )).finally(() => setBusy(false))
-  }, [ids, key])
+    Promise.all(ids.split(',').map(loadOne)).finally(() => setBusy(false))
+  }, [ids, key, loadOne])
+  // Google shows a change a few seconds late.
+  const afterGiving = (id: string, provider: string) => { setTimeout(() => loadOne(id), provider === 'family_link' ? 4000 : 0) }
 
   const loadIfOld = () => {
     if (loaded.current.key !== key || Date.now() - loaded.current.at > FRESH_MS) load()
@@ -174,7 +247,7 @@ export function PlayTodayOverview({ children, tasks, reloadKey }: {
       )}
     >
       <div ref={box} className="flex flex-col gap-2">
-        {children.map(child => <ChildPlay key={child.id} child={child} data={data[child.id]} tasks={tasks} />)}
+        {children.map(child => <ChildPlay key={child.id} child={child} data={data[child.id]} tasks={tasks} managed={managed} onGiven={p => afterGiving(child.id, p)} />)}
       </div>
     </Section>
   )
