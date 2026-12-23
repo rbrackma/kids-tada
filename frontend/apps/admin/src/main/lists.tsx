@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
-import { Section } from '../ui'
+import { ChildPicker, EVERYONE, Section, useChildChoice } from '../ui'
 import { useT } from '../i18n'
 
 // Admin → Famille → 📋 Listes (ADR-0063): where the household's task lists come from (Google Tasks or
@@ -125,6 +125,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
   const shownChildren = sourceChildren.length ? sourceChildren : children.map(c => ({ id: c.id, name: c.name, color: c.color }))
   const visible = lists.filter(l => !l.setAside)
   const setAside = lists.filter(l => l.setAside)
+  const [who, setWho] = useChildChoice('family/lists', shownChildren)
   const orphans = visible.filter(l => !shownChildren.some(c => c.id === l.childId) && !known.has(l.childId))
 
   return (
@@ -141,7 +142,10 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
         </div>
       )}
 
-      {source && shownChildren.map(child => {
+      {source && shownChildren.length > 1 && (
+        <div className="mb-4"><ChildPicker children={shownChildren} value={who} onChange={setWho} everyone={{ id: EVERYONE, name: t('common.everyone') }} /></div>
+      )}
+      {source && shownChildren.filter(c => who === EVERYONE || c.id === who).map(child => {
         const childLists = visible.filter(l => l.childId === child.id).sort((a, b) => a.position - b.position)
         const create = (label: string, days: string) => run(() => call('POST', '/admin/task-lists', { child_id: child.id, label, days }))
         return (

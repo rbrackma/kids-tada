@@ -28,7 +28,7 @@ export function GiveCoins({ children, onAdjust, onSurprise }: {
   const surprise = way === 'surprise'
   const targets = [
     ...(surprise ? children : children.filter(c => !c.coinPool)).map(c => ({ value: c.id, label: c.name, colour: c.color })),
-    ...(!surprise && pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
+    ...(!surprise && pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')} (${pooled.map(c => c.name).join(', ')})`, colour: '#7e22ce' }] : []),
   ]
 
   const [chosen, setChosen] = useState('')

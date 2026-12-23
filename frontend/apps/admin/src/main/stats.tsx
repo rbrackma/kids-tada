@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { useT } from '../i18n'
 import { API, ChildSummary, useRewardUnitIcon } from '../shared'
-import { FoldedList, Section } from '../ui'
+import { ChildPicker, FoldedList, Section } from '../ui'
 
 // Famille → 📊 Stats (ADR-0064, step 2): what the incentives did over time, per child or for
 // the family, a period next to the one before. Read-only; the figures are worked out on the
@@ -301,16 +301,7 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
     <Section icon="📊" title={t('stats.title')} help={t('stats.intro')}>
       {/* Who and when */}
       <div className="flex flex-col gap-3 mb-4">
-        <div role="group" aria-label={t('common.who')} className="flex flex-wrap gap-2">
-          {[{ id: 'family', name: t('stats.family'), color: '' }, ...children].map(c => (
-            <button key={c.id} onClick={() => setWho(c.id)} aria-pressed={who === c.id} className={`btn flex-1 border-2 ${who === c.id && !c.color ? 'bg-white text-gray-900 border-white' : c.color && who === c.id ? 'text-white border-white' : 'btn-glass border-transparent'}`}
-              // The child's own colour: filled when chosen, around the name when not.
-              style={c.color ? (who === c.id ? { backgroundColor: c.color } : { borderColor: c.color }) : undefined}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <ChildPicker children={children} value={who} onChange={setWho} everyone={{ id: 'family', name: t('stats.family') }} />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {PERIODS.map(p => (
             <button

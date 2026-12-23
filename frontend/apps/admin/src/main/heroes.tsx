@@ -284,7 +284,7 @@ function CountdownCard({ c, children, onCancel, onEnforce, onUpdate, remove, dat
         <div className="flex-1 min-w-0">
           <p className="text-xs text-gray-600">
             <span className="font-bold" style={{ color: c.pool ? '#7e22ce' : child?.color }}>
-              {c.pool ? `👨‍👩‍👧‍👦 ${t('superHeroes.pot')}` : child?.name ?? c.childId}
+              {c.pool ? `👨‍👩‍👧‍👦 ${children.filter(x => x.coinPool).map(x => x.name).join(' + ') || t('common.familyPot')}` : child?.name ?? c.childId}
             </span>
             {' · '}{when}{c.source === 'kiosk' && ` · ${t('superHeroes.fromKiosk')}`}
           </p>
@@ -348,9 +348,11 @@ function StartMission({ children, tasks, stopOptions, onStart }: {
   const t = useT()
   const icon = useRewardUnitIcon()
   const pooled = children.filter(c => c.coinPool)
+  const together = pooled.map(c => c.name).join(' + ')
+  // Every child, whoever holds the coins. Several who share a pot can also get one mission for all.
   const targets = [
-    ...children.filter(c => !c.coinPool).map(c => ({ value: c.id, label: c.name, colour: c.color })),
-    ...(pooled.length > 0 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('common.familyPot')}`, colour: '#7e22ce' }] : []),
+    ...children.map(c => ({ value: c.id, label: c.name, colour: c.color })),
+    ...(pooled.length > 1 ? [{ value: POOL_TARGET, label: `👨‍👩‍👧‍👦 ${t('superHeroes.together', { names: together })}`, colour: '#7e22ce' }] : []),
   ]
   const [mode, setMode] = useState<'stop' | 'listen'>('stop')
   const [chosen, setChosen] = useState('')
@@ -407,7 +409,14 @@ function StartMission({ children, tasks, stopOptions, onStart }: {
           value={mode} onChange={value => { setMode(value as 'stop' | 'listen'); setError('') }} label={t('superHeroes.startTitle')}
         />
         <p className="text-sm text-gray-700">{t(mode === 'stop' ? 'superHeroes.stopHint' : 'superHeroes.listenHint')}</p>
-        <Choice options={targets} value={target} onChange={chooseTarget} label={t('common.who')} />
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-semibold text-gray-600">{t('common.who')}</p>
+          <Choice options={targets} value={target} onChange={chooseTarget} label={t('common.who')} />
+          {target === POOL_TARGET && <p className="text-xs text-gray-600">{t('superHeroes.togetherHint')}</p>}
+          {pooled.length > 1 && (target === POOL_TARGET || pooled.some(c => c.id === target)) && (
+            <p className="text-xs text-gray-600">{icon} {t('superHeroes.potPays', { names: together })}</p>
+          )}
+        </div>
         {mode === 'stop' ? (
           <>
             <Field label={t('superHeroes.what')}>

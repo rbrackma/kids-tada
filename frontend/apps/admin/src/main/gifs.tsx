@@ -213,7 +213,7 @@ export function GiphyConnection({ state, onChanged }: { state: GiphyState; onCha
   if (state === 'ok' || state === 'paused') {
     const on = state === 'ok'
     return (
-      <Section icon="🔌" title={t('gifs.connect.title')} help={t('gifs.connect.help')}>
+      <Section anchor="gifs.connect" icon="🔌" title={t('gifs.connect.title')} help={t('gifs.connect.help')}>
         <div className={`card border-l-8 ${on ? 'border-green-500' : 'border-gray-300'}`}>
           <button
             type="button" role="switch" aria-checked={on} className="w-full min-h-[3.5rem] flex items-center gap-3 text-left"
@@ -247,7 +247,7 @@ export function GiphyConnection({ state, onChanged }: { state: GiphyState; onCha
   }
 
   return (
-    <Section icon="🔌" title={t('gifs.connect.title')}>
+    <Section anchor="gifs.connect" icon="🔌" title={t('gifs.connect.title')}>
       <div className="card flex flex-col gap-3">
         {state === 'refused' ? <Note>⚠️ {t('gifs.connect.broken')}</Note> : <p className="text-sm">{t('gifs.connect.lead')}</p>}
         <ol className="list-decimal pl-5 flex flex-col gap-2 text-sm">

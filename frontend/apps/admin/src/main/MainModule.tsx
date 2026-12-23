@@ -25,6 +25,9 @@ import { API, ChildSummary, SuperHeroImages, sendDelete } from '../shared'
 // One hook, so they share its state and its polling.
 
 // In the order a parent needs them; the tiles show all eight at once (ADR-0067).
+// « Non merci » to the GIFs, on this phone or computer.
+const GIPHY_LATER = 'admin.giphy.later'
+
 export const FAMILY_SUBS = ['tasks', 'heroes', 'screen', 'incentives', 'coins', 'lists', 'stats', 'gifs'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
 export const MAIN_SYSTEM_SUBS = ['children', 'settings', 'offline', 'debug'] as const
@@ -518,16 +521,20 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
     { id: 'debug', node: <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} /> },
   ]
 
+  const [giphyLater, setGiphyLater] = useState(() => localStorage.getItem(GIPHY_LATER) === '1')
   const toGrant = screenTime.toGrant.length
   const running = countdowns.filter(isRunning).length
-  const waiting = toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0)
+  // Celebration GIFs are optional: offered until somebody connects Giphy, or says no.
+  const giphy = gifStats.giphy === 'refused' ? 'broken' : gifStats.giphy === 'not_set' && !giphyLater ? 'offer' : null
+  const waiting = toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0) + (giphy ? 1 : 0)
 
   return {
     family,
     system,
     today: (
       <TodayPage
-        children={childrenWithCoins} tasks={tasks} countdowns={countdowns} gifsPending={gifStats.pendingCount} waitingCount={waiting} loaded={loaded}
+        children={childrenWithCoins} tasks={tasks} countdowns={countdowns} gifsPending={gifStats.pendingCount} giphy={giphy}
+        onGiphyLater={() => { localStorage.setItem(GIPHY_LATER, '1'); setGiphyLater(true) }} waitingCount={waiting} loaded={loaded}
         toGrant={toGrant > 0 ? <ToGrant children={children} rewards={screenTime} /> : null}
         banner={banner} onOpen={onOpen}
       />

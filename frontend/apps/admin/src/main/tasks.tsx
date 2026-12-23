@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary } from '../shared'
 import { useT, type T } from '../i18n'
-import { Note, Rich, Section, useOnShown } from '../ui'
+import { ChildPicker, EVERYONE, Note, Rich, Section, useChildChoice, useOnShown } from '../ui'
 
 // Today's tasks and the Google Tasks list-title warnings — read from the main module's task endpoints.
 
@@ -110,36 +110,24 @@ export function buildTaskSections(tasks: Task[]): TaskSection[] {
   return [...byKey.values()]
 }
 
-// No task to show: because there is no list yet, because the lists are empty, or simply because none
-// is for today. Each time, the way to the lists, where tasks are made.
-function NoTask({ onShown }: { onShown: () => void }) {
-  const t = useT()
-  const box = useRef<HTMLDivElement>(null)
-  const [state, setState] = useState<'checking' | 'noList' | 'emptyLists' | 'notToday'>('checking')
-  const check = () => {
-    fetch(`${API}/admin/task-lists`)
-      .then(res => { if (!res.ok) throw new Error(`GET task-lists failed: ${res.status}`); return res.json() })
-      .then((d: { lists?: { set_aside?: boolean; items?: unknown[] }[] }) => {
-        const lists = (d.lists ?? []).filter(l => !l.set_aside)
-        setState(lists.length === 0 ? 'noList' : lists.every(l => !l.items?.length) ? 'emptyLists' : 'notToday')
-      })
-      .catch(() => setState('notToday'))
-  }
-  // This section stays loaded while a parent is in Listes: look again each time it is back on screen.
-  useOnShown(box, shown => { if (shown) { check(); onShown() } })
+type ListOfChild = { child_id: string; set_aside?: boolean; items?: unknown[] }
 
-  const start = state === 'noList' || state === 'emptyLists'
+// No task to show for this child: because they have no list yet, because the lists are empty, or
+// simply because none is for today. Each time, the way to their lists, where tasks are made.
+function NoTask({ child, lists }: { child: ChildSummary; lists: ListOfChild[] | null }) {
+  const t = useT()
+  const mine = lists?.filter(l => l.child_id === child.id && !l.set_aside)
+  const state = !mine ? 'notToday' : mine.length === 0 ? 'noList' : mine.every(l => !l.items?.length) ? 'emptyLists' : 'notToday'
+  const start = state !== 'notToday'
   return (
-    <div ref={box} className="card flex flex-col gap-3">
-      {state === 'checking' ? <p className="text-sm">{t('common.loading')}</p> : <>
-        <p className={start ? 'text-base font-bold' : 'text-sm'}>
-          {t(state === 'noList' ? 'tasks.empty.noList' : state === 'emptyLists' ? 'tasks.empty.emptyLists' : 'today.noTask')}
-        </p>
-        {start && <p className="text-sm">{t('tasks.empty.why')}</p>}
-        <a href="#family/lists" className={`btn ${start ? 'btn-main' : 'btn-soft'}`}>
-          📋 {t(state === 'noList' ? 'tasks.empty.create' : state === 'emptyLists' ? 'tasks.empty.fill' : 'tasks.empty.see')}
-        </a>
-      </>}
+    <div className="card flex flex-col gap-3">
+      <p className={start ? 'text-base font-bold' : 'text-sm'}>
+        {state === 'noList' ? t('tasks.empty.noList', { name: child.name }) : state === 'emptyLists' ? t('tasks.empty.emptyLists', { name: child.name }) : t('today.noTask')}
+      </p>
+      {start && <p className="text-sm">{t('tasks.empty.why')}</p>}
+      <a href={`#family/lists/${child.id}`} className={`btn ${start ? 'btn-main' : 'btn-soft'}`}>
+        📋 {t(state === 'noList' ? 'tasks.empty.create' : state === 'emptyLists' ? 'tasks.empty.fill' : 'tasks.empty.see')}
+      </a>
     </div>
   )
 }
@@ -162,25 +150,39 @@ export function TodaysTasks({
   const locale = useLocale()
   const [busy, setBusy] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
+  const [who, setWho] = useChildChoice('family/tasks', children)
+  const [lists, setLists] = useState<ListOfChild[] | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  // This page stays loaded while a parent is in Listes: look again each time it is back on screen.
+  useOnShown(box, shown => {
+    if (!shown) return
+    onRefresh()
+    fetch(`${API}/admin/task-lists`)
+      .then(res => { if (!res.ok) throw new Error(`GET task-lists failed: ${res.status}`); return res.json() })
+      .then((d: { lists?: ListOfChild[] }) => setLists(d.lists ?? []))
+      .catch(() => setLists(null))
+  })
   const toggle = (task: Task) => {
     setBusy(task.id)
     setFailed(null)
     onToggle(task).catch(() => setFailed(task.id)).finally(() => setBusy(null))
   }
   return (
-    <>
-      {tasks.length === 0 && (loaded ? <NoTask onShown={onRefresh} /> : <p className="card text-sm">{t('common.loading')}</p>)}
-      {children.map(child => {
+    <div ref={box}>
+      {children.length > 1 && (
+        <div className="mb-5"><ChildPicker children={children} value={who} onChange={setWho} everyone={{ id: EVERYONE, name: t('common.everyone') }} /></div>
+      )}
+      {children.filter(c => who === EVERYONE || c.id === who).map(child => {
         const childTasks = tasks.filter(task => task.childId === child.id)
-        if (childTasks.length === 0) return null
         const done = childTasks.filter(task => task.completed).length
         return (
           <Section
             key={child.id}
             title={<span className="border-l-[6px] pl-2.5" style={{ borderColor: child.color }}>{child.name}</span>}
-            aside={<span className="text-sm text-white/85">{t('today.tasksDone', { done, total: childTasks.length })}</span>}
+            aside={childTasks.length > 0 && <span className="text-sm text-white/85">{t('today.tasksDone', { done, total: childTasks.length })}</span>}
           >
-            <div className="card !py-1">
+            {childTasks.length === 0 && (loaded ? <NoTask child={child} lists={lists} /> : <p className="card text-sm">{t('common.loading')}</p>)}
+            {childTasks.length > 0 && <div className="card !py-1">
               {buildTaskSections(childTasks).map(section => (
                 <div key={section.key}>
                   {section.label && <h3 className="pt-3 pb-1 text-sm font-bold text-gray-700">{section.label}</h3>}
@@ -209,11 +211,11 @@ export function TodaysTasks({
                   </ul>
                 </div>
               ))}
-            </div>
+            </div>}
           </Section>
         )
       })}
-    </>
+    </div>
   )
 }
 

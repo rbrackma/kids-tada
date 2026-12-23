@@ -764,3 +764,56 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
     </div>
   )
 }
+
+// ─── One child at a time ────────────────────────────────────────────────────────
+//
+// A page with a block per child gets long. A button per child, in their colour, always all of them:
+// a child just added has one too, even with nothing to show yet.
+
+type PickedChild = { id: string; name: string; color: string }
+
+export function ChildPicker({ children, value, onChange, everyone }: {
+  children: PickedChild[]; value: string; onChange: (id: string) => void
+  everyone: { id: string; name: string } // the first button, for all of them
+}) {
+  const t = useT()
+  return (
+    <div role="group" aria-label={t('common.who')} className="flex flex-wrap gap-2">
+      {[{ ...everyone, color: '' }, ...children].map(c => {
+        const chosen = value === c.id
+        return (
+          <button
+            key={c.id} type="button" onClick={() => onChange(c.id)} aria-pressed={chosen}
+            className={`btn flex-1 border-2 ${chosen ? (c.color ? 'text-white border-white' : 'bg-white text-gray-900 border-white') : `btn-glass ${c.color ? '' : 'border-transparent'}`}`}
+            // The child's own colour: filled when chosen, around the name when not.
+            style={c.color ? (chosen ? { backgroundColor: c.color } : { borderColor: c.color }) : undefined}
+          >
+            {c.name}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export const EVERYONE = 'all'
+
+// Which child a page shows. `#family/lists/child2` opens the lists on that child.
+export function useChildChoice(page: string, children: { id: string }[]): [string, (id: string) => void] {
+  const [who, setWho] = useState(EVERYONE)
+  useEffect(() => {
+    const read = () => {
+      const [tab, sub, id] = window.location.hash.replace(/^#/, '').split('/')
+      if (`${tab}/${sub}` === page && id) setWho(id)
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [page])
+  const choose = (id: string) => {
+    setWho(id)
+    window.history.replaceState(null, '', id === EVERYONE ? `#${page}` : `#${page}/${id}`)
+  }
+  // A child removed since, or an id that never was: everybody.
+  return [children.some(c => c.id === who) ? who : EVERYONE, choose]
+}

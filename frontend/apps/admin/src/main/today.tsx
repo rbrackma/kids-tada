@@ -11,11 +11,14 @@ import type { FamilySub } from './MainModule'
 // waits for them, with the button that settles it (at the bottom when nothing does); then each
 // child's day at a glance; then the four things a parent does most, one tap away.
 
-export function TodayPage({ children, tasks, countdowns, gifsPending, waitingCount, loaded, toGrant, banner, onOpen }: {
+export function TodayPage({ children, tasks, countdowns, gifsPending, giphy, onGiphyLater, waitingCount, loaded, toGrant, banner, onOpen }: {
   children: ChildSummary[]
   tasks: Task[]
   countdowns: Countdown[]
   gifsPending: number
+  // Nobody has connected Giphy yet, or its key stopped working. Null: nothing to say.
+  giphy: 'offer' | 'broken' | null
+  onGiphyLater: () => void
   waitingCount: number // the same number as on the tab, so that one explains the other
   // Coins and tasks have been read: before that, « no task » and « 0 » would be wrong.
   loaded: boolean
@@ -54,6 +57,15 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, waitingCou
         {gifsPending > 0 && (
           <OpenRow icon="🎞️" action={t('today.look')} onClick={() => { window.location.hash = '#family/gifs/gifs.pending' }}>{t('today.gifs', { count: gifsPending })}</OpenRow>
         )}
+        {giphy && (
+          <OpenRow icon="🎞️" action={t('today.connect')} onClick={() => { window.location.hash = '#family/gifs/gifs.connect' }}>
+            <span className="font-bold">{t(giphy === 'offer' ? 'today.giphyOffer' : 'today.giphyBroken')}</span>
+            <span className="block text-xs font-normal text-gray-600">{t(giphy === 'offer' ? 'today.giphyOfferText' : 'today.giphyBrokenText')}</span>
+          </OpenRow>
+        )}
+        {giphy === 'offer' && (
+          <button type="button" onClick={onGiphyLater} className="self-end min-h-[2.75rem] px-2 text-sm text-white/85 underline">{t('today.giphyLater')}</button>
+        )}
       </div>
     </Section>
   )
@@ -71,7 +83,7 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, waitingCou
             const done = mine.filter(task => task.completed).length
             return (
               <button
-                key={child.id} onClick={() => onOpen('tasks')}
+                key={child.id} onClick={() => { window.location.hash = `#family/tasks/${child.id}` }}
                 className="card w-full text-left flex flex-col gap-2 border-l-[6px]" style={{ borderColor: child.color }}
               >
                 <span className="flex items-baseline gap-2">
