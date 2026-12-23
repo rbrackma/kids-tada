@@ -72,7 +72,7 @@ def get_todays_tasks(
     and — only when there is no task at all — why not (ADR-0056), else None."""
     child = _child_config(child_id)
     today = _today_local()
-    provider = get_task_provider()
+    provider = get_task_provider(child)
     try:
         provider_tasks = provider.list_tasks(child, today)
     except ProviderSetupError as exc:
@@ -193,7 +193,7 @@ def complete_task(
     """
     child = _child_config(child_id)
     today = _today_local()
-    provider = get_task_provider()
+    provider = get_task_provider(child)
 
     provider_tasks = provider.list_tasks(child, today)
     matching_task: ProviderTask | None = next(
@@ -333,7 +333,8 @@ def _withdraw_screen_time_after_undo(db: Session, child_id: str, occurrence_date
     if occurrence_date != today or not screen_time.has_active_rules(db, child_id):
         return
     try:
-        provider_tasks = get_task_provider().list_tasks(_child_config(child_id), today)
+        child = _child_config(child_id)
+        provider_tasks = get_task_provider(child).list_tasks(child, today)
     except Exception:
         logger.exception("Could not re-check screen-time rewards after an undo")
         return
@@ -349,4 +350,4 @@ def _mirror_undo(child_id: str, task_id: str) -> None:
     function `_mirror_best_effort` can call with no arguments of its own to unpack.
     """
     child = _child_config(child_id)
-    get_task_provider().reopen(child, task_id)
+    get_task_provider(child).reopen(child, task_id)

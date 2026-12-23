@@ -142,7 +142,8 @@ volume = "kids-tada-familysafety-data"
 # ── backend ──────────────────────────────────────────────────────────────────
 
 [table.backend.task_source_settings]
-_about = "Where the task lists come from: Google Tasks, or Kids-TaDa itself."
+_about = "Where each child's task lists come from: Google Tasks, or Kids-TaDa itself. One row per child."
+id = "The child. `global`: the choice once made for the whole household"
 source = "`google` or `builtin`"
 changed_at = "When a parent last switched"
 

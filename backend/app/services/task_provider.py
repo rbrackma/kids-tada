@@ -11,7 +11,7 @@ Three implementations (ADR-0063 for the first two):
 * `BuiltInTaskProvider` — lists edited in Admin, read from the same tables.
 * `DemoTaskProvider` — DEMO_MODE's sample child (ADR-0056).
 
-The household's source setting picks between the first two on every call; DEMO_MODE installs
+Each child's own source setting picks between the first two on every call; DEMO_MODE installs
 the third. `ChildConfig` still carries the Google fields (`task_list_prefix`,
 `token_file`), now optional, which the built-in provider ignores.
 """
@@ -391,7 +391,7 @@ def copied_at(child_id: str) -> datetime | None:
 def google_connection(child: ChildConfig) -> dict | None:
     """What the kiosk needs for its pop-up (ADR-0063): None while Google answers (or isn't the
     source); else the failure, since when, and whether it's time to tell a parent."""
-    if not isinstance(get_task_provider(), GoogleTasksProvider):
+    if not isinstance(get_task_provider(child), GoogleTasksProvider):
         return None
     entry = _connections.status(child.token_file)
     if entry is None or entry[0] == "ok":
@@ -451,19 +451,19 @@ class DemoTaskProvider:
             return "en"
 
 
-# Installed explicitly (DEMO_MODE's provider; tests), it wins. Otherwise the household's own
-# choice of source decides, read on every call so a switch in Admin applies at the next poll.
+# Installed explicitly (DEMO_MODE's provider; tests), it wins. Otherwise the child's own
+# source decides, read on every call so a switch in Admin applies at the next poll.
 _provider: TaskProvider | None = None
 _google = GoogleTasksProvider()
 _builtin = BuiltInTaskProvider()
 
 
-def current_source() -> str:
-    """"google" or "builtin" (ADR-0063). Google if the setting can't be read, as before it
+def current_source(child_id: str) -> str:
+    """"google" or "builtin", for this child (ADR-0063). Google if the setting can't be read, as before it
     existed."""
     try:
         with task_lists.open_session() as db:
-            return task_lists.get_source(db)
+            return task_lists.get_source(db, child_id)
     except Exception:
         logger.exception("Could not read the task source setting; using Google Tasks")
         return "google"
@@ -473,11 +473,11 @@ def provider_for_source(source: str) -> TaskProvider:
     return _builtin if source == "builtin" else _google
 
 
-def get_task_provider() -> TaskProvider:
-    """The task provider currently in use: the one installed, else the household's source."""
+def get_task_provider(child: ChildConfig) -> TaskProvider:
+    """The task provider for this child: the one installed, else the child's own source."""
     if _provider is not None:
         return _provider
-    return provider_for_source(current_source())
+    return provider_for_source(current_source(child.id))
 
 
 def show_demo(on: bool) -> None:

@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
-from app.models import HiddenFromMainScreen, HouseholdChild, HouseholdSettings
+from app.models import HiddenFromMainScreen, HouseholdChild, HouseholdSettings, TaskSourceSettings
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -154,6 +154,8 @@ def add_child(db: Session, **values) -> HouseholdChild:
         n += 1
     child = HouseholdChild(id=f"child{n}", position=_next_position(db), **values)
     db.add(child)
+    if child.google_file:  # Google Tasks was picked in the form, whatever the household once chose
+        db.add(TaskSourceSettings(id=child.id, source="google"))
     db.commit()
     apply(db)
     return child

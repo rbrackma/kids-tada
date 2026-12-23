@@ -5,7 +5,7 @@ check reuses the code the kiosk itself runs (`gtasks_sync.diagnose_child_setup`,
 matching; the built-in provider's own `setup_status`), so the checklist can't say ✅ while the
 column stays empty.
 
-Google is optional since Kids-TaDa lists (ADR-0063): with them as the source and no Google token
+Google is optional since Kids-TaDa lists (ADR-0063): with them as every child's source and no Google token
 anywhere, step 2 reads "skipped" and the kiosk shows it as optional, not as something to do.
 """
 from __future__ import annotations
@@ -88,14 +88,14 @@ def _compute(db: Session) -> dict:
 
     real = [c for c in settings.children if not c.is_demo]
     today = _today_local()
-    source = task_lists.get_source(db)
-    if source == "builtin":
-        builtin = BuiltInTaskProvider()
-        per_child = [{"id": c.id, "name": c.name, **builtin.setup_status(c, today)} for c in real]
-        google = _builtin_google_state()
-    else:
-        per_child = [{"id": c.id, "name": c.name, **diagnose_child_setup(c, today)} for c in real]
-        google = _google_state(per_child)
+    builtin = BuiltInTaskProvider()
+    on_google = {c.id for c in real if task_lists.get_source(db, c.id) == "google"}
+    per_child = [
+        {"id": c.id, "name": c.name,
+         **(diagnose_child_setup(c, today) if c.id in on_google else builtin.setup_status(c, today))}
+        for c in real
+    ]
+    google = _google_state([c for c in per_child if c["id"] in on_google]) if on_google else _builtin_google_state()
     ticked = (
         db.query(TaskOccurrence.id)
         .filter(TaskOccurrence.child_id != DEMO_CHILD_ID, TaskOccurrence.undone_at.is_(None))
@@ -105,7 +105,7 @@ def _compute(db: Session) -> dict:
     return {
         "demo": settings.demo_active,
         "children": len(real),
-        "task_source": source,
+        "task_source": "google" if on_google else "builtin",  # "builtin": nobody uses Google
         "google": google,
         "per_child": per_child,
         "first_task_ticked": ticked,

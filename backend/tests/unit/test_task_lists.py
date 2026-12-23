@@ -43,21 +43,61 @@ def _google_task(task_id, title, list_id, list_title, position="0"):
 
 
 class TestTheSource:
-    def test_a_household_with_a_google_token_file_starts_on_google_and_keeps_it(self, db):
-        assert task_lists.get_source(db) == "google"
-        assert db.get(TaskSourceSettings, "global").source == "google"
+    """Each child has their own. NOAH has no Google connection."""
 
-    def test_a_household_without_google_starts_on_built_in_lists(self, monkeypatch):
-        monkeypatch.setitem(settings.__pydantic_private__, "_children",
-                            [ChildConfig("child1", "Lina", "", "#f6bf26", "", "")])
-        with task_lists.open_session() as db:
-            assert task_lists.get_source(db) == "builtin"
+    @pytest.fixture(autouse=True)
+    def noah(self, children, monkeypatch):
+        noah = ChildConfig("child3", "Noah", "", "#f6bf26", "", "")
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [*children, noah])
+        return noah
 
-    def test_no_child_at_all_chooses_nothing_yet(self, monkeypatch):
-        monkeypatch.setitem(settings.__pydantic_private__, "_children", [])
-        with task_lists.open_session() as db:
-            assert task_lists.get_source(db) == "builtin"
-            assert db.get(TaskSourceSettings, "global") is None
+    def test_google_for_a_child_with_a_connection_and_kids_tada_for_one_without(self, db):
+        assert [task_lists.get_source(db, c) for c in ("child1", "child2", "child3")] == ["google", "google", "builtin"]
+
+    def test_the_old_household_choice_of_google_does_not_bind_a_child_without_it(self, db):
+        db.add(TaskSourceSettings(id="global", source="google"))
+        db.commit()
+        assert [task_lists.get_source(db, c) for c in ("child1", "child3")] == ["google", "builtin"]
+
+    def test_the_old_household_choice_of_kids_tada_still_counts_for_everybody(self, builtin):
+        assert task_lists.get_source(builtin, "child1") == "builtin"
+
+    def test_one_child_switches_and_the_others_stay(self, db):
+        task_lists.mirror_all(db, "child2", [{"id": "g2", "title": "LMMJVSD - Hugo - Soir", "tasks": []}])
+        task_lists.switch_to_builtin(db, "child1")
+        assert [task_lists.get_source(db, c) for c in ("child1", "child2")] == ["builtin", "google"]
+        task_lists.create_list(db, "child1", "Matin")
+        with pytest.raises(task_lists.ReadOnlyError):
+            task_lists.create_list(db, "child2", "Matin")
+
+        task_lists.switch_to_google(db, "child1", "keep_aside", lambda *_: pytest.fail("nothing to create"))
+        assert [lst.id for lst in task_lists.lists_for_child(db, "child2")] == ["g2"]  # not set aside
+
+    def test_a_connection_added_later_does_not_replace_lists_made_here(self, db, noah, monkeypatch):
+        task_lists.create_list(db, "child3", "Matin")
+        with_google = ChildConfig("child3", "Noah", "Noah", "#f6bf26", "token.json")
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [with_google])
+        assert task_lists.get_source(db, "child3") == "builtin"
+
+    def test_a_connection_taken_away_leaves_the_copy_to_edit(self, db, monkeypatch):
+        task_lists.switch_to_builtin(db, "child1")
+        task_lists.create_list(db, "child1", "Matin")
+        task_lists.switch_to_google(db, "child1", "keep_aside", lambda *_: pytest.fail("nothing to create"))
+        task_lists.mirror_all(db, "child1", GOOGLE)
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [ChildConfig("child1", "Lina", "", "#f6bf26", "", "")])
+        assert task_lists.get_source(db, "child1") == "builtin"
+        assert {lst.label for lst in task_lists.lists_for_child(db, "child1")} == {"Soir", "Matin"}
+
+    def test_a_list_given_to_a_sibling_stays_theirs_when_the_first_child_goes_back_to_google(self, db):
+        task_lists.mirror_all(db, "child1", GOOGLE)
+        task_lists.switch_to_builtin(db, "child1")
+        with pytest.raises(task_lists.ReadOnlyError):  # Hugo's lists are Google's
+            task_lists.update_list(db, "g", child_id="child2")
+        task_lists.update_list(db, "g", child_id="child3")
+        task_lists.switch_to_google(db, "child1", "keep_aside", lambda *_: pytest.fail("nothing to create"))
+        task_lists.mirror_all(db, "child1", GOOGLE)
+        for child in ("child1", "child3"):
+            assert [item.title for _, item in task_lists.tasks_on(db, child, 0)] == ["Lire"]
 
 
 class TestTheLocalCopyOfGoogle:
@@ -220,12 +260,12 @@ class TestSwitching:
                               occurrence_date=MONDAY, title="Lire", completed_at=datetime.now(UTC)))
         db.commit()
 
-        task_lists.switch_to_builtin(db)
+        task_lists.switch_to_builtin(db, "child1")
 
         tasks = task_provider.BuiltInTaskProvider().list_tasks(LINA, MONDAY)
         assert [(t.id, t.section_id) for t in tasks] == [("t1", "g")]
         assert db.get(TaskOccurrence, f"t1_{MONDAY.isoformat()}") is not None  # same occurrence id
-        assert task_lists.get_source(db) == "builtin"
+        assert task_lists.get_source(db, "child1") == "builtin"
 
     def test_built_in_to_google_creates_the_lists_and_moves_their_rules(self, builtin):
         lst = task_lists.create_list(builtin, "child1", "Matin", "1101100")
@@ -240,7 +280,7 @@ class TestSwitching:
             created.append((child.id, title, task_titles))
             return "new-google-id"
 
-        result = task_lists.switch_to_google(builtin, "create_in_google", create)
+        result = task_lists.switch_to_google(builtin, "child1", "create_in_google", create)
 
         assert result == {"source": "google", "created": 1, "set_aside": 0}
         assert created == [("child1", "LM-JV-- - Lina - Matin", ["Dents à 7h30", "Habits"])]
@@ -252,19 +292,19 @@ class TestSwitching:
     def test_lists_kept_aside_come_back_with_built_in(self, builtin):
         lst = task_lists.create_list(builtin, "child1", "Matin")
 
-        task_lists.switch_to_google(builtin, "keep_aside", lambda *_: pytest.fail("nothing to create"))
+        task_lists.switch_to_google(builtin, "child1", "keep_aside", lambda *_: pytest.fail("nothing to create"))
         assert builtin.get(TaskList, lst.id).set_aside is True
         assert task_lists.lists_for_child(builtin, "child1") == []
 
-        assert task_lists.switch_to_builtin(builtin)["restored"] == 1
+        assert task_lists.switch_to_builtin(builtin, "child1")["restored"] == 1
         assert [x.id for x in task_lists.lists_for_child(builtin, "child1")] == [lst.id]
 
     def test_copied_lists_become_googles_again_and_local_edits_are_overwritten(self, db):
         task_lists.mirror_all(db, "child1", [{"id": "g", "title": "LMMJVSD - Lina - Soir",
                                               "tasks": [{"id": "t1", "title": "Lire"}]}])
-        task_lists.switch_to_builtin(db)
+        task_lists.switch_to_builtin(db, "child1")
         task_lists.update_list(db, "g", label="Renamed in Kids-TaDa")
-        task_lists.switch_to_google(db, "create_in_google", lambda *_: pytest.fail("not a built-in list"))
+        task_lists.switch_to_google(db, "child1", "create_in_google", lambda *_: pytest.fail("not a built-in list"))
 
         task_lists.mirror_all(db, "child1", [{"id": "g", "title": "LMMJVSD - Lina - Soir",
                                               "tasks": [{"id": "t1", "title": "Lire"}]}])
@@ -285,7 +325,7 @@ class TestThereAndBack:
     def edited(self, db):
         """Copied from Google, switched to Kids-TaDa, then changed there."""
         task_lists.mirror_all(db, "child1", GOOGLE)
-        task_lists.switch_to_builtin(db)
+        task_lists.switch_to_builtin(db, "child1")
         task_lists.update_item(db, "t1", title="Lire vingt minutes")
         task_lists.create_item(db, "g", "Ranger")
         own = task_lists.create_list(db, "child1", "Piscine")
@@ -293,7 +333,7 @@ class TestThereAndBack:
         return db
 
     def back_to_google(self, db, still_there):
-        task_lists.switch_to_google(db, "keep_aside", lambda *_: pytest.fail("nothing to create"))
+        task_lists.switch_to_google(db, "child1", "keep_aside", lambda *_: pytest.fail("nothing to create"))
         task_lists.mirror_all(db, "child1", still_there)
 
     def test_google_shows_its_own_version_and_what_it_lacks_waits_aside(self, edited):
@@ -303,7 +343,7 @@ class TestThereAndBack:
         assert [t.title for t in task_provider._from_copy(LINA, MONDAY)] == ["Lire"]
 
         task_lists.mirror_all(edited, "child1", GOOGLE)  # later passes don't lose them either
-        task_lists.switch_to_builtin(edited)
+        task_lists.switch_to_builtin(edited, "child1")
         # The added task and list are back. The changed title is Google's: the one thing not kept.
         assert self.shown(edited) == {"Soir": ["Lire", "Ranger"], "Piscine": ["Maillot"]}
 
@@ -311,13 +351,13 @@ class TestThereAndBack:
         self.back_to_google(edited, [])
         task_lists.mirror_all(edited, "child1", [])
         assert self.shown(edited) == {}
-        task_lists.switch_to_builtin(edited)
+        task_lists.switch_to_builtin(edited, "child1")
         assert self.shown(edited) == {"Soir": ["Lire vingt minutes", "Ranger"], "Piscine": ["Maillot"]}
 
     def test_a_list_deleted_in_google_later_on_does_not_come_back(self, edited):
         self.back_to_google(edited, GOOGLE)
         task_lists.mirror_all(edited, "child1", [])
-        task_lists.switch_to_builtin(edited)
+        task_lists.switch_to_builtin(edited, "child1")
         assert self.shown(edited) == {"Piscine": ["Maillot"]}
 
     def test_a_list_put_back_in_google_is_shown_again(self, edited):

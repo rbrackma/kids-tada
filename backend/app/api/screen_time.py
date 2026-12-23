@@ -80,7 +80,7 @@ def _groups_for(child_id: str) -> list[TaskGroup]:
     except UnknownChildError:
         raise HTTPException(status_code=404, detail="Unknown child")
     try:
-        return get_task_provider().list_groups(child)
+        return get_task_provider(child).list_groups(child)
     except Exception:  # noqa: BLE001 - any provider failure means the lists can't be read
         raise HTTPException(status_code=502, detail="Could not read the task lists")
 

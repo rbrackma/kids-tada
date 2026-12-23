@@ -120,9 +120,9 @@ flowchart TD
     storage -.->|"reads, read-only"| nas
 ```
 
-Task lists come from one source at a time, picked in Admin → Famille → 📋 Listes: Kids-TaDa's own database
+Each child's task lists come from one source at a time, picked per child in Admin → Famille → 📋 Listes: Kids-TaDa's own database
 (no Google needed), or Google Tasks, read live on every request (and written back on completion),
-with a local copy kept so the household can switch at any time
+with a local copy kept so a child can switch at any time
 ([ADR-0063](docs/adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). The one background job
 that does exist is unrelated: an APScheduler cron in the backend downloads new celebration
 GIFs from Giphy once a day, per child, with the key and the keywords set in Admin

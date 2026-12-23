@@ -4,7 +4,7 @@ import { API, ChildSummary } from '../shared'
 import { ChildPicker, EVERYONE, Section, useChildChoice } from '../ui'
 import { useT } from '../i18n'
 
-// Admin → Famille → 📋 Listes (ADR-0063): where the household's task lists come from (Google Tasks or
+// Admin → Famille → 📋 Listes (ADR-0063): where each child's task lists come from (Google Tasks or
 // Kids-TaDa), switching between the two, and the editor for built-in lists. Phone first: parents
 // use Admin on their phone, so every control is a thumb-sized button, and nothing needs a hover.
 
@@ -20,15 +20,12 @@ type TaskListView = {
 type SourceChild = {
   id: string; name: string; color: string; hasGoogleToken: boolean
   googleConnection: { state: string; failing_since: string; alert: boolean } | null
-  copiedAt: string | null
-}
-type SourceInfo = {
-  source: Source; children: SourceChild[]
+  copiedAt: string | null; source: Source
   builtinOnlyLists: number; setAsideLists: number; copiedLists: number
 }
 
 class ApiError extends Error {
-  constructor(public code: string, public states?: Record<string, string>) { super(code) }
+  constructor(public code: string) { super(code) }
 }
 
 async function call(method: string, path: string, body?: unknown): Promise<any> {
@@ -39,21 +36,19 @@ async function call(method: string, path: string, body?: unknown): Promise<any> 
   })
   if (!res.ok) {
     const detail = await res.json().then(j => j?.detail).catch(() => null)
-    throw new ApiError(typeof detail?.code === 'string' ? detail.code : 'failed', detail?.states)
+    throw new ApiError(typeof detail?.code === 'string' ? detail.code : 'failed')
   }
   return res.status === 204 ? null : res.json()
 }
 
-async function fetchSource(): Promise<SourceInfo> {
+async function fetchSources(): Promise<SourceChild[]> {
   const d = await call('GET', '/admin/task-source')
-  return {
-    source: d.source, builtinOnlyLists: d.builtin_only_lists, setAsideLists: d.set_aside_lists,
-    copiedLists: d.copied_lists,
-    children: (d.children ?? []).map((c: any) => ({
-      id: c.id, name: c.name, color: c.color, hasGoogleToken: !!c.has_google_token,
-      googleConnection: c.google_connection ?? null, copiedAt: c.copied_at ?? null,
-    })),
-  }
+  return (d.children ?? []).map((c: any) => ({
+    id: c.id, name: c.name, color: c.color, hasGoogleToken: !!c.has_google_token,
+    googleConnection: c.google_connection ?? null, copiedAt: c.copied_at ?? null,
+    source: c.source ?? d.source, builtinOnlyLists: c.builtin_only_lists ?? 0,
+    setAsideLists: c.set_aside_lists ?? 0, copiedLists: c.copied_lists ?? 0,
+  }))
 }
 
 async function fetchLists(): Promise<TaskListView[]> {
@@ -78,15 +73,15 @@ const iconButton = 'h-11 w-11 shrink-0 rounded-full text-lg text-gray-700 hover:
 
 export function ListsSection({ children }: { children: ChildSummary[] }) {
   const t = useT()
-  const [source, setSource] = useState<SourceInfo | null>(null)
+  const [sources, setSources] = useState<SourceChild[] | null>(null)
   const [lists, setLists] = useState<TaskListView[]>([])
   const [failed, setFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
-      const [s, l] = await Promise.all([fetchSource(), fetchLists()])
-      setSource(s)
+      const [s, l] = await Promise.all([fetchSources(), fetchLists()])
+      setSources(s)
       setLists(l)
       setFailed(false)
     } catch {
@@ -119,10 +114,8 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
     await reload()
   }, [reload])
 
-  const editable = source?.source === 'builtin'
   const known = new Set(children.map(c => c.id))
-  const sourceChildren = source?.children ?? []
-  const shownChildren = sourceChildren.length ? sourceChildren : children.map(c => ({ id: c.id, name: c.name, color: c.color }))
+  const shownChildren = sources ?? []
   const visible = lists.filter(l => !l.setAside)
   const setAside = lists.filter(l => l.setAside)
   const [who, setWho] = useChildChoice('family/lists', shownChildren)
@@ -132,8 +125,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
     <Section icon="📋" title={t('lists.title')} help={<ListsHelp />}>
 
       {failed && <p className="text-sm text-red-300 mb-3">{t('lists.loadFailed')}</p>}
-      {source && visible.length === 0 && shownChildren.length > 0 && <StartHere info={source} onSwitched={reload} />}
-      {source && <SourceCard info={source} onSwitched={reload} />}
+      {sources && visible.length === 0 && shownChildren.length > 0 && <StartHere />}
 
       {error && (
         <div role="alert" className="mb-3 rounded-xl bg-red-50 text-red-700 px-4 py-3 text-sm flex items-start gap-3">
@@ -142,19 +134,21 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
         </div>
       )}
 
-      {source && shownChildren.length > 1 && (
+      {shownChildren.length > 1 && (
         <div className="mb-4"><ChildPicker children={shownChildren} value={who} onChange={setWho} everyone={{ id: EVERYONE, name: t('common.everyone') }} /></div>
       )}
-      {source && shownChildren.filter(c => who === EVERYONE || c.id === who).map(child => {
+      {shownChildren.filter(c => who === EVERYONE || c.id === who).map(child => {
+        const editable = child.source === 'builtin'
         const childLists = visible.filter(l => l.childId === child.id).sort((a, b) => a.position - b.position)
         const create = (label: string, days: string) => run(() => call('POST', '/admin/task-lists', { child_id: child.id, label, days }))
         return (
-          <div key={child.id} className="mb-6">
+          <div key={child.id} className="mb-8">
             <div className="flex items-center gap-2 mb-2">
               <span className="inline-block w-3 h-3 rounded-full" style={{ background: child.color }} />
               <h3 className="text-base font-semibold text-white flex-1">{child.name}</h3>
               {editable && childLists.length > 0 && <NewListButton onCreate={create} />}
             </div>
+            <SourceCard child={child} onSwitched={reload} />
             {childLists.length === 0 && (
               <div className="text-sm text-white/85 bg-white/5 rounded-xl px-4 py-3 flex flex-col gap-3">
                 <p>{editable ? t('lists.noListYet') : t('lists.noCopyYet')}</p>
@@ -164,7 +158,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
             <div className="flex flex-col gap-3">
               {childLists.map((list, index) => (
                 <ListCard
-                  key={list.id} list={list} editable={editable} children={shownChildren}
+                  key={list.id} list={list} editable={editable} children={shownChildren.filter(c => c.source === 'builtin')}
                   canUp={index > 0} canDown={index < childLists.length - 1}
                   onMove={delta => run(() => call('PUT', '/admin/task-lists/order', {
                     child_id: child.id, ids: moved(childLists, index, delta).map(l => l.id),
@@ -199,80 +193,77 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
 
 // ─── No list at all yet ──────────────────────────────────────────────────────────────────────
 
-// The first visit: how to begin. Kids-TaDa's own lists are the easy way, nothing to connect.
-function StartHere({ info, onSwitched }: { info: SourceInfo; onSwitched: () => Promise<void> }) {
+// The first visit: how to begin.
+function StartHere() {
   const t = useT()
-  const [switching, setSwitching] = useState(false)
-  const isGoogle = info.source === 'google'
   return (
     <div className="card mb-5 flex flex-col gap-3 text-sm">
       <p className="text-lg font-bold">👋 {t('lists.start.title')}</p>
-      {isGoogle ? (
-        <>
-          <p>{t('lists.start.google')}</p>
-          {switching
-            ? <ToBuiltin info={info} onCancel={() => setSwitching(false)} onDone={onSwitched} />
-            : <button className="btn btn-main" onClick={() => setSwitching(true)}>🏠 {t('lists.start.useBuiltin')}</button>}
-          <p className="text-gray-700">{t('lists.start.stayGoogle')}</p>
-        </>
-      ) : (
-        <>
-          <p>{t('lists.start.builtin')}</p>
-          <ol className="list-decimal ml-5 flex flex-col gap-1.5">
-            <li>{t('lists.start.step1')}</li>
-            <li>{t('lists.start.step2')}</li>
-            <li>{t('lists.start.step3')}</li>
-          </ol>
-        </>
-      )}
+      <p>{t('lists.start.builtin')}</p>
+      <ol className="list-decimal ml-5 flex flex-col gap-1.5">
+        <li>{t('lists.start.step1')}</li>
+        <li>{t('lists.start.step2')}</li>
+        <li>{t('lists.start.step3')}</li>
+      </ol>
+      <p className="text-gray-700">{t('lists.start.stayGoogle')}</p>
     </div>
   )
 }
 
-// ─── Where the lists come from ───────────────────────────────────────────────────────────────
+// ─── Where a child's lists come from ─────────────────────────────────────────────────────────
 
-function SourceCard({ info, onSwitched }: { info: SourceInfo; onSwitched: () => Promise<void> }) {
+/** The two places a child's lists can be. `wanted`: the one being looked at before switching. */
+export function SourceChoice({ label, value, wanted, onChoose }: {
+  label: string; value: Source; wanted?: Source | null; onChoose: (source: Source) => void
+}) {
   const t = useT()
-  const locale = useLocale()
-  const [target, setTarget] = useState<Source | null>(null)
-  const isGoogle = info.source === 'google'
-  const broken = info.children.filter(c => c.googleConnection)
-  const copiedAt = info.children.map(c => c.copiedAt).filter((x): x is string => !!x).sort().pop() ?? null
-
   return (
-    <div className="bg-white rounded-2xl shadow px-4 py-4 mb-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-600 mb-2">{t('lists.source.title')}</p>
-      <div role="radiogroup" aria-label={t('lists.source.title')} className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-100">
-        {(['google', 'builtin'] as const).map(s => (
+    <div>
+      <p className="text-xs font-semibold text-gray-600 mb-2">{label}</p>
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-gray-100">
+        {(['builtin', 'google'] as const).map(s => (
           <button
-            key={s} role="radio" aria-checked={info.source === s}
-            onClick={() => setTarget(info.source === s ? null : s)}
+            key={s} type="button" role="radio" aria-checked={value === s} onClick={() => onChoose(s)}
             className={`min-h-[44px] rounded-lg text-sm font-semibold px-2 ${
-              info.source === s ? 'bg-white shadow text-gray-900' : 'text-gray-600'
-            } ${target === s ? 'ring-2 ring-blue-400' : ''}`}
+              value === s ? 'bg-white shadow text-gray-900' : 'text-gray-600'
+            } ${wanted === s ? 'ring-2 ring-blue-400' : ''}`}
           >
             {s === 'google' ? `☁️ ${t('lists.source.google')}` : `🏠 ${t('lists.source.builtin')}`}
           </button>
         ))}
       </div>
+    </div>
+  )
+}
 
-      <p className="text-sm text-gray-700 mt-3">
+function SourceCard({ child, onSwitched }: { child: SourceChild; onSwitched: () => Promise<void> }) {
+  const t = useT()
+  const locale = useLocale()
+  const [target, setTarget] = useState<Source | null>(null)
+  const isGoogle = child.source === 'google'
+  const done = async () => { setTarget(null); await onSwitched() }
+
+  return (
+    <div className="bg-white rounded-2xl shadow px-4 py-3 mb-3">
+      <SourceChoice
+        label={t('lists.source.title', { name: child.name })} value={child.source} wanted={target}
+        onChoose={s => setTarget(child.source === s ? null : s)}
+      />
+      <p className="text-sm text-gray-700 mt-2">
         {isGoogle ? t('lists.source.googleNow') : t('lists.source.builtinNow')}
       </p>
-      {isGoogle && (
+      {isGoogle && !child.googleConnection && (
         <p className="text-xs text-gray-600 mt-1">
-          {copiedAt
-            ? t('lists.source.copiedAt', { time: new Date(copiedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })
+          {child.copiedAt
+            ? t('lists.source.copiedAt', { time: new Date(child.copiedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })
             : t('lists.source.copyPending')}
         </p>
       )}
 
-      {isGoogle && broken.length > 0 && (
+      {isGoogle && child.googleConnection && (
         <div className="mt-3 rounded-xl bg-red-50 text-red-800 px-3 py-3 text-sm">
           <p className="font-semibold">⚠️ {t('lists.connection.problem')}</p>
-          <ul className="mt-1 list-disc ml-5">
-            {broken.map(c => <li key={c.id}>{c.name} — {connectionText(t, c.googleConnection!.state)}</li>)}
-          </ul>
+          <p className="mt-1">{connectionText(t, child.googleConnection.state)}</p>
           <p className="mt-2">{t('lists.connection.twoWays')}</p>
           <a className="inline-block mt-2 underline font-semibold" href={GOOGLE_CONNECTION_GUIDE_URL} target="_blank" rel="noreferrer">
             {t('lists.connection.guide')}
@@ -280,12 +271,8 @@ function SourceCard({ info, onSwitched }: { info: SourceInfo; onSwitched: () => 
         </div>
       )}
 
-      {target === 'builtin' && (
-        <ToBuiltin info={info} onCancel={() => setTarget(null)} onDone={async () => { setTarget(null); await onSwitched() }} />
-      )}
-      {target === 'google' && (
-        <ToGoogle info={info} onCancel={() => setTarget(null)} onDone={async () => { setTarget(null); await onSwitched() }} />
-      )}
+      {target === 'builtin' && <ToBuiltin child={child} onCancel={() => setTarget(null)} onDone={done} />}
+      {target === 'google' && <ToGoogle child={child} onCancel={() => setTarget(null)} onDone={done} />}
     </div>
   )
 }
@@ -300,7 +287,7 @@ function connectionText(t: ReturnType<typeof useT>, state: string): string {
   }
 }
 
-function ToBuiltin({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () => void; onDone: () => Promise<void> }) {
+function ToBuiltin({ child, onCancel, onDone }: { child: SourceChild; onCancel: () => void; onDone: () => Promise<void> }) {
   const t = useT()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -308,7 +295,7 @@ function ToBuiltin({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () 
     setBusy(true)
     setFailed(false)
     try {
-      await call('PUT', '/admin/task-source', { source: 'builtin' })
+      await call('PUT', '/admin/task-source', { child_id: child.id, source: 'builtin' })
       await onDone()
     } catch {
       setFailed(true)
@@ -319,10 +306,10 @@ function ToBuiltin({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () 
   return (
     <div className="mt-4 border-t pt-4 text-sm text-gray-700 flex flex-col gap-2">
       <p className="font-semibold text-gray-900">{t('lists.toBuiltin.title')}</p>
-      {info.copiedLists > 0 && <p>{t('lists.toBuiltin.copy', { count: info.copiedLists })}</p>}
+      {child.copiedLists > 0 && <p>{t('lists.toBuiltin.copy', { count: child.copiedLists })}</p>}
       <p>{t('lists.toBuiltin.carriesOver')}</p>
       <p className="text-amber-700">{t('lists.toBuiltin.googleStops')}</p>
-      {info.setAsideLists > 0 && <p>{t('lists.toBuiltin.setAsideBack', { count: info.setAsideLists })}</p>}
+      {child.setAsideLists > 0 && <p>{t('lists.toBuiltin.setAsideBack', { count: child.setAsideLists })}</p>}
       {failed && <p className="text-red-600">{t('lists.errors.failed')}</p>}
       <div className="flex gap-2 mt-1">
         <button className={`${button} bg-indigo-600 text-white flex-1`} disabled={busy} onClick={go}>
@@ -334,24 +321,24 @@ function ToBuiltin({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () 
   )
 }
 
-function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () => void; onDone: () => Promise<void> }) {
+function ToGoogle({ child, onCancel, onDone }: { child: SourceChild; onCancel: () => void; onDone: () => Promise<void> }) {
   const t = useT()
-  const [check, setCheck] = useState<{ ok: boolean; states: Record<string, string> } | null>(null)
+  const [check, setCheck] = useState<{ ok: boolean; state: string } | null>(null)
   const [choice, setChoice] = useState<'create_in_google' | 'keep_aside'>('create_in_google')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
 
   useEffect(() => {
-    call('POST', '/admin/task-source/check-google')
-      .then(r => setCheck({ ok: !!r.ok, states: r.states ?? {} }))
-      .catch(() => setCheck({ ok: false, states: {} }))
-  }, [])
+    call('POST', '/admin/task-source/check-google', { child_id: child.id })
+      .then(r => setCheck({ ok: !!r.ok, state: r.state ?? '' }))
+      .catch(() => setCheck({ ok: false, state: '' }))
+  }, [child.id])
 
   const go = async () => {
     setBusy(true)
     setFailed(null)
     try {
-      await call('PUT', '/admin/task-source', { source: 'google', builtin_lists: choice })
+      await call('PUT', '/admin/task-source', { child_id: child.id, source: 'google', builtin_lists: choice })
       await onDone()
     } catch (e) {
       setFailed(e instanceof ApiError ? e.code : 'failed')
@@ -360,7 +347,6 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
     }
   }
 
-  const names = Object.fromEntries(info.children.map(c => [c.id, c.name]))
   return (
     <div className="mt-4 border-t pt-4 text-sm text-gray-700 flex flex-col gap-2">
       <p className="font-semibold text-gray-900">{t('lists.toGoogle.title')}</p>
@@ -368,11 +354,7 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
       {check && !check.ok && (
         <div className="rounded-xl bg-red-50 text-red-800 px-3 py-3">
           <p className="font-semibold">{t('lists.toGoogle.notWorking')}</p>
-          <ul className="mt-1 list-disc ml-5">
-            {Object.entries(check.states).map(([id, state]) => (
-              <li key={id}>{names[id] ?? id} — {connectionText(t, state)}</li>
-            ))}
-          </ul>
+          <p className="mt-1">{connectionText(t, check.state)}</p>
           <a className="inline-block mt-2 underline font-semibold" href={GOOGLE_CONNECTION_GUIDE_URL} target="_blank" rel="noreferrer">
             {t('lists.connection.guide')}
           </a>
@@ -388,10 +370,10 @@ function ToGoogle({ info, onCancel, onDone }: { info: SourceInfo; onCancel: () =
             <li>{t('lists.toGoogle.loseRepeat')}</li>
           </ul>
           <p className="text-amber-700">{t('lists.toGoogle.copiedOverwritten')}</p>
-          {info.builtinOnlyLists > 0 && (
+          {child.builtinOnlyLists > 0 && (
             <fieldset className="mt-1 flex flex-col gap-2">
               <legend className="font-semibold text-gray-900 mb-1">
-                {t('lists.toGoogle.builtinQuestion', { count: info.builtinOnlyLists })}
+                {t('lists.toGoogle.builtinQuestion', { count: child.builtinOnlyLists })}
               </legend>
               <label className="flex gap-3 items-start rounded-xl border px-3 py-3">
                 <input type="radio"  checked={choice === 'create_in_google'} onChange={() => setChoice('create_in_google')} />

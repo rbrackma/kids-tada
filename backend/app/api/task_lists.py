@@ -1,4 +1,4 @@
-"""Admin → Listes (ADR-0063): the source of truth, switching it, and editing built-in lists.
+"""Admin → Listes (ADR-0063): each child's source of truth, switching it, and editing built-in lists.
 
 Errors travel as codes Admin translates (ADR-0051): `{"detail": {"code": ...}}`.
 """
@@ -24,8 +24,11 @@ logger = logging.getLogger("uvicorn.error")
 router = APIRouter(tags=["task-lists"])
 
 
-def _real_children() -> list[ChildConfig]:
-    return [c for c in settings.children if not c.is_demo]
+def _real_child(child_id: str) -> ChildConfig:
+    for child in settings.children:
+        if child.id == child_id and not child.is_demo:
+            return child
+    raise HTTPException(status_code=422, detail={"code": "unknown_child"})
 
 
 def _error(exc: task_lists.TaskListError) -> HTTPException:
@@ -42,23 +45,26 @@ def _iso(moment: datetime | None) -> str | None:
     return moment.astimezone(UTC).isoformat() if moment is not None else None
 
 
-def _refresh_copy(children: list[ChildConfig]) -> None:
-    """A full copy of Google now, best-effort: right after a switch, so Admin and the kiosk
-    don't wait for the next pass."""
-    for child in children:
-        try:
-            lists = fetch_child_lists_with_tasks(child.token_file, child)
-            with task_lists.open_session() as db:
-                task_lists.mirror_all(db, child.id, lists)
-            task_provider._copied_at[child.id] = datetime.now(UTC)
-        except Exception:
-            logger.exception("Could not copy the Google Tasks lists of %s", child.id)
+def _refresh_copy(child: ChildConfig) -> None:
+    """A full copy of the child's Google lists now, best-effort: right after a switch, so Admin and
+    the kiosk don't wait for the next pass."""
+    try:
+        lists = fetch_child_lists_with_tasks(child.token_file, child)
+        with task_lists.open_session() as db:
+            task_lists.mirror_all(db, child.id, lists)
+        task_provider._copied_at[child.id] = datetime.now(UTC)
+    except Exception:
+        logger.exception("Could not copy the Google Tasks lists of %s", child.id)
 
 
 # --- The source ------------------------------------------------------------------------------
 
 
-class SourceIn(BaseModel):
+class ChildIn(BaseModel):
+    child_id: str
+
+
+class SourceIn(ChildIn):
     source: str
     # Only for "google": what happens to the lists made in Kids-TaDa (ADR-0063, section 4).
     builtin_lists: str = "create_in_google"
@@ -66,71 +72,67 @@ class SourceIn(BaseModel):
 
 @router.get("/admin/task-source")
 def read_source(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
-    source = task_lists.get_source(db)
     view = task_lists.admin_view(db)
+
+    def count(child_id: str, **values) -> int:
+        return sum(1 for lst in view if lst["child_id"] == child_id and all(lst[k] == v for k, v in values.items()))
+
     return {
-        "source": source,
         "children": [
             {
                 "id": c.id, "name": c.name, "color": c.color,
+                "source": task_lists.get_source(db, c.id),
                 "has_google_token": bool(c.token_file),
-                "google_connection": task_provider.google_connection(c) if source == "google" else None,
+                "google_connection": task_provider.google_connection(c),
                 "copied_at": _iso(task_provider.copied_at(c.id)),
+                "builtin_only_lists": count(c.id, origin="builtin", set_aside=False),
+                "set_aside_lists": count(c.id, set_aside=True),
+                "copied_lists": count(c.id, origin="google", set_aside=False),
             }
             for c in settings.children
         ],
-        "builtin_only_lists": len(task_lists.builtin_only_lists(db)),
-        "set_aside_lists": sum(1 for lst in view if lst["set_aside"]),
-        "copied_lists": sum(1 for lst in view if lst["origin"] == "google" and not lst["set_aside"]),
     }
 
 
-def _check_google() -> dict[str, str]:
-    """Each real child's connection state, one check per token file."""
-    by_token: dict[str, str] = {}
-    states = {}
-    for child in _real_children():
-        if child.token_file not in by_token:
-            by_token[child.token_file] = connection_state(child.token_file) if child.token_file else "token_missing"
-        states[child.id] = by_token[child.token_file]
-    return states
+def _google_state(child: ChildConfig) -> str:
+    return connection_state(child.token_file) if child.token_file else "token_missing"
 
 
 @router.post("/admin/task-source/check-google")
-def check_google() -> dict:
-    states = _check_google()
-    return {"ok": bool(states) and all(s == "ok" for s in states.values()), "states": states}
+def check_google(payload: ChildIn) -> dict:
+    state = _google_state(_real_child(payload.child_id))
+    return {"ok": state == "ok", "state": state}
 
 
 @router.put("/admin/task-source")
 def write_source(payload: SourceIn, db: Session = Depends(get_db)) -> dict:  # noqa: B008
     if payload.source not in task_lists.SOURCES:
         raise HTTPException(status_code=422, detail={"code": "invalid_source"})
-    current = task_lists.get_source(db)
-    if payload.source == current:
-        return {"source": current}
+    child = _real_child(payload.child_id)
+    if payload.source == task_lists.get_source(db, child.id):
+        return {"source": payload.source}
+    state = _google_state(child)
     if payload.source == "builtin":
         # The freshest copy possible before it becomes the lists, when Google still answers.
-        if all(state == "ok" for state in _check_google().values()):
-            _refresh_copy(_real_children())
-        return task_lists.switch_to_builtin(db)
+        if state == "ok":
+            _refresh_copy(child)
+        return task_lists.switch_to_builtin(db, child.id)
 
-    states = _check_google()
-    if not states or any(state != "ok" for state in states.values()):
-        raise HTTPException(status_code=409, detail={"code": "google_not_working", "states": states})
+    if state != "ok":
+        raise HTTPException(status_code=409, detail={"code": "google_not_working", "state": state})
 
     def create_in_google(child: ChildConfig, title: str, task_titles: list[str]) -> str:
         return create_google_list(child.token_file, title, task_titles)
 
     try:
-        result = task_lists.switch_to_google(db, payload.builtin_lists, create_in_google)
+        result = task_lists.switch_to_google(db, child.id, payload.builtin_lists, create_in_google)
     except task_lists.TaskListError as exc:
         raise _error(exc) from exc
     except Exception as exc:
         logger.exception("Could not create the built-in lists in Google Tasks")
         db.rollback()
         raise HTTPException(status_code=502, detail={"code": "google_create_failed"}) from exc
-    _refresh_copy(_real_children())
+    _refresh_copy(child)
     return result
 
 
@@ -166,8 +168,7 @@ class ItemPatch(BaseModel):
 
 @router.get("/admin/task-lists")
 def read_lists(db: Session = Depends(get_db)) -> dict:  # noqa: B008
-    source = task_lists.get_source(db)
-    return {"source": source, "editable": source == "builtin", "lists": task_lists.admin_view(db)}
+    return {"lists": task_lists.admin_view(db)}
 
 
 @router.post("/admin/task-lists", status_code=201)
@@ -182,10 +183,10 @@ def create_list(payload: ListIn, db: Session = Depends(get_db)) -> dict:  # noqa
 @router.patch("/admin/task-lists/{list_id}")
 def update_list(list_id: str, payload: ListPatch, db: Session = Depends(get_db)) -> dict:  # noqa: B008
     try:
-        task_lists.update_list(db, list_id, label=payload.label, days=payload.days, child_id=payload.child_id)
+        row = task_lists.update_list(db, list_id, label=payload.label, days=payload.days, child_id=payload.child_id)
     except task_lists.TaskListError as exc:
         raise _error(exc) from exc
-    return {"id": list_id}
+    return {"id": row.id}  # a list handed over to another child can get a new id
 
 
 @router.delete("/admin/task-lists/{list_id}", status_code=204)

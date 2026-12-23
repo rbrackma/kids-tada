@@ -1,6 +1,6 @@
 # How-To: Fix the Google Tasks Connection (or Stop Needing It)
 
-The kiosk links here (QR code) when Google Tasks is the household's source of task lists and
+The kiosk links here (QR code) when a child's task lists come from Google Tasks and
 the connection to Google stops working. Meanwhile the kiosk keeps showing the tasks from
 Kids-TaDa's **local copy** of your Google lists ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)),
 so the children's routine doesn't stop. Changes made in Google Tasks don't reach the kiosk
@@ -9,7 +9,7 @@ until the connection works again.
 You have two ways out:
 
 - **Fix the connection** (below), and keep editing chores in the Google Tasks app.
-- **Switch to Kids-TaDa lists**: Admin → Famille → 📋 Listes → **Listes gérées dans Kids-TaDa**. The copy
+- **Switch to Kids-TaDa lists**: Admin → Famille → 📋 Listes, under the child's name → **Kids-TaDa**. Each child has their own choice. The copy
   becomes your lists as it is: today's ticks, coins, history and screen-time rules carry over.
   From then on you edit lists in Admin, on the home network, and Google isn't needed at all.
 

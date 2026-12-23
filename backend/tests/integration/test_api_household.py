@@ -11,7 +11,8 @@ from sqlalchemy.pool import StaticPool
 from app.core.config import Settings, settings
 from app.db.session import Base, get_db
 from app.main import app
-from app.services import household, task_provider
+from app.models import TaskSourceSettings
+from app.services import household, task_lists, task_provider
 
 LINA = {"name": "Lina", "color": "#e11d74"}
 
@@ -72,7 +73,7 @@ def test_a_first_child_replaces_the_sample_one_without_a_restart(db, api, monkey
     monkeypatch.setattr(settings, "demo_mode", True)
     household.start(db)
     assert api.get("/config").json()["demo"] is True
-    assert isinstance(task_provider.get_task_provider(), task_provider.DemoTaskProvider)
+    assert isinstance(task_provider.get_task_provider(settings.children[0]), task_provider.DemoTaskProvider)
 
     assert api.post("/admin/household/children", json=LINA).json()["id"] == "child1"
     assert names(api) == ["Lina"]
@@ -276,3 +277,12 @@ def test_a_mission_nobody_can_see_ends_without_penalty(api):
     assert running() == set()
     assert lina not in running()
     assert not any(c["penalty_applied"] for c in api.get("/countdowns").json())
+
+
+def test_a_new_child_uses_google_only_when_it_was_picked(db, api, monkeypatch):
+    monkeypatch.setattr(household, "google_tokens", lambda: ["t.json"])
+    db.add(TaskSourceSettings(id="global", source="builtin"))
+    db.commit()
+    api.post("/admin/household/children", json=LINA)
+    api.post("/admin/household/children", json={"name": "Hugo", "color": "#2563eb", "google_file": "t.json"})
+    assert [task_lists.get_source(db, c.id) for c in settings.children] == ["builtin", "google"]

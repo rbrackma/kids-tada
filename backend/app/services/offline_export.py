@@ -97,7 +97,7 @@ def _tasks_by_date(child: ChildConfig, start: date, days: int) -> dict[str, list
     weekday matching (ADR-0019) is resolved exactly once, at export time, by the code
     that already owns it — the offline page never has to re-implement it.
     """
-    provider = get_task_provider()
+    provider = get_task_provider(child)
     by_date: dict[str, list[dict]] = {}
     for offset in range(days):
         day = start + timedelta(days=offset)

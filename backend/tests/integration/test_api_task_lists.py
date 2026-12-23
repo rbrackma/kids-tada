@@ -32,14 +32,11 @@ def api(client, monkeypatch, _own_task_lists_database):
 
 def _switch_to_builtin(api):
     with patch("app.api.task_lists.connection_state", return_value="token_invalid"):
-        assert api.put("/admin/task-source", json={"source": "builtin"}).json()["source"] == "builtin"
+        assert api.put("/admin/task-source", json={"child_id": "child1", "source": "builtin"}).json()["source"] == "builtin"
 
 
 def test_a_google_household_sees_a_read_only_editor(api):
-    assert api.get("/admin/task-source").json()["source"] == "google"
-    body = api.get("/admin/task-lists").json()
-    assert body["editable"] is False
-
+    assert api.get("/admin/task-source").json()["children"][0]["source"] == "google"
     refused = api.post("/admin/task-lists", json={"child_id": "child1", "label": "Matin"})
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "google_is_the_source"
 
@@ -77,10 +74,10 @@ def test_bad_input_comes_back_as_a_code(api):
 def test_switching_to_google_needs_a_working_connection(api):
     _switch_to_builtin(api)
     with patch("app.api.task_lists.connection_state", return_value="token_invalid"):
-        response = api.put("/admin/task-source", json={"source": "google"})
+        response = api.put("/admin/task-source", json={"child_id": "child1", "source": "google"})
     assert response.status_code == 409
-    assert response.json()["detail"] == {"code": "google_not_working", "states": {"child1": "token_invalid"}}
-    assert api.get("/admin/task-source").json()["source"] == "builtin"
+    assert response.json()["detail"] == {"code": "google_not_working", "state": "token_invalid"}
+    assert api.get("/admin/task-source").json()["children"][0]["source"] == "builtin"
 
 
 def test_switching_to_google_creates_the_built_in_lists_there(api):
@@ -92,7 +89,7 @@ def test_switching_to_google_creates_the_built_in_lists_there(api):
          patch("app.api.task_lists.create_google_list", return_value="g-new") as create, \
          patch("app.api.task_lists.fetch_child_lists_with_tasks",
                return_value=[{"id": "g-new", "title": "LMMJV-- - Lina - Matin", "tasks": [{"id": "gt", "title": "Dents"}]}]):
-        response = api.put("/admin/task-source", json={"source": "google", "builtin_lists": "create_in_google"})
+        response = api.put("/admin/task-source", json={"child_id": "child1", "source": "google", "builtin_lists": "create_in_google"})
 
     assert response.status_code == 200, response.text
     assert response.json() == {"source": "google", "created": 1, "set_aside": 0}

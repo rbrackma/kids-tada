@@ -1,12 +1,12 @@
 """Task lists in Kids-TaDa's own database (ADR-0063): the built-in lists, and the local copy
 of Google Tasks.
 
-One household setting picks the source of truth (`task_source_settings`):
+Each child has their own source of truth (`task_source_settings`, one row per child):
 
 * **google** — Google Tasks is the master. Every poll copies what it read into `task_lists`
   / `task_items` (`mirror_today`), and a full pass every few minutes copies the lists not
   active today too (`mirror_all`). The copy keeps Google's own ids, so nothing needs
-  translating when the household switches to built-in lists.
+  translating when the child switches to built-in lists.
 * **builtin** — the same tables are the lists, edited in Admin → Listes. Nothing goes to
   Google.
 
@@ -22,7 +22,6 @@ import uuid
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
@@ -35,7 +34,7 @@ logger = logging.getLogger("uvicorn.error")
 SOURCES = ("google", "builtin")
 BUILTIN_LISTS_CHOICES = ("create_in_google", "keep_aside")
 ALL_DAYS = "1111111"
-_SETTINGS_ID = "global"
+_HOUSEHOLD_ID = "global"  # the one row there was when the source was the household's
 _MAX_TEXT = 200
 _TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 # French initials, as the ADR-0019 suggestions already use (parse_day_code reads both).
@@ -56,7 +55,7 @@ class NotFoundError(TaskListError):
 
 
 class ReadOnlyError(TaskListError):
-    """The household's lists come from Google Tasks: they are edited there (ADR-0063)."""
+    """This child's lists come from Google Tasks: they are edited there (ADR-0063)."""
 
     def __init__(self) -> None:
         super().__init__("google_is_the_source")
@@ -84,42 +83,37 @@ def _new_id() -> str:
 # --- The source of truth -----------------------------------------------------------------
 
 
-def default_source() -> str:
-    """Before the household has chosen: Google when a configured child names a Google token
-    file (CHILD_N_TOKEN_FILE), so an existing household sees no change, even with its token
-    broken; built-in otherwise, so a new one starts without Google."""
-    real = [c for c in settings.children if not c.is_demo]
-    return "google" if any(c.token_file for c in real) else "builtin"
-
-
-def get_source(db: Session) -> str:
-    row = db.get(TaskSourceSettings, _SETTINGS_ID)
+def get_source(db: Session, child_id: str) -> str:
+    """This child's own source. Google needs a Google connection chosen for the child (Admin → Système →
+    Enfants): without one it is always Kids-TaDa's lists."""
+    has_google = any(c.id == child_id and c.token_file for c in settings.children)
+    row = db.get(TaskSourceSettings, child_id)
+    if row is not None and row.source == "google" and not has_google:
+        switch_to_builtin(db, child_id)  # its connection was taken away: carry on with the copy
+        return "builtin"
     if row is not None and row.source in SOURCES:
         return row.source
-    source = default_source()
-    if row is None and any(not c.is_demo for c in settings.children):
-        # Kept once worked out: a token file missing for a moment later must not quietly
-        # turn a Google household into one with an empty built-in list.
-        db.add(TaskSourceSettings(id=_SETTINGS_ID, source=source, changed_at=_now()))
-        try:
-            db.commit()
-        except IntegrityError:  # another request wrote it first
-            db.rollback()
-    return source
+    # Never chosen for this child. One choice used to count for everybody: "builtin" still does.
+    household = db.get(TaskSourceSettings, _HOUSEHOLD_ID)
+    if household is not None and household.source == "builtin":
+        return "builtin"
+    return "google" if has_google else "builtin"
 
 
-def _set_source(db: Session, source: str) -> None:
-    row = db.get(TaskSourceSettings, _SETTINGS_ID)
+def _set_source(db: Session, child_id: str, source: str) -> None:
+    row = db.get(TaskSourceSettings, child_id)
     if row is None:
-        db.add(TaskSourceSettings(id=_SETTINGS_ID, source=source, changed_at=_now()))
-    else:
+        db.add(TaskSourceSettings(id=child_id, source=source, changed_at=_now()))
+    elif row.source != source:
         row.source = source
         row.changed_at = _now()
 
 
-def _require_builtin(db: Session) -> None:
-    if get_source(db) != "builtin":
+def _require_builtin(db: Session, child_id: str) -> None:
+    if get_source(db, child_id) != "builtin":
         raise ReadOnlyError()
+    # Kept from the first change on: a Google connection added later must not replace these lists.
+    _set_source(db, child_id, "builtin")
 
 
 # --- Small value rules ---------------------------------------------------------------------
@@ -189,7 +183,10 @@ def lists_for_child(db: Session, child_id: str) -> list[TaskList]:
     )
 
 
-def _items_by_list(db: Session, list_ids: list[str]) -> dict[str, list[TaskItem]]:
+def _items_by_list(db: Session, lists: list[TaskList]) -> dict[str, list[TaskItem]]:
+    list_ids = [lst.id for lst in lists]
+    sources = {child_id: get_source(db, child_id) for child_id in {lst.child_id for lst in lists}}
+    from_google = {lst.id for lst in lists if lst.origin == "google" and sources[lst.child_id] == "google"}
     found: dict[str, list[TaskItem]] = {list_id: [] for list_id in list_ids}
     if not list_ids:
         return found
@@ -198,10 +195,10 @@ def _items_by_list(db: Session, list_ids: list[str]) -> dict[str, list[TaskItem]
         .filter(TaskItem.list_id.in_(list_ids), TaskItem.deleted_at.is_(None))
         .order_by(TaskItem.position, TaskItem.id)
     )
-    if get_source(db) == "google":
-        # Added here to a list of Google's: it isn't in Google, so it waits for Kids-TaDa's lists.
-        rows = rows.filter(TaskItem.id.not_like(f"{OWN_ID}%"))
     for row in rows:
+        # Added here to a list of Google's: it isn't in Google, so it waits for Kids-TaDa's lists.
+        if row.list_id in from_google and row.id.startswith(OWN_ID):
+            continue
         found[row.list_id].append(row)
     return found
 
@@ -209,7 +206,7 @@ def _items_by_list(db: Session, list_ids: list[str]) -> dict[str, list[TaskItem]
 def tasks_on(db: Session, child_id: str, weekday: int) -> list[tuple[TaskList, TaskItem]]:
     """Every (list, task) pair this child has on that weekday, lists then tasks in order."""
     lists = [lst for lst in lists_for_child(db, child_id) if lst.days[weekday] == "1"]
-    items = _items_by_list(db, [lst.id for lst in lists])
+    items = _items_by_list(db, lists)
     return [(lst, item) for lst in lists for item in items[lst.id]]
 
 
@@ -225,7 +222,7 @@ def admin_view(db: Session) -> list[dict]:
         .order_by(TaskList.child_id, TaskList.position, TaskList.id)
         .all()
     )
-    items = _items_by_list(db, [lst.id for lst in lists])
+    items = _items_by_list(db, lists)
     return [
         {
             "id": lst.id, "child_id": lst.child_id, "label": lst.label, "days": lst.days,
@@ -340,17 +337,17 @@ def _visible_list(db: Session, list_id: str) -> TaskList:
     return row
 
 
-def _visible_item(db: Session, item_id: str) -> TaskItem:
+def _editable_item(db: Session, item_id: str) -> TaskItem:
     row = db.get(TaskItem, item_id)
     if row is None or row.deleted_at is not None:
         raise NotFoundError()
-    _visible_list(db, row.list_id)
+    _require_builtin(db, _visible_list(db, row.list_id).child_id)
     return row
 
 
 def create_list(db: Session, child_id: str, label: str, days: str = ALL_DAYS) -> TaskList:
-    _require_builtin(db)
     _child(child_id)
+    _require_builtin(db, child_id)
     row = TaskList(
         id=_new_id(), child_id=child_id, label=_clean_text(label, "invalid_label"),
         days=_clean_days(days), position=_next_list_position(db, child_id), origin="builtin",
@@ -365,30 +362,48 @@ def update_list(
     db: Session, list_id: str, *, label: str | None = None, days: str | None = None,
     child_id: str | None = None,
 ) -> TaskList:
-    _require_builtin(db)
     row = _visible_list(db, list_id)
+    _require_builtin(db, row.child_id)
+    if child_id is not None and child_id != row.child_id:
+        _child(child_id)
+        _require_builtin(db, child_id)
+        row = _hand_over(db, row, child_id)
     if label is not None:
         row.label = _clean_text(label, "invalid_label")
     if days is not None:
         row.days = _clean_days(days)
-    if child_id is not None and child_id != row.child_id:
-        _child(child_id)
-        row.position = _next_list_position(db, child_id)
-        row.child_id = child_id
     row.updated_at = _now()
     db.commit()
     return row
 
 
+def _hand_over(db: Session, row: TaskList, child_id: str) -> TaskList:
+    """The list becomes another child's. One that came from Google is copied under ids of our own:
+    with its Google ids, the first child going back to Google would take it away again."""
+    position = _next_list_position(db, child_id)
+    if row.origin != "google":
+        row.child_id, row.position = child_id, position
+        return row
+    copy = TaskList(id=_new_id(), child_id=child_id, label=row.label, days=row.days, position=position,
+                    origin="builtin", updated_at=_now())
+    db.add(copy)
+    for item in _items_by_list(db, [row])[row.id]:
+        db.add(TaskItem(id=_new_id(), list_id=copy.id, title=item.title, time=item.time,
+                        position=item.position, updated_at=_now()))
+    row.deleted_at = _now()
+    return copy
+
+
 def delete_list(db: Session, list_id: str) -> None:
-    _require_builtin(db)
-    _visible_list(db, list_id).deleted_at = _now()
+    row = _visible_list(db, list_id)
+    _require_builtin(db, row.child_id)
+    row.deleted_at = _now()
     db.commit()
 
 
 def reorder_lists(db: Session, child_id: str, ids: list[str]) -> None:
     """Puts these lists of one child in this order (drag and drop, or up/down)."""
-    _require_builtin(db)
+    _require_builtin(db, child_id)
     rows = {lst.id: lst for lst in lists_for_child(db, child_id)}
     if set(ids) != set(rows) or len(ids) != len(rows):
         raise TaskListError("invalid_order")
@@ -398,9 +413,9 @@ def reorder_lists(db: Session, child_id: str, ids: list[str]) -> None:
 
 
 def create_item(db: Session, list_id: str, title: str, time: str | None = None) -> TaskItem:
-    _require_builtin(db)
-    _visible_list(db, list_id)
-    existing = _items_by_list(db, [list_id])[list_id]
+    task_list = _visible_list(db, list_id)
+    _require_builtin(db, task_list.child_id)
+    existing = _items_by_list(db, [task_list])[list_id]
     row = TaskItem(
         id=_new_id(), list_id=list_id, title=_clean_text(title, "invalid_title"), time=clean_time(time),
         position=max((i.position for i in existing), default=-1) + 1, updated_at=_now(),
@@ -414,8 +429,7 @@ _UNSET = object()
 
 
 def update_item(db: Session, item_id: str, *, title: str | None = None, time=_UNSET) -> TaskItem:
-    _require_builtin(db)
-    row = _visible_item(db, item_id)
+    row = _editable_item(db, item_id)
     if title is not None:
         row.title = _clean_text(title, "invalid_title")
     if time is not _UNSET:
@@ -426,15 +440,14 @@ def update_item(db: Session, item_id: str, *, title: str | None = None, time=_UN
 
 
 def delete_item(db: Session, item_id: str) -> None:
-    _require_builtin(db)
-    _visible_item(db, item_id).deleted_at = _now()
+    _editable_item(db, item_id).deleted_at = _now()
     db.commit()
 
 
 def reorder_items(db: Session, list_id: str, ids: list[str]) -> None:
-    _require_builtin(db)
-    _visible_list(db, list_id)
-    rows = {item.id: item for item in _items_by_list(db, [list_id])[list_id]}
+    task_list = _visible_list(db, list_id)
+    _require_builtin(db, task_list.child_id)
+    rows = {item.id: item for item in _items_by_list(db, [task_list])[list_id]}
     if set(ids) != set(rows) or len(ids) != len(rows):
         raise TaskListError("invalid_order")
     for position, item_id in enumerate(ids):
@@ -445,24 +458,27 @@ def reorder_items(db: Session, list_id: str, ids: list[str]) -> None:
 # --- Switching (ADR-0063, section 4) ---------------------------------------------------------
 
 
-def switch_to_builtin(db: Session) -> dict:
+def switch_to_builtin(db: Session, child_id: str) -> dict:
     """Takes the local copy over as it is: same ids, so ticks, coins, history and screen-time
     rules carry over. Lists set aside on an earlier switch to Google come back."""
     restored = 0
-    for row in db.query(TaskList).filter(TaskList.set_aside.is_(True), TaskList.deleted_at.is_(None)):
+    for row in db.query(TaskList).filter(
+        TaskList.child_id == child_id, TaskList.set_aside.is_(True), TaskList.deleted_at.is_(None)
+    ):
         row.set_aside = False
         restored += 1
-    _set_source(db, "builtin")
+    _set_source(db, child_id, "builtin")
     db.commit()
     return {"source": "builtin", "restored": restored}
 
 
-def builtin_only_lists(db: Session) -> list[TaskList]:
-    """The lists that exist only in Kids-TaDa: made in Admin, never in Google."""
+def builtin_only_lists(db: Session, child_id: str) -> list[TaskList]:
+    """The child's lists that exist only in Kids-TaDa: made in Admin, never in Google."""
     return (
         db.query(TaskList)
-        .filter(TaskList.origin == "builtin", TaskList.deleted_at.is_(None), TaskList.set_aside.is_(False))
-        .order_by(TaskList.child_id, TaskList.position)
+        .filter(TaskList.child_id == child_id, TaskList.origin == "builtin",
+                TaskList.deleted_at.is_(None), TaskList.set_aside.is_(False))
+        .order_by(TaskList.position)
         .all()
     )
 
@@ -502,9 +518,9 @@ def _rekey_rules(db: Session, old_id: str, new_id: str) -> None:
 
 
 def switch_to_google(
-    db: Session, builtin_lists: str, create_in_google: Callable[[ChildConfig, str, list[str]], str],
+    db: Session, child_id: str, builtin_lists: str, create_in_google: Callable[[ChildConfig, str, list[str]], str],
 ) -> dict:
-    """Google becomes the source again. The caller has already checked the connection.
+    """Google becomes this child's source again. The caller has already checked the connection.
 
     Lists made in Kids-TaDa are either created in Google (`create_in_google(child, title,
     task_titles)` returns the new list id; screen-time rules follow it) or set aside. Each
@@ -518,22 +534,24 @@ def switch_to_google(
     """
     if builtin_lists not in BUILTIN_LISTS_CHOICES:
         raise TaskListError("invalid_choice")
+    child = _child(child_id)
     created = set_aside = 0
-    for task_list in builtin_only_lists(db):
-        child = next((c for c in settings.children if c.id == task_list.child_id), None)
-        if builtin_lists == "keep_aside" or child is None:
+    for task_list in builtin_only_lists(db, child_id):
+        if builtin_lists == "keep_aside":
             task_list.set_aside = True
             set_aside += 1
             db.commit()
             continue
-        items = _items_by_list(db, [task_list.id])[task_list.id]
+        items = _items_by_list(db, [task_list])[task_list.id]
         new_id = create_in_google(child, google_list_title(child, task_list), [google_task_title(i) for i in items])
         _rekey_rules(db, task_list.id, new_id)
         task_list.deleted_at = _now()
         db.commit()
         created += 1
-    for row in db.query(TaskList).filter(TaskList.origin == "google", TaskList.deleted_at.is_(None)):
+    for row in db.query(TaskList).filter(
+        TaskList.child_id == child_id, TaskList.origin == "google", TaskList.deleted_at.is_(None)
+    ):
         row.set_aside = True
-    _set_source(db, "google")
+    _set_source(db, child_id, "google")
     db.commit()
     return {"source": "google", "created": created, "set_aside": set_aside}

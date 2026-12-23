@@ -1,6 +1,7 @@
 import { type FormEvent, ReactNode, useCallback, useEffect, useState } from 'react'
 import { API } from '../shared'
 import { Check, Field, Note, RowFold, Section, Switch } from '../ui'
+import { SourceChoice } from './lists'
 import { useT, type T } from '../i18n'
 import { LinkChild, SERVICES, fetchLinks, useLinksChanged, type LinkProvider, type Links } from './child_links'
 import { SecretHelp } from '../SecretHelp'
@@ -105,7 +106,7 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
               <p className="mb-2 text-base font-bold">{t(first ? 'children.first' : 'children.new')}</p>
               <ChildForm
                 initial={{ name: '', color: COLOURS.find(k => !data.children.some(c => c.color === k)) ?? COLOURS[0], coin_pool: false, task_list_prefix: '', google_file: '' }}
-                tokens={data.google_tokens} siblings={data.children} label={t('children.add')} onTokens={load}
+                tokens={data.google_tokens} siblings={data.children} label={t('children.add')} isNew onTokens={load}
                 onSave={draft => send('/children', 'POST', draft).then(() => { setAdding(false); changed() })}
               />
             </div>
@@ -227,9 +228,9 @@ function Accounts({ child, siblings, links, onRetry }: {
   )
 }
 
-function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
+function ChildForm({ initial, tokens, siblings, label, isNew = false, onSave, onTokens }: {
   initial: Draft; tokens: string[]; siblings: Child[]; // the other children
-  label: string
+  label: string; isNew?: boolean
   onSave: (draft: Draft) => Promise<unknown>; onTokens: () => void
 }) {
   const t = useT()
@@ -237,6 +238,7 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
     name: initial.name, color: initial.color, coin_pool: initial.coin_pool,
     task_list_prefix: initial.task_list_prefix, google_file: initial.google_file,
   }))
+  const [google, setGoogle] = useState(false) // a new child starts with Kids-TaDa's own lists
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   const set = (change: Partial<Draft>) => setDraft(d => ({ ...d, ...change }))
   // A file name says nothing to a parent: a connection is named after who already uses it.
@@ -251,6 +253,27 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
     setState('busy')
     onSave(draft).then(() => setState('idle')).catch(() => setState('failed'))
   }
+  const googleFields = (
+    <div className="flex flex-col gap-3 text-sm">
+      <p>
+        {t(isNew ? 'children.googleNew' : 'children.googleHelp')}{' '}
+        <a href={GUIDE} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">{t('modulePanel.guide')} ↗</a>
+      </p>
+      <Field label={t('children.googleFile')}>
+        <select className="field" value={draft.google_file} onChange={e => set({ google_file: e.target.value })}>
+          <option value="">{t('children.googleNone')}</option>
+          {files.map(f => <option key={f} value={f}>{connectionName(f)}</option>)}
+        </select>
+      </Field>
+      {draft.google_file && <GoogleState file={draft.google_file} />}
+      {files.length > 0 && <p className="text-xs text-gray-600">{t('children.googleShare')}</p>}
+      <TokenUpload onSaved={file => { onTokens(); set({ google_file: file }) }} />
+      <Field label={t('children.prefix')}>
+        <input className="field" value={draft.task_list_prefix} maxLength={100} autoComplete="off" onChange={e => set({ task_list_prefix: e.target.value })} />
+      </Field>
+      <p className="text-xs text-gray-600">{t('children.prefixHelp', { name: draft.name || 'John' })}</p>
+    </div>
+  )
   return (
     <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); save() }}>
       <Field label={t('children.name')}>
@@ -273,27 +296,17 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
           <span className="block text-xs text-gray-600">{t('children.poolHelp')}</span>
         </Check>
       )}
-      <RowFold title={<>☁️ {t('children.google')}</>} summary={draft.google_file ? '✓' : t('children.optional')}>
-        <div className="flex flex-col gap-3 text-sm">
-          <p>
-            {t('children.googleHelp')}{' '}
-            <a href={GUIDE} target="_blank" rel="noreferrer" className="font-semibold text-blue-700 underline">{t('modulePanel.guide')} ↗</a>
-          </p>
-          <Field label={t('children.googleFile')}>
-            <select className="field" value={draft.google_file} onChange={e => set({ google_file: e.target.value })}>
-              <option value="">{t('children.googleNone')}</option>
-              {files.map(f => <option key={f} value={f}>{connectionName(f)}</option>)}
-            </select>
-          </Field>
-          {draft.google_file && <GoogleState file={draft.google_file} />}
-          {files.length > 0 && <p className="text-xs text-gray-600">{t('children.googleShare')}</p>}
-          <TokenUpload onSaved={file => { onTokens(); set({ google_file: file }) }} />
-          <Field label={t('children.prefix')}>
-            <input className="field" value={draft.task_list_prefix} maxLength={100} autoComplete="off" onChange={e => set({ task_list_prefix: e.target.value })} />
-          </Field>
-          <p className="text-xs text-gray-600">{t('children.prefixHelp', { name: draft.name || 'John' })}</p>
-        </div>
-      </RowFold>
+      {isNew ? (
+        <>
+          <SourceChoice
+            label={t('children.lists')} value={google ? 'google' : 'builtin'}
+            onChoose={s => { setGoogle(s === 'google'); set({ google_file: s === 'google' ? tokens[0] ?? '' : '', task_list_prefix: '' }) }}
+          />
+          {google ? googleFields : <p className="text-sm text-gray-700">{t('children.listsHere')}</p>}
+        </>
+      ) : (
+        <RowFold title={<>☁️ {t('children.google')}</>} summary={draft.google_file ? '✓' : t('children.optional')}>{googleFields}</RowFold>
+      )}
       <button type="submit" className="btn btn-main" disabled={state === 'busy' || draft.name.trim() === ''}>{state === 'busy' ? t('common.saving') : label}</button>
       {state === 'failed' && <Note>{t('common.failed')}</Note>}
     </form>

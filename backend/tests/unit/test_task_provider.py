@@ -29,7 +29,7 @@ CHILD = ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "token.json")
 
 
 class TestTheDefaultProvider:
-    def test_get_task_provider_follows_the_households_source(self, monkeypatch):
+    def test_get_task_provider_follows_the_childs_source(self, monkeypatch):
         """ADR-0063: with nothing installed, the source setting picks the provider."""
         from app.services import task_provider
         from app.services.task_provider import (
@@ -39,10 +39,10 @@ class TestTheDefaultProvider:
         )
 
         monkeypatch.setattr(task_provider, "_provider", None)
-        monkeypatch.setattr(task_provider, "current_source", lambda: "google")
-        assert isinstance(get_task_provider(), GoogleTasksProvider)
-        monkeypatch.setattr(task_provider, "current_source", lambda: "builtin")
-        assert isinstance(get_task_provider(), BuiltInTaskProvider)
+        monkeypatch.setattr(task_provider, "current_source", lambda _: "google")
+        assert isinstance(get_task_provider(CHILD), GoogleTasksProvider)
+        monkeypatch.setattr(task_provider, "current_source", lambda _: "builtin")
+        assert isinstance(get_task_provider(CHILD), BuiltInTaskProvider)
 
     def test_set_task_provider_installs_it(self):
         from app.services.task_provider import get_task_provider, set_task_provider
@@ -50,7 +50,7 @@ class TestTheDefaultProvider:
         sentinel = object()
         set_task_provider(sentinel)
 
-        assert get_task_provider() is sentinel
+        assert get_task_provider(CHILD) is sentinel
 
 
 class TestListTasks:

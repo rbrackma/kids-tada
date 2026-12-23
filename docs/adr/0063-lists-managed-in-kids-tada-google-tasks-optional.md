@@ -216,3 +216,16 @@ at a row that still exists.
    setting and switching, the Admin API, and the connection status the kiosk reads.
 3. Admin: the 📋 Listes section (toggle and editor).
 4. Kiosk: the Google connection pop-up, and the how-to it links to.
+
+## Addendum (2026-12-23): the source is each child's own
+
+One choice for the whole household forced a new child onto Google as soon as a sibling used it, and the kiosk then asked for a
+token file. Now, in Admin → 📋 Listes, each child's block has its own toggle, connection state and switch-over:
+
+- `task_source_settings` has one row per child. The old row `global` still counts for a child who has none: `builtin` applies to
+  everybody, `google` only to children with a Google connection.
+- **Without a Google connection chosen, a child's lists are always Kids-TaDa's.** Taking the connection away leaves the copy to edit.
+- The first change made here keeps the child on Kids-TaDa, even if a Google connection is added later.
+- Adding a child asks where the lists are. Kids-TaDa is the answer already chosen; the Google fields only show for Google Tasks.
+- A list can be given to a sibling only when both are on Kids-TaDa. One that came from Google is copied under new ids, so that the
+  first child can go back to Google without taking it away.

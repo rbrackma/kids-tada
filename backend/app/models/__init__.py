@@ -573,10 +573,10 @@ class MemorySample(Base):
 
 
 class TaskSourceSettings(Base):
-    """Where the household's task lists come from (ADR-0063): `google` (Google Tasks is the
-    master, Kids-TaDa keeps a local copy) or `builtin` (lists edited in Admin). A single row,
-    same singleton pattern as LanguageSettings. No row yet means "not chosen": the default
-    then follows the install (see app/services/task_lists.py)."""
+    """Where a child's task lists come from (ADR-0063): `google` (Google Tasks is the master,
+    Kids-TaDa keeps a local copy) or `builtin` (lists edited in Admin). One row per child, `id`
+    being the child's. No row yet means "not chosen" (see app/services/task_lists.py). A row
+    `global` is from when one choice counted for the whole household."""
 
     __tablename__ = "task_source_settings"
 

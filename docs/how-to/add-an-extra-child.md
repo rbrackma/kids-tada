@@ -18,7 +18,7 @@ Under each child, a few lines show what is linked and what isn't. Touch one:
 
 | Line | What it does |
 |---|---|
-| Tasks | Goes to Famille → 📋 Listes: make their lists |
+| Tasks | Goes to Famille → 📋 Listes: make their lists. Kids-TaDa's own lists need no account; Google Tasks is a choice per child |
 | School | Goes to École → Devoirs → **Connexion**: their login ([Pronote](enable-homework.md), [Schulmanager](enable-schulmanager.md)) |
 | Steam, Family Safety, Family Link | **À relier** opens right there: tap the child's account. None in the list? Add it to your family at that service first, then **Relire les comptes**. The same choice is in Famille → 📱 Écrans ([Steam](enable-steam.md), [Family Safety](enable-familysafety.md), [Family Link](enable-familylink.md)) |
 

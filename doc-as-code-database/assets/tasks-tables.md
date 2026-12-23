@@ -2,11 +2,11 @@
 
 ### task_source_settings
 
-Where the task lists come from: Google Tasks, or Kids-TaDa itself.
+Where each child's task lists come from: Google Tasks, or Kids-TaDa itself. One row per child.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `id` | The row's own number | text | identifies the row |
+| `id` | The child. `global`: the choice once made for the whole household | text | identifies the row |
 | `source` | `google` or `builtin` | text |  |
 | `changed_at` | When a parent last switched | date and time | can be empty |
 

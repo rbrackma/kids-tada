@@ -72,6 +72,13 @@ function SetupDetail({ setup, name, dark }: { setup: TaskSetup; name: string; da
   )
 }
 
+// Who can do what about it: make a list, connect or do without Google, or correct a list there.
+const fixFor = (state: SetupState) => (
+  state === 'no_builtin_list' ? 'setup.fixBuiltin' as const
+    : ['token_missing', 'token_invalid', 'api_disabled', 'unreachable'].includes(state) ? 'setup.fixConnection' as const
+      : 'setup.fix' as const
+)
+
 /** In a child's column, in place of the empty list (ADR-0056). */
 export function EmptyColumnCard({ setup, name }: { setup: TaskSetup; name: string }) {
   const t = useT()
@@ -79,7 +86,7 @@ export function EmptyColumnCard({ setup, name }: { setup: TaskSetup; name: strin
     <div className="rounded-2xl bg-black/45 text-white p-4 flex flex-col gap-2 text-base">
       <p className="text-lg font-bold">🔎 {t('setup.title', { name })}</p>
       <SetupDetail setup={setup} name={name} dark />
-      <p className="text-sm text-white/70">{setup.state === 'no_builtin_list' ? t('setup.fixBuiltin') : t('setup.fix')}</p>
+      <p className="text-sm text-white/70">{t(fixFor(asSetupState(setup.state)))}</p>
     </div>
   )
 }
