@@ -59,8 +59,6 @@ sort_by() { # $1: copied or not   $2: the name
 for name in $names; do
   case "$name" in
     CHILD_DELETION_ONLY_ON_NAS) keep="$keep $name" ;;
-    # OneDrive's folders are mounted by Docker under these names.
-    CHILD_[0-9]*_NAME) if [ "$onedrive" = yes ]; then keep="$keep $name"; else sort_by "$household" "$name"; fi ;;
     CHILD_[0-9]*_GIF_KEYWORDS|CHILD_[0-9]*_GIPHY_KEYWORDS|CHILD_[0-9]*_CREDENTIALS_FILE) go="$go $name" ;;
     CHILD_[0-9]*_*|COIN_MODE|DEFAULT_COIN_VALUE|HOMEWORK_COIN_VALUE|GRADE_COIN_VALUE|DOCUMENT_FILING_COINS) sort_by "$household" "$name" ;;
     HOMEWORK_BASE_HORIZON_DAYS|HOMEWORK_MAX_EXTRA_DAYS) sort_by "$household" "$name" ;;
@@ -86,8 +84,8 @@ show() { # $1: title   $2: names
   printf '\n%s\n' "$1"
   for n in $2; do echo "  $n"; done
 }
-if [ "$onedrive" = yes ] && ! has '^CHILD_1_NAME$'; then
-  show "MISSING: OneDrive needs it, the child's name exactly as in Admin. Add it to .env" "CHILD_1_NAME"
+if [ "$onedrive" = yes ] && ! has '^STORAGE_CHILD1_FOLDER$'; then
+  show "MISSING: OneDrive needs it, the child's name exactly as in Admin. Add it to .env" "STORAGE_CHILD1_FOLDER"
 fi
 show "KEEP: Docker or a module needs them" "$keep"
 show "CAN GO: in Admin now, or no longer used" "$go"

@@ -11,10 +11,10 @@
 # one stops `docker compose` with a message instead of starting something too big.
 #
 # One block per child. To add a child, copy the service and its volume, rename `child1` in the
-# service name, container name and volume, read CHILD_2_NAME
-# instead of CHILD_1_NAME, and add a matching STORAGE_<CHILD>_REMOTE variable.
+# service name, container name and volume, and give it its own STORAGE_CHILD2_FOLDER and
+# STORAGE_CHILD2_REMOTE.
 #
-# The child's folder on the NAS is their name (CHILD_1_NAME in .env): it must be exactly the name set
+# The child's folder on the NAS is their name (STORAGE_CHILD1_FOLDER in .env): it must be exactly the name set
 # in Admin, which classify uses for the folder. Docker mounts it before Kids-TaDa runs, so it can't be
 # read from Admin (ADR-0078). After a new name in Admin, change it here too.
 #
@@ -36,7 +36,7 @@ services:
       - ${STORAGE_ENGINE_DIR:?set STORAGE_ENGINE_DIR in .env}/child1:/onedrive/data
       # ...and the child's real folder is mounted at the place the remote folder goes, so the
       # course folders end up directly inside <share>/<child folder>/ (verified in the spike).
-      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${CHILD_1_NAME:?OneDrive needs CHILD_1_NAME in .env, the child's name exactly as in Admin}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
+      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${STORAGE_CHILD1_FOLDER:?OneDrive needs STORAGE_CHILD1_FOLDER in .env, the child's name exactly as in Admin}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
     environment:
       # Must not be root: the client refuses to run on a folder owned by root.
       ONEDRIVE_UID: ${STORAGE_UID:?set STORAGE_UID in .env (your DSM user id, not 0)}

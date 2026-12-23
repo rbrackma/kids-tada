@@ -62,7 +62,7 @@ purpose: Admin has no password, so a lock kept there could be opened by whoever 
 - The children's names and accounts are now in the databases: a backup must include them ([Security](../security.md)).
 - Removing a child only hides them. Coins and history stay, and « Remettre » brings them back.
 - **The name is written twice with OneDrive:** Docker mounts the child's folder before Kids-TaDa runs, so
-  `CHILD_1_NAME` stays in `.env` and must match Admin.
+  `STORAGE_CHILD1_FOLDER` (`CHILD_1_NAME` until 2026-12-24) stays in `.env` and must match Admin.
 - A child's account can't be changed while extra time given today still has to be taken back on it.
 - Admin still has no password ([ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md)): whoever opens it can now
   change more than before.

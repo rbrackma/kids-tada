@@ -29,7 +29,7 @@ A line that says **module non activé** leads to the steps that switch the modul
 Touch their name. Name, colour and pot can change at any time; coins and history stay.
 
 > **With scans or OneDrive:** the child's folder on the NAS carries their name. After a new name, rename that folder
-> too, and `CHILD_1_NAME` in `.env` if you use [OneDrive](enable-storage.md).
+> too, and `STORAGE_CHILD1_FOLDER` in `.env` if you use [OneDrive](enable-storage.md).
 
 ## Hide a child from the main screen
 

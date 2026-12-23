@@ -103,21 +103,16 @@ def test_without_a_yes_nothing_changes(run):
     assert not run.copy.exists()
 
 
-def test_the_name_onedrive_needs_stays(run):
-    run.file.write_text(ENV + "STORAGE_CHILD1_REMOTE=school\n", newline="\n")
-    assert "CHILD_1_NAME" in part(run(containers=ALL).stdout, "KEEP")
+@pytest.mark.parametrize("line", ["STORAGE_CHILD1_REMOTE=school", "COMPOSE_FILE=compose.yml:compose.storage.yml"])
+def test_the_folder_onedrive_needs(run, line):
+    run.file.write_text(f"{ENV}{line}\n", newline="\n")
+    assert part(run(containers=ALL).stdout, "MISSING") == {"STORAGE_CHILD1_FOLDER"}
 
-
-def test_every_childs_name_stays_while_onedrive_is_on(run):
-    run.file.write_text(ENV + "CHILD_2_NAME=Hugo\nCOMPOSE_FILE=compose.yml:compose.storage.yml\n", newline="\n")
+    run.file.write_text(f"{ENV}{line}\nSTORAGE_CHILD1_FOLDER=Lina\n", newline="\n")
     out = run(containers=ALL).stdout
-    assert {"CHILD_1_NAME", "CHILD_2_NAME"} <= part(out, "KEEP")
     assert "MISSING" not in out
-
-
-def test_a_missing_name_onedrive_needs_is_said(run):
-    run.file.write_text(ENV.replace("CHILD_1_NAME=Lina\n", "") + "STORAGE_CHILD1_REMOTE=school\n", newline="\n")
-    assert part(run(containers=ALL).stdout, "MISSING") == {"CHILD_1_NAME"}
+    assert "STORAGE_CHILD1_FOLDER" in part(out, "KEEP")
+    assert "CHILD_1_NAME" in part(out, "CAN GO")  # its older name
 
 
 def test_every_line_of_the_example_is_known(run):

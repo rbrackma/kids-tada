@@ -79,7 +79,7 @@ def test_its_folder_settings_are_required_too(engines):
     for name, service in engines.items():
         mounts = " ".join(service["volumes"])
         assert "${STORAGE_ENGINE_DIR:?" in mounts, name
-        assert re.search(r"CHILD_[0-9]+_NAME:\?", mounts), name  # the child's own name, required
+        assert re.search(r"STORAGE_CHILD[0-9]+_FOLDER:\?", mounts), name  # the child's own name, required
         assert re.search(r"STORAGE_[A-Z0-9]+_REMOTE:\?", mounts), name
 
 
@@ -139,11 +139,9 @@ def test_the_observer_reaches_the_backend_by_its_container_name(main):
     assert env["STORAGE_BACKEND_URL"] == "http://kids-tada-backend:8000"
 
 
-def test_the_childs_folder_name_has_one_source_not_a_second_setting(engines):
-    # The NAS folder is the child's name from .env (CHILD_N_NAME), read directly. A separate
-    # STORAGE_..._FOLDER setting would be a second copy to forget when a child is renamed.
+def test_the_childs_folder_is_required_and_has_one_name(engines):
     text = STORAGE.read_text(encoding="utf-8")
-    assert not re.search(r"STORAGE_[A-Z0-9]*_?FOLDER", text)
+    assert not re.search(r"CHILD_[0-9]+_NAME", text)  # children are Admin's (ADR-0078)
     for name, service in engines.items():
         share_mount = next(m for m in service["volumes"] if ":/onedrive/data/" in m)
-        assert re.search(r"/\$\{CHILD_[0-9]+_NAME:\?[^}]+\}:/onedrive/data/", share_mount), name
+        assert re.search(r"/\$\{STORAGE_CHILD[0-9]+_FOLDER:\?[^}]+\}:/onedrive/data/", share_mount), name

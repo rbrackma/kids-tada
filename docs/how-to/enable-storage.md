@@ -35,7 +35,7 @@ browser, but a program is refused. You sign in once as the child instead (step 5
 | Name | Example | What it is |
 |---|---|---|
 | **Child id** | `child1` | Only used to name the container |
-| **NAS folder** | `First Last` | The child's folder under the share — **exactly the name they have in Admin** (Système → 👧 Enfants). You write it once more in `.env`, as `CHILD_1_NAME`, because Docker needs it before Kids-TaDa runs. After a new name in Admin, change it here too, and rename the folder. (A name containing `/ \ : * ? " < > |` would differ, because classify strips those characters from the folder name; unusual, but rename the child if it applies) |
+| **NAS folder** | `First Last` | The child's folder under the share — **exactly the name they have in Admin** (Système → 👧 Enfants). You write it once more in `.env`, as `STORAGE_CHILD1_FOLDER`, because Docker needs it before Kids-TaDa runs. After a new name in Admin, change it here too, and rename the folder. (A name containing `/ \ : * ? " < > |` would differ, because classify strips those characters from the folder name; unusual, but rename the child if it applies) |
 | **OneDrive folder** | `school-folder/2026-2027-quatrieme` | From the **root of the OneDrive**, no leading `/`, and **no `Documents/`** (in a OneDrive web address that word is the library, which *is* the root) |
 | **Your DSM ids** | `1029` and `100` | The user and group the synced files will belong to. **Not `0`** |
 
@@ -57,7 +57,7 @@ SCAN_OUTPUT_GID=100
 STORAGE_ENGINE_DIR=/volume1/onedrive-engine
 
 # The child's name, exactly as in Admin: it is their folder on the NAS. Then their OneDrive folder.
-CHILD_1_NAME=John
+STORAGE_CHILD1_FOLDER=John
 STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme
 ```
 
@@ -72,7 +72,7 @@ sure `storage` is in `COMPOSE_PROFILES`:
 
 ```bash
 cp .env .env.bak-before-storage
-printf '%s\n' '' '# --- OneDrive sync (ADR-0038) ---' 'COMPOSE_FILE=compose.yml:compose.storage.yml' 'STORAGE_UID=1029' 'STORAGE_GID=100' 'SCAN_OUTPUT_UID=1029' 'SCAN_OUTPUT_GID=100' 'STORAGE_ENGINE_DIR=/volume1/onedrive-engine' 'CHILD_1_NAME=John' 'STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme' >> .env
+printf '%s\n' '' '# --- OneDrive sync (ADR-0038) ---' 'COMPOSE_FILE=compose.yml:compose.storage.yml' 'STORAGE_UID=1029' 'STORAGE_GID=100' 'SCAN_OUTPUT_UID=1029' 'SCAN_OUTPUT_GID=100' 'STORAGE_ENGINE_DIR=/volume1/onedrive-engine' 'STORAGE_CHILD1_FOLDER=John' 'STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme' >> .env
 sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=scan,classify,storage/' .env
 ```
 
@@ -89,8 +89,8 @@ not separated by a single colon), and every later command will say `no such serv
 `set STORAGE_… in .env` instead means the file *is* being read and that value is missing.
 
 `compose.storage.yml` has one block, for `child1`. **For another child**, copy the service and its
-volume, rename `child1` (in the service name, container name and volume), read `CHILD_2_NAME`
-instead of `CHILD_1_NAME`, and rename `STORAGE_CHILD1_REMOTE`. Every value there is *required*: with any of them missing, `docker
+volume, rename `child1` (in the service name, container name and volume), and
+rename `STORAGE_CHILD1_FOLDER` and `STORAGE_CHILD1_REMOTE`. Every value there is *required*: with any of them missing, `docker
 compose` stops with a message instead of starting an engine that might sync too much.
 
 ## 3. Create the folders

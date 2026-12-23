@@ -344,7 +344,7 @@ shows nothing extra; parents see what changed in **Admin → Documents → 🗂�
 3. **Add to `.env`**: `COMPOSE_FILE=compose.yml:compose.storage.yml`, `storage` in
    `COMPOSE_PROFILES`, your DSM ids as `STORAGE_UID/GID` **and the same ids as `SCAN_OUTPUT_UID/GID`**,
    `STORAGE_ENGINE_DIR`, and `STORAGE_CHILD1_REMOTE` (the OneDrive folder). The child's NAS folder is
-   read from `CHILD_1_NAME`: exactly the name they have in Admin.
+   read from `STORAGE_CHILD1_FOLDER`: exactly the name they have in Admin.
 4. **Sign in and take a first copy** (download only), **preview** the two-way sync, then start it.
 5. **Only then turn on `CLASSIFY_COURSE_FOLDERS=true`** ([above](#filing-into-your-own-course-folders-optional)).
    The course folders must exist before classify can file into them, and they arrive with the first copy.
