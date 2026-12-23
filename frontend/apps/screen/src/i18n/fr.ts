@@ -155,6 +155,8 @@ export const fr = {
     specText: 'Ce que fait Kids-TaDa, flux par flux',
     docTitle: 'Documentation (as code)',
     docText: "Comment c'est construit",
+    dbTitle: 'Base de données (as code)',
+    dbText: 'Ce qui est gardé, et comment c’est protégé',
     githubTitle: 'GitHub : contribuer, signaler un problème',
     githubText: 'Code source, issues, guide de contribution',
     tapToOpen: 'Touche pour ouvrir',

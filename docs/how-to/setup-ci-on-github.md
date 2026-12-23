@@ -47,7 +47,7 @@ changes on the NAS.
 ## What the build workflow does
 
 - **Triggers:** every push to `main` that touches `backend/**`, `modules/**`, `frontend/**`,
-  `doc-as-code-architecture/**`, `doc-as-code-specifications/**`, `docs/**`, `compose.yml`, or the workflow file
+  `doc-as-code-architecture/**`, `doc-as-code-specifications/**`, `doc-as-code-database/**`, `docs/**`, `compose.yml`, or the workflow file
   itself — plus a manual `workflow_dispatch` (Actions tab → the workflow → **Run workflow**
   button, or `gh workflow run build-and-publish.yml`).
 - **Builds nine images** (a matrix job, one per container), `linux/amd64` only. The image is named
@@ -57,7 +57,7 @@ changes on the NAS.
   |---|---|---|
   | `kids-tada-backend` | `./backend` | `backend/Dockerfile` |
   | `kids-tada-kiosk-ui` | `./frontend` | `frontend/apps/screen/Dockerfile` |
-  | `kids-tada-admin-ui` | `.` (repo root — also bundles `doc-as-code-architecture/`, `doc-as-code-specifications/`, `docs/`) | `frontend/apps/admin/Dockerfile` |
+  | `kids-tada-admin-ui` | `.` (repo root — also bundles `doc-as-code-architecture/`, `doc-as-code-specifications/`, `doc-as-code-database/`, `docs/`) | `frontend/apps/admin/Dockerfile` |
   | `kids-tada-school-pronote` | `./modules/pronote` | `modules/pronote/Dockerfile` |
   | `kids-tada-scanner-scansnap` | `./modules/scan` | `modules/scan/Dockerfile` |
   | `kids-tada-scanner-classifier` | `./modules/classify` | `modules/classify/Dockerfile` |

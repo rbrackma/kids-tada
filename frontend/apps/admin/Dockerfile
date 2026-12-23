@@ -1,5 +1,5 @@
 # Build context is the REPO ROOT (not frontend/) so this image can also bundle
-# doc-as-code-architecture/, doc-as-code-specifications/ and docs/ alongside the built Admin SPA — see compose.yml.
+# doc-as-code-architecture/, doc-as-code-specifications/, doc-as-code-database/ and docs/ alongside the built Admin SPA — see compose.yml.
 FROM node:26-alpine AS build
 WORKDIR /workspace
 
@@ -21,6 +21,7 @@ FROM nginx:1.31-alpine
 COPY --from=build /workspace/apps/admin/dist /usr/share/nginx/html
 COPY doc-as-code-architecture/ /usr/share/nginx/html/doc-as-code-architecture/
 COPY doc-as-code-specifications/ /usr/share/nginx/html/doc-as-code-specifications/
+COPY doc-as-code-database/ /usr/share/nginx/html/doc-as-code-database/
 COPY docs/ /usr/share/nginx/html/docs/
 COPY frontend/apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
 

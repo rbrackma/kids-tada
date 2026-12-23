@@ -1,0 +1,16 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Steam. Only the columns that link, identify or are encrypted;
+%% all of them are in steam-tables.md.
+  grants {
+    String reward_id PK, FK
+    String child_id
+  }
+  daily_baselines {
+    String child_id PK
+    String day PK
+  }
+  other_screen_time_rewards["screen_time_rewards (backend database)"] {
+    String id PK
+  }
+  other_screen_time_rewards o|..o| grants : "gives"

@@ -1,0 +1,49 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Pronote. Only the columns that link, identify or are encrypted;
+%% all of them are in pronote-tables.md.
+  school_logins {
+    String child_id PK
+    encrypted username
+    encrypted password
+  }
+  school_years {
+    Integer id PK
+    String label UK
+  }
+  subjects {
+    Integer id PK
+    Integer school_year_id FK
+  }
+  homework {
+    String id PK, FK
+    String child_id
+    Integer school_year_id FK
+    Integer subject_id FK
+  }
+  lessons {
+    String id PK
+    String child_id
+    Integer subject_id FK
+  }
+  grades {
+    String id PK, FK
+    String child_id
+    Integer subject_id FK
+  }
+  sync_state {
+    String child_id PK
+  }
+  other_homework_completions["homework_completions (backend database)"] {
+    String id PK
+  }
+  other_grade_acknowledgements["grade_acknowledgements (backend database)"] {
+    String id PK
+  }
+  school_years ||--o{ subjects : "school_year_id"
+  school_years ||--o{ homework : "school_year_id"
+  subjects ||--o{ homework : "subject_id"
+  other_homework_completions o|..o| homework : "ticked in"
+  subjects ||--o{ lessons : "subject_id"
+  subjects ||--o{ grades : "subject_id"
+  other_grade_acknowledgements o|..o| grades : "seen in"

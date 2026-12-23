@@ -97,5 +97,6 @@ database by itself. Admin → École → « Connexion » then reminds you to del
   `modules/schulmanager/app/db/secret_store.py`.
 - Pictures: [what happens to a password](../doc-as-code-specifications/#functional-flows) (Flow 11) and
   [where each one is](../doc-as-code-architecture/#passwords-and-keys).
+- Every table, and which columns are encrypted: [the database page](../doc-as-code-database/).
 - Decisions: [ADR-0069](adr/0069-passwords-in-the-database-are-encrypted.md) (encryption),
   [ADR-0071](adr/0071-school-logins-entered-in-admin.md) (school logins).

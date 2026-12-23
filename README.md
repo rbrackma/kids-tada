@@ -27,6 +27,7 @@ The kiosk's welcome screen. Every tile opens on the kiosk itself, or as a QR cod
 - **Next steps**: the checklist ticks itself as each step works. The step-by-step guide behind its QR code is [Get started](docs/how-to/get-started.md).
 - **📐 Specifications as code**: what Kids-TaDa does, flow by flow ([`doc-as-code-specifications/`](doc-as-code-specifications/)).
 - **🏗️ Documentation as code**: how it's built ([`doc-as-code-architecture/`](doc-as-code-architecture/)).
+- **🗄️ Database as code**: what it keeps, table by table, and what is encrypted ([`doc-as-code-database/`](doc-as-code-database/)).
 - **🐙 GitHub**: the source, issues, and [how to contribute](CONTRIBUTING.md).
 - **❓ Help · 🔄 Refresh · 🌙 Sleep** in the top bar. Help stays there once everything works.
 
@@ -223,7 +224,7 @@ encrypted, and never shown again. None of them belongs in `.env`.
 
 **[Security, in full](docs/security.md)**: what happens behind the scenes, what isn't protected, and what you can do.
 In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11) and
-[where each one is](doc-as-code-architecture/) (*Passwords and Keys*).
+[where each one is](doc-as-code-architecture/) (*Passwords and Keys*). Table by table: [the database](doc-as-code-database/).
 
 ## Docs
 
@@ -285,7 +286,7 @@ python3 scripts/serve-docs.py
 > Don't use plain `python3 -m http.server` from the repo root for this — it serves
 > every file in the working directory, including `.env` and the gitignored Google
 > credential/token JSON files, with a raw directory listing at `/`.
-> `scripts/serve-docs.py` only ever serves `doc-as-code-architecture/`, `doc-as-code-specifications/` and `docs/`
+> `scripts/serve-docs.py` only ever serves `doc-as-code-architecture/`, `doc-as-code-specifications/`, `doc-as-code-database/` and `docs/`
 > (the last one so the ADR/how-to links inside the tables resolve).
 
 Then open in a browser:
@@ -299,7 +300,8 @@ Then open in a browser:
 | **Family Safety Connection** | <http://localhost:9998/doc-as-code-architecture/#familysafety-connection> | The Microsoft sign-in, what a claimed Windows reward does, and how the limit is put back after midnight |
 | **Passwords and Keys** | <http://localhost:9998/doc-as-code-architecture/#passwords-and-keys> | Where each password is kept, how those in the database are encrypted, and what a stolen file gives away |
 | **NAS Deployment** | <http://localhost:9998/doc-as-code-architecture/#nas-deployment> | How the system is actually deployed on a Synology NAS today, including the scanner, classify, storage and OneDrive sync containers |
-| **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 9 flows (tasks through to scan-and-sync) + race conditions + strict mode detail |
+| **Database** | <http://localhost:9998/doc-as-code-database/> | Every table of every database: what it is for, how tables are linked (click one to see its columns), what is encrypted, and what a stolen file shows |
+| **Functional Flows** | <http://localhost:9998/doc-as-code-specifications/> | The 11 flows (tasks through to what happens to a password) + race conditions + strict mode detail |
 
 Click any node in a diagram to jump to its description in the table below the diagram.  
 To change a diagram, edit the `.mmd` file in the corresponding `assets/` folder — never the HTML shell.
@@ -319,7 +321,8 @@ kids-tada/
 │       ├── mermaid-documents-modules-table.md
 │       ├── mermaid-nas-deployment-diagram.mmd
 │       └── mermaid-nas-deployment-table.md
-├── doc-as-code-specifications/                        # Interactive functional spec (9 flows, race conditions)
+├── doc-as-code-database/                             # Every table, written by scripts/database_docs.py from the models
+├── doc-as-code-specifications/                        # Interactive functional spec (11 flows, race conditions)
 │   ├── index.html
 │   └── assets/
 │       ├── mermaid-functional-flows-diagram.mmd

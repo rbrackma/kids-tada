@@ -1,0 +1,17 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: OneDrive files. Only the columns that link, identify or are encrypted;
+%% all of them are in storage-tables.md.
+  watched_files {
+    String child_id PK
+    String rel_path PK
+  }
+  events {
+    Integer id PK
+    String child_id
+    String rel_path FK
+  }
+  baselines {
+    String child_id PK
+  }
+  watched_files ||..o{ events : "happened to"

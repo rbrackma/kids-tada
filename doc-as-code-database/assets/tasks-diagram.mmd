@@ -1,0 +1,48 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Tasks and coins. Only the columns that link, identify or are encrypted;
+%% all of them are in tasks-tables.md.
+  task_source_settings {
+    String id PK
+  }
+  task_lists {
+    String id PK
+    String child_id
+  }
+  task_items {
+    String id PK
+    String list_id FK
+  }
+  task_occurrences {
+    String id PK
+    String child_id
+    String google_task_id FK
+  }
+  coin_transactions {
+    Integer id PK
+    String child_id
+    String task_occurrence_id FK
+  }
+  coin_bonuses {
+    Integer id PK
+    String child_id
+  }
+  rewards {
+    Integer id PK
+    String child_id
+  }
+  reward_purchases {
+    Integer id PK
+    Integer reward_id FK
+    String child_id
+  }
+  task_day_counts {
+    String child_id PK
+    String list_id PK, FK
+    Date day PK
+  }
+  task_lists ||..o{ task_items : "is in"
+  task_items ||..o{ task_occurrences : "was"
+  task_occurrences |o--o{ coin_transactions : "task_occurrence_id"
+  rewards ||..o{ reward_purchases : "bought"
+  task_lists ||..o{ task_day_counts : "counts"

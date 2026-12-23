@@ -71,6 +71,7 @@
 | [0070](0070-hand-a-screen-time-system-back-to-its-own-app.md) | Family Link, Steam or Family Safety handed back to its own app: Kids-TaDa then writes nothing there, rules are kept | **Accepted** | 2026-12-23 |
 | [0071](0071-school-logins-entered-in-admin.md) | School logins (Pronote, Schulmanager) entered in Admin, tried first, kept encrypted by the module that uses them; no password left in `.env` | **Accepted** | 2026-12-23 |
 | [0072](0072-dependencies-update-themselves.md) | Renovate opens a pull request for each newer version and merges it once the tests have really run; exact Python versions | **Accepted** | 2026-12-23 |
+| [0073](0073-database-page-from-the-code.md) | A page with every table and what protects it, written from the models; a test fails when a column is not explained | **Accepted** | 2026-12-23 |
 
 ## Format
 
