@@ -18,7 +18,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import ts from 'typescript'
+// TypeScript 7 has no parser to call from a script; its predecessor does.
+import ts from 'typescript-api'
 
 const FRONTEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const APPS = ['apps/admin/src', 'apps/screen/src']

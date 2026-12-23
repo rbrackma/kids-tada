@@ -32,7 +32,7 @@ Related reading:
 Plug the scanner into the NAS, **open its cover** so it powers on, then over SSH:
 
 ```bash
-sudo docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb debian:12-slim bash -c "apt-get update -qq && apt-get install -y -qq sane-utils usbutils >/dev/null && lsusb && scanimage -L"
+sudo docker run --rm --privileged -v /dev/bus/usb:/dev/bus/usb debian:13-slim bash -c "apt-get update -qq && apt-get install -y -qq sane-utils usbutils >/dev/null && lsusb && scanimage -L"
 ```
 
 You want a `Fujitsu ... ScanSnap iX500` line from `lsusb` and then

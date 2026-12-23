@@ -12,6 +12,8 @@ name: Tests
 # (Settings -> Secrets and variables -> Actions -> Variables). Pull requests and pushes to main
 # then skip every job here, which costs no minutes, and `python scripts/check.py` on your own
 # machine is the check. A manual run (Actions -> Tests -> Run workflow) still runs everything.
+# Renovate's own pull requests (branches `renovate/...`) are tested even then, because they merge
+# by themselves and Renovate counts a skipped check as a passed one (ADR-0072).
 # Unset it, or set it to anything else, to switch CI back on. See docs/how-to/test-locally.md.
 
 on:
@@ -31,15 +33,15 @@ jobs:
   # The Python targets, read from the script itself: a new modules/<name> with a
   # pyproject.toml is tested from its first commit, with no edit here.
   targets:
-    if: vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch'
+    if: vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     outputs:
       python: ${{ steps.list.outputs.python }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.15"
       - id: list
         run: echo "python=$(python scripts/check.py --list | grep -v '^frontend$' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
 
@@ -52,11 +54,11 @@ jobs:
       matrix:
         target: ${{ fromJson(needs.targets.outputs.python) }}
     steps:
-      - uses: actions/checkout@v4
-      # 3.11: the version every image runs (python:3.11-slim), so nothing newer slips in.
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      # 3.15: the version every image runs (python:3.15-slim), so nothing newer slips in.
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: ${{ matrix.target }}/pyproject.toml
       - name: Install
@@ -67,30 +69,51 @@ jobs:
 
   frontend:
     name: frontend
-    if: vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch'
+    if: vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'renovate/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Same Node and pnpm as the kiosk/Admin Dockerfiles.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 12.3.4
-      - uses: actions/setup-node@v4
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.15"
       - name: tsc + vite build (kiosk, Admin)
         run: python scripts/check.py --install frontend
+
+  # An update can pass every test and still not build, a new base image for example. Only for
+  # Renovate: everybody else's pull request is merged by a person, and this takes minutes.
+  images:
+    name: images build
+    if: startsWith(github.head_ref, 'renovate/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build every image, publish none
+        run: |
+          for file in $(git ls-files '*Dockerfile'); do
+            case "$file" in
+              frontend/apps/admin/*) context=. ;;
+              frontend/*) context=frontend ;;
+              *) context=$(dirname "$file") ;;
+            esac
+            echo "::group::$file"
+            docker build -q -f "$file" "$context" || { echo "::error::$file does not build"; exit 1; }
+            echo "::endgroup::"
+          done
 
   # One stable name to require in branch protection, whatever the matrix becomes.
   all-tests:
     name: All tests passed
-    if: always() && (vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch')
-    needs: [python, frontend]
+    if: always() && (vars.CI_ON_GITHUB != 'off' || github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'renovate/'))
+    needs: [python, frontend, images]
     runs-on: ubuntu-latest
     steps:
       - run: |
@@ -98,3 +121,4 @@ jobs:
             echo "python: ${{ needs.python.result }} · frontend: ${{ needs.frontend.result }}"
             exit 1
           fi
+          case "${{ needs.images.result }}" in success|skipped) ;; *) echo "images: ${{ needs.images.result }}"; exit 1 ;; esac

@@ -3,19 +3,19 @@ name = "kids-tada-familylink-module"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.34",
-    "sqlalchemy>=2.0",
-    "apscheduler>=3.10",
-    "pydantic-settings>=2.7",
+    "fastapi==0.168.4",
+    "uvicorn[standard]==0.58.0",
+    "sqlalchemy==2.1.10",
+    "apscheduler==3.11.4",
+    "pydantic-settings==2.16.4",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3",
-    "pytest-asyncio>=0.25",
-    "httpx>=0.28",
-    "ruff==0.17.7",  # pinned: the same lint locally and in CI (scripts/check.py)
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "httpx==0.29.0",
+    "ruff==0.17.8",  # pinned: the same lint locally and in CI (scripts/check.py)
 ]
 
 [build-system]

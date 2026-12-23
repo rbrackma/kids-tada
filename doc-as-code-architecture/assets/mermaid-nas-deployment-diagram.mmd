@@ -48,7 +48,7 @@ flowchart TD
   end
 
   subgraph B["B: Backend Container — Dockerized"]
-    DOCKERFILE[[3. Dockerfile\npython:3.11-slim]]
+    DOCKERFILE[[3. Dockerfile\npython:3.15-slim]]
     COMPOSE{{4. compose.yml\nkids-tada-backend service · :8000}}
     VOL[(5. kids-tada-backend-data volume\nSQLite persistence)]
     CREDS[(6. Credential and token mounts\ngoogle-api-*.json)]
@@ -123,7 +123,7 @@ flowchart TD
 
   click DSM href "#deploy-step1" "Synology DSM 7.2+ with Container Manager (Docker-compatible) installed from Package Center"
   click SSHACC href "#deploy-step2" "Human-driven, one-time bootstrap: sudo docker compose up -d creates and starts all 4 containers. Account needs DSM's administrators group for shell access; sudo needed for every docker command (no separate docker group on stock DSM)"
-  click DOCKERFILE href "#deploy-step3" "Single-stage build, python:3.11-slim base image, installs via pip install -e ."
+  click DOCKERFILE href "#deploy-step3" "Single-stage build, python:3.15-slim base image, installs via pip install -e ."
   click COMPOSE href "#deploy-step4" "Defines the backend service — restart: unless-stopped, healthcheck against /health, both image: and build: set"
   click VOL href "#deploy-step5" "Named Docker/Podman volume — kids-tasks.db survives container rebuilds and image upgrades"
   click CREDS href "#deploy-step6" "One mount pair per Google account, named to match CHILD_N_CREDENTIALS_FILE/CHILD_N_TOKEN_FILE in .env — never baked into the image"

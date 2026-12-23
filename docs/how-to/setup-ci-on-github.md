@@ -14,7 +14,7 @@ them until a package's visibility is deliberately changed (see [Package visibili
 
 | Workflow | When | What |
 |---|---|---|
-| [`tests.yml`](../../.github/workflows/tests.yml) — **Tests** | every pull request, every push to `main` | Every automated check: `python scripts/check.py <target>`, one job per Python project (ruff + pytest, Python 3.11 like the images) and one for the frontends (tsc + vite build). **No secrets**: every test is hermetic. |
+| [`tests.yml`](../../.github/workflows/tests.yml) — **Tests** | every pull request, every push to `main` | Every automated check: `python scripts/check.py <target>`, one job per Python project (ruff + pytest, Python 3.15 like the images) and one for the frontends (tsc + vite build). **No secrets**: every test is hermetic. |
 | [`build-and-publish.yml`](../../.github/workflows/build-and-publish.yml) — **Build and publish images** | every push to `main` touching the app | Builds and publishes the images (below). |
 
 `tests.yml` runs **exactly the command you run locally** ([Test locally](test-locally.md#6-run-the-test-suite)),
@@ -27,6 +27,22 @@ so the two can't drift: a new check goes into `scripts/check.py`, never into the
 Repository **Settings → Branches → Add branch ruleset** (or *branch protection rule*) for `main`:
 **Require status checks to pass** → add **All tests passed** (the summary job of `tests.yml`).
 From then on GitHub refuses to merge a pull request whose tests failed, or haven't run yet.
+
+### Updates that merge themselves
+
+[Renovate](https://docs.renovatebot.com/) opens a pull request when a package, a base image or a GitHub Action has a newer
+version, and merges it once the tests have passed ([ADR-0072](../adr/0072-dependencies-update-themselves.md)). It runs on its
+own; there is no cron job to set up. Once, in this order:
+
+1. **GitHub Actions must work.** On a private repository, check that minutes are left:
+   [Billing](https://github.com/settings/billing).
+2. **Install the app:** <https://github.com/apps/renovate> → **Install** → **Only select repositories** → `kids-tada`. The free
+   plan covers private repositories.
+3. **Nothing else.** The configuration is in the repository. An issue called **Dependency Dashboard** lists what is waiting;
+   ticking a box there starts an update without waiting for Monday.
+
+Renovate's pull requests are tested even with `CI_ON_GITHUB=off`. If a test fails, the pull request stays open and nothing
+changes on the NAS.
 
 ## What the build workflow does
 

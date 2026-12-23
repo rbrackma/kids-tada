@@ -1,0 +1,87 @@
+// Renovate opens a pull request when a dependency has a newer version, and merges it by itself once
+// the tests have passed. Why and how: docs/adr/0072-dependencies-update-themselves.md
+//
+// It never merges untested work: tests.yml always runs on a `renovate/` branch, even with
+// CI_ON_GITHUB=off. Keep that rule: Renovate counts a *skipped* check as a passed one.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended', ':semanticCommitsDisabled'],
+  labels: ['dependencies'],
+
+  // Early on Mondays, so a week of updates costs one round of Actions minutes.
+  schedule: ['* 0-5 * * 1'],
+  prHourlyLimit: 0,
+  // A version that turns out broken or hijacked is usually pulled within days.
+  minimumReleaseAge: '7 days',
+
+  automerge: true,
+  automergeType: 'pr',
+  automergeStrategy: 'merge-commit',
+  // Renovate waits for the checks itself: GitHub's own auto-merge needs required checks, which a
+  // private repository on the free plan doesn't have.
+  platformAutomerge: false,
+
+  // Refreshes the indirect frontend packages too.
+  lockFileMaintenance: { enabled: true, automerge: true, schedule: ['* 0-5 * * 1'] },
+
+  packageRules: [
+    {
+      description: 'Everything without a breaking change, in one pull request',
+      matchUpdateTypes: ['minor', 'patch', 'pin', 'digest'],
+      groupName: 'weekly updates',
+    },
+    {
+      description: 'package.json names the new minimum, so the version is readable there',
+      matchManagers: ['npm'],
+      rangeStrategy: 'bump',
+    },
+    {
+      description: 'The images and the tests move to a new Python together',
+      matchPackageNames: ['python', 'actions/python-versions'],
+      groupName: 'Python',
+    },
+    {
+      description: 'Same for Node',
+      matchPackageNames: ['node', 'actions/node-versions'],
+      groupName: 'Node',
+    },
+    {
+      description: 'pnpm is named in package.json and in both frontend images',
+      matchPackageNames: ['pnpm'],
+      groupName: 'pnpm',
+    },
+    {
+      description: 'Tailwind 4 writes CSS that old tablets cannot read (ADR-0057)',
+      matchPackageNames: ['tailwindcss'],
+      allowedVersions: '<4',
+    },
+    {
+      description: 'Only for its parser, which TypeScript 7 no longer offers (check-texts.mjs)',
+      matchPackageNames: ['typescript-api', 'typescript'],
+      matchDepNames: ['typescript-api'],
+      allowedVersions: '<7',
+    },
+    {
+      description: 'The scanner: only a real scan proves it still works',
+      matchFileNames: ['modules/scan/Dockerfile'],
+      groupName: 'scanner image',
+      automerge: false,
+    },
+    {
+      description: "OneDrive's sync engine touches the children's files: tried by hand first",
+      matchPackageNames: ['driveone/onedrive'],
+      enabled: false,
+    },
+  ],
+
+  customManagers: [
+    {
+      customType: 'regex',
+      description: 'pnpm in the frontend images',
+      managerFilePatterns: ['/^frontend/apps/[^/]+/Dockerfile$/'],
+      matchStrings: ['npm install -g pnpm@(?<currentValue>[\\d.]+)'],
+      depNameTemplate: 'pnpm',
+      datasourceTemplate: 'npm',
+    },
+  ],
+}

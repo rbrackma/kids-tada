@@ -155,7 +155,7 @@ optional · profile familysafety · see ADR-0066}}
   click TYPES href "#arch-step10" "Shared TypeScript types package (frontend/packages/types)"
   click UI href "#arch-step11" "Shared React components via pnpm workspace (frontend/packages/ui)"
   click GIFS href "#arch-step12" "data/gifs/{pending,approved}/<child_id>/<giphy_id>.gif — persisted in the kids-tada-backend-data volume, gitignored, never committed. Approved files are served to the kiosk via a StaticFiles mount at /gif-files"
-  click DOCK href "#arch-step13" "backend/Dockerfile (single-stage python:3.11-slim); frontend/apps/{screen,admin}/Dockerfile (multi-stage node:20-alpine build -> nginx:1.27-alpine)"
+  click DOCK href "#arch-step13" "backend/Dockerfile (single-stage python:3.15-slim); frontend/apps/{screen,admin}/Dockerfile (multi-stage node:26-alpine build -> nginx:1.31-alpine)"
   click COMP href "#arch-step14" "All 3 app services containerised, plus watchtower for auto-updates — see the NAS Deployment diagram"
   click VOL href "#arch-step15" "Named volume ensures SQLite DB and the GIF store both survive container rebuilds — data/gifs/ lives alongside data/kids-tasks.db"
   click PYTEST href "#arch-step16" "53 passed, 21 skipped (rewards/children-list endpoints not built yet); doctests in app/utils.py and app/services/gifs.py"

@@ -1,4 +1,4 @@
-FROM debian:12-slim
+FROM debian:13-slim
 
 # Everything comes from Debian's own packages rather than pip. sane-utils/libsane1 carry
 # the `fujitsu` backend that drives the ScanSnap iX500, and ocrmypdf needs Ghostscript

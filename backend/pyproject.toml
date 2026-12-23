@@ -3,29 +3,29 @@ name = "kids-tada-backend"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.34",
-    "sqlalchemy>=2.0",
-    "alembic>=1.14",
-    "google-api-python-client>=2.150",
-    "google-auth-httplib2>=0.2",
-    "google-auth-oauthlib>=1.2",
-    "apscheduler>=3.10",
-    "pydantic-settings>=2.7",
+    "fastapi==0.168.4",
+    "uvicorn[standard]==0.58.0",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
+    "google-api-python-client==2.204.1",
+    "google-auth-httplib2==0.4.4",
+    "google-auth-oauthlib==1.6.0",
+    "apscheduler==3.11.4",
+    "pydantic-settings==2.16.4",
     # Talks to the homework provider module over its HTTP contract (ADR-0022).
-    "httpx>=0.28",
+    "httpx==0.29.0",
     # Encrypts the passwords kept in the database (ADR-0069).
-    "cryptography>=44",
+    "cryptography==51.0.1",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3",
-    "pytest-asyncio>=0.25",
-    "pytest-cov>=6.0",
-    "ruff==0.17.7",  # pinned: the same lint locally and in CI (scripts/check.py)
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",  # pinned: the same lint locally and in CI (scripts/check.py)
     # Without it the compose / status-panel consistency tests silently skip (importorskip).
-    "pyyaml>=6.0",
+    "pyyaml==6.0.5",
 ]
 
 [build-system]
