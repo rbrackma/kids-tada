@@ -1,0 +1,54 @@
+---
+name: sensitive-data
+description: Use whenever you add or change a module, feature, setting, endpoint, table or column in Kids-TaDa — above all when it signs in to a service or handles a password, key, token, cookie, username or a child's private data. Checks that secrets are encrypted before they are stored, never shown again or logged, and that the open stretch over plain http is said to the parent, with docs and FAQ kept true (ADR-0069, ADR-0071, ADR-0075).
+---
+
+# Sensitive data in a new module or feature
+
+Ask first, and answer in the pull request, even if the answer is "none":
+
+1. **What sensitive data does it touch?** A secret (password, key, token, cookie, login name) or private data (homework,
+   grades, file names, times)?
+2. **Where does it rest, and where does it travel?**
+
+## Secrets: rules
+
+- **Entered in Admin, never in `.env`.** Tried with the service first; stored only if it works. A refused one leaves the
+  old one in place.
+- **Encrypted at rest.** Column type `EncryptedString`; call `ensure_key()` before accepting one, and refuse it when there is no
+  key. Copy the pattern from `modules/pronote/app/db/secret_store.py`.
+- **A key of its own.** A new module gets `secrets/<module>/`, mounted for it alone in `compose.yml`, never on the
+  volume that holds its database.
+- **A file instead of a column** (a session, a cookie jar) is not covered by the tests: encrypt it the same way, or
+  write in `docs/security.md` that it is plain text and what it opens.
+- **Never given back.** No endpoint returns it, not even shortened: only `ok`, `broken` or `disconnected`. Never in a log, an error
+  message, a URL, a QR code, the browser's `localStorage`, or a screenshot.
+- **Outside the house: HTTPS only,** with the certificate checked.
+- **Can be erased:** « Déconnecter » removes it from the NAS.
+
+## The open stretch: plain http at home
+
+From the phone to the NAS, Kids-TaDa uses `http` (ADR-0075). Anything typed in Admin can be read on the Wi-Fi while it
+travels. So:
+
+- Send a secret **once**, in the body of a request, straight to the part that needs it.
+- Prefer a sign-in where no password crosses Kids-TaDa: the service's own page, a QR code, a token.
+- Don't claim it is secure. Texts and docs say that this risk exists, and link to
+  `docs/how-to/encrypt-home-traffic.md`.
+- Don't invent encryption in the page: the key would travel the same way.
+
+## Private data
+
+- Keep only what a screen shows. Children by id (`child1`), never by name, in databases and logs.
+- The kiosk is read by everyone in the room, and Admin and every published port by everyone on the Wi-Fi (ADR-0049): "a child
+  opens this address: what do they see, what can they change?"
+
+## In the same pull request
+
+- [ ] `doc-as-code-database/descriptions.toml` explains each new column, then `python scripts/database_docs.py`
+- [ ] `docs/security.md`: a line in "Where everything is"
+- [ ] *Passwords and Keys* in `doc-as-code-architecture/`, for a new secret; Flow 11 in `doc-as-code-specifications/` if the
+      path differs
+- [ ] The FAQ still tells the truth: `frontend/packages/i18n/src/faq/{fr,en,de}.ts`
+- [ ] A test that reads the database **file** and doesn't find the secret in it, and one that no answer contains it
+- [ ] Made-up values in tests and examples; no real name, id or secret in the repository

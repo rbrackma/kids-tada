@@ -141,6 +141,8 @@ export const en: Same<typeof fr> = {
     title: 'Help',
     close: 'Close',
     tabGettingStarted: 'Getting started',
+    tabFaq: 'Questions',
+    page: { database: 'See the database', architecture: 'See the diagram' },
     pointer: 'Help, modules and documentation live here',
     pointerDismiss: 'Got it',
   },

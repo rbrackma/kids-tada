@@ -135,6 +135,7 @@ export const de: Same<typeof fr> = {
     },
   },
   shell: {
+    faq: 'Häufige Fragen',
     title: 'Kids Tada — Admin-Dashboard',
     links: 'Links',
     kiosk: 'Kiosk-Bildschirm',
@@ -154,6 +155,7 @@ export const de: Same<typeof fr> = {
     system: 'System',
   },
   subs: {
+    faq: 'Fragen',
     today: 'Heute',
     tasks: 'Aufgaben',
     heroes: 'Helden',
@@ -174,7 +176,9 @@ export const de: Same<typeof fr> = {
     debug: 'Debug',
   },
   // What each page is for, shown at its top: about two lines on a phone, 140 characters at most.
+  faq: { database: 'Datenbank ansehen', architecture: 'Schaubild ansehen' },
   pageIntro: {
+    faq: 'Deine Passwörter, das Netz, die Daten der Familie: die kurzen Antworten.',
     today: 'Was auf deine Entscheidung wartet und wie weit jedes Kind heute ist.',
     tasks: 'Die Aufgaben von heute. Hake eine für das Kind ab oder nimm ein falsches Häkchen zurück: Die Münze folgt.',
     heroes: 'Eine Mission mit Countdown: mit etwas aufhören oder zuhören. Nicht rechtzeitig geschafft, kostet sie Münzen.',

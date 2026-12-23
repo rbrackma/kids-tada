@@ -4,6 +4,8 @@
 // secret (ADR-0049): list titles at most, never a task, a token or a path.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import type { FaqPage } from '@kids-tada/i18n'
+import Faq from './Faq'
 import { LinkQrCode } from './HomeworkLinks'
 import { useT } from './i18n'
 
@@ -284,6 +286,10 @@ export function HelpButton({ onOpen }: { onOpen: () => void }) {
 
 export function HelpOverlay({ api, demoName, onClose }: { api: string; demoName: string | null; onClose: () => void }) {
   const t = useT()
+  const [tab, setTab] = useState<'start' | 'faq'>('start')
+  const [page, setPage] = useState<FaqPage | null>(null)
+  const tabClass = (active: boolean) =>
+    `px-4 py-2 font-bold border-b-4 ${active ? 'text-blue-600 border-blue-500' : 'text-gray-500 border-transparent'}`
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-gray-50 rounded-3xl shadow-2xl w-full max-w-6xl max-h-[94vh] overflow-y-auto p-6 flex flex-col gap-4" onClick={e => e.stopPropagation()}>
@@ -291,11 +297,13 @@ export function HelpOverlay({ api, demoName, onClose }: { api: string; demoName:
           <h2 className="text-2xl font-bold">❓ {t('help.title')}</h2>
           <button onClick={onClose} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('help.close')}>✕</button>
         </div>
-        {/* One tab for now; ADR-0050's Modules, Documentation and "Ask an AI" join it later. */}
+        {/* ADR-0050's Modules, Documentation and "Ask an AI" join these two later. */}
         <div className="flex gap-2 border-b border-gray-200">
-          <span className="px-4 py-2 font-bold text-blue-600 border-b-4 border-blue-500">{t('help.tabGettingStarted')}</span>
+          <button onClick={() => setTab('start')} aria-pressed={tab === 'start'} className={tabClass(tab === 'start')}>{t('help.tabGettingStarted')}</button>
+          <button onClick={() => setTab('faq')} aria-pressed={tab === 'faq'} className={tabClass(tab === 'faq')}>{t('help.tabFaq')}</button>
         </div>
-        <GettingStarted api={api} demoName={demoName} />
+        {tab === 'start' ? <GettingStarted api={api} demoName={demoName} /> : <Faq onOpenPage={setPage} />}
+        {page && <Viewer url={docPageUrl(`doc-as-code-${page}`)} onClose={() => setPage(null)} />}
       </div>
     </div>,
     document.body,

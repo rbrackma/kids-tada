@@ -145,6 +145,8 @@ export const fr = {
     title: 'Aide',
     close: 'Fermer',
     tabGettingStarted: 'Bien démarrer',
+    tabFaq: 'Questions',
+    page: { database: 'Voir la base de données', architecture: 'Voir le schéma' },
     pointer: "L'aide, les modules et la documentation sont ici",
     pointerDismiss: 'Compris',
   },

@@ -138,6 +138,7 @@ export const fr = {
     },
   },
   shell: {
+    faq: 'Questions fréquentes',
     title: 'Kids Tada — Admin Dashboard',
     links: 'Liens',
     kiosk: 'Écran kiosque',
@@ -157,6 +158,7 @@ export const fr = {
     system: 'Système',
   },
   subs: {
+    faq: 'Questions',
     today: 'Aujourd’hui',
     tasks: 'Tâches',
     heroes: 'Super-héros',
@@ -177,7 +179,9 @@ export const fr = {
     debug: 'Debug',
   },
   // What each page is for, shown at its top: about two lines on a phone, 140 characters at most.
+  faq: { database: 'Voir la base de données', architecture: 'Voir le schéma' },
   pageIntro: {
+    faq: 'Tes mots de passe, le réseau, les données de la famille : les réponses courtes.',
     today: 'Ce qui attend ta décision, et où en est chaque enfant aujourd’hui.',
     tasks: 'Les tâches du jour. Coche-en une à la place de l’enfant, ou annule un clic fait par erreur : la pièce suit.',
     heroes: 'Une mission avec un compte à rebours : arrêter une activité, ou écouter. Pas faite à temps, elle coûte des pièces.',

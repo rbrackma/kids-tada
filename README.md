@@ -220,9 +220,13 @@ encrypted, and never shown again. None of them belongs in `.env`.
   another folder. Back the two up separately.
 - **Stolen NAS, or its administrator account:** everything can be read, because Kids-TaDa starts without anyone typing a
   password. An encrypted NAS volume protects stolen disks.
+- **On your Wi-Fi, plain `http`:** a password can be seen by somebody recording the traffic, only while you type it in
+  Admin. Accept that risk, or [use a tunnel](docs/how-to/encrypt-home-traffic.md)
+  ([why no HTTPS](docs/adr/0075-no-https-at-home-a-tunnel-instead.md)).
 - **Home network only:** Admin has no password of its own yet. Never open its ports to the internet.
 
 **[Security, in full](docs/security.md)**: what happens behind the scenes, what isn't protected, and what you can do.
+The short answers are in the app, in three languages: « Aide » → Questions on the kiosk, Système → Questions in Admin.
 In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11) and
 [where each one is](doc-as-code-architecture/) (*Passwords and Keys*). Table by table: [the database](doc-as-code-database/).
 
@@ -231,6 +235,7 @@ In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11)
 | Doc | What it covers |
 |---|---|
 | [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | For households that chose Google Tasks (optional): the app as the kiosk's remote, list names, daily repeats, following ticks from anywhere |
+| [Encrypt what crosses your Wi-Fi](docs/how-to/encrypt-home-traffic.md) | Optional: a tunnel between your phone and the NAS, so nobody on the Wi-Fi can see a password while you type it |
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google Tasks (optional), first child, first list, first tick, where help lives, with a check and a fix at every step |
 | [Security](docs/security.md) | Where every password is on the NAS, how it is protected, what happens behind the scenes, what isn't covered |
 | [Reward a finished list](docs/how-to/reward-a-finished-list.md) | A list worth 15 min of Steam or Family Link time, start to finish: Admin on the left, the kiosk on the right, frame by frame |
