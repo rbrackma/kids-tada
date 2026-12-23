@@ -1,0 +1,23 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Family Link. Only the columns that link, identify or are encrypted;
+%% all of them are in familylink-tables.md.
+  grants {
+    String reward_id PK, FK
+    String child_id
+  }
+  schedule_snapshots {
+    String child_id PK
+  }
+  cookie_sessions {
+    Integer id PK
+  }
+  cookie_events {
+    Integer id PK
+    Integer session_id FK
+  }
+  other_screen_time_rewards["screen_time_rewards (backend database)"] {
+    String id PK
+  }
+  other_screen_time_rewards o|..o| grants : "gives"
+  cookie_sessions ||..o{ cookie_events : "happened to"

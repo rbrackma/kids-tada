@@ -1,0 +1,22 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: School and documents, on the kiosk's side. Only the columns that link, identify or are encrypted;
+%% all of them are in school-tables.md.
+  homework_completions {
+    String id PK
+    String child_id
+  }
+  grade_acknowledgements {
+    String id PK
+    String child_id
+  }
+  document_filing_awards {
+    String id PK
+    String child_id
+  }
+  homework_settings {
+    String id PK
+  }
+  grade_settings {
+    String id PK
+  }

@@ -151,6 +151,8 @@ export const de: Same<typeof fr> = {
     specText: 'Was Kids-TaDa tut, Ablauf für Ablauf',
     docTitle: 'Dokumentation als Code',
     docText: 'Wie es gebaut ist',
+    dbTitle: 'Datenbank als Code',
+    dbText: 'Was gespeichert wird und wie es geschützt ist',
     githubTitle: 'GitHub: mitmachen, Problem melden',
     githubText: 'Quellcode, Issues, Anleitung zum Mitmachen',
     tapToOpen: 'Zum Öffnen tippen',

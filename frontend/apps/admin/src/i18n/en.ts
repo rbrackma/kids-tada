@@ -140,6 +140,7 @@ export const en: Same<typeof fr> = {
     kiosk: 'Kiosk screen',
     source: 'Source code',
     architecture: 'Architecture',
+    database: 'Database',
     specifications: 'Specifications',
     mainNav: 'Sections',
     subNav: '{tab} sub-sections',

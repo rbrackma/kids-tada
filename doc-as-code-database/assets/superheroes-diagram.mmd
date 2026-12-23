@@ -1,0 +1,36 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Superheroes and GIFs. Only the columns that link, identify or are encrypted;
+%% all of them are in superheroes-tables.md.
+  countdowns {
+    Integer id PK
+    String child_id
+  }
+  super_stop_options {
+    Integer id PK
+    String child_id
+  }
+  super_hero_disabled_children {
+    String child_id PK
+  }
+  super_hero_image_choices {
+    String child_id PK
+    String mode PK
+  }
+  gif_candidates {
+    Integer id PK
+    String child_id
+  }
+  child_settings {
+    String child_id PK
+  }
+  gif_settings {
+    String id PK
+  }
+  gif_download_settings {
+    String id PK
+  }
+  giphy_connection {
+    String id PK
+    encrypted api_key
+  }

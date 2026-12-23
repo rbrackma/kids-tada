@@ -9,6 +9,7 @@ on:
       - "frontend/**"
       - "doc-as-code-architecture/**"
       - "doc-as-code-specifications/**"
+      - "doc-as-code-database/**"
       - "docs/**"
       - "compose.yml"
       - ".github/workflows/build-and-publish.yml"

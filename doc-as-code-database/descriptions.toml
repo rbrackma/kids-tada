@@ -1,0 +1,619 @@
+# What each table and column is for, in plain words. scripts/database_docs.py joins this with the
+# code's own models and writes assets/. A table or column missing here fails the tests, so the page
+# can't fall behind the database (ADR-0073).
+#
+#   python scripts/database_docs.py          # rewrite assets/
+#   python scripts/database_docs.py --check  # what the tests run
+#
+# _about says what the table is for. _links: "column > table.column : words". ">" alone is a link the code follows and SQLite doesn't
+# know about; declared foreign keys come from the models and need no line here.
+
+[common]
+links = "Web links the teacher gave"
+id = "The row's own number"
+child_id = "Which child, by the id in `.env` (`child1`…), never the name"
+created_at = "When the row was made"
+updated_at = "Last change"
+undone_at = "Set when it was undone; the row stays"
+coins_awarded = "Coins paid"
+title = "Its title"
+label = "Its name"
+position = "Order on the screen"
+minutes = "How many minutes"
+provider = "`family_link`, `steam` or `family_safety`"
+subject = "School subject, copied so the history stays readable"
+day = "Which day"
+granted_at = "When the time was given"
+reward_id = "The reward this answers: a second try finds it and gives nothing twice"
+deleted_at = "Set when deleted; the row stays so ticks keep their title"
+
+[[group]]
+id = "tasks"
+app = "backend"
+title = "Tasks and coins"
+intro = "What the children tick, and the coins it brings. Coins are never edited: each change is a new line, and the balance is their sum."
+tables = ["task_source_settings", "task_lists", "task_items", "task_occurrences", "coin_transactions", "coin_bonuses", "rewards", "reward_purchases", "task_day_counts"]
+
+[[group]]
+id = "superheroes"
+app = "backend"
+title = "Superheroes and GIFs"
+intro = "The countdowns (Super stop, Super j'écoute), and the celebration GIFs a parent has approved."
+tables = ["countdowns", "super_stop_options", "super_hero_disabled_children", "super_hero_image_choices", "gif_candidates", "child_settings", "gif_settings", "gif_download_settings", "giphy_connection"]
+
+[[group]]
+id = "screen-time"
+app = "backend"
+title = "Screen time"
+intro = "Rules a parent sets, and the rewards they bring. The module that talks to Google, Steam or Microsoft then writes its own line in its own database."
+tables = ["screen_time_rules", "screen_time_rewards", "handed_back_providers", "play_time_days"]
+
+[[group]]
+id = "school"
+app = "backend"
+title = "School and documents, on the kiosk's side"
+intro = "Only what a child did with an item: ticked, seen, filed. The homework, grades and documents themselves are in the modules below."
+tables = ["homework_completions", "grade_acknowledgements", "document_filing_awards", "homework_settings", "grade_settings"]
+
+[[group]]
+id = "household"
+app = "backend"
+title = "Household settings and upkeep"
+intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
+tables = ["language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
+
+[[group]]
+id = "pronote"
+app = "modules/pronote"
+title = "Pronote"
+intro = "What the school publishes, copied every half hour, and each child's login, encrypted."
+tables = ["school_logins", "school_years", "subjects", "homework", "lessons", "grades", "sync_state"]
+
+[[group]]
+id = "schulmanager"
+app = "modules/schulmanager"
+title = "Schulmanager"
+intro = "The same tables for a German school. A household uses one of the two."
+tables = ["school_logins", "school_years", "subjects", "homework", "lessons", "grades", "sync_state"]
+
+[[group]]
+id = "classify"
+app = "modules/classify"
+title = "Scanned documents"
+intro = "What each scan seems to be, and where it was filed. The PDF itself is a file in the scans folder, not in a database."
+tables = ["documents", "document_hints", "rule_overrides", "course_overrides"]
+
+[[group]]
+id = "storage"
+app = "modules/storage"
+title = "OneDrive files"
+intro = "Which files exist in the children's folders, so Admin can say what is new. Names and sizes only, never the content."
+tables = ["watched_files", "events", "baselines"]
+
+[[group]]
+id = "familylink"
+app = "modules/familylink"
+title = "Family Link"
+intro = "What was given, and what to put back at midnight. The Google cookie is not in here: it is a file next to the database."
+tables = ["grants", "schedule_snapshots", "cookie_sessions", "cookie_events"]
+
+[[group]]
+id = "steam"
+app = "modules/steam"
+title = "Steam"
+intro = "What was given, and how much a child has played. The sign-in is a file next to the database."
+tables = ["grants", "daily_baselines"]
+
+[[group]]
+id = "familysafety"
+app = "modules/familysafety"
+title = "Microsoft Family Safety"
+intro = "What was given, and which day to put back. The sign-in is a file next to the database."
+tables = ["grants", "raised_days"]
+
+[database.backend]
+file = "kids-tasks.db"
+volume = "kids-tada-backend-data"
+key = "secrets/database.key"
+[database."modules/pronote"]
+file = "pronote.db"
+volume = "kids-tada-school-pronote-data"
+key = "secrets/pronote/database.key"
+[database."modules/schulmanager"]
+file = "schulmanager.db"
+volume = "kids-tada-school-schulmanager-data"
+key = "secrets/schulmanager/database.key"
+[database."modules/classify"]
+file = "classify.db"
+volume = "kids-tada-scanner-classifier-data"
+[database."modules/storage"]
+file = "storage.db"
+volume = "kids-tada-storage-data"
+[database."modules/familylink"]
+file = "familylink.db"
+volume = "kids-tada-familylink-data"
+[database."modules/steam"]
+file = "steam.db"
+volume = "kids-tada-steam-data"
+[database."modules/familysafety"]
+file = "familysafety.db"
+volume = "kids-tada-familysafety-data"
+
+# ── backend ──────────────────────────────────────────────────────────────────
+
+[table.backend.task_source_settings]
+_about = "Where the task lists come from: Google Tasks, or Kids-TaDa itself."
+source = "`google` or `builtin`"
+changed_at = "When a parent last switched"
+
+[table.backend.task_lists]
+_about = "One list of tasks for one child: a section on the kiosk."
+id = "Google's own id for a copy, `kt-…` for a list made in Admin"
+days = "The days it shows, Monday to Sunday: `1111100` is school days"
+origin = "`builtin`, or a copy of a Google list"
+google_title = "The list's title in Google Tasks"
+set_aside = "True while Google Tasks is the source and this list waits"
+
+[table.backend.task_items]
+_about = "One task in a list."
+_links = ["list_id > task_lists.id : is in"]
+id = "Google's own id for a copy, `kt-…` for a task made in Admin"
+list_id = "The list it is in"
+time = "An hour, if it has one: `07:30`"
+
+[table.backend.task_occurrences]
+_about = "One task ticked, by one child, on one day. Nothing is written for a task not done yet."
+_links = ["google_task_id > task_items.id : was"]
+id = "The task's id and the date, so the same task counts once a day"
+google_task_id = "The task that was ticked"
+occurrence_date = "The day it counts for"
+title = "The title that day"
+completed_at = "When it was ticked"
+
+[table.backend.coin_transactions]
+_about = "Every coin won or spent, one line each, never changed afterwards. A child's balance is the sum."
+task_occurrence_id = "The ticked task that paid, if it was a task. Unique per child: a double tap pays once"
+amount = "Coins, negative when spent or taken back"
+reason = "Why: a task, a bonus, a reward, a correction…"
+
+[table.backend.coin_bonuses]
+_about = "Coins a parent offers. The child taps the card to get them."
+amount = "How many coins"
+time_band = "The hour it shows under on the kiosk: `17:00`"
+message = "The parent's words for the child"
+claimed_at = "When the child tapped it"
+revoked_at = "When a parent took it back"
+
+[table.backend.rewards]
+_about = "What coins can buy: one line per reward in a child's list."
+coin_cost = "Its price"
+redeemed_at = "When it was bought; empty while it is still to win"
+
+[table.backend.reward_purchases]
+_about = "A reward as it was the day it was bought, so a new price doesn't change history."
+_links = ["reward_id > rewards.id : bought"]
+reward_id = "The reward in the list"
+owner_id = "Whose list it was in: a child, or the family pot"
+coin_cost = "The price paid"
+purchased_at = "When it was bought"
+
+[table.backend.task_day_counts]
+_about = "How many tasks a list had on a day, and how many were done, for the statistics."
+_links = ["list_id > task_lists.id : counts"]
+list_id = "Which list"
+label = "The list's name that day"
+tasks_total = "Tasks that day"
+tasks_done = "Of which done"
+
+[table.backend.countdowns]
+_about = "One countdown: a Super stop or a Super j'écoute."
+child_id = "Which child; empty when it is for everybody"
+pool = "True when it is for everybody, on the family pot"
+label = "What the child must do"
+duration_seconds = "How long, in seconds"
+penalty_coins = "Coins at stake"
+started_at = "When it started"
+acknowledged_at = "When the child answered in time"
+penalty_applied_at = "When coins were taken"
+penalty_source = "`timeout` (too late) or `enforced` (a parent decided)"
+cancelled_at = "When a parent stopped it"
+superseded_at = "No longer used"
+mode = "`stop` or `listen`"
+source = "Started from the `kiosk` or from `admin`"
+listen_tasks = "The tasks to tick before the end (Super j'écoute)"
+extra_tasks = "Tasks a parent typed in for this time only"
+applied_penalty_coins = "What it cost in the end"
+
+[table.backend.super_stop_options]
+_about = "The things to stop that a parent prepared for a child: one tap on the kiosk."
+
+[table.backend.super_hero_disabled_children]
+_about = "Children for whom the kiosk doesn't offer the superheroes. No line means offered."
+
+[table.backend.super_hero_image_choices]
+_about = "Which superhero picture a child sees. No line means the usual one."
+mode = "`stop` or `listen`"
+image = "The picture's name, or `none`"
+
+[table.backend.gif_candidates]
+_about = "One GIF downloaded for one child. A refused one keeps its line, so it never comes back."
+giphy_id = "Giphy's own id"
+keyword = "The search that found it"
+status = "`pending`, `approved` or `discarded`"
+downloaded_at = "When it was downloaded"
+decided_at = "When a parent decided"
+
+[table.backend.child_settings]
+_about = "What to search on Giphy for a child."
+giphy_keywords = "The search words"
+
+[table.backend.gif_settings]
+_about = "How many approved GIFs are kept at most."
+id = "Always `global`: one line for the household"
+max_kept = "The limit"
+
+[table.backend.gif_download_settings]
+_about = "How many new GIFs one download brings."
+id = "Always `global`: one line for the household"
+per_child = "GIFs per child"
+
+[table.backend.giphy_connection]
+_about = "The household's Giphy key, pasted in Admin."
+id = "Always `global`: one line for the household"
+api_key = "The key, scrambled. No page or endpoint ever returns it"
+refused = "True when Giphy no longer accepts it"
+
+[table.backend.screen_time_rules]
+_about = "A parent's rule: finish this list, earn this time."
+_links = ["task_list_id > task_lists.id : needs"]
+task_list_id = "The list to finish"
+task_list_label = "Its name, copied"
+extra_task_lists = "Other lists that must be finished too"
+device = "The device, as a parent reads it"
+app = "The app; empty means the whole device"
+family_link_device_id = "The device's id at Google"
+family_link_app_package = "The app's id at Google"
+family_link_app_choices = "The apps the child may choose from"
+family_link_offer_whole_device = "True when the whole device is one of the choices"
+active = "False when switched off"
+bundle_id = "Shared by rules that give one reward in several places"
+
+[table.backend.screen_time_rewards]
+_about = "Time earned by one rule on one day, from earned to given."
+_links = ["rule_id > screen_time_rules.id : earned by"]
+rule_id = "The rule. One reward per rule per day at most"
+reward_date = "The day it was earned"
+task_list_id = "The list, copied from the rule"
+task_list_label = "Its name, copied"
+extra_task_lists = "Other lists, copied"
+device = "The device, copied"
+app = "The app, copied"
+family_link_device_id = "The device's id at Google, copied"
+family_link_app_package = "The app the child chose"
+family_link_app_choices = "The choices the child had"
+family_link_offer_whole_device = "True when the whole device was a choice"
+claimed_at = "When the child asked for it"
+revoked_at = "When it was withdrawn: a task was undone"
+held_reason = "Why a parent has to decide"
+bundle_id = "Shared by rewards claimed together"
+declined_at = "When a parent said no"
+
+[table.backend.handed_back_providers]
+_about = "Systems a parent manages in their own app again: Kids-TaDa reads them and changes nothing."
+
+[table.backend.play_time_days]
+_about = "Minutes really played on a day, copied from the module, for the statistics."
+
+[table.backend.homework_completions]
+_about = "One homework item a child ticked on the kiosk."
+id = "The homework's id, from the school module"
+due_date = "The day it is due"
+coins_awarded = "Coins paid by the last tick"
+ahead_of_horizon = "True when done in advance, which pays more"
+completed_at = "When it was ticked"
+times_awarded = "How often it has paid, so that ticking again and again doesn't"
+
+[table.backend.grade_acknowledgements]
+_about = "One grade a child has seen and tapped."
+id = "The grade's id, from the school module"
+grade_value = "The grade"
+out_of = "On what scale"
+acknowledged_at = "When it was tapped"
+
+[table.backend.document_filing_awards]
+_about = "One scanned document a child was paid for filing."
+id = "The document's id, from the sorting module"
+folder = "Where it was filed"
+awarded_at = "When it paid"
+
+[table.backend.homework_settings]
+_about = "Extra coins for homework done in advance."
+id = "Always `global`: one line for the household"
+ahead_bonus_coins = "How many"
+
+[table.backend.grade_settings]
+_about = "Which grades the kiosk shows and pays for."
+id = "Always `global`: one line for the household"
+scale_max = "The best grade"
+scale_worst = "The worst grade"
+coin_threshold_min = "Start of the range that pays"
+coin_threshold_max = "End of it"
+
+[table.backend.language_settings]
+_about = "The language of the kiosk and Admin."
+id = "Always `global`: one line for the household"
+language = "`fr`, `en` or `de`"
+
+[table.backend.reward_unit_settings]
+_about = "The little picture for a coin."
+id = "Always `global`: one line for the household"
+unit = "`coin`, `star` or `heart`"
+
+[table.backend.hidden_history]
+_about = "Entries a parent deleted from a history. They no longer show, but the statistics still count them."
+kind = "Which history"
+item_id = "Which entry"
+hidden_at = "When it was deleted"
+
+[table.backend.memory_samples]
+_about = "The memory each container uses, noted every few minutes, for the chart in Admin."
+taken_at = "When"
+container = "Which container"
+mib = "Memory, in MiB"
+
+# ── the two school modules ───────────────────────────────────────────────────
+
+[table."modules/pronote".school_logins]
+_about = "A child's Pronote login, entered in Admin."
+connected = "False after « Déconnecter »"
+username = "The identifiant, scrambled"
+password = "The password, scrambled"
+url = "The school's Pronote address"
+type_user = "Child's or parent's account"
+
+[table."modules/pronote".school_years]
+_about = "One school year. Past years are kept."
+label = "`2026-2027`, or what a parent called it"
+starts_on = "First day"
+ends_on = "Last day"
+is_active = "True for the current one"
+
+[table."modules/pronote".subjects]
+_about = "One subject of a school year, with its colour on the kiosk."
+school_year_id = "Its school year"
+name = "Its name in Pronote"
+display_name = "The name a parent gave it"
+color = "Its colour"
+
+[table."modules/pronote".homework]
+_about = "One homework item from Pronote."
+id = "Pronote's own id"
+school_year_id = "Its school year"
+subject_id = "Its subject"
+description = "What to do"
+_links = ["id > @backend.homework_completions.id : ticked in"]
+due_date = "The day it is due"
+done = "Ticked on the kiosk"
+remote_done = "Ticked in Pronote"
+push_pending = "True while the tick waits to be sent to Pronote"
+completed_at = "When it was ticked"
+last_seen_at = "Last time Pronote still listed it"
+
+[table."modules/pronote".lessons]
+_about = "One hour of the timetable."
+id = "Pronote's own id"
+subject_id = "Its subject"
+start = "Start"
+end = "End"
+room = "Room"
+teacher = "Teacher's name"
+canceled = "True when cancelled"
+
+[table."modules/pronote".grades]
+_about = "One grade from Pronote."
+_links = ["id > @backend.grade_acknowledgements.id : seen in"]
+id = "Pronote's own id"
+subject_id = "Its subject"
+grade_value = "The grade"
+out_of = "On what scale"
+date = "Its date"
+comment = "The teacher's comment"
+
+[table."modules/pronote".sync_state]
+_about = "How the last look at the school went, per child."
+school_class = "The class"
+last_run_at = "Last try"
+last_success_at = "Last time it worked"
+status = "How it went"
+detail = "The error, if any"
+
+[table."modules/schulmanager".school_logins]
+_about = "A child's Schulmanager login, entered in Admin."
+connected = "False after « Déconnecter »"
+email = "The email or username, scrambled"
+password = "The password, scrambled"
+student = "Which child of that login"
+institution_id = "Which school of that login"
+grade_scale = "`noten` (1 to 6) or `punkte` (0 to 15)"
+
+[table."modules/schulmanager".school_years]
+_about = "One school year. Past years are kept."
+label = "`2026-2027`, or what a parent called it"
+starts_on = "First day"
+ends_on = "Last day"
+is_active = "True for the current one"
+
+[table."modules/schulmanager".subjects]
+_about = "One subject of a school year, with its colour on the kiosk."
+school_year_id = "Its school year"
+name = "Its name in Schulmanager"
+display_name = "The name a parent gave it"
+color = "Its colour"
+
+[table."modules/schulmanager".homework]
+_about = "One homework item from Schulmanager. Ticks stay in Kids-TaDa."
+id = "Schulmanager's own id"
+school_year_id = "Its school year"
+subject_id = "Its subject"
+description = "What to do"
+_links = ["id > @backend.homework_completions.id : ticked in"]
+due_date = "The day it is due"
+done = "Ticked on the kiosk"
+completed_at = "When it was ticked"
+last_seen_at = "Last time Schulmanager still listed it"
+
+[table."modules/schulmanager".lessons]
+_about = "One hour of the timetable."
+id = "Schulmanager's own id"
+subject_id = "Its subject"
+start = "Start"
+end = "End"
+room = "Room"
+teacher = "Teacher's name"
+canceled = "True when cancelled"
+
+[table."modules/schulmanager".grades]
+_about = "One grade from Schulmanager."
+_links = ["id > @backend.grade_acknowledgements.id : seen in"]
+id = "Schulmanager's own id"
+subject_id = "Its subject"
+grade_value = "The grade"
+out_of = "On what scale"
+date = "Its date"
+comment = "The teacher's comment"
+
+[table."modules/schulmanager".sync_state]
+_about = "How the last look at the school went, per child."
+school_class = "The class"
+last_run_at = "Last try"
+last_success_at = "Last time it worked"
+status = "How it went"
+detail = "The error, if any"
+
+# ── documents and files ──────────────────────────────────────────────────────
+
+[table."modules/classify".documents]
+_about = "One scan: what it seems to be, and where it went."
+_links = ["id > @backend.document_filing_awards.id : paid in"]
+id = "Made from the file's name"
+filename = "The PDF's name"
+state = "Waiting, filed, gone or in the bin"
+status = "How sure the sorting is"
+child_id = "Which child it seems to be for"
+child_manual = "True when a parent chose the child"
+subject = "The subject proposed"
+confidence = "How sure, from 0 to 1"
+doc_type = "Homework, test, letter…"
+alternatives = "Other subjects it could be"
+reasons = "The words that led there"
+text_chars = "How much text the scan holds"
+scanned_at = "When it was scanned"
+classified_at = "When it was sorted"
+filed_subject = "Where the child filed it"
+filed_path = "The file's place"
+filed_at = "When it was filed"
+
+[table."modules/classify".document_hints]
+_about = "Words that help a child recognise a waiting document."
+_links = ["id > documents.id : about"]
+id = "The document's id"
+topics = "The words"
+
+[table."modules/classify".rule_overrides]
+_about = "A parent's changes to the sorting rules."
+id = "Always 1"
+data = "The rules, as one text"
+
+[table."modules/classify".course_overrides]
+_about = "Which folder a subject goes to, when a parent changed it."
+id = "Always 1"
+data = "The folders per child and subject, as one text"
+
+[table."modules/storage".watched_files]
+_about = "One file in a child's folder, as last seen."
+rel_path = "Its place and name"
+size = "Its size, in bytes"
+mtime_ns = "When it was last changed on disk"
+first_seen_at = "First seen"
+last_changed_at = "Last change seen"
+
+[table."modules/storage".events]
+_about = "A file that appeared, changed or went away: what Admin lists as recent."
+_links = ["rel_path > watched_files.rel_path : happened to"]
+rel_path = "Its place and name"
+kind = "Appeared, changed or removed"
+size = "Its size afterwards"
+at = "When"
+
+[table."modules/storage".baselines]
+_about = "Children whose folder has been read once, so old files aren't announced as new."
+baselined_at = "When it was first read"
+
+# ── screen-time modules ──────────────────────────────────────────────────────
+
+[table."modules/familylink".grants]
+_about = "One reward given in Family Link, and what to put back."
+_links = ["reward_id > @backend.screen_time_rewards.id : gives"]
+app_package = "The app, when it was for one app"
+device_id = "The device, when it was for a whole device"
+original_limit_minutes = "The app's limit before; empty when it had none"
+restore_at = "When to put it back: midnight"
+restored_at = "When that was done"
+
+[table."modules/familylink".schedule_snapshots]
+_about = "The last weekly schedule read, shown when Google doesn't answer."
+data = "The schedule, as one text"
+synced_at = "When it was read"
+
+[table."modules/familylink".cookie_sessions]
+_about = "How long each Google session lasted. Names of cookies only, never their values."
+started_at = "When it was pasted"
+source = "Where it came from"
+cookie_names = "The cookies' names"
+last_ok_at = "Last time Google accepted it"
+ended_at = "When it stopped"
+end_reason = "Why"
+rotated = "Refreshes Google accepted"
+psidts_renewed = "Of which renewed the cookie that matters"
+unchanged = "Refreshes that changed nothing"
+refused = "Refreshes Google refused"
+failed = "Refreshes without an answer"
+
+[table."modules/familylink".cookie_events]
+_about = "What happened to a session, in order. Kept 90 days."
+_links = ["session_id > cookie_sessions.id : happened to"]
+session_id = "Which session"
+at = "When"
+kind = "What happened"
+detail = "Names of the cookies renewed, never their values"
+
+[table."modules/steam".grants]
+_about = "One reward given in Steam."
+_links = ["reward_id > @backend.screen_time_rewards.id : gives"]
+steamid = "The child's Steam account number"
+base_minutes = "The limit just before; empty when there was none"
+new_minutes = "The limit afterwards"
+expires_at = "When Steam forgets it"
+method = "`temporary` (today only) or `weekly`"
+day_index = "Which weekday was changed"
+original_minutes = "That weekday's limit before"
+restore_at = "When to put it back"
+restored_at = "When that was done"
+
+[table."modules/steam".daily_baselines]
+_about = "The play time shown by Steam at the start of a day: today's is the difference."
+total_seconds = "Total play time, in seconds"
+
+[table."modules/familysafety".grants]
+_about = "One reward given in Family Safety."
+_links = ["reward_id > @backend.screen_time_rewards.id : gives"]
+method = "`daily`, `window`, or `none` when there was no limit"
+base_minutes = "The limit just before"
+new_minutes = "The limit afterwards"
+expires_at = "When it ends"
+
+[table."modules/familysafety".raised_days]
+_about = "A day whose limit was raised and has to be put back after midnight."
+original_minutes = "The limit before"
+written = "The limits Kids-TaDa wrote; any other is a parent's own change and stays"
+closed_at = "When it was settled"

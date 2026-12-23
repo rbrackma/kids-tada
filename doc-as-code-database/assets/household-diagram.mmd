@@ -1,0 +1,17 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Household settings and upkeep. Only the columns that link, identify or are encrypted;
+%% all of them are in household-tables.md.
+  language_settings {
+    String id PK
+  }
+  reward_unit_settings {
+    String id PK
+  }
+  hidden_history {
+    String kind PK
+    String item_id PK
+  }
+  memory_samples {
+    Integer id PK
+  }

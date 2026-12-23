@@ -247,6 +247,7 @@ export function GettingStarted({ api, demoName }: { api: string; demoName: strin
       <div className="flex flex-wrap gap-4">
         <LinkTile icon="📐" title={t('onboarding.specTitle')} text={t('onboarding.specText')} url={docPageUrl('doc-as-code-specifications')} openHere />
         <LinkTile icon="🏗️" title={t('onboarding.docTitle')} text={t('onboarding.docText')} url={docPageUrl('doc-as-code-architecture')} openHere />
+        <LinkTile icon="🗄️" title={t('onboarding.dbTitle')} text={t('onboarding.dbText')} url={docPageUrl('doc-as-code-database')} openHere />
         <LinkTile icon="🐙" title={t('onboarding.githubTitle')} text={t('onboarding.githubText')} url={CONTRIBUTING_URL} openHere={false} />
       </div>
       <div className="rounded-3xl bg-white border-2 border-gray-200 px-5 py-4">

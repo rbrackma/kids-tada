@@ -1,0 +1,22 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Scanned documents. Only the columns that link, identify or are encrypted;
+%% all of them are in classify-tables.md.
+  documents {
+    String id PK, FK
+    String child_id
+  }
+  document_hints {
+    String id PK, FK
+  }
+  rule_overrides {
+    Integer id PK
+  }
+  course_overrides {
+    Integer id PK
+  }
+  other_document_filing_awards["document_filing_awards (backend database)"] {
+    String id PK
+  }
+  other_document_filing_awards o|..o| documents : "paid in"
+  documents o|..o| document_hints : "about"

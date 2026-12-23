@@ -1,0 +1,51 @@
+flowchart LR
+%% Written by scripts/database_docs.py: every database, and what links them.
+  ENV[/".env<br/>the children and their ids"/]
+  subgraph DB_backend["kids-tasks.db"]
+    G_tasks["Tasks and coins<br/>9 tables"]
+    G_superheroes["Superheroes and GIFs<br/>9 tables 🔒"]
+    G_screen_time["Screen time<br/>4 tables"]
+    G_school["School and documents, on the kiosk's side<br/>5 tables"]
+    G_household["Household settings and upkeep<br/>4 tables"]
+  end
+  subgraph DB_pronote["pronote.db"]
+    G_pronote["Pronote<br/>7 tables 🔒"]
+  end
+  subgraph DB_schulmanager["schulmanager.db"]
+    G_schulmanager["Schulmanager<br/>7 tables 🔒"]
+  end
+  subgraph DB_classify["classify.db"]
+    G_classify["Scanned documents<br/>4 tables"]
+  end
+  subgraph DB_storage["storage.db"]
+    G_storage["OneDrive files<br/>3 tables"]
+  end
+  subgraph DB_familylink["familylink.db"]
+    G_familylink["Family Link<br/>4 tables"]
+  end
+  subgraph DB_steam["steam.db"]
+    G_steam["Steam<br/>2 tables"]
+  end
+  subgraph DB_familysafety["familysafety.db"]
+    G_familysafety["Microsoft Family Safety<br/>2 tables"]
+  end
+  ENV -.->|child_id, in every database| G_tasks
+  G_screen_time -.->|needs| G_tasks
+  G_pronote -.->|ticked in| G_school
+  G_schulmanager -.->|ticked in| G_school
+  G_classify -.->|paid in| G_school
+  G_familylink -.->|gives| G_screen_time
+  G_steam -.->|gives| G_screen_time
+  G_familysafety -.->|gives| G_screen_time
+  click G_tasks href "#group-tasks"
+  click G_superheroes href "#group-superheroes"
+  click G_screen_time href "#group-screen-time"
+  click G_school href "#group-school"
+  click G_household href "#group-household"
+  click G_pronote href "#group-pronote"
+  click G_schulmanager href "#group-schulmanager"
+  click G_classify href "#group-classify"
+  click G_storage href "#group-storage"
+  click G_familylink href "#group-familylink"
+  click G_steam href "#group-steam"
+  click G_familysafety href "#group-familysafety"

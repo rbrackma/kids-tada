@@ -1,0 +1,218 @@
+{
+ "groups": [
+  {
+   "id": "tasks",
+   "title": "Tasks and coins",
+   "intro": "What the children tick, and the coins it brings. Coins are never edited: each change is a new line, and the balance is their sum.",
+   "app": "backend",
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "tables": [
+    "task_source_settings",
+    "task_lists",
+    "task_items",
+    "task_occurrences",
+    "coin_transactions",
+    "coin_bonuses",
+    "rewards",
+    "reward_purchases",
+    "task_day_counts"
+   ]
+  },
+  {
+   "id": "superheroes",
+   "title": "Superheroes and GIFs",
+   "intro": "The countdowns (Super stop, Super j'écoute), and the celebration GIFs a parent has approved.",
+   "app": "backend",
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "tables": [
+    "countdowns",
+    "super_stop_options",
+    "super_hero_disabled_children",
+    "super_hero_image_choices",
+    "gif_candidates",
+    "child_settings",
+    "gif_settings",
+    "gif_download_settings",
+    "giphy_connection"
+   ]
+  },
+  {
+   "id": "screen-time",
+   "title": "Screen time",
+   "intro": "Rules a parent sets, and the rewards they bring. The module that talks to Google, Steam or Microsoft then writes its own line in its own database.",
+   "app": "backend",
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "tables": [
+    "screen_time_rules",
+    "screen_time_rewards",
+    "handed_back_providers",
+    "play_time_days"
+   ]
+  },
+  {
+   "id": "school",
+   "title": "School and documents, on the kiosk's side",
+   "intro": "Only what a child did with an item: ticked, seen, filed. The homework, grades and documents themselves are in the modules below.",
+   "app": "backend",
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "tables": [
+    "homework_completions",
+    "grade_acknowledgements",
+    "document_filing_awards",
+    "homework_settings",
+    "grade_settings"
+   ]
+  },
+  {
+   "id": "household",
+   "title": "Household settings and upkeep",
+   "intro": "One-line tables for choices made in Admin, and two for its own housekeeping.",
+   "app": "backend",
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "tables": [
+    "language_settings",
+    "reward_unit_settings",
+    "hidden_history",
+    "memory_samples"
+   ]
+  },
+  {
+   "id": "pronote",
+   "title": "Pronote",
+   "intro": "What the school publishes, copied every half hour, and each child's login, encrypted.",
+   "app": "pronote",
+   "file": "pronote.db",
+   "volume": "kids-tada-school-pronote-data",
+   "tables": [
+    "school_logins",
+    "school_years",
+    "subjects",
+    "homework",
+    "lessons",
+    "grades",
+    "sync_state"
+   ]
+  },
+  {
+   "id": "schulmanager",
+   "title": "Schulmanager",
+   "intro": "The same tables for a German school. A household uses one of the two.",
+   "app": "schulmanager",
+   "file": "schulmanager.db",
+   "volume": "kids-tada-school-schulmanager-data",
+   "tables": [
+    "school_logins",
+    "school_years",
+    "subjects",
+    "homework",
+    "lessons",
+    "grades",
+    "sync_state"
+   ]
+  },
+  {
+   "id": "classify",
+   "title": "Scanned documents",
+   "intro": "What each scan seems to be, and where it was filed. The PDF itself is a file in the scans folder, not in a database.",
+   "app": "classify",
+   "file": "classify.db",
+   "volume": "kids-tada-scanner-classifier-data",
+   "tables": [
+    "documents",
+    "document_hints",
+    "rule_overrides",
+    "course_overrides"
+   ]
+  },
+  {
+   "id": "storage",
+   "title": "OneDrive files",
+   "intro": "Which files exist in the children's folders, so Admin can say what is new. Names and sizes only, never the content.",
+   "app": "storage",
+   "file": "storage.db",
+   "volume": "kids-tada-storage-data",
+   "tables": [
+    "watched_files",
+    "events",
+    "baselines"
+   ]
+  },
+  {
+   "id": "familylink",
+   "title": "Family Link",
+   "intro": "What was given, and what to put back at midnight. The Google cookie is not in here: it is a file next to the database.",
+   "app": "familylink",
+   "file": "familylink.db",
+   "volume": "kids-tada-familylink-data",
+   "tables": [
+    "grants",
+    "schedule_snapshots",
+    "cookie_sessions",
+    "cookie_events"
+   ]
+  },
+  {
+   "id": "steam",
+   "title": "Steam",
+   "intro": "What was given, and how much a child has played. The sign-in is a file next to the database.",
+   "app": "steam",
+   "file": "steam.db",
+   "volume": "kids-tada-steam-data",
+   "tables": [
+    "grants",
+    "daily_baselines"
+   ]
+  },
+  {
+   "id": "familysafety",
+   "title": "Microsoft Family Safety",
+   "intro": "What was given, and which day to put back. The sign-in is a file next to the database.",
+   "app": "familysafety",
+   "file": "familysafety.db",
+   "volume": "kids-tada-familysafety-data",
+   "tables": [
+    "grants",
+    "raised_days"
+   ]
+  }
+ ],
+ "encrypted": [
+  {
+   "table": "giphy_connection",
+   "anchor": "table-backend-giphy_connection",
+   "columns": [
+    "api_key"
+   ],
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "key": "secrets/database.key"
+  },
+  {
+   "table": "school_logins",
+   "anchor": "table-pronote-school_logins",
+   "columns": [
+    "username",
+    "password"
+   ],
+   "file": "pronote.db",
+   "volume": "kids-tada-school-pronote-data",
+   "key": "secrets/pronote/database.key"
+  },
+  {
+   "table": "school_logins",
+   "anchor": "table-schulmanager-school_logins",
+   "columns": [
+    "email",
+    "password"
+   ],
+   "file": "schulmanager.db",
+   "volume": "kids-tada-school-schulmanager-data",
+   "key": "secrets/schulmanager/database.key"
+  }
+ ]
+}

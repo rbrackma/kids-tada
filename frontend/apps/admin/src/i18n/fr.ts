@@ -143,6 +143,7 @@ export const fr = {
     kiosk: 'Écran kiosque',
     source: 'Code source',
     architecture: 'Architecture',
+    database: 'Base de données',
     specifications: 'Spécifications',
     mainNav: 'Sections',
     subNav: 'Sous-sections de {tab}',

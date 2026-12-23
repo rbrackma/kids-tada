@@ -1,0 +1,27 @@
+erDiagram
+%% Written by scripts/database_docs.py from the models: change those, not this file.
+%% Tables of: Screen time. Only the columns that link, identify or are encrypted;
+%% all of them are in screen-time-tables.md.
+  screen_time_rules {
+    Integer id PK
+    String child_id
+    String task_list_id FK
+  }
+  screen_time_rewards {
+    Integer id PK
+    Integer rule_id FK
+    String child_id
+  }
+  handed_back_providers {
+    String provider PK
+  }
+  play_time_days {
+    String child_id PK
+    String provider PK
+    Date day PK
+  }
+  task_lists["task_lists"] {
+    String id PK
+  }
+  task_lists ||..o{ screen_time_rules : "needs"
+  screen_time_rules ||..o{ screen_time_rewards : "earned by"

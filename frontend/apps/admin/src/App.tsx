@@ -82,6 +82,7 @@ function Links() {
     { href: `${window.location.protocol}//${window.location.hostname}:12345/`, icon: '📺', name: t('shell.kiosk') },
     { href: `${DOCS_ORIGIN}/doc-as-code-specifications/`, icon: '📐', name: t('shell.specifications') },
     { href: `${DOCS_ORIGIN}/doc-as-code-architecture/`, icon: '🏗️', name: t('shell.architecture') },
+    { href: `${DOCS_ORIGIN}/doc-as-code-database/`, icon: '🗄️', name: t('shell.database') },
     { href: 'https://github.com/rbrackma/kids-tada', icon: '💻', name: t('shell.source') },
   ]
   return (
