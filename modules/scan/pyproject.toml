@@ -11,8 +11,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3",
-    "ruff==0.17.7",  # pinned: the same lint locally and in CI (scripts/check.py)
+    "pytest==9.2.0",
+    "ruff==0.17.8",  # pinned: the same lint locally and in CI (scripts/check.py)
 ]
 
 [build-system]

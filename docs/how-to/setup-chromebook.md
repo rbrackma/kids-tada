@@ -76,7 +76,7 @@ ChromeOS doesn't support `--kiosk` without management, but you can work around i
 
 ```bash
 sudo apt update && sudo apt install -y git python3-venv python3-pip curl
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash -
+curl -fsSL https://deb.nodesource.com/setup_26.x | sudo bash -
 sudo apt install -y nodejs
 npm install -g pnpm
 ```

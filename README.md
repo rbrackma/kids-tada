@@ -330,7 +330,7 @@ kids-tada/
 │   │   ├── utils.py                     # Pure helpers with doctests
 │   │   └── services/                    # gtasks_sync, tasks, coins, rewards (stubs)
 │   ├── tests/
-│   ├── Dockerfile                       # python:3.11-slim, single-stage
+│   ├── Dockerfile                       # python:3.15-slim, single-stage
 │   └── pyproject.toml
 ├── modules/                             # Optional capabilities, each its own container (see "Modules")
 │   ├── pronote/                         # Homework + timetable + grades provider — Pronote via Atrium Sud + EduConnect
@@ -338,7 +338,7 @@ kids-tada/
 │   │   │   ├── api/                     # Provider contract (homework.py, timetable.py, grades.py) + module admin (admin.py)
 │   │   │   └── services/                # pronote_client.py (ENT login), sync.py (reconciliation)
 │   │   ├── tests/
-│   │   ├── Dockerfile                   # python:3.11-slim, own image and kids-tada-school-pronote-data volume
+│   │   ├── Dockerfile                   # python:3.15-slim, own image and kids-tada-school-pronote-data volume
 │   │   └── pyproject.toml
 │   ├── schulmanager/                    # The same provider contract for Schulmanager Online (Germany) — off by default (ADR-0055)
 │   │   ├── app/services/                # schulmanager_client.py (login, /api/calls batch), sync.py (homework, lessons, grades → points)
@@ -346,7 +346,7 @@ kids-tada/
 │   ├── scan/                            # ScanSnap iX500 button → searchable PDF on the NAS (no link to the kiosk)
 │   │   ├── app/                         # scanner.py (SANE via scanimage), pdf.py (blank skip, img2pdf, OCR), watcher.py (poll loop)
 │   │   ├── tests/
-│   │   ├── Dockerfile                   # debian:12-slim + sane-utils + ocrmypdf, own image
+│   │   ├── Dockerfile                   # debian:13-slim + sane-utils + ocrmypdf, own image
 │   │   └── pyproject.toml
 │   ├── classify/                        # Which child, which subject: keyword rules over the scans' OCR text, proposals kept, filed on a child's accept
 │       ├── app/                         # classifier.py, rules.py, taxonomy.py (the rules); service.py, api.py, main.py (the container); cli.py (tuning)
@@ -373,7 +373,7 @@ kids-tada/
 ├── frontend/
 │   ├── apps/
 │   │   ├── screen/                      # Child kiosk UI — localhost:12345
-│   │   │   ├── Dockerfile               # node:20-alpine build → nginx:1.27-alpine
+│   │   │   ├── Dockerfile               # node:26-alpine build → nginx:1.31-alpine
 │   │   │   └── nginx.conf
 │   │   └── admin/                       # Parent admin panel — localhost:9999 (also serves the docs pages)
 │   │       ├── Dockerfile               # build context is the REPO ROOT — bundles doc-as-code-architecture/, doc-as-code-specifications/, docs/
@@ -421,7 +421,7 @@ pnpm --filter admin dev    # parent admin
 ## How this GitHub repository is configured
 
 What is set on GitHub itself, outside the code: the repository settings, Actions variables and
-secrets, packages and Pages. Read from GitHub's API on **2026-12-20**. Whoever changes one of these
+secrets, packages and Pages. Read from GitHub's API on **2026-12-23**. Whoever changes one of these
 (by hand, with `gh`, or through the API) updates this table in the same pull request: the
 [`github-repo-settings`](.claude/skills/github-repo-settings/SKILL.md) skill tells Claude to do it.
 
@@ -433,7 +433,8 @@ secrets, packages and Pages. Read from GitHub's API on **2026-12-20**. Whoever c
 | Actions secrets | none | [Settings → Secrets and variables → Actions → Secrets](https://github.com/rbrackma/kids-tada/settings/secrets/actions) | The workflows use only the built-in `GITHUB_TOKEN`. |
 | **Automatically delete head branches** | on | [Settings → General → Pull Requests](https://github.com/rbrackma/kids-tada/settings) | When a pull request merges, GitHub deletes its branch. The commits live on in `main`, so nothing is lost, and the branch list stays free of one-off `claude/*` and feature branches. |
 | Merge buttons | squash, merge commit and rebase all allowed; a squash takes the PR title and the commit messages | same page | |
-| Auto-merge | off | same page | A pull request merges only when someone presses the button. |
+| Auto-merge | off | same page | A person presses the button. The exception is **Renovate**, which merges its own update pull requests once their tests have passed ([ADR-0072](docs/adr/0072-dependencies-update-themselves.md)); it doesn't use this setting. |
+| Renovate (GitHub app) | **not installed yet** | [github.com/apps/renovate](https://github.com/apps/renovate) | Opens and merges update pull requests by itself, configured in [`.github/renovate.json5`](.github/renovate.json5). Install it once Actions works again: [Updates that merge themselves](docs/how-to/setup-ci-on-github.md#updates-that-merge-themselves). |
 | "Always suggest updating pull request branches" | off | same page | |
 | Visibility | **private** | [Settings → General → Danger Zone](https://github.com/rbrackma/kids-tada/settings) | On the free plan a private repository gets no branch protection, no rulesets and no GitHub Pages, and its packages start private. |
 | Branch protection / rulesets on `main` | none (not available: private repository on the free plan) | [Settings → Rules](https://github.com/rbrackma/kids-tada/settings/rules) | No required checks: nothing blocks a merge, so a red or skipped check has to be read, not trusted to block. |

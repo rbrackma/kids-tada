@@ -21,9 +21,9 @@ The failure was silent. No error reached the screen, and the parents had no way 
 ## Decision
 
 1. **Two bundles** with `@vitejs/plugin-legacy`:
-   - **Modern bundle:** lowered to Safari / iOS 12+ (no `??` or `?.`), with polyfills for
-     missing built-ins (`modernPolyfills`).
-   - **Legacy bundle:** ES5 with core-js polyfills and `whatwg-fetch`, for iOS 9–11, old
+   - **Modern bundle:** for browsers of 2022 and later (Safari / iOS 16.4), with polyfills for
+     missing built-ins (`modernPolyfills`). Until 2026-12-23 it went down to iOS 12.
+   - **Legacy bundle:** ES5 with core-js polyfills and `whatwg-fetch`, for iOS 9 to 16.3, old
      Android WebViews and anything without ES modules. An inline check picks the bundle.
    - Recent browsers download the modern bundle only.
 2. **Guards in our code** for web APIs that core-js doesn't cover:
@@ -33,12 +33,14 @@ The failure was silent. No error reached the screen, and the parents had no way 
    the app's script throws, fails to download, or draws nothing within 20 s, it writes
    "The screen could not start on this browser". It adds the error and the browser's user
    agent, which tell a parent what to report.
-4. CSS is lowered for Safari 9 / Chrome 49 (`build.cssTarget`).
+4. CSS is lowered for the same old browsers.
+5. **A check** ([`check-old-tablets.mjs`](../../frontend/scripts/check-old-tablets.mjs)) fails when the legacy bundle
+   isn't ES5. Vite 8 broke that silently ([ADR-0072](0072-dependencies-update-themselves.md)).
 
 ## Verification
 
 There is no real old Safari to automate. The legacy bundles parse as ES5 (acorn,
-`ecmaVersion: 5`), and the modern bundle has no `??` or `?.`. The built kiosk was then run
+`ecmaVersion: 5`). The built kiosk was then run
 with only its legacy scripts, after deleting `fetch`, `Intl.PluralRules`, `ResizeObserver`,
 `AbortController`, `Array.prototype.flat`, `Object.fromEntries` and similar from the page.
 It rendered at 1024×768 against the demo backend, and a task could be ticked (+1 coin).

@@ -15,7 +15,8 @@ Targets: `backend`, every `modules/<name>` with a pyproject.toml, and `frontend`
 - `frontend` first checks that no text is written in a component instead of the French,
   English and German catalogs (frontend/scripts/check-texts.mjs, ADR-0051), then runs, for the
   kiosk and Admin apps: `build`, i.e. `tsc` (type-check) then
-  `vite build` -- exactly what their Docker images run. (Their `lint` script is not used:
+  `vite build` -- exactly what their Docker images run. Then that the kiosk's build for old
+  tablets is still plain ES5 (frontend/scripts/check-old-tablets.mjs, ADR-0057). (Their `lint` script is not used:
   ESLint is neither installed nor configured in this repo yet.)
 
 Every check is hermetic: no test talks to Google, Pronote, Family Link, Steam or Microsoft, and none
@@ -96,6 +97,10 @@ def check_frontend(install: bool) -> list[tuple[str, bool]]:
     )]
     for app in ("screen", "admin"):
         results.append((f"frontend/{app}: tsc + vite build", run([pnpm, "--filter", app, "build"], frontend)))
+    results.append((
+        "frontend/screen: old tablets can read it",
+        node is not None and run([node, "scripts/check-old-tablets.mjs"], frontend),
+    ))
     return results
 
 

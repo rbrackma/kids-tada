@@ -8,6 +8,6 @@
     "lint": "eslint src"
   },
   "devDependencies": {
-    "typescript": "^5.7"
+    "typescript": "^7.1.2"
   }
 }
