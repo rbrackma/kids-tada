@@ -49,8 +49,9 @@ the page (its own address is `http://<nas>:8008/admin/login`).
 
 ## 3. Say which account is whose
 
-In the same section, **Quel compte pour quel enfant ?** lists the children of your Microsoft family. Choose one for
-each child. The Windows limits shown just below must match the Family Safety app.
+The quickest way: Admin → Système → 👧 Enfants, touch **Family Safety — à relier** under the child, then tap their account. The
+section you signed in from has the same choice. No account to tap? Add the child to your Microsoft family first, then touch
+**Relire les comptes**. The Windows limits shown just below must match the Family Safety app.
 
 ## 4. Create the reward
 

@@ -75,8 +75,14 @@ its own volume. [What it does, step by step](#renew-the-cookie-when-it-expires).
 
 ## 3. Say which account is whose
 
-Admin → Famille → 📱 Écrans → **📱 Temps d'écran Family Link** → **Quel compte pour quel enfant ?** lists the children
-of your Google family. Choose one for each child. Kids-TaDa then finds their devices and apps by itself, and offers
+The quickest way: Admin → Système → 👧 Enfants, touch **Family Link — à relier** under the child, then tap their account. The
+same choice is in Famille → 📱 Écrans → **📱 Temps d'écran Family Link**: each child without an account has a line there, and
+**Quel compte pour quel enfant ?** changes the others.
+
+No account to tap? Only children of your Google family are offered, each for one child. Add the child in the Family Link app
+first, then touch **Relire les comptes**. A parent's own account can't be linked: Family Link doesn't limit it.
+
+Kids-TaDa then finds their devices and apps by itself, and offers
 them when you make a reward.
 
 ---

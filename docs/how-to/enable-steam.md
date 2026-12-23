@@ -92,8 +92,9 @@ The page says *Connecté* and shows how long the sign-in lasts (about 200 days).
 
 ## 3. Say which account is whose
 
-In the same section, **Quel compte pour quel enfant ?** lists the children of your Steam Family. Choose one for each
-child. Steam only gives numbers, so each has a link to its profile, to see whose it is. Today's limit, shown just
+The quickest way: Admin → Système → 👧 Enfants, touch **Steam — à relier** under the child, then tap their account. The
+section you signed in from has the same choice. Steam only gives numbers, so each account has **À qui ?**, a link to its
+profile. No account to tap? Add the child to your Steam Family first, then touch **Relire les comptes**. Today's limit, shown just
 below, must match what Steam's Family page shows.
 
 ## 4. Try a grant by hand

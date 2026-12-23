@@ -36,6 +36,8 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
 
   return (
     <Section fold="family-safety" icon="💻" title={<>{t('familySafety.title')}<ManagedChip control={control} /></>} help={t('familySafety.intro')}>
+      {/* First: until a child has an account here, nothing below is about them. */}
+      {connected && <ChildLinks provider="family_safety" children={children} onChanged={load} />}
       <ManagedBy control={control} />
       <StatusLine>
         {state === 'loading' && <span>{t('familySafety.loading')}</span>}
@@ -50,7 +52,6 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
       </StatusLine>
       <div className="mb-3"><SecretHelp what="familysafety" /></div>
 
-      {connected && <ChildLinks provider="family_safety" service="Family Safety" children={children} onChanged={load} />}
       {control.managed !== false && connected && linked.map(c => <ChildPlaytime key={c.id} child={c} service={FAMILY_SAFETY} />)}
     </Section>
   )

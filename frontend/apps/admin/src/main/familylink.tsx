@@ -73,6 +73,8 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
 
   return (
     <Section fold="familylink" icon="📱" title={<>{t('familyLink.title')}<ManagedChip control={control} /></>} help={t('familyLink.help')}>
+      {/* First: until a child has an account here, nothing below is about them. */}
+      {state === 'ready' && status?.cookie_valid && <ChildLinks provider="family_link" children={children} onChanged={check} />}
       <ManagedBy control={control} />
       <StatusLine>
         {state === 'loading' && <span>{t('common.loading')}</span>}
@@ -88,7 +90,6 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
       </StatusLine>
       <div className="mb-3"><SecretHelp what="familylink" /></div>
-      {state === 'ready' && status?.cookie_valid && <ChildLinks provider="family_link" service="Family Link" children={children} onChanged={check} />}
       {control.managed !== false && state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
       {state === 'ready' && <SessionJournal reloadKey={status} />}
     </Section>

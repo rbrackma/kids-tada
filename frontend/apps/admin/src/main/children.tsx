@@ -2,7 +2,7 @@ import { type FormEvent, ReactNode, useCallback, useEffect, useState } from 'rea
 import { API } from '../shared'
 import { Check, Field, Note, RowFold, Section } from '../ui'
 import { useT, type T } from '../i18n'
-import { fetchLinks, type LinkProvider } from './child_links'
+import { LinkChild, SERVICES, fetchLinks, useLinksChanged, type LinkProvider, type Links } from './child_links'
 import { SecretHelp } from '../SecretHelp'
 
 // Admin → Système → Enfants (ADR-0078): who the children are. It used to be lines in .env and a
@@ -16,10 +16,10 @@ type Child = { id: string; name: string; color: string; coin_pool: boolean; task
 type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean }
 type Draft = Omit<Child, 'id'>
 
-const ACCOUNTS: { provider: LinkProvider; icon: string; name: string; href: string }[] = [
-  { provider: 'family_link', icon: '📱', name: 'Family Link', href: '#family/screen/familylink' },
-  { provider: 'steam', icon: '🎮', name: 'Steam', href: '#family/screen/steam' },
-  { provider: 'family_safety', icon: '💻', name: 'Family Safety', href: '#family/screen/family-safety' },
+const ACCOUNTS: { provider: LinkProvider; icon: string; href: string }[] = [
+  { provider: 'family_link', icon: '📱', href: '#family/screen/familylink' },
+  { provider: 'steam', icon: '🎮', href: '#family/screen/steam' },
+  { provider: 'family_safety', icon: '💻', href: '#family/screen/family-safety' },
 ]
 // off: not switched on. unknown: on, but it can't say.
 type AccountState = 'linked' | 'unlinked' | 'off' | 'unknown'
@@ -39,7 +39,7 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
   const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
-  const [links, setLinks] = useState<Partial<Record<LinkProvider, Record<string, string> | 'off'>>>({})
+  const [links, setLinks] = useState<Partial<Record<LinkProvider, Links | 'off'>>>({})
 
   const load = useCallback(() => {
     fetch(`${API}/admin/household/children`)
@@ -48,27 +48,23 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
       .catch(() => setFailed(true))
   }, [])
   useEffect(load, [load])
-  useEffect(() => {
-    // When the page is looked at again, the accounts linked meanwhile on the other pages show.
-    const loadLinks = () => {
-      if (!window.location.hash.startsWith('#system/children')) return
-      for (const { provider } of ACCOUNTS) {
-        fetchLinks(provider).then(l => setLinks(all => ({ ...all, [provider]: l ? l.links : 'off' }))).catch(() => {})
-      }
+  const loadLinks = useCallback(() => {
+    if (!window.location.hash.startsWith('#system/children')) return
+    for (const { provider } of ACCOUNTS) {
+      fetchLinks(provider).then(l => setLinks(all => ({ ...all, [provider]: l ?? 'off' }))).catch(() => {})
     }
+  }, [])
+  useEffect(() => {
+    // When the page is looked at again, what was signed in to meanwhile on the other pages shows.
     loadLinks()
     window.addEventListener('hashchange', loadLinks)
     window.addEventListener('popstate', loadLinks)
     return () => { window.removeEventListener('hashchange', loadLinks); window.removeEventListener('popstate', loadLinks) }
-  }, [])
+  }, [loadLinks])
+  useLinksChanged(loadLinks)
 
   const changed = () => { load(); onChanged() }
   const run = (action: Promise<unknown>) => action.then(changed).catch(() => setFailed(true))
-  const accountState = (provider: LinkProvider, childId: string): AccountState => {
-    const mine = links[provider]
-    if (mine === undefined) return 'unknown'
-    return mine === 'off' ? 'off' : mine[childId] ? 'linked' : 'unlinked'
-  }
 
   if (!data) return <p className="text-white/85">{t(failed ? 'common.failed' : 'common.loading')}</p>
   const first = data.children.length === 0
@@ -93,7 +89,7 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
               {removing === c.id && (
                 <RemoveChild child={c} onlyOnNas={!!data.deletion_only_on_nas} onRemoved={() => { setRemoving(null); changed() }} onCancel={() => setRemoving(null)} />
               )}
-              <Accounts state={provider => accountState(provider, c.id)} />
+              <Accounts child={c} siblings={data.children} links={links} onRetry={loadLinks} />
             </div>
           ))}
           {failed && <Note>{t('common.failed')}</Note>}
@@ -170,9 +166,13 @@ function RemoveChild({ child, onlyOnNas, onRemoved, onCancel }: { child: Child; 
   )
 }
 
-// One line per account, each a link to where it is set up. A module that is off leads to « Modules ».
-function Accounts({ state }: { state: (provider: LinkProvider) => AccountState }) {
+// One line per account. One still to link opens right here, to choose it; the others are links to where
+// they are set up. A module that is off leads to « Modules ».
+function Accounts({ child, siblings, links, onRetry }: {
+  child: Child; siblings: Child[]; links: Partial<Record<LinkProvider, Links | 'off'>>; onRetry: () => void
+}) {
   const t = useT()
+  const [open, setOpen] = useState<LinkProvider | null>(null)
   const line = (key: string, href: string, icon: string, name: string, text: ReactNode) => (
     <li key={key}>
       <a href={href} className="flex items-center gap-2 min-h-[2.75rem] text-sm">
@@ -187,8 +187,31 @@ function Accounts({ state }: { state: (provider: LinkProvider) => AccountState }
     <ul className="border-t border-gray-200 divide-y divide-gray-100">
       {line('lists', '#family/lists', '📋', t('subs.lists'), t('children.listsText'))}
       {line('school', '#homework/school', '🏫', t('tabs.homework'), t('children.schoolText'))}
-      {ACCOUNTS.map(({ provider, icon, name, href }) => {
-        const s = state(provider)
+      {ACCOUNTS.map(({ provider, icon, href }) => {
+        const name = SERVICES[provider].name
+        const mine = links[provider]
+        const s: AccountState = mine === undefined ? 'unknown' : mine === 'off' ? 'off' : mine.links[child.id] ? 'linked' : 'unlinked'
+        if (s === 'unlinked' && typeof mine === 'object') {
+          return (
+            <li key={provider}>
+              <button
+                type="button" aria-expanded={open === provider} onClick={() => setOpen(o => (o === provider ? null : provider))}
+                className="w-full flex items-center gap-2 min-h-[2.75rem] text-sm text-left"
+              >
+                <span aria-hidden="true">{icon}</span>
+                <span className="flex-1 min-w-0 font-semibold">{name}</span>
+                <span className="font-semibold text-amber-800">{t('children.account.unlinked')}</span>
+                <span aria-hidden="true" className={`text-lg text-gray-500 transition-transform ${open === provider ? 'rotate-90' : ''}`}>›</span>
+              </button>
+              {open === provider && (
+                <div className="mb-3 rounded-xl bg-gray-50 border border-gray-200 px-3 py-3">
+                  <LinkChild provider={provider} child={child} siblings={siblings} data={mine} onRetry={onRetry} />
+                  {!mine.accounts && <a href={href} className="btn btn-main mt-3 w-full">{t('childLinks.connect', { service: name })} ›</a>}
+                </div>
+              )}
+            </li>
+          )
+        }
         return line(provider, s === 'off' ? '#system/modules' : href, icon, name, (
           <span className={s === 'linked' ? 'text-green-700' : undefined}>{s === 'linked' && '✓ '}{t(`children.account.${s}`)}</span>
         ))

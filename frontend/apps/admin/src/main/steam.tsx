@@ -125,6 +125,8 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
 
   return (
     <Section fold="steam" icon="🎮" title={<>{t('steam.title')}<ManagedChip control={control} /></>} help={t('steam.help')}>
+      {/* First: until a child has an account here, nothing below is about them. */}
+      {state === 'ready' && status?.sign_in_valid && <ChildLinks provider="steam" children={children} onChanged={load} />}
       <ManagedBy control={control} />
       <StatusLine>
         {state === 'loading' && <span>{t('common.loading')}</span>}
@@ -142,7 +144,6 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
       </StatusLine>
       <div className="mb-3"><SecretHelp what="steam" /></div>
 
-      {state === 'ready' && status?.sign_in_valid && <ChildLinks provider="steam" service="Steam" children={children} onChanged={load} />}
       {control.managed !== false && state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
     </Section>
   )

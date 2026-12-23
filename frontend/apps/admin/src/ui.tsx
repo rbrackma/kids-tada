@@ -365,15 +365,30 @@ export function Section({ icon, title, help, count, fold, anchor, defaultOpen = 
   useEffect(() => {
     const id = fold ?? anchor
     if (!id) return
-    let timer = 0
+    let stop = () => {}
     const reveal = () => {
+      stop()
       if (window.location.hash.split('/')[2] !== id) return
       setOpen(true)
-      timer = window.setTimeout(() => box.current?.scrollIntoView({ block: 'start' }), 150)
+      // The blocks above are still loading and push this one down: follow it for a moment, unless the
+      // parent starts to scroll.
+      const bring = () => box.current?.scrollIntoView({ block: 'start' })
+      const first = window.setTimeout(bring, 150)
+      const sizes = new ResizeObserver(bring)
+      // Not the body: its height is the window's.
+      sizes.observe(document.getElementById('root')?.firstElementChild ?? document.body)
+      const last = window.setTimeout(() => stop(), 2500)
+      const hands = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+      stop = () => {
+        window.clearTimeout(first); window.clearTimeout(last); sizes.disconnect()
+        hands.forEach(e => window.removeEventListener(e, stop))
+        stop = () => {}
+      }
+      hands.forEach(e => window.addEventListener(e, stop, { passive: true }))
     }
     reveal()
     window.addEventListener('hashchange', reveal)
-    return () => { window.clearTimeout(timer); window.removeEventListener('hashchange', reveal) }
+    return () => { stop(); window.removeEventListener('hashchange', reveal) }
   }, [fold, anchor])
   const toggle = () => {
     if (key) localStorage.setItem(key, open ? '0' : '1')
@@ -464,8 +479,10 @@ export function IconButton({ label, onClick, disabled, children }: {
 
 // A line in a card that opens on its details: a weekday and its limits, a rule and its settings.
 // `action` is a button of its own beside the line, there whether it is open or not.
-export function RowFold({ title, summary, action, children }: { title: ReactNode; summary?: ReactNode; action?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+export function RowFold({ title, summary, action, defaultOpen = false, children }: {
+  title: ReactNode; summary?: ReactNode; action?: ReactNode; defaultOpen?: boolean; children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
   return (
     <div>
       <div className="flex items-center gap-2">
