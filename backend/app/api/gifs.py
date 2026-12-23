@@ -28,9 +28,11 @@ from app.services.child_settings import (
 from app.services.gifs import (
     DAILY_DOWNLOAD_HOUR,
     GifNotFoundError,
+    GifStorageError,
     GiphyKeyRefusedError,
     GiphyLimitError,
     GiphyNotConnectedError,
+    GiphySilentError,
     NoGiphyKeywordsError,
     children_with_keywords,
     connect_giphy,
@@ -195,6 +197,10 @@ def trigger_gif_download(child_id: str, db: Session = Depends(get_db)) -> GifDow
         raise HTTPException(status_code=429, detail="Giphy allows no more searches this hour")
     except (GiphyNotConnectedError, GiphyKeyRefusedError):
         raise HTTPException(status_code=409, detail="Connect Giphy first")
+    except GiphySilentError:
+        raise HTTPException(status_code=502, detail="Giphy does not answer, or sends no GIF that can be fetched")
+    except GifStorageError as exc:
+        raise HTTPException(status_code=507, detail=f"The GIFs can't be written to the disk: {exc}")
     return GifDownloadResultOut(child_id=child.id, downloaded=downloaded)
 
 

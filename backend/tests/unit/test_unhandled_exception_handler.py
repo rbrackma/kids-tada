@@ -17,7 +17,7 @@ async def test_a_generic_exception_gets_a_plain_message():
     response = await _unhandled_exception_response(_request(), RuntimeError("boom"))
 
     assert response.status_code == 500
-    assert response.body == b'{"detail":"Internal server error."}'
+    assert response.body == b'{"detail":"Internal server error.","error":"RuntimeError"}'
 
 
 async def test_a_missing_column_error_hints_at_the_schema_repair(monkeypatch):
@@ -43,7 +43,7 @@ async def test_a_missing_column_error_with_nothing_pending_stays_generic(monkeyp
 
     response = await _unhandled_exception_response(_request(), exc)
 
-    assert response.body == b'{"detail":"Internal server error."}'
+    assert response.body == b'{"detail":"Internal server error.","error":"OperationalError"}'
 
 
 async def test_a_missing_column_error_when_inspecting_the_schema_itself_fails(monkeypatch):
@@ -59,7 +59,7 @@ async def test_a_missing_column_error_when_inspecting_the_schema_itself_fails(mo
     response = await _unhandled_exception_response(_request(), exc)
 
     assert response.status_code == 500
-    assert response.body == b'{"detail":"Internal server error."}'
+    assert response.body == b'{"detail":"Internal server error.","error":"OperationalError"}'
 
 
 def test_an_unhandled_exception_through_the_real_app_still_carries_cors_headers():

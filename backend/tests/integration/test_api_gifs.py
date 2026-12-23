@@ -252,6 +252,19 @@ class TestTriggerGifDownload:
 
         assert response.status_code == 404
 
+    @pytest.mark.parametrize(("problem", "status"), [("GiphySilentError", 502), ("GifStorageError", 507)])
+    def test_what_went_wrong_has_its_own_status(self, client, gif_db, monkeypatch, problem, status):
+        import app.services.gifs as gifs_module
+
+        def fail(*_args, **_kwargs):
+            raise getattr(gifs_module, problem)
+
+        _one_child(gif_db, monkeypatch, ["ferrari"])
+        _connect(gif_db)
+        monkeypatch.setattr(gifs_module, "_download_for_child", fail)
+
+        assert client.post("/children/child1/gifs/download").status_code == status
+
     def test_respects_disk_cap(self, client, gif_db, monkeypatch):
 
         _one_child(gif_db, monkeypatch, ["ferrari"])

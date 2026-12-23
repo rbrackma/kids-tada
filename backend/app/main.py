@@ -225,7 +225,8 @@ async def _unhandled_exception_response(request: Request, exc: Exception) -> JSO
                 "expects. Open Admin's \U0001F5C4 Base de données section and apply "
                 "the pending schema update, then try again."
             )
-    return JSONResponse(status_code=500, content={"detail": detail})
+    # The kind of error only, never its text, which may quote the family's data. The log has it all.
+    return JSONResponse(status_code=500, content={"detail": detail, "error": type(exc).__name__})
 
 
 @app.middleware("http")

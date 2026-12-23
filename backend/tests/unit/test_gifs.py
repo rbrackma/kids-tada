@@ -425,3 +425,60 @@ class TestGiphyLimit:
         monkeypatch.setattr(gifs_module, "search_giphy", lambda *a, **k: [])
         gifs_module.run_daily_gif_download(db)
         assert gifs_module.giphy_state(db) == "ok"
+
+
+class TestWhenGiphyIsNoHelp:
+    """« Télécharger maintenant » said only « Internal server error » (December 2026)."""
+
+    def _run(self, db, monkeypatch, tmp_path, results, download=lambda url, dest: True):
+        import app.services.gifs as gifs_module
+        from app.core.config import ChildConfig
+        from app.services.child_settings import set_giphy_keywords_override
+
+        _patch_storage(monkeypatch, gifs_module, tmp_path)
+        _connect(db)
+        set_giphy_keywords_override(db, "child1", ["cats"])
+        monkeypatch.setattr(gifs_module, "search_giphy", lambda *_, offset=0, **__: results if offset == 0 else [])
+        if download:
+            monkeypatch.setattr(gifs_module, "download_gif", download)
+        child = ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
+        return gifs_module.run_manual_gif_download_for_child(db, child)
+
+    @pytest.mark.parametrize("images", [{}, None, {"downsized": {}}, {"downsized": None}, {"downsized": {"url": ""}}])
+    def test_a_gif_without_an_address_is_skipped_and_the_others_come(self, db, monkeypatch, tmp_path, images):
+        broken = {"id": "broken", "title": None, "images": images}
+
+        assert self._run(db, monkeypatch, tmp_path, [broken, _fake_gif("good")]) == 1
+
+    def test_another_size_does_when_the_usual_one_is_missing(self, db, monkeypatch, tmp_path):
+        asked = []
+        gif = {"id": "g1", "title": "x", "images": {"downsized": {}, "original": {"url": "https://example.invalid/o.gif?x=1"}}}
+
+        self._run(db, monkeypatch, tmp_path, [gif], lambda url, dest: asked.append(url) or True)
+
+        assert asked == ["https://example.invalid/o.gif"]
+
+    def test_not_a_single_usable_gif_is_said(self, db, monkeypatch, tmp_path):
+        from app.services.gifs import GiphySilentError
+
+        with pytest.raises(GiphySilentError):
+            self._run(db, monkeypatch, tmp_path, [{"id": "broken", "images": {}}])
+
+    def test_nothing_new_is_no_error(self, db, monkeypatch, tmp_path):
+        assert self._run(db, monkeypatch, tmp_path, []) == 0
+
+    def test_a_malformed_address_is_a_failed_gif_not_a_crash(self, tmp_path):
+        from app.services.gifs import download_gif
+
+        assert download_gif("no address at all", tmp_path / "x.gif") is False
+
+    def test_a_disk_that_refuses_is_said(self, monkeypatch, tmp_path):
+        import io
+
+        import app.services.gifs as gifs_module
+
+        (tmp_path / "file").write_text("in the way", encoding="utf-8")
+        monkeypatch.setattr(gifs_module.urllib.request, "urlopen", lambda *_, **__: io.BytesIO(b"GIF"))
+
+        with pytest.raises(gifs_module.GifStorageError):
+            gifs_module.download_gif("https://example.invalid/x.gif", tmp_path / "file" / "x.gif")

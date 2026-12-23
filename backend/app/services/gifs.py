@@ -28,6 +28,7 @@ import urllib.parse
 import urllib.request
 from collections import deque
 from datetime import UTC, datetime
+from http.client import HTTPException
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -86,6 +87,14 @@ class GiphyNotConnectedError(Exception):
 
 class GiphyKeyRefusedError(Exception):
     """Giphy doesn't accept this key: mistyped, or deleted since."""
+
+
+class GiphySilentError(Exception):
+    """Giphy gave nothing to work with: no answer, or GIFs that can't be fetched."""
+
+
+class GifStorageError(Exception):
+    """The GIFs came, and can't be written: the disk is full, or the folder isn't the backend's."""
 
 
 def pending_path(child_id: str, giphy_id: str) -> Path:
@@ -170,18 +179,35 @@ def _giphy_key(db: Session) -> str:
 
 def download_gif(url: str, dest: Path) -> bool:
     try:
-        dest.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(url, timeout=15) as resp:
-            dest.write_bytes(resp.read())
-        return True
-    except OSError as e:
+            content = resp.read()
+    except (OSError, ValueError, HTTPException) as e:  # unreachable, a malformed address, cut short
         logger.warning("GIF download failed for %s: %s", dest.name, e)
         return False
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(content)
+    except OSError as e:
+        logger.error("The GIF %s can't be written: %s", dest, e)
+        raise GifStorageError(str(e)) from e
+    return True
+
+
+# Giphy offers each GIF in several sizes, and doesn't promise any of them. The best fit first.
+_SIZES = ("downsized", "downsized_medium", "fixed_height", "original")
+
+
+def _gif_url(gif: dict) -> str | None:
+    images = gif.get("images") or {}
+    for size in _SIZES:
+        if url := (images.get(size) or {}).get("url"):
+            return url.split("?")[0]
+    return None
 
 
 def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], quota: int) -> int:
-    """Returns how many came. Raises GiphyLimitError only when not a single one did, and
-    GiphyKeyRefusedError at once: no other search would work."""
+    """Returns how many came. Raises GiphyLimitError or GiphySilentError only when not a single one
+    did; GiphyKeyRefusedError and GifStorageError at once: nothing after them would work either."""
     if quota <= 0 or not keywords:
         return 0
 
@@ -190,6 +216,7 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
         row.giphy_id for row in db.query(GifCandidate.giphy_id).filter_by(child_id=child.id)
     }
     downloaded = 0
+    trouble = False  # a search or a GIF that failed, as opposed to nothing new to find
     offsets = dict.fromkeys(keywords, 0)
     keyword_index = 0
 
@@ -214,6 +241,7 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
             raise
         except Exception as e:  # noqa: BLE001 - one keyword's failure (network, quota, bad JSON) must never stop the others
             logger.warning("Giphy search failed for %r (child %s): %s", keyword, child.id, e)
+            trouble = True
             continue
         _set_refused(db, False)
         offsets[keyword] += SEARCH_LIMIT
@@ -221,25 +249,32 @@ def _download_for_child(db: Session, child: ChildConfig, keywords: list[str], qu
         for gif in results:
             if downloaded >= quota:
                 break
-            giphy_id = gif["id"]
+            giphy_id = gif.get("id")
             if giphy_id in seen_ids:
                 continue
             seen_ids.add(giphy_id)
 
-            url = gif["images"]["downsized"]["url"].split("?")[0]
-            dest = pending_path(child.id, giphy_id)
-            if not download_gif(url, dest):
+            # One GIF Giphy describes badly must not cost the parent all the others.
+            url = _gif_url(gif)
+            if not giphy_id or not url:
+                logger.warning("Giphy sent a GIF without an address (%s): skipped", giphy_id)
+                trouble = True
+                continue
+            if not download_gif(url, pending_path(child.id, giphy_id)):
+                trouble = True
                 continue
 
             db.add(GifCandidate(
                 giphy_id=giphy_id,
                 child_id=child.id,
                 keyword=keyword,
-                title=gif.get("title", ""),
+                title=gif.get("title") or "",
             ))
             db.commit()
             downloaded += 1
 
+    if downloaded == 0 and trouble:
+        raise GiphySilentError
     return downloaded
 
 
@@ -301,9 +336,9 @@ def run_daily_gif_download(db: Session) -> dict[str, int]:
     for child in children:
         try:
             results[child.id] = _download_for_child(db, child, keywords_by_child[child.id], quota)
-        except GiphyLimitError:
+        except (GiphyLimitError, GiphySilentError):
             results[child.id] = 0
-        except GiphyKeyRefusedError:
+        except (GiphyKeyRefusedError, GifStorageError):
             break
     return results
 

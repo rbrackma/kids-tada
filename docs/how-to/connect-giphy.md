@@ -41,6 +41,16 @@ with). A free key allows [100 calls an hour](https://developers.giphy.com/docs/a
 brings up to 25 GIFs. Kids Tada never sends more than 100 an hour and shares them between the children, so the
 most you can choose is 100 with one child, 50 each with two, 33 with three.
 
+### « Télécharger maintenant » shows an error
+
+| Message | What to do |
+|---|---|
+| Giphy accepts no more searches | Giphy allows 100 an hour. Wait an hour, or ask for fewer GIFs per download. |
+| Giphy isn't connected, or refuses the key | Paste a new key under « Connexion à Giphy ». |
+| Giphy doesn't answer, or sent no usable GIF | Try again later. If it lasts, check that the NAS has internet. |
+| The GIFs can't be saved on the NAS | Free some space on the NAS. |
+| An unexpected error in Kids-TaDa | The reason is in the log: `docker logs --tail 80 kids-tada-backend`. |
+
 ## The key
 
 - **It can't be read back.** Admin and the kiosk only learn "connected" or not. To see it, go to Giphy's site.

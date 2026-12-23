@@ -73,15 +73,19 @@ export function decideGif(id: number, decision: 'keep' | 'discard'): Promise<Res
 // pipeline right after setting a child's keywords, instead of waiting for the nightly job.
 export type BackendGifDownloadResult = { child_id: string; downloaded: number }
 
-// Giphy's hourly number of searches is used up.
-class GiphyLimitError extends Error {}
+// What stopped the download, by the answer's code: each has its own sentence, with what to do.
+const PROBLEMS: Record<number, 'noKeywords' | 'connectFirst' | 'hourlyLimit' | 'giphySilent' | 'diskFull'> = {
+  400: 'noKeywords', 409: 'connectFirst', 429: 'hourlyLimit', 502: 'giphySilent', 507: 'diskFull',
+}
+class GifDownloadError extends Error {
+  constructor(readonly status: number, readonly kind: string) { super(kind) }
+}
 
 export async function triggerGifDownload(childId: string): Promise<BackendGifDownloadResult> {
   const res = await fetch(`${API}/children/${childId}/gifs/download`, { method: 'POST' })
-  if (res.status === 429) throw new GiphyLimitError()
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    throw new Error(body.detail ?? `POST gifs/download failed: ${res.status}`)
+    throw new GifDownloadError(res.status, body.error ?? String(res.status))
   }
   return res.json()
 }
@@ -118,7 +122,12 @@ export function GifDownloadButton({ child, onDownloaded }: {
         setMessage(result.downloaded > 0 ? `✅ ${t('gifs.downloaded', { count: result.downloaded })}` : t('gifs.noneFound'))
         onDownloaded()
       })
-      .catch(err => setMessage(err instanceof GiphyLimitError ? `⏳ ${t('gifs.hourlyLimit')}` : `❌ ${err instanceof Error ? err.message : t('gifs.downloadFailed')}`))
+      .catch(err => {
+        // Not an answer at all: the backend is off or restarting.
+        if (!(err instanceof GifDownloadError)) setMessage(`❌ ${t('gifs.backendSilent')}`)
+        else if (err.status in PROBLEMS) setMessage(`${err.status === 429 ? '⏳' : '❌'} ${t(`gifs.${PROBLEMS[err.status]}`)}`)
+        else setMessage(`❌ ${t('gifs.unexpected', { kind: err.kind })}`)
+      })
       .finally(() => setBusy(false))
   }
 
