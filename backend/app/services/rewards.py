@@ -128,6 +128,10 @@ def list_reward_history(
     return query.limit(limit).all() if limit else query.all()
 
 
+def count_reward_history(db: Session, owner_id: str) -> int:
+    return _used_before_today(db, owner_id).count()
+
+
 def delete_reward_history(db: Session, owner_id: str) -> int:
     """Everything this owner used before today. The coins spent (the ledger) and the stats
     (`RewardPurchase`) are rows of their own and stay (ADR-0067)."""

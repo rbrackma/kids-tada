@@ -4,8 +4,9 @@ import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
   fetchVersion, unitIcon, useBackendDown,
 } from './shared'
-import { BottomNav, PageIntro, SideNav, SubNav, TabDef, useNavRoute } from './ui'
+import { BottomNav, Flag, PageIntro, SideNav, SubNav, TabDef, useNavRoute } from './ui'
 import { useT } from './i18n'
+import { LANGUAGE_COUNTRY } from './main/system'
 import { THEMES, themeStyle } from './theme'
 import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
@@ -203,7 +204,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
 
   const subTabs = (tab: TabId): TabDef<SubId>[] => (NAV[tab] as readonly SubId[]).map(id => ({
     id,
-    icon: (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
+    icon: id === 'settings' ? <Flag country={LANGUAGE_COUNTRY[language]} big /> : (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
     label: t(`subs.${id}`),
     badge: main.badges[id],
     inactive: isOff(id),

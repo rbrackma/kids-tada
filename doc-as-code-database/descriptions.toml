@@ -39,7 +39,7 @@ id = "superheroes"
 app = "backend"
 title = "Superheroes and GIFs"
 intro = "The countdowns (Super stop, Super j'écoute), and the celebration GIFs a parent has approved."
-tables = ["countdowns", "super_stop_options", "super_hero_disabled_children", "super_hero_image_choices", "gif_candidates", "child_settings", "gif_settings", "gif_download_settings", "giphy_connection"]
+tables = ["countdowns", "super_stop_options", "super_hero_disabled_children", "super_hero_image_choices", "gif_candidates", "child_settings", "gif_settings", "gif_download_settings", "giphy_connection", "giphy_pause"]
 
 [[group]]
 id = "screen-time"
@@ -262,6 +262,11 @@ _about = "The household's Giphy key, pasted in Admin."
 id = "Always `global`: one line for the household"
 api_key = "The key, scrambled. No page or endpoint ever returns it"
 refused = "True when Giphy no longer accepts it"
+
+[table.backend.giphy_pause]
+_about = "A line here means a parent switched Giphy off for now. The key stays."
+id = "Always `global`: one line for the household"
+paused_at = "Since when"
 
 [table.backend.screen_time_rules]
 _about = "A parent's rule: finish this list, earn this time."

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, create_model
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models import HouseholdChild
 from app.services import household
@@ -37,8 +38,6 @@ class ChildIn(BaseModel):
 
 
 def _known_file(name: str) -> bool:
-    from app.core.config import settings
-
     return not name or name in household.google_tokens() or name in {c.token_file for c in settings.children}
 
 
@@ -53,10 +52,15 @@ class ChildOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class RemoveIn(BaseModel):
+    name: str = Field(max_length=100)
+
+
 class ChildrenOut(BaseModel):
     children: list[ChildOut]
     removed: list[ChildOut]
     google_tokens: list[str]
+    deletion_only_on_nas: bool
 
 
 class TokenIn(BaseModel):
@@ -81,6 +85,7 @@ def _child(db: Session, child_id: str) -> HouseholdChild:
 def list_children(db: Session = DB):
     return {
         "children": household.children(db), "removed": household.removed_children(db),
+        "deletion_only_on_nas": settings.child_deletion_only_on_nas,
         "google_tokens": household.google_tokens(),
     }
 
@@ -98,9 +103,15 @@ def update_child(child_id: str, body: ChildIn, db: Session = DB):
 
 
 @router.delete("/children/{child_id}", status_code=204)
-def remove_child(child_id: str, db: Session = DB) -> None:
-    """Off every screen. Everything about the child is kept, and comes back with them."""
-    household.remove_child(db, _child(db, child_id))
+def remove_child(child_id: str, body: RemoveIn, db: Session = DB) -> None:
+    """Off every screen, once the child's name is typed. Everything about the child is kept, and
+    comes back with them. Refused when the household locked it (CHILD_DELETION_ONLY_ON_NAS)."""
+    child = _child(db, child_id)
+    if settings.child_deletion_only_on_nas:
+        raise HTTPException(status_code=403, detail="only_on_nas")
+    if not household.same_name(body.name, child.name):
+        raise HTTPException(status_code=422, detail="wrong_name")
+    household.remove_child(db, child)
 
 
 @router.post("/children/{child_id}/restore", response_model=ChildOut)
@@ -112,11 +123,21 @@ def restore_child(child_id: str, db: Session = DB):
 
 @router.post("/google-token", status_code=201)
 def save_google_token(body: TokenIn) -> dict[str, str]:
-    """Kept encrypted (ADR-0076) and never given back."""
+    """Tried with Google first, then kept encrypted (ADR-0076) and never given back."""
     try:
         return {"google_file": household.save_google_token(body.content)}
     except household.NotAGoogleToken as exc:
-        raise HTTPException(status_code=422, detail="not_a_token") from exc
+        raise HTTPException(status_code=502 if exc.code == "unreachable" else 422, detail=exc.code) from exc
+
+
+@router.get("/google-check")
+def check_google(file: str) -> dict[str, str]:
+    """Whether Google still accepts a token that is already here. Only a state, never its content."""
+    from app.services.gtasks_sync import connection_state
+
+    if not file or not _known_file(file):
+        raise HTTPException(status_code=404, detail="No such token file")
+    return {"state": connection_state(file)}
 
 
 @router.get("/values")

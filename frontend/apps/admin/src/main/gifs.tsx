@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
-import { Field, Note, Rich, Section } from '../ui'
+import { Field, Note, Rich, RowFold, Section } from '../ui'
+import { SecretHelp } from '../SecretHelp'
 import { useT } from '../i18n'
 
 // Celebration GIFs: the Giphy search words and the parent's keep-or-discard review.
@@ -17,7 +18,7 @@ import { useT } from '../i18n'
 export type GifCandidate = { id: number; childId: string; title: string; keyword: string }
 export type ApprovedGif = { id: number; childId: string; title: string; keyword: string; url: string }
 // All Admin ever learns about the Giphy key: the backend never sends it back (ADR-0068).
-export type GiphyState = 'not_set' | 'ok' | 'refused'
+export type GiphyState = 'not_set' | 'ok' | 'paused' | 'refused'
 export type GifStats = {
   pendingCount: number; approvedCount: number; giphyMaxKeptOnDisk: number
   dailyDownloadHour: number; timezone: string
@@ -191,6 +192,7 @@ function GiphyKeyForm({ onChanged }: { onChanged: () => void }) {
         {state === 'checking' ? `⏳ ${t('gifs.connect.checking')}` : `🔌 ${t('gifs.connect.connect')}`}
       </button>
       <p className="text-sm text-gray-700">🔒 {t('gifs.connect.secret')}</p>
+      <SecretHelp what="giphy" />
     </>
   )
 }
@@ -201,26 +203,44 @@ export function GiphyConnection({ state, onChanged }: { state: GiphyState; onCha
   const [failed, setFailed] = useState(false)
   const guide = <a href={GIPHY_GUIDE} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-[2.75rem] text-sm font-semibold underline">📖 {t('gifs.connect.guide')} ↗</a>
 
-  const disconnect = () => {
-    if (!confirm(t('gifs.connect.confirmDisconnect'))) return
+  const change = (path: string, init: RequestInit) => {
     setFailed(false)
-    fetch(`${API}/gifs/giphy-key`, { method: 'DELETE' })
-      .then(res => { if (!res.ok) throw new Error(`DELETE giphy-key failed: ${res.status}`); onChanged() })
+    fetch(`${API}${path}`, init)
+      .then(res => { if (!res.ok) throw new Error(`${path} ${res.status}`); onChanged() })
       .catch(() => setFailed(true))
   }
 
-  if (state === 'ok') {
+  if (state === 'ok' || state === 'paused') {
+    const on = state === 'ok'
     return (
-      <Section
-        fold="gifs.connection" icon="🔌" title={t('gifs.connect.title')}
-        aside={<span className="text-sm text-green-300">✓ {t('gifs.connect.connected')}</span>}
-      >
-        <div className="card flex flex-col gap-3">
-          <p className="text-sm">{t('gifs.connect.replace')}</p>
-          <GiphyKeyForm onChanged={onChanged} />
-          {guide}
-          <button type="button" onClick={disconnect} className="btn btn-softbad">{t('gifs.connect.disconnect')}</button>
+      <Section icon="🔌" title={t('gifs.connect.title')} help={t('gifs.connect.help')}>
+        <div className={`card border-l-8 ${on ? 'border-green-500' : 'border-gray-300'}`}>
+          <button
+            type="button" role="switch" aria-checked={on} className="w-full min-h-[3.5rem] flex items-center gap-3 text-left"
+            onClick={() => change('/gifs/giphy-paused', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paused: on }) })}
+          >
+            <span className="flex-1 min-w-0">
+              <span className="block text-base font-bold">{t(on ? 'gifs.connect.on' : 'gifs.connect.off')}</span>
+              <span className="block text-sm text-gray-700">{t(on ? 'gifs.connect.onText' : 'gifs.connect.offText')}</span>
+            </span>
+            <span aria-hidden="true" className={`shrink-0 w-14 h-8 rounded-full p-1 transition-colors ${on ? 'bg-green-600' : 'bg-gray-300'}`}>
+              <span className={`block w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : ''}`} />
+            </span>
+          </button>
           {failed && <Note>{t('common.failed')}</Note>}
+          <div className="mt-2 border-t border-gray-200">
+            <RowFold title={<>🔑 {t('gifs.connect.keyTitle')}</>}>
+              <div className="flex flex-col gap-3">
+                <p className="text-sm">{t('gifs.connect.replace')}</p>
+                <GiphyKeyForm onChanged={onChanged} />
+                {guide}
+                <button
+                  type="button" className="btn btn-softbad"
+                  onClick={() => { if (confirm(t('gifs.connect.confirmErase'))) change('/gifs/giphy-key', { method: 'DELETE' }) }}
+                >🗑 {t('gifs.connect.erase')}</button>
+              </div>
+            </RowFold>
+          </div>
         </div>
       </Section>
     )

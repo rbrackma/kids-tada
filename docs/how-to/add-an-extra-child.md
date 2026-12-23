@@ -33,8 +33,23 @@ Touch their name. Name, colour and pot can change at any time; coins and history
 
 ## Remove a child
 
-Touch their name, then **Retirer**. They leave the kiosk, but nothing is lost: **Enfants retirés**, at the bottom of
+Touch the 🗑 beside their name and **type the name** to confirm. They leave the kiosk, but nothing is lost: **Enfants retirés**, at the bottom of
 the page, brings them back with their coins and history (**Remettre**).
+
+**So that nobody can do it from Admin**, which anybody on the Wi-Fi can open, add this line to `.env`, then run
+`sudo docker compose up -d`:
+
+```
+CHILD_DELETION_ONLY_ON_NAS=true
+```
+
+The 🗑 then only shows the command to run on the NAS, over SSH, in the project folder. It asks for the name and restarts Kids-TaDa:
+
+```bash
+sudo sh scripts/remove-child.sh child1
+```
+
+Without `child1`, it lists the children and their ids.
 
 ## With Google Tasks (optional)
 

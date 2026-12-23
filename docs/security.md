@@ -6,7 +6,7 @@ Microsoft. This page says, for each password, where it is on the NAS, who can re
 ## In short
 
 - **You type a password once, in Admin.** It is tried with the service right away. If it works, it is kept
-  encrypted. No page ever shows it again, not even to you.
+  encrypted. No page ever shows it again, not even to you. Only the NAS itself can, [with one command](#reading-back-what-is-kept).
 - **Somebody who steals a database file, or a backup of it, can't read the passwords in it.** The key that
   opens them is a separate file, in another folder.
 - **Somebody who has your whole NAS can.** Kids-TaDa starts by itself after a power cut, so everything it
@@ -52,6 +52,26 @@ folder Docker looks after, usually under `/volume1/@docker/volumes/`.
 
 **Why not "hashed", like on a website?** A website only checks your password, so it can keep a one-way
 fingerprint. Kids-TaDa has to *use* it at the school's door, so it must be able to get it back.
+
+## Reading back what is kept
+
+A connection fails and you wonder whether you gave the right thing? First look under its form in Admin: « Ça ne marche
+pas ? » says what is probably wrong and what a right one looks like. If that isn't enough, the NAS can show what it holds. For your
+security, this is the only way ([ADR-0080](adr/0080-secrets-are-read-back-only-on-the-nas.md)).
+
+On the NAS, over SSH, in the project folder, see what is kept, without any value:
+
+```bash
+sudo sh scripts/show-secrets.sh
+```
+
+Then ask for one by its name (`giphy`, `google`, `pronote`, `schulmanager`, `familylink`, `steam`, `familysafety`, `onedrive`):
+
+```bash
+sudo sh scripts/show-secrets.sh pronote
+```
+
+It shows the real values on your screen. Close the window afterwards, and never paste them in a chat or a GitHub issue.
 
 ## What it protects against, and what it doesn't
 
@@ -103,6 +123,8 @@ any more, but they still hold the passwords in plain text, so delete them:
 
 - A column that holds a password, key, token or cookie has the type `EncryptedString`; call `ensure_key()` before
   accepting one. A test in the backend and in each school module fails on such a column in plain text.
+- Reading back: `app/show_secret.py` in the backend and each module, called by `scripts/show-secrets.sh`. Never import it in the
+  running app.
 - An endpoint never returns a password, a username or a key. It returns a state: `ok`, `broken`, `disconnected`.
 - Code: `backend/app/db/secret_store.py`, `modules/pronote/app/db/secret_store.py`,
   `modules/schulmanager/app/db/secret_store.py`. For sign-ins in files: `app/services/secret_file.py` in the Steam,

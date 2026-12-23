@@ -257,7 +257,7 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
   const locale = useLocale()
   const icon = useRewardUnitIcon()
   const [who, setWho] = useState('family')
-  const [period, setPeriod] = useState<Period>('month')
+  const [period, setPeriod] = useState<Period>('week')
   const [day, setDay] = useState(todayIso())
   const [data, setData] = useState<Stats | null>(null)
   const [error, setError] = useState('')
@@ -302,8 +302,11 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
       {/* Who and when */}
       <div className="flex flex-col gap-3 mb-4">
         <div role="group" aria-label={t('common.who')} className="flex flex-wrap gap-2">
-          {[{ id: 'family', name: t('stats.family') }, ...children].map(c => (
-            <button key={c.id} onClick={() => setWho(c.id)} aria-pressed={who === c.id} className={`btn flex-1 ${who === c.id ? 'bg-white text-gray-900' : 'btn-glass'}`}>
+          {[{ id: 'family', name: t('stats.family'), color: '' }, ...children].map(c => (
+            <button key={c.id} onClick={() => setWho(c.id)} aria-pressed={who === c.id} className={`btn flex-1 border-2 ${who === c.id && !c.color ? 'bg-white text-gray-900 border-white' : c.color && who === c.id ? 'text-white border-white' : 'btn-glass border-transparent'}`}
+              // The child's own colour: filled when chosen, around the name when not.
+              style={c.color ? (who === c.id ? { backgroundColor: c.color } : { borderColor: c.color }) : undefined}
+            >
               {c.name}
             </button>
           ))}

@@ -25,7 +25,7 @@ const fr = {
       },
       see: {
         q: 'Puis-je revoir un mot de passe que j’ai tapé ?',
-        a: 'Non. Aucune page ne le montre, même à toi. Si tu l’as oublié, change-le auprès du service, puis dans Admin.',
+        a: 'Pas dans Admin : aucune page ne le montre, même à toi. Si une connexion échoue, regarde « Ça ne marche pas ? » sous son formulaire.\n\nEn dernier recours, l’administrateur du NAS peut le relire là-bas, avec une commande indiquée au même endroit. Pour la sécurité, c’est la seule façon.',
       },
       leaked: {
         q: 'Je crois que quelqu’un connaît un de mes mots de passe. Que faire ?',

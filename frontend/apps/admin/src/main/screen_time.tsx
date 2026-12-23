@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete } from '../shared'
-import { Check, Choice, DeleteButton, Field, Chevron, Fold, FoldedList, HistoryList, IconButton, Note, Section } from '../ui'
+import { Check, Choice, DeleteButton, Field, Chevron, Fold, FoldedList, HistoryList, historyPage, type HistoryPage, IconButton, Note, Section } from '../ui'
 import { useT, type T } from '../i18n'
 import { PlayTodayOverview, placeIcon } from './play_today'
 import type { Task } from './tasks'
@@ -238,9 +238,11 @@ function RewardDate({ iso }: { iso: string }) {
   return <>{new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' })}</>
 }
 
-const fetchRewardHistory = (beforeId: number | null, limit: number) =>
-  getJson<BackendReward[]>(`/screen-time/rewards?scope=history&limit=${limit}${beforeId === null ? '' : `&before_id=${beforeId}`}`)
-    .then(d => d.map(fromBackendReward))
+async function fetchRewardHistory(beforeId: number | null, limit: number): Promise<HistoryPage<Reward>> {
+  const res = await fetch(`${API}/screen-time/rewards?scope=history&limit=${limit}${beforeId === null ? '' : `&before_id=${beforeId}`}`)
+  if (!res.ok) throw new Error(`GET screen-time history failed: ${res.status}`)
+  return historyPage(res, ((await res.json()) as BackendReward[]).map(fromBackendReward))
+}
 
 function todayIso(): string {
   const d = new Date()

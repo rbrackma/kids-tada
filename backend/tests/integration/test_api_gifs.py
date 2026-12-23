@@ -428,6 +428,31 @@ class TestGiphyConnection:
         assert client.put("/gifs/giphy-key", json={"api_key": ""}).status_code == 422
 
 
+    def test_off_and_on_again_without_the_key(self, client, gif_db, monkeypatch):
+        import app.services.gifs as gifs_module
+
+        assert client.put("/gifs/giphy-paused", json={"paused": True}).json()["giphy"] == "not_set"
+        _connect(gif_db)
+        client.put("/gifs/giphy-paused", json={"paused": True})
+        assert client.get("/kiosk/giphy/status").json() == {"state": "paused"}
+        with gif_db() as db:
+            assert gifs_module.run_daily_gif_download(db) == {}
+            with pytest.raises(gifs_module.GiphyNotConnectedError):
+                gifs_module._giphy_key(db)
+        assert client.put("/gifs/giphy-paused", json={"paused": False}).json()["giphy"] == "ok"
+        with gif_db() as db:
+            assert gifs_module._giphy_key(db) == "key"
+
+        # A new key means on, and erasing the key forgets the pause as well.
+        client.put("/gifs/giphy-paused", json={"paused": True})
+        self._giphy(monkeypatch)
+        assert client.put("/gifs/giphy-key", json={"api_key": "new"}).json()["giphy"] == "ok"
+        client.put("/gifs/giphy-paused", json={"paused": True})
+        client.delete("/gifs/giphy-key")
+        _connect(gif_db)
+        assert client.get("/gifs/stats").json()["giphy"] == "ok"
+
+
 class TestGiphyKeywords:
     def test_cute_cats_until_a_parent_chooses(self, client, gif_db, monkeypatch):
         _one_child(gif_db, monkeypatch, None)

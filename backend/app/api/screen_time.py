@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -23,7 +23,7 @@ from app.schemas import (
     UpdateScreenTimeRuleRequest,
 )
 from app.services import screen_time
-from app.services.history import HistoryEntryInUseError
+from app.services.history import TOTAL_HEADER, HistoryEntryInUseError
 from app.services.task_provider import TaskGroup, get_task_provider
 from app.services.tasks import UnknownChildError, _child_config
 
@@ -210,6 +210,7 @@ def admin_delete_rule(rule_id: int, db: Session = Depends(get_db)) -> None:  # n
 
 @router.get("/screen-time/rewards", response_model=list[ScreenTimeRewardOut])
 def admin_list_rewards(
+    response: Response,
     scope: Literal["history"] | None = None,
     limit: int | None = Query(default=None, ge=1, le=500),
     before_id: int | None = None,
@@ -218,6 +219,7 @@ def admin_list_rewards(
     """The last two weeks and whatever still waits for a parent. `scope=history`: only what is
     over and from before today, paged with `limit` / `before_id` (ADR-0053)."""
     if scope == "history":
+        response.headers[TOTAL_HEADER] = str(screen_time.count_reward_history(db))
         return [_reward_out(r) for r in screen_time.list_reward_history(db, limit, before_id)]
     return [_reward_out(r) for r in screen_time.list_recent_rewards(db)]
 

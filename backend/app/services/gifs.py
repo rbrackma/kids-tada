@@ -35,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
 from app.db.secret_store import ensure_key
-from app.models import GifCandidate, GifDownloadSettings, GifSettings, GiphyConnection
+from app.models import GifCandidate, GifDownloadSettings, GifSettings, GiphyConnection, GiphyPause
 from app.services.child_settings import DEFAULT_GIPHY_KEYWORDS, effective_giphy_keywords
 
 logger = logging.getLogger("uvicorn.error")
@@ -82,7 +82,7 @@ class NoGiphyKeywordsError(Exception):
 
 
 class GiphyNotConnectedError(Exception):
-    """No Giphy key yet."""
+    """No Giphy key yet, or switched off for now."""
 
 
 class GiphyKeyRefusedError(Exception):
@@ -146,12 +146,23 @@ def _set_refused(db: Session, refused: bool) -> None:
 
 
 def giphy_state(db: Session) -> str:
-    """not_set | ok | refused. All that Admin and the kiosk ever learn about the key."""
+    """not_set | ok | paused | refused. All that Admin and the kiosk ever learn about the key."""
     row = db.get(GiphyConnection, _SETTINGS_ID)
     if row is None:
         return "not_set"
     # No readable key: the database was restored without its key file. A new one is needed all the same.
-    return "refused" if row.refused or row.api_key is None else "ok"
+    if row.refused or row.api_key is None:
+        return "refused"
+    return "paused" if db.get(GiphyPause, _SETTINGS_ID) is not None else "ok"
+
+
+def pause_giphy(db: Session, paused: bool) -> None:
+    """Off without erasing the key, and on again."""
+    if paused:
+        db.merge(GiphyPause(id=_SETTINGS_ID, paused_at=datetime.now(UTC).replace(tzinfo=None)))
+    else:
+        db.query(GiphyPause).delete()
+    db.commit()
 
 
 def connect_giphy(db: Session, api_key: str) -> None:
@@ -160,17 +171,19 @@ def connect_giphy(db: Session, api_key: str) -> None:
     ensure_key()
     search_giphy(api_key, DEFAULT_GIPHY_KEYWORDS[0], limit=1)
     db.merge(GiphyConnection(id=_SETTINGS_ID, api_key=api_key, refused=False))
+    db.query(GiphyPause).delete()
     db.commit()
 
 
 def disconnect_giphy(db: Session) -> None:
     db.query(GiphyConnection).delete()
+    db.query(GiphyPause).delete()
     db.commit()
 
 
 def _giphy_key(db: Session) -> str:
     row = db.get(GiphyConnection, _SETTINGS_ID)
-    if row is None:
+    if row is None or db.get(GiphyPause, _SETTINGS_ID) is not None:
         raise GiphyNotConnectedError
     if row.api_key is None:
         raise GiphyKeyRefusedError
@@ -311,8 +324,8 @@ def set_per_download(db: Session, per_child: int) -> None:
 def run_daily_gif_download(db: Session) -> dict[str, int]:
     """Entry point called by the scheduler (see app/main.py). Returns how many
     new candidates were downloaded per child — empty dict if nothing ran."""
-    if giphy_state(db) == "not_set":
-        logger.info("Giphy is not connected (Admin, Famille, GIFs) — skipping daily GIF download")
+    if giphy_state(db) in ("not_set", "paused"):
+        logger.info("Giphy is not connected or is switched off (Admin, Famille, GIFs) — skipping daily GIF download")
         return {}
 
     keywords_by_child = {c.id: effective_giphy_keywords(db, c) for c in settings.children}

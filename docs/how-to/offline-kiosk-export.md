@@ -38,6 +38,7 @@ In Admin → **Système → Hors ligne** → **🌴 Pack hors ligne**:
 The result is a zip, saved on the NAS as
 `data/exports/kids-tada-offline-<date>-<time>.zip` inside the backend's own data folder. Click
 **⬇️ Télécharger** to save it straight from your browser (SFTP or File Station still work too).
+The newest pack stays in view; older ones are folded below it, and « Tout supprimer » erases them.
 Admin lists every pack already generated, with its size, a download link and a delete button —
 nothing here ages them out on its own.
 

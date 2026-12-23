@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     # First-run onboarding (ADR-0056): a sample child, John, with a few built-in tasks, as long as
     # no child has been added in Admin. DEMO_MODE=false shows an empty Welcome screen instead.
     demo_mode: bool = True
+    # true: Admin can't remove a child, only `scripts/remove-child.sh` on the NAS can. In .env on
+    # purpose, not in Admin: whoever can open Admin could switch it off there.
+    child_deletion_only_on_nas: bool = False
     # Where the Google credential and token files live (compose mounts ./secrets here). A
     # token file that isn't found as written is also looked for in this folder, so a plain
     # file name works wherever the file sits (see resolve_secret_file).

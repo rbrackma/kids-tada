@@ -788,16 +788,24 @@ def _waiting():
     )
 
 
+def _reward_history(db: Session):
+    from app.services.tasks import _today_local
+
+    return db.query(ScreenTimeReward).filter(
+        ScreenTimeReward.reward_date < _today_local(), ~_waiting(),
+        history.not_hidden(history.SCREEN_TIME, ScreenTimeReward.id),
+    )
+
+
+def count_reward_history(db: Session) -> int:
+    return _reward_history(db).count()
+
+
 def list_reward_history(
     db: Session, limit: int | None = None, before_id: int | None = None,
 ) -> list[ScreenTimeReward]:
     """Rewards from before today that nobody waits for any more, newest first, paged (ADR-0053)."""
-    from app.services.tasks import _today_local
-
-    query = db.query(ScreenTimeReward).filter(
-        ScreenTimeReward.reward_date < _today_local(), ~_waiting(),
-        history.not_hidden(history.SCREEN_TIME, ScreenTimeReward.id),
-    )
+    query = _reward_history(db)
     if before_id is not None:
         query = query.filter(ScreenTimeReward.id < before_id)
     query = query.order_by(ScreenTimeReward.id.desc())

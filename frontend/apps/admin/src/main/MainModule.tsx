@@ -445,7 +445,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
       node: (
         <>
           {/* Giphy is optional: its steps come first until it is connected, then what to look for does */}
-          {gifStats.giphy && gifStats.giphy !== 'ok' && <GiphyConnection state={gifStats.giphy} onChanged={refreshGifStats} />}
+          {gifStats.giphy && gifStats.giphy !== 'ok' && gifStats.giphy !== 'paused' && <GiphyConnection state={gifStats.giphy} onChanged={refreshGifStats} />}
           <GiphyKeywordsManager
             children={childrenWithCoins}
             keywordsByChild={giphyKeywords}
@@ -470,7 +470,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
             giphyMaxKeptOnDisk={gifStats.giphyMaxKeptOnDisk}
             onDecided={refreshGifStats}
           />
-          {gifStats.giphy === 'ok' && <GiphyConnection state="ok" onChanged={refreshGifStats} />}
+          {(gifStats.giphy === 'ok' || gifStats.giphy === 'paused') && <GiphyConnection state={gifStats.giphy} onChanged={refreshGifStats} />}
         </>
       ),
     },

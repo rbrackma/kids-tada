@@ -1,6 +1,6 @@
 ---
 name: sensitive-data
-description: Use whenever you add or change a module, feature, setting, endpoint, table or column in Kids-TaDa — above all when it signs in to a service or handles a password, key, token, cookie, username or a child's private data. Checks that secrets are encrypted before they are stored, never shown again or logged, and that the open stretch over plain http is said to the parent, with docs and FAQ kept true (ADR-0069, ADR-0071, ADR-0075).
+description: Use whenever you add or change a module, feature, setting, endpoint, table or column in Kids-TaDa — above all when it signs in to a service or handles a password, key, token, cookie, username or a child's private data. Checks that secrets are encrypted before they are stored, never shown again or logged, and that the open stretch over plain http is said to the parent, with docs and FAQ kept true (ADR-0069, ADR-0071, ADR-0075, ADR-0080).
 ---
 
 # Sensitive data in a new module or feature
@@ -22,9 +22,14 @@ Ask first, and answer in the pull request, even if the answer is "none":
 - **A file instead of a column** (a session, a cookie jar): copy `modules/steam/app/services/secret_file.py` and its test
   (ADR-0076). The file and its key are never in the same place. No test finds a forgotten one, so look for
   `write_text`. If somebody else's program needs it plain, say so in `docs/security.md`, with what it opens.
-- **Never given back.** No endpoint returns it, not even shortened: only `ok`, `broken` or `disconnected`. Never in a log, an error
-  message, a URL, a QR code, the browser's `localStorage`, or a screenshot.
+- **Never given back. This rule never changes** (ADR-0080), whoever asks and however handy it would be. Once given, no page
+  and no endpoint returns it, not even shortened, not even to the parent who typed it: only `ok`, `broken` or
+  `disconnected`. Never in a log, an error message, a URL, a QR code, the browser's `localStorage`, or a screenshot.
 - **Outside the house: HTTPS only,** with the certificate checked.
+- **A connection that fails can still be understood.** Under its form, Admin says what is probably wrong (wrong file, expired) and
+  shows what a right one looks like, with a made-up example: `<SecretHelp what="…" />`. As a last resort it explains
+  how to read the value back **on the NAS**: `sudo sh scripts/show-secrets.sh <name>`, which runs `python -m app.show_secret` in
+  the module's container. A new secret gets all three. The running app never imports `show_secret` (a test checks it).
 - **Can be erased:** « Déconnecter » removes it from the NAS.
 
 ## The open stretch: plain http at home
@@ -51,5 +56,6 @@ travels. So:
 - [ ] *Passwords and Keys* in `doc-as-code-architecture/`, for a new secret; Flow 11 in `doc-as-code-specifications/` if the
       path differs
 - [ ] The FAQ still tells the truth: `frontend/packages/i18n/src/faq/{fr,en,de}.ts`
+- [ ] `app/show_secret.py` and its line in `scripts/show-secrets.sh`; `<SecretHelp>` under the form
 - [ ] A test that reads the database **file** and doesn't find the secret in it, and one that no answer contains it
 - [ ] Made-up values in tests and examples; no real name, id or secret in the repository

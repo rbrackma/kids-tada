@@ -66,6 +66,7 @@ export const en: Same<typeof fr> = {
     },
     giphy: {
       ok: '✅ Giphy is connected: new GIFs arrive every night.',
+      paused: 'Paused: a parent switched new GIFs off in Admin → Family → 🎞️ GIFs.',
       not_set: 'Not connected. Giphy sends the GIFs that celebrate a finished task. It is optional.',
       refused: '⚠️ The Giphy key no longer works: no new GIFs.',
       howTo: 'How to connect?',

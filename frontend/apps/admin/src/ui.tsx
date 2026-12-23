@@ -11,17 +11,33 @@ const FLAGS = {
   de: { stripes: ['#000000', '#DD0000', '#FFCE00'], vertical: false },
 } as const
 
-export function Flag({ country }: { country: keyof typeof FLAGS }) {
+export type Country = keyof typeof FLAGS | 'gb'
+
+// `big`: on its own, as a picture, rather than after a word.
+export function Flag({ country, big = false }: { country: Country; big?: boolean }) {
   const t = useT()
-  const flag = FLAGS[country]
   const name = t(`common.flags.${country}`)
+  const size = big ? 'inline-block w-[1.5em] h-[1em] align-[-0.12em]' : 'inline-block w-[1.15em] h-[0.8em] align-[-0.08em] ml-[0.3em]'
+  if (country === 'gb') {
+    return (
+      <svg role="img" aria-label={name} viewBox="0 0 60 40" preserveAspectRatio="none" className={`${size} rounded-[2px] ring-1 ring-black/15`}>
+        <title>{name}</title>
+        <rect width="60" height="40" fill="#012169" />
+        <path d="M0 0 60 40M60 0 0 40" stroke="#FFFFFF" strokeWidth="8" />
+        <path d="M0 0 60 40M60 0 0 40" stroke="#C8102E" strokeWidth="3" />
+        <path d="M30 0V40M0 20H60" stroke="#FFFFFF" strokeWidth="13" />
+        <path d="M30 0V40M0 20H60" stroke="#C8102E" strokeWidth="8" />
+      </svg>
+    )
+  }
+  const flag = FLAGS[country]
   const [a, b, c] = flag.stripes
   // One box with three hard-edged bands: no children, so both flags sit on the line alike.
   const bands = `linear-gradient(${flag.vertical ? 'to right' : 'to bottom'}, ${a} 0 33.34%, ${b} 33.34% 66.67%, ${c} 66.67% 100%)`
   return (
     <span
       role="img" aria-label={name} title={name}
-      className="inline-block w-[1.15em] h-[0.8em] align-[-0.08em] ml-[0.3em] rounded-[2px] ring-1 ring-black/15"
+      className={`${size} rounded-[2px] ring-1 ring-black/15`}
       style={{ backgroundImage: bands }}
     />
   )
@@ -69,7 +85,7 @@ export function Rich({ text, nodes }: { text: string; nodes: Record<string, Reac
 export type TabDef<T extends string> = {
   id: T
   label: string
-  icon?: string
+  icon?: ReactNode
   // A small number, e.g. what is waiting for the parent.
   badge?: number
   // A colour dot for the module's health, when this tab is a module.
@@ -207,8 +223,18 @@ export function SideNav<T extends string, S extends string>({ tabs, subTabs, act
   tabs: TabDef<T>[]; subTabs: (tab: T) => TabDef<S>[]
   active: T; activeSub: S; onChange: (tab: T, sub?: S) => void; label: string
 }) {
+  // A link in a page can lead anywhere: where you are is brought into view, when the menu is
+  // longer than the window. By hand, because scrollIntoView would move the page as well.
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const here = nav.current?.querySelector('[aria-current="page"]')?.getBoundingClientRect()
+    const menu = nav.current?.parentElement
+    const box = menu?.getBoundingClientRect()
+    if (!here || !menu || !box || box.height === 0) return
+    if (here.top < box.top || here.bottom > box.bottom) menu.scrollTop += here.top - box.top - box.height / 3
+  }, [active, activeSub])
   return (
-    <nav aria-label={label} className="flex flex-col gap-3">
+    <nav ref={nav} aria-label={label} className="flex flex-col gap-3">
       {tabs.map(tab => {
         const subs = subTabs(tab.id)
         const single = subs.length < 2
@@ -317,7 +343,7 @@ export function useNavRoute<T extends string, S extends string>(
 // closes, and remembers which: for what is set once and rarely looked at again.
 
 export function Section({ icon, title, help, count, fold, anchor, defaultOpen = false, aside, children }: {
-  icon?: string; title: ReactNode; help?: ReactNode; count?: number
+  icon?: ReactNode; title: ReactNode; help?: ReactNode; count?: number
   // The same kind of id for a block that never folds, so that a link can bring it into view.
   anchor?: string
   // A short id: this block's open or closed state is kept in the browser under it.
@@ -372,19 +398,22 @@ export function Section({ icon, title, help, count, fold, anchor, defaultOpen = 
           ) : <span className="flex items-center gap-2.5">{head}</span>}
         </h2>
         {aside}
-        {help && open && (
-          <button
-            onClick={() => setHelpOpen(o => !o)} aria-expanded={helpOpen} aria-label={t('common.explain')}
-            className="shrink-0 grid place-items-center w-11 -mr-1.5"
-          >
-            <span className={`grid place-items-center w-7 h-7 rounded-full text-sm font-bold ${helpOpen ? 'bg-white text-gray-900' : 'bg-white/20 text-white'}`}>?</span>
-          </button>
-        )}
+        {help && open && <HelpButton open={helpOpen} onToggle={() => setHelpOpen(o => !o)} className="-mr-1.5" />}
       </div>
-      {help && open && helpOpen && <p className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-sm text-white/90">{help}</p>}
+      {help && open && helpOpen && <div className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-sm text-white/90">{help}</div>}
       {/* Closed is hidden, not removed: a half-typed form or a running refresh is kept. */}
       <div className={open ? (fold ? 'pb-3' : '') : 'hidden'}>{children}</div>
     </section>
+  )
+}
+
+// The « ? » beside a title.
+function HelpButton({ open, onToggle, className = '' }: { open: boolean; onToggle: () => void; className?: string }) {
+  const t = useT()
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} aria-label={t('common.explain')} className={`shrink-0 grid place-items-center w-11 min-h-[2.75rem] ${className}`}>
+      <span className={`grid place-items-center w-7 h-7 rounded-full text-sm font-bold ${open ? 'bg-white text-gray-900' : 'bg-white/20 text-white'}`}>?</span>
+    </button>
   )
 }
 
@@ -506,11 +535,11 @@ export function DeleteButton({ onDelete, question }: { onDelete: () => void | Pr
 
 // A whole history, deleted without opening it: it sits beside the history's title (ADR-0067).
 // A dialog here, not a second tap on the same spot: this one can't be undone line by line.
-export function DeleteAllButton({ onDelete }: { onDelete: () => Promise<unknown> }) {
+export function DeleteAllButton({ onDelete, question }: { onDelete: () => Promise<unknown>; question?: string }) {
   const t = useT()
   const [busy, setBusy] = useState(false)
   const run = () => {
-    if (!confirm(t('history.confirmAll'))) return
+    if (!confirm(question ?? t('history.confirmAll'))) return
     setBusy(true)
     onDelete().finally(() => setBusy(false))
   }
@@ -596,10 +625,18 @@ export function FoldedList<T>({ items, visible = 5, render, as: Wrapper = 'div' 
 const FIRST_PAGE = 10
 const NEXT_PAGE = 100
 
-export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, deleteAll, reloadKey, label }: {
+// One page of a history, and how many entries there are in all (the backend's X-Total-Count).
+// null: a backend older than this page, which doesn't say.
+export type HistoryPage<T> = { items: T[]; total: number | null }
+export function historyPage<T>(res: Response, items: T[]): HistoryPage<T> {
+  const total = res.headers.get('X-Total-Count')
+  return { items, total: total === null ? null : Number(total) }
+}
+
+export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, deleteAll, reloadKey, label, help, confirmAll }: {
   // Newest first, ids below `beforeId` when given, at most `limit`. `last` is the last item
   // shown, for lists whose cursor is not a number id (homework: its time and string id).
-  fetchPage: (beforeId: number | null, limit: number, last: T | null) => Promise<T[]>
+  fetchPage: (beforeId: number | null, limit: number, last: T | null) => Promise<HistoryPage<T>>
   getId: (item: T) => number | string
   // `remove` is the entry's own bin: the row puts it where it fits.
   renderItem: (item: T, remove: ReactNode) => ReactNode
@@ -610,9 +647,15 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
   reloadKey?: unknown
   // Defaults to « Historique ».
   label?: string
+  // What « ? » and « Tout supprimer » say. By default: coins and stats don't change, which is true
+  // of every history of what a child did.
+  help?: string
+  confirmAll?: string
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [total, setTotal] = useState<number | null>(null)
   const [items, setItems] = useState<T[] | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -628,7 +671,8 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
     setFailed(null)
     try {
       const id = last === null ? null : getIdRef.current(last)
-      const page = await fetchRef.current(typeof id === 'number' ? id : null, size + 1, last)
+      const { items: page, total: all } = await fetchRef.current(typeof id === 'number' ? id : null, size + 1, last)
+      if (last === null) setTotal(all)
       setHasMore(page.length > size)
       const shown = page.slice(0, size)
       setItems(prev => (append && prev ? [...prev, ...shown] : shown))
@@ -642,7 +686,9 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
   // Something changed on the page: forget what was loaded; reload now if it's open.
   useEffect(() => {
     setItems(null)
-    if (open) load(null, FIRST_PAGE, false)
+    if (open) { load(null, FIRST_PAGE, false); return }
+    // Folded: only how many there are, for one entry read.
+    fetchRef.current(null, 1, null).then(page => setTotal(page.total)).catch(() => setTotal(null))
   }, [reloadKey])
 
   const toggle = () => {
@@ -654,28 +700,35 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
   const removeOne = (item: T) => {
     setFailed(null)
     deleteOne(item)
-      .then(() => setItems(prev => prev && prev.filter(i => getId(i) !== getId(item))))
+      .then(() => {
+        setItems(prev => prev && prev.filter(i => getId(i) !== getId(item)))
+        setTotal(n => n && n - 1)
+      })
       .catch(() => setFailed('delete'))
   }
   const removeAll = () => {
     setFailed(null)
-    return deleteAll().then(() => { setItems([]); setHasMore(false) }).catch(() => setFailed('delete'))
+    return deleteAll().then(() => { setItems([]); setTotal(0); setHasMore(false) }).catch(() => setFailed('delete'))
   }
 
+  // null: not known (yet).
+  const count = total ?? (items === null ? null : hasMore ? null : items.length)
   return (
     <div className="mt-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2">
         <button
           onClick={toggle} aria-expanded={open}
           className="flex-1 min-w-0 min-h-[3.5rem] text-sm font-semibold text-white flex items-center gap-2.5 text-left"
         >
           <Chevron open={open} />
           <span className="flex-1 min-w-0">🕘 {label ?? t('history.title')}</span>
-          {items !== null && <span className="text-white/75">{items.length}{hasMore ? '+' : ''}</span>}
+          {count !== null && <span className="text-white/75">{count}</span>}
         </button>
-        {/* Before it is opened, nobody knows whether it is empty: the button is there anyway. */}
-        {items?.length !== 0 && <DeleteAllButton onDelete={removeAll} />}
+        <HelpButton open={helpOpen} onToggle={() => setHelpOpen(o => !o)} className="-mx-1.5 sm:order-last" />
+        {/* Under the title on a phone, where it would leave the title no room. */}
+        {count !== 0 && <span className="basis-full sm:basis-auto pb-3 sm:pb-0 flex justify-end"><DeleteAllButton onDelete={removeAll} question={confirmAll} /></span>}
       </div>
+      {helpOpen && <p className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-sm text-white/90">{help ?? t('history.help')}</p>}
       {failed && <p role="alert" className="pb-3 text-sm text-red-200">{t(failed === 'load' ? 'history.failed' : 'history.deleteFailed')}</p>}
       {open && (
         <div className="flex flex-col gap-2 pb-3">

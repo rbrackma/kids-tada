@@ -66,6 +66,7 @@ export const de: Same<typeof fr> = {
     },
     giphy: {
       ok: '✅ Giphy ist verbunden: Jede Nacht kommen neue GIFs.',
+      paused: 'Pausiert: Neue GIFs wurden in Admin → Familie → 🎞️ GIFs ausgeschaltet.',
       not_set: 'Nicht verbunden. Giphy liefert die GIFs, die eine erledigte Aufgabe feiern. Das ist freiwillig.',
       refused: '⚠️ Der Giphy-Schlüssel funktioniert nicht mehr: keine neuen GIFs.',
       howTo: 'Wie verbinden?',

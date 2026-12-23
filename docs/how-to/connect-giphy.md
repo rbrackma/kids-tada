@@ -53,20 +53,23 @@ most you can choose is 100 with one child, 50 each with two, 33 with three.
 
 ## The key
 
-- **It can't be read back.** Admin and the kiosk only learn "connected" or not. To see it, go to Giphy's site.
+- **It can't be read back.** Admin and the kiosk only learn "connected" or not. To see it, go to Giphy's site, or
+  [ask the NAS](../security.md#reading-back-what-is-kept).
 - **Where it is:** in Kids Tada's database, on the NAS, **encrypted**. The database file alone, or a backup of it,
   gives nothing away: what opens it is another file, `secrets/database.key`
   ([ADR-0069](../adr/0069-passwords-in-the-database-are-encrypted.md)).
-- **To change it:** Connexion à Giphy, at the end of the page, paste the new one. If Giphy refuses it, the old one
+- **To pause:** Connexion à Giphy, at the end of the page, is a switch. Off, no new GIF arrives; the key stays on the NAS, so
+  you switch it on again whenever you like. GIFs already kept still show.
+- **To change it:** under the switch, open **Clé Giphy** and paste the new one. If Giphy refuses it, the old one
   stays.
-- **To stop:** **Déconnecter Giphy** erases it. GIFs already kept stay. To cancel the key itself, delete it on
+- **To forget it:** **Clé Giphy → Effacer la clé** erases it from the NAS. To connect again you paste it again. GIFs already kept stay. To cancel the key itself, delete it on
   Giphy's site.
 - **It is never typed on the kiosk**, a child's screen: the ⚙️ there shows the steps and a QR code to this page.
 
 ## What the kiosk shows
 
 Never connected, the ⚙️ blinks with 🎞️ until somebody opens it once on that screen, then no more. If Giphy
-stops accepting a key that worked, it blinks with 🎞️⚠️ until a new key is pasted, or Giphy is disconnected.
+stops accepting a key that worked, it blinks with 🎞️⚠️ until a new key is pasted, or the key is erased. While paused, it doesn't blink.
 
 ## Coming from an older version
 

@@ -307,6 +307,19 @@ def list_exports() -> list[ExportResult]:
     return results
 
 
+def list_older_exports() -> list[ExportResult]:
+    """Every pack but the newest one: Admin's folded history."""
+    return list_exports()[1:]
+
+
+def delete_older_exports() -> int:
+    """The files themselves go; the newest pack stays."""
+    older = list_older_exports()
+    for export in older:
+        export.path.unlink(missing_ok=True)
+    return len(older)
+
+
 class ExportNotFoundError(Exception):
     pass
 

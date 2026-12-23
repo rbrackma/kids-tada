@@ -106,3 +106,12 @@ The household's Giphy key, pasted in Admin.
 | `id` | Always `global`: one line for the household | text | identifies the row |
 | `api_key` | The key, scrambled. No page or endpoint ever returns it | scrambled text | 🔒 encrypted |
 | `refused` | True when Giphy no longer accepts it | yes / no |  |
+
+### giphy_pause
+
+A line here means a parent switched Giphy off for now. The key stays.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | Always `global`: one line for the household | text | identifies the row |
+| `paused_at` | Since when | date and time |  |

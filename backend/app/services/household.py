@@ -45,7 +45,12 @@ _ADDRESSES = {
 
 
 class NotAGoogleToken(ValueError):
-    pass
+    """`code` says why, for Admin: `not_a_token`, `credentials_file` (the Google app's file, which looks
+    alike), or what `connection_state` answers when Google won't take it."""
+
+    def __init__(self, code: str = "not_a_token") -> None:
+        super().__init__(code)
+        self.code = code
 
 
 def profiles() -> set[str] | None:
@@ -161,6 +166,11 @@ def update_child(db: Session, child: HouseholdChild, **values) -> None:
     apply(db)
 
 
+def same_name(typed: str, name: str) -> bool:
+    """Capitals don't count: a phone puts one by itself."""
+    return typed.strip().casefold() == name.strip().casefold()
+
+
 def remove_child(db: Session, child: HouseholdChild) -> None:
     update_child(db, child, removed_at=datetime.now(UTC).replace(tzinfo=None))
 
@@ -207,13 +217,17 @@ def google_tokens() -> list[str]:
 
 def save_google_token(content: str) -> str:
     """Keeps a token made on a computer (get-started.md), encrypted, and returns its file name.
+    Google is asked first: one that doesn't work is not kept.
     A token for the same Google project and account replaces nothing by itself: the name is new."""
     from app.services.google_token import load_token
+    from app.services.gtasks_sync import connection_state
 
     try:
         token = json.loads(content)
     except ValueError as exc:
         raise NotAGoogleToken from exc
+    if isinstance(token, dict) and ("installed" in token or "web" in token):
+        raise NotAGoogleToken("credentials_file")
     if not isinstance(token, dict) or not all(
         isinstance(token.get(key), str) and token[key] for key in ("refresh_token", "client_id", "client_secret")
     ):
@@ -227,4 +241,8 @@ def save_google_token(content: str) -> str:
         json.dump(token, f)
     os.replace(tmp, path)
     load_token(path)  # encrypts it where it is
+    state = connection_state(path.name)
+    if state != "ok":
+        path.unlink(missing_ok=True)
+        raise NotAGoogleToken(state)
     return path.name

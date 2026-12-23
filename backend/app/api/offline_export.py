@@ -7,12 +7,15 @@ non-secret task titles and GIFs — never touch a credential, since none are eve
 (app/services/offline_export.py never imports anything Google-shaped).
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.services.history import TOTAL_HEADER
 from app.services.offline_export import (
     ExportNotFoundError,
     InvalidExportRequestError,
@@ -20,9 +23,11 @@ from app.services.offline_export import (
     ProviderUnavailableError,
     build_offline_export,
     delete_export,
+    delete_older_exports,
     estimate_export_size,
     export_file_path,
     list_exports,
+    list_older_exports,
 )
 
 router = APIRouter(prefix="/admin/offline-export", tags=["offline-export"])
@@ -63,13 +68,27 @@ def estimate(
 
 
 @router.get("", response_model=list[ExportOut])
-def list_offline_exports() -> list[ExportOut]:
+def list_offline_exports(
+    response: Response,
+    scope: Literal["current", "history"] | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    before: str | None = None,
+) -> list[ExportOut]:
+    """Newest first. `scope=current`: the newest one; `scope=history`: the others, paged with
+    `limit` and `before`, the last file name shown (ADR-0053). No parameters: every one."""
+    if scope == "history":
+        found = list_older_exports()
+        response.headers[TOTAL_HEADER] = str(len(found))
+    else:
+        found = list_exports()[:1] if scope == "current" else list_exports()
+    if before is not None:
+        found = [r for r in found if r.filename < before]
     return [
         ExportOut(
             filename=r.filename, size_bytes=r.size_bytes, created_at=r.created_at.isoformat(),
             days=r.days, gif_count=r.gif_count, child_ids=r.child_ids,
         )
-        for r in list_exports()
+        for r in found[:limit]
     ]
 
 
@@ -102,6 +121,12 @@ def download_offline_export(filename: str) -> FileResponse:
     except ExportNotFoundError:
         raise HTTPException(status_code=404, detail="No such export") from None
     return FileResponse(path, media_type="application/zip", filename=path.name)
+
+
+@router.delete("/history")
+def remove_older_exports() -> dict[str, int]:
+    """Every pack but the newest one, off the NAS."""
+    return {"deleted": delete_older_exports()}
 
 
 @router.delete("/{filename}")

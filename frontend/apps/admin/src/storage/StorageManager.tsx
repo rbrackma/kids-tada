@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { DeleteButton, FoldedList, HistoryList, Section } from '../ui'
+import { DeleteButton, FoldedList, HistoryList, historyPage, type HistoryPage, Section } from '../ui'
 import { formatBytes, sendDelete } from '../shared'
 import { useT, type T } from '../i18n'
 
@@ -57,7 +57,7 @@ function startOfToday(): string {
 // from the last one shown (its time and id).
 async function fetchFiles(
   childId: string | null, part: 'today' | 'history', limit = 200, last: FileEvent | null = null,
-): Promise<FileEvent[]> {
+): Promise<HistoryPage<FileEvent>> {
   const query = new URLSearchParams({ limit: String(limit) })
   if (part === 'today') query.set('since', startOfToday())
   else if (last) { query.set('before', last.at); query.set('before_id', String(last.id)) }
@@ -65,7 +65,7 @@ async function fetchFiles(
   if (childId) query.set('child_id', childId)
   const res = await fetch(`${STORAGE_API}/admin/files?${query}`)
   if (!res.ok) throw new Error(`files ${res.status}`)
-  return res.json()
+  return historyPage(res, await res.json())
 }
 
 function formatWhen(iso: string, t: T, locale: string): string {
@@ -91,7 +91,7 @@ export default function StorageManager({ children }: { children: ChildColor[] })
 
   const reload = useCallback(() => {
     Promise.all([fetchProvider(), fetchFiles(selected, 'today')])
-      .then(([p, f]) => { setProvider(p); setFiles(f); setReachable('ok') })
+      .then(([p, f]) => { setProvider(p); setFiles(f.items); setReachable('ok') })
       .catch(() => setReachable('down'))
   }, [selected])
 
@@ -156,7 +156,7 @@ export default function StorageManager({ children }: { children: ChildColor[] })
 
       {/* Emptying it forgets the lines only: no file is touched (ADR-0067). */}
       <HistoryList<FileEvent>
-        label={t('storage.before')}
+        label={t('storage.before')} help={t('storage.beforeHelp')}
         fetchPage={(_beforeId, limit, last) => fetchFiles(selected, 'history', limit, last)}
         getId={f => f.id}
         renderItem={(file, remove) => <div className="card !py-1"><FileRow file={file} colors={colors} remove={remove} /></div>}

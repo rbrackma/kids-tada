@@ -459,6 +459,15 @@ def list_completions(
     )
 
 
+def count_completion_history(db: Session) -> int:
+    from app.services.coins import start_of_today_utc_naive
+
+    return db.query(HomeworkCompletion).filter(
+        history.not_hidden(history.HOMEWORK, HomeworkCompletion.id),
+        HomeworkCompletion.completed_at < start_of_today_utc_naive(),
+    ).count()
+
+
 def delete_completion_from_history(db: Session, homework_id: str) -> None:
     """Off Admin's list only: the row is what says this homework is done and already paid."""
     if db.get(HomeworkCompletion, homework_id) is None:

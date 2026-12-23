@@ -1,8 +1,9 @@
-import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, ReactNode, useCallback, useEffect, useState } from 'react'
 import { API } from '../shared'
-import { Check, DeleteButton, Field, Note, RowFold, Section } from '../ui'
-import { useT } from '../i18n'
+import { Check, Field, Note, RowFold, Section } from '../ui'
+import { useT, type T } from '../i18n'
 import { fetchLinks, type LinkProvider } from './child_links'
+import { SecretHelp } from '../SecretHelp'
 
 // Admin → Système → Enfants (ADR-0078): who the children are. It used to be lines in .env and a
 // restart; here a child is on the kiosk a minute after « Ajouter ». Under each child, the way to every
@@ -12,7 +13,7 @@ const GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-s
 const COLOURS = ['#f6bf26', '#e11d74', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#dc2626']
 
 type Child = { id: string; name: string; color: string; coin_pool: boolean; task_list_prefix: string; google_file: string }
-type Household = { children: Child[]; removed: Child[]; google_tokens: string[] }
+type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean }
 type Draft = Omit<Child, 'id'>
 
 const ACCOUNTS: { provider: LinkProvider; icon: string; name: string; href: string }[] = [
@@ -37,6 +38,7 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
   const [data, setData] = useState<Household | null>(null)
   const [failed, setFailed] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
   const [links, setLinks] = useState<Partial<Record<LinkProvider, Record<string, string> | 'off'>>>({})
 
   const load = useCallback(() => {
@@ -76,12 +78,21 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
         <div className="flex flex-col gap-3">
           {data.children.map(c => (
             <div key={c.id} className="card" style={{ borderLeft: `8px solid ${c.color}` }}>
-              <RowFold title={<span className="text-base">{c.name}</span>} action={<DeleteButton question={t('children.confirmRemove')} onDelete={() => run(send(`/children/${c.id}`, 'DELETE'))} />}>
+              <RowFold title={<span className="text-base">{c.name}</span>} action={(
+                <button
+                  type="button" aria-label={t('children.removeName', { name: c.name })} aria-expanded={removing === c.id}
+                  onClick={() => setRemoving(id => (id === c.id ? null : c.id))}
+                  className="shrink-0 w-11 h-11 rounded-xl bg-gray-100 text-gray-700"
+                ><span aria-hidden="true">🗑</span></button>
+              )}>
                 <ChildForm
-                  key={JSON.stringify(c)} initial={c} tokens={data.google_tokens} siblings={data.children.length > 1} label={t('common.save')}
+                  key={JSON.stringify(c)} initial={c} tokens={data.google_tokens} siblings={data.children.filter(o => o.id !== c.id)} label={t('common.save')}
                   onSave={draft => send(`/children/${c.id}`, 'PUT', draft).then(changed)} onTokens={load}
                 />
               </RowFold>
+              {removing === c.id && (
+                <RemoveChild child={c} onlyOnNas={!!data.deletion_only_on_nas} onRemoved={() => { setRemoving(null); changed() }} onCancel={() => setRemoving(null)} />
+              )}
               <Accounts state={provider => accountState(provider, c.id)} />
             </div>
           ))}
@@ -91,7 +102,7 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
               <p className="mb-2 text-base font-bold">{t(first ? 'children.first' : 'children.new')}</p>
               <ChildForm
                 initial={{ name: '', color: COLOURS.find(k => !data.children.some(c => c.color === k)) ?? COLOURS[0], coin_pool: false, task_list_prefix: '', google_file: '' }}
-                tokens={data.google_tokens} siblings={!first} label={t('children.add')} onTokens={load}
+                tokens={data.google_tokens} siblings={data.children} label={t('children.add')} onTokens={load}
                 onSave={draft => send('/children', 'POST', draft).then(() => { setAdding(false); changed() })}
               />
             </div>
@@ -114,6 +125,48 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
         </Section>
       )}
     </>
+  )
+}
+
+// Never one tap away: the child's name has to be typed. With CHILD_DELETION_ONLY_ON_NAS=true in .env,
+// Admin can't do it at all (the backend refuses too) and says what to run on the NAS.
+function RemoveChild({ child, onlyOnNas, onRemoved, onCancel }: { child: Child; onlyOnNas: boolean; onRemoved: () => void; onCancel: () => void }) {
+  const t = useT()
+  const [typed, setTyped] = useState('')
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const same = typed.trim().toLowerCase() === child.name.trim().toLowerCase()
+  const command = `sudo sh scripts/remove-child.sh ${child.id}`
+  const remove = (e: FormEvent) => {
+    e.preventDefault()
+    if (!same) return
+    setState('busy')
+    send(`/children/${child.id}`, 'DELETE', { name: typed }).then(onRemoved).catch(() => setState('failed'))
+  }
+  const cancel = <button type="button" className="btn btn-soft flex-1" onClick={onCancel}>{t('common.cancel')}</button>
+  return (
+    <div className="mb-3 rounded-xl border-2 border-red-300 bg-red-50 text-gray-900 px-3 py-3 text-sm">
+      <p className="font-bold">{t('children.removeTitle', { name: child.name })}</p>
+      <p className="mt-1">{t('children.removeKept')}</p>
+      {onlyOnNas ? (
+        <div className="mt-3 flex flex-col gap-2">
+          <p>🔒 {t('children.lockedText')}</p>
+          <pre className="rounded-lg bg-white px-3 py-2 text-xs font-mono whitespace-pre-wrap break-all">{command}</pre>
+          <p>{t('children.lockedAfter')}</p>
+          <div className="flex">{cancel}</div>
+        </div>
+      ) : (
+        <form className="mt-3 flex flex-col gap-3" onSubmit={remove}>
+          <Field label={t('children.typeName', { name: child.name })}>
+            <input className="field" value={typed} maxLength={100} autoComplete="off" onChange={e => setTyped(e.target.value)} />
+          </Field>
+          {state === 'failed' && <Note>{t('common.failed')}</Note>}
+          <div className="flex gap-2">
+            {cancel}
+            <button type="submit" disabled={!same || state === 'busy'} className="btn btn-softbad flex-1">{t('children.remove')}</button>
+          </div>
+        </form>
+      )}
+    </div>
   )
 }
 
@@ -145,7 +198,8 @@ function Accounts({ state }: { state: (provider: LinkProvider) => AccountState }
 }
 
 function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
-  initial: Draft; tokens: string[]; siblings: boolean; label: string
+  initial: Draft; tokens: string[]; siblings: Child[]; // the other children
+  label: string
   onSave: (draft: Draft) => Promise<unknown>; onTokens: () => void
 }) {
   const t = useT()
@@ -155,6 +209,12 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
   }))
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   const set = (change: Partial<Draft>) => setDraft(d => ({ ...d, ...change }))
+  // A file name says nothing to a parent: a connection is named after who already uses it.
+  const connectionName = (file: string) => {
+    const users = siblings.filter(c => c.google_file === file).map(c => c.name)
+    if (users.length > 0) return t('children.googleSameAs', { names: users.join(', ') })
+    return file === initial.google_file ? t('children.googleOwn', { file }) : file
+  }
   const files = draft.google_file && !tokens.includes(draft.google_file) ? [draft.google_file, ...tokens] : tokens
 
   const save = () => {
@@ -177,7 +237,7 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
           ))}
         </div>
       </div>
-      {(siblings || draft.coin_pool) && (
+      {(siblings.length > 0 || draft.coin_pool) && (
         <Check checked={draft.coin_pool} onChange={coin_pool => set({ coin_pool })}>
           <span className="block font-semibold">{t('children.pool')}</span>
           <span className="block text-xs text-gray-600">{t('children.poolHelp')}</span>
@@ -192,9 +252,11 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
           <Field label={t('children.googleFile')}>
             <select className="field" value={draft.google_file} onChange={e => set({ google_file: e.target.value })}>
               <option value="">{t('children.googleNone')}</option>
-              {files.map(f => <option key={f} value={f}>{f}</option>)}
+              {files.map(f => <option key={f} value={f}>{connectionName(f)}</option>)}
             </select>
           </Field>
+          {draft.google_file && <GoogleState file={draft.google_file} />}
+          {files.length > 0 && <p className="text-xs text-gray-600">{t('children.googleShare')}</p>}
           <TokenUpload onSaved={file => { onTokens(); set({ google_file: file }) }} />
           <Field label={t('children.prefix')}>
             <input className="field" value={draft.task_list_prefix} maxLength={100} autoComplete="off" onChange={e => set({ task_list_prefix: e.target.value })} />
@@ -208,18 +270,53 @@ function ChildForm({ initial, tokens, siblings, label, onSave, onTokens }: {
   )
 }
 
-// The file made on a computer goes straight to the backend, which encrypts it and never gives it back.
+// Asked when it is looked at: does Google still accept this connection?
+function GoogleState({ file }: { file: string }) {
+  const t = useT()
+  const [state, setState] = useState<string | null>(null)
+  useEffect(() => {
+    let gone = false
+    setState(null)
+    fetch(`${API}/admin/household/google-check?file=${encodeURIComponent(file)}`)
+      .then(res => { if (!res.ok) throw new Error(`google-check ${res.status}`); return res.json() })
+      .then(d => { if (!gone) setState(d.state) })
+      .catch(() => { if (!gone) setState('unknown') })
+    return () => { gone = true }
+  }, [file])
+  if (state === null) return <p className="text-gray-600">⏳ {t('children.googleChecking')}</p>
+  return <Note ok={state === 'ok'}>{googleText(state, t)}</Note>
+}
+
+function googleText(state: string, t: T): string {
+  switch (state) {
+    case 'ok': return `✓ ${t('children.googleWorks')}`
+    case 'token_missing': return t('children.googleProblem.missing')
+    case 'token_invalid': return t('children.googleProblem.refused')
+    case 'api_disabled': return t('children.googleProblem.apiOff')
+    case 'unreachable': return t('children.googleProblem.silent')
+    case 'credentials_file': return t('children.googleProblem.wrongFile')
+    case 'not_a_token': return t('children.notAToken')
+    default: return t('common.failed')
+  }
+}
+
+// The file made on a computer goes straight to the backend, which tries it with Google,
+// encrypts it and never gives it back.
 function TokenUpload({ onSaved }: { onSaved: (file: string) => void }) {
   const t = useT()
-  const [result, setResult] = useState<'saved' | 'not_a_token' | 'failed' | null>(null)
+  const [result, setResult] = useState<string | null>(null)
   const upload = async (file: File | undefined) => {
     if (!file) return
-    setResult(null)
+    setResult('busy')
     try {
       const res = await fetch(`${API}/admin/household/google-token`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: await file.text() }),
       })
-      if (res.status === 422) { setResult('not_a_token'); return }
+      if (res.status === 422 || res.status === 502) {
+        const detail = (await res.json().catch(() => null))?.detail
+        setResult(typeof detail === 'string' ? detail : 'failed')
+        return
+      }
       if (!res.ok) throw new Error(`token ${res.status}`)
       onSaved((await res.json()).google_file)
       setResult('saved')
@@ -232,7 +329,9 @@ function TokenUpload({ onSaved }: { onSaved: (file: string) => void }) {
       <Field label={t('children.upload')}>
         <input type="file" accept=".json,application/json" className="field" onChange={e => { upload(e.target.files?.[0]); e.target.value = '' }} />
       </Field>
-      {result && <Note ok={result === 'saved'}>{t(result === 'failed' ? 'common.failed' : result === 'saved' ? 'children.uploaded' : 'children.notAToken')}</Note>}
+      {result === 'busy' && <p className="text-gray-600">⏳ {t('children.googleChecking')}</p>}
+      {result && result !== 'busy' && <Note ok={result === 'saved'}>{result === 'saved' ? t('children.uploaded') : googleText(result, t)}</Note>}
+      <SecretHelp what="google" />
     </>
   )
 }

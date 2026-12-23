@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
 from . import service as svc
@@ -116,6 +116,7 @@ def provider(request: Request) -> ProviderOut:
 @router.get("/files", response_model=list[FileEventOut])
 def recent_files(
     request: Request,
+    response: Response,
     child_id: Annotated[
         str | None, Query(description="Only this child's; omit for everyone's")
     ] = None,
@@ -139,6 +140,8 @@ def recent_files(
     events = _service(request).events(
         child_id=child_id, kind=kind, since=since, limit=limit, before=before, before_id=before_id
     )
+    if before is not None and before_id is None:  # the first page of Admin's history: its real size
+        response.headers["X-Total-Count"] = str(_service(request).count_events(before, child_id))
     return [_event_out(request, e) for e in events]
 
 

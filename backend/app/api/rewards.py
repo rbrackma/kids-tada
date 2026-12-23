@@ -1,17 +1,19 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import Reward
 from app.schemas import CreateRewardRequest, MoveRewardRequest, RewardOut, UpdateRewardRequest
 from app.services.coins import get_balance, get_common_balance
+from app.services.history import TOTAL_HEADER
 from app.services.rewards import (
     COMMON_BUCKET_ID,
     RewardAlreadyRedeemedError,
     RewardNotFoundError,
     RewardNotRedeemedError,
+    count_reward_history,
     create_reward,
     delete_reward,
     delete_reward_history,
@@ -83,12 +85,14 @@ def admin_create_common_reward(body: CreateRewardRequest, db: Session = Depends(
 
 @router.get("/rewards/history", response_model=list[RewardOut])
 def admin_reward_history(
+    response: Response,
     owner_id: str,
     limit: int | None = Query(default=None, ge=1, le=500),
     before_id: int | None = None,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> list[RewardOut]:
     """What a child, or the family pot (`common`), used before today, last used first (ADR-0053)."""
+    response.headers[TOTAL_HEADER] = str(count_reward_history(db, owner_id))
     balance = _owner_balance(db, owner_id)
     return [_to_out(r, balance) for r in list_reward_history(db, owner_id, limit, before_id)]
 

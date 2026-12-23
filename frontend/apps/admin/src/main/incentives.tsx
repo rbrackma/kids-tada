@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete, useRewardUnitIcon } from '../shared'
-import { Choice, DeleteButton, Field, HistoryList, IconButton, Note, Section } from '../ui'
+import { Choice, DeleteButton, Field, HistoryList, historyPage, type HistoryPage, IconButton, Note, Section } from '../ui'
 import { useT } from '../i18n'
 
 // What coins buy: the rewards catalogue, a place of its own. And the surprises a parent offers,
@@ -44,13 +44,13 @@ export async function fetchBonuses(): Promise<Bonus[]> {
   return data.map(fromBackendBonus)
 }
 
-export async function fetchBonusHistory(beforeId: number | null, limit: number): Promise<Bonus[]> {
+export async function fetchBonusHistory(beforeId: number | null, limit: number): Promise<HistoryPage<Bonus>> {
   const params = new URLSearchParams({ scope: 'history', limit: String(limit) })
   if (beforeId !== null) params.set('before_id', String(beforeId))
   const res = await fetch(`${API}/bonuses?${params}`)
   if (!res.ok) throw new Error(`GET bonuses history failed: ${res.status}`)
   const data: BackendBonus[] = await res.json()
-  return data.map(fromBackendBonus)
+  return historyPage(res, data.map(fromBackendBonus))
 }
 
 // The surprises already offered: today's, then the folded history. Giving one is in
@@ -171,11 +171,11 @@ export async function fetchRewards(ownerId: string): Promise<Reward[]> {
   return data.map(fromBackendReward)
 }
 
-async function fetchRewardHistory(ownerId: string, beforeId: number | null, limit: number): Promise<Reward[]> {
+async function fetchRewardHistory(ownerId: string, beforeId: number | null, limit: number): Promise<HistoryPage<Reward>> {
   const before = beforeId === null ? '' : `&before_id=${beforeId}`
   const res = await fetch(`${API}/rewards/history?owner_id=${encodeURIComponent(ownerId)}&limit=${limit}${before}`)
   if (!res.ok) throw new Error(`GET reward history failed: ${res.status}`)
-  return ((await res.json()) as BackendReward[]).map(fromBackendReward)
+  return historyPage(res, ((await res.json()) as BackendReward[]).map(fromBackendReward))
 }
 
 export function createReward(ownerId: string, title: string, coinCost: number): Promise<Response> {

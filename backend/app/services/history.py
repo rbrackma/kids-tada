@@ -22,6 +22,10 @@ class HistoryEntryInUseError(Exception):
     """Still running or still waiting for someone: not history yet, so not deletable."""
 
 
+# How many entries a history holds in all, sent with each page of it: Admin shows the real number.
+TOTAL_HEADER = "X-Total-Count"
+
+
 def not_hidden(kind: str, id_column):
     """The filter every Admin list of this kind applies."""
     hidden = select(HiddenHistoryEntry.item_id).where(HiddenHistoryEntry.kind == kind)

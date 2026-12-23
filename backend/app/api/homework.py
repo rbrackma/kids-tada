@@ -8,12 +8,13 @@ LAN should need to know, and coins are awarded here, where the ledger lives.
 from datetime import UTC, date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
+from app.services.history import TOTAL_HEADER
 from app.services.homework import (
     AlreadyCompletedError,
     AlreadyUndoneError,
@@ -21,6 +22,7 @@ from app.services.homework import (
     HomeworkNotOwnedError,
     ProviderUnavailableError,
     complete_homework,
+    count_completion_history,
     delete_completion_from_history,
     delete_completion_history,
     get_ahead_bonus,
@@ -242,6 +244,7 @@ def save_homework_settings(body: HomeworkSettingsBody, db: Session = Depends(get
 
 @router.get("/homework/completions", response_model=list[HomeworkCompletionOut])
 def list_homework_completions(
+    response: Response,
     limit: int = Query(default=50, ge=1, le=500),
     scope: Literal["current", "history"] | None = None,
     before: datetime | None = None,
@@ -250,6 +253,8 @@ def list_homework_completions(
 ) -> list[HomeworkCompletionOut]:
     """Recent completions across all children — the Admin undo list (ADR-0024). `scope=current`
     is today's; `scope=history` the older ones, paged with `before` / `before_id` (ADR-0053)."""
+    if scope == "history":
+        response.headers[TOTAL_HEADER] = str(count_completion_history(db))
     if before is not None and before.tzinfo is not None:
         before = before.astimezone(UTC).replace(tzinfo=None)  # stored as naive UTC
     return [_completion_out(row) for row in list_completions(db, limit, scope, before, before_id)]

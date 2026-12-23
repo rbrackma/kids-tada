@@ -702,6 +702,16 @@ class GiphyConnection(Base):
     refused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # Giphy's latest answer
 
 
+class GiphyPause(Base):
+    """A row here: a parent switched Giphy off for now. The key stays (ADR-0068), so switching it on
+    again takes one tap. A table of its own, because a new column would need a database update."""
+
+    __tablename__ = "giphy_pause"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    paused_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class GifDownloadSettings(Base):
     """How many new GIFs one download brings per child, chosen in Admin (ADR-0067). A single row, written
     the first time a parent changes it. A table of its own rather than a column of `gif_settings`: a new

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Field, Note } from '../ui'
 import { useT } from '../i18n'
+import { SecretHelp } from '../SecretHelp'
 
 // Each child's login at the school (ADR-0071). It goes straight to the school module, which tries
 // it, keeps it encrypted, and never gives it back: this page only learns whether it works.
@@ -131,6 +132,7 @@ export function SchoolLoginForm({ api, german, childId, login, defaultUrl, onCha
       )}
       {failure && <Note>{failure === 'failed' ? t('common.failed') : t(`homework.login.${failure}`)}</Note>}
       <p className="text-sm text-gray-700">🔒 {t('homework.login.secret')}</p>
+      <SecretHelp what={german ? 'schulmanager' : 'pronote'} />
       {login && login.state !== 'disconnected' && (
         <button type="button" onClick={disconnect} className="btn btn-softbad">{t('homework.login.disconnect')}</button>
       )}

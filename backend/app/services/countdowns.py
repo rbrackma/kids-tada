@@ -287,6 +287,12 @@ def list_countdowns(
     return query.limit(limit).all() if limit else query.all()
 
 
+def count_countdown_history(db: Session) -> int:
+    return db.query(Countdown).filter(
+        history.not_hidden(history.COUNTDOWN, Countdown.id), ~_is_current()
+    ).count()
+
+
 def _delete_from_history(db: Session, countdowns: list[Countdown]) -> int:
     """Off Admin's list, and the typed text gone from the database. What Stats count (that it
     ran, and how it ended) and the coins it cost stay (ADR-0067)."""

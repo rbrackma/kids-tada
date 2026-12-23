@@ -160,3 +160,16 @@ def test_the_password_never_follows_a_plain_http_address(client, db):
     answer = client.put("/admin/logins/child1", json=BODY | {"url": "http://example.test/"})
     assert answer.status_code == 422
     assert logins.children(db) == []
+
+
+def test_a_login_can_be_read_back_on_the_nas(db, capsys):
+    """ADR-0080: by a command in the container, never by an endpoint."""
+    from app import show_secret
+
+    db.add(SchoolLogin(child_id="child1", username="l.made-up", password="a-made-up-password"))
+    db.commit()
+    show_secret.main([])
+    assert "made-up" not in capsys.readouterr().out
+    show_secret.main(["--show"])
+    shown = capsys.readouterr().out
+    assert "l.made-up" in shown and "a-made-up-password" in shown

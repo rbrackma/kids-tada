@@ -118,3 +118,20 @@ def test_starting_the_module_encrypts_the_old_file(tmp_path, monkeypatch, key_fo
         pass
     assert SECRET.encode() not in path.read_bytes()
     assert read_secret(path) == SECRET
+
+
+def test_it_can_be_read_back_on_the_nas(tmp_path, key_folder, monkeypatch, capsys):
+    """ADR-0080: by a command in the container, never by an endpoint."""
+    from app import show_secret
+
+    monkeypatch.setattr(settings, "familysafety_module_credentials_file", str(tmp_path / "signin"))
+    show_secret.main([])
+    assert "nothing kept" in capsys.readouterr().out
+    write_secret(tmp_path / "signin", SECRET)
+    show_secret.main([])
+    assert SECRET not in capsys.readouterr().out
+    show_secret.main(["--show"])
+    assert SECRET in capsys.readouterr().out
+    next(key_folder.iterdir()).unlink()
+    show_secret.main(["--show"])
+    assert "can't be opened" in capsys.readouterr().out

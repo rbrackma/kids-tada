@@ -51,6 +51,10 @@ Admin wins, and a child removed in Admin doesn't come back from an old line. Adm
 - **Keep the children in `.env`, move the rest.** The children are what a family changes first.
 - **One database for all modules.** Each module keeps its own accounts, so it still works, and still can be removed, alone.
 
+**Removing a child** (added 2026-12-23) needs the child's name typed, checked by the backend too. `CHILD_DELETION_ONLY_ON_NAS=true`
+locks it: Admin and its API refuse, and `scripts/remove-child.sh` does it on the NAS. This one setting is in `.env` on
+purpose: Admin has no password, so a lock kept there could be opened by whoever it should stop.
+
 ## Consequences
 
 - Nothing to restart after a change in Admin.

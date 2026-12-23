@@ -170,3 +170,16 @@ def test_a_new_password_counts_for_the_whole_family(client, db):
     client.put("/admin/logins/child1", json=BODY)
     client.put("/admin/logins/child2", json=BODY | {"student": "4712", "password": "a-new-one"})
     assert {c.password for c in logins.children(db)} == {"a-new-one"}
+
+
+def test_a_login_can_be_read_back_on_the_nas(db, capsys):
+    """ADR-0080: by a command in the container, never by an endpoint."""
+    from app import show_secret
+
+    db.add(SchoolLogin(child_id="child1", email="l.made-up", password="a-made-up-password"))
+    db.commit()
+    show_secret.main([])
+    assert "made-up" not in capsys.readouterr().out
+    show_secret.main(["--show"])
+    shown = capsys.readouterr().out
+    assert "l.made-up" in shown and "a-made-up-password" in shown

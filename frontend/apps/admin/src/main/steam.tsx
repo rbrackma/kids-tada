@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames } from '../shared'
+import { SecretHelp } from '../SecretHelp'
 import { useT, type T } from '../i18n'
 import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { ChildLinks } from './child_links'
@@ -139,6 +140,7 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
         </a>
         <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
       </StatusLine>
+      <div className="mb-3"><SecretHelp what="steam" /></div>
 
       {state === 'ready' && status?.sign_in_valid && <ChildLinks provider="steam" service="Steam" children={children} onChanged={load} />}
       {control.managed !== false && state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}

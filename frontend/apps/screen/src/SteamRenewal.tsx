@@ -38,7 +38,7 @@ type SteamState = 'off' | 'ok' | 'expiring' | 'expired' | 'unreachable'
 type SteamStatus = { state: SteamState; until: string | null }
 type FamilyLinkState = 'off' | 'ok' | 'expired' | 'unreachable'
 type FamilySafetyState = FamilyLinkState
-type GiphyState = 'not_set' | 'ok' | 'refused'
+type GiphyState = 'not_set' | 'ok' | 'paused' | 'refused'
 type Poll = { status: 'pending' | 'done' | 'expired' | 'idle' | 'refused'; qr_svg: string | null; until: string | null }
 
 const STATUS_REFRESH_MS = 5 * 60_000

@@ -73,8 +73,12 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+# How the id of a list or a task made in Kids-TaDa starts. Google's ids never look like that.
+OWN_ID = "kt-"
+
+
 def _new_id() -> str:
-    return f"kt-{uuid.uuid4().hex[:16]}"
+    return f"{OWN_ID}{uuid.uuid4().hex[:16]}"
 
 
 # --- The source of truth -----------------------------------------------------------------
@@ -194,6 +198,9 @@ def _items_by_list(db: Session, list_ids: list[str]) -> dict[str, list[TaskItem]
         .filter(TaskItem.list_id.in_(list_ids), TaskItem.deleted_at.is_(None))
         .order_by(TaskItem.position, TaskItem.id)
     )
+    if get_source(db) == "google":
+        # Added here to a list of Google's: it isn't in Google, so it waits for Kids-TaDa's lists.
+        rows = rows.filter(TaskItem.id.not_like(f"{OWN_ID}%"))
     for row in rows:
         found[row.list_id].append(row)
     return found
@@ -283,7 +290,7 @@ def _copy_items(db: Session, list_id: str, tasks: list[dict]) -> None:
         elif _assign(row, **values):
             row.updated_at = _now()
     for row in db.query(TaskItem).filter(TaskItem.list_id == list_id, TaskItem.deleted_at.is_(None)):
-        if row.id not in seen:
+        if row.id not in seen and not row.id.startswith(OWN_ID):
             row.deleted_at = _now()
 
 
@@ -309,7 +316,8 @@ def mirror_all(db: Session, child_id: str, google_lists: list[dict]) -> None:
         _copy_list(db, child_id, google_list["id"], google_list["title"], position)
         _copy_items(db, google_list["id"], google_list.get("tasks", []))
     stale = db.query(TaskList).filter(
-        TaskList.child_id == child_id, TaskList.origin == "google", TaskList.deleted_at.is_(None)
+        TaskList.child_id == child_id, TaskList.origin == "google", TaskList.deleted_at.is_(None),
+        TaskList.set_aside.is_(False),
     )
     for row in stale:
         if row.id not in seen:
@@ -501,8 +509,12 @@ def switch_to_google(
     Lists made in Kids-TaDa are either created in Google (`create_in_google(child, title,
     task_titles)` returns the new list id; screen-time rules follow it) or set aside. Each
     created list is committed on its own, so a failure halfway leaves no list created twice
-    on a retry; the source only changes once every list is dealt with. Lists that came from
-    Google need nothing: the next poll refreshes them, local edits included.
+    on a retry; the source only changes once every list is dealt with.
+
+    Lists that came from Google are set aside too, and the copy made right after brings back each
+    one Google still has, in Google's version. One it no longer has stays aside instead of being
+    lost: it is there again with Kids-TaDa's lists. The same goes for tasks added here to a list of
+    Google's (`_items_by_list`).
     """
     if builtin_lists not in BUILTIN_LISTS_CHOICES:
         raise TaskListError("invalid_choice")
@@ -520,6 +532,8 @@ def switch_to_google(
         task_list.deleted_at = _now()
         db.commit()
         created += 1
+    for row in db.query(TaskList).filter(TaskList.origin == "google", TaskList.deleted_at.is_(None)):
+        row.set_aside = True
     _set_source(db, "google")
     db.commit()
     return {"source": "google", "created": created, "set_aside": set_aside}

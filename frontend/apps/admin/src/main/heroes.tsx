@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, SuperHeroImages, sendDelete, useRewardUnitIcon } from '../shared'
-import { Choice, DeleteButton, Field, Fold, HistoryList, Note, Section } from '../ui'
+import { Choice, DeleteButton, Field, Fold, HistoryList, historyPage, type HistoryPage, Note, Section } from '../ui'
 import { useT, type T } from '../i18n'
 import type { Task } from './tasks'
 
@@ -78,13 +78,13 @@ export async function fetchCountdowns(): Promise<Countdown[]> {
   return data.map(fromBackendCountdown)
 }
 
-export async function fetchCountdownHistory(beforeId: number | null, limit: number): Promise<Countdown[]> {
+export async function fetchCountdownHistory(beforeId: number | null, limit: number): Promise<HistoryPage<Countdown>> {
   const params = new URLSearchParams({ scope: 'history', limit: String(limit) })
   if (beforeId !== null) params.set('before_id', String(beforeId))
   const res = await fetch(`${API}/countdowns?${params}`)
   if (!res.ok) throw new Error(`GET countdowns history failed: ${res.status}`)
   const data: BackendCountdown[] = await res.json()
-  return data.map(fromBackendCountdown)
+  return historyPage(res, data.map(fromBackendCountdown))
 }
 
 export type SuperStopOption = { id: number; childId: string; label: string }

@@ -23,7 +23,7 @@ const en: Same<typeof fr> = {
       },
       see: {
         q: 'Can I see a password I typed again?',
-        a: 'No. No page shows it, not even to you. If you forgot it, change it with the service, then in Admin.',
+        a: 'Not in Admin: no page shows it, not even to you. If a connection fails, look at “It doesn’t work?” under its form.\n\nAs a last resort, the NAS administrator can read it back there, with a command given in the same place. For security, that is the only way.',
       },
       leaked: {
         q: 'I think somebody knows one of my passwords. What now?',

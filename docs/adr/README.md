@@ -78,6 +78,7 @@
 | [0077](0077-extra-time-from-todays-overview.md) | A « Temps en plus » button per system in today's overview; when it is closed, the time also opens it | **Accepted** | 2026-12-23 |
 | [0078](0078-settings-in-admin-not-in-env.md) | Children, linked accounts and coins are set in Admin; `.env` only says what to start, and every problem leads to its repair | **Accepted** | 2026-12-23 |
 | [0079](0079-one-screen-per-child.md) | A child's own screen by address (`/emma`, `/emma-leo`), what Family Link and Family Safety can filter, and pairing as the real lock | **Proposed** | 2026-12-23 |
+| [0080](0080-secrets-are-read-back-only-on-the-nas.md) | Admin never gives a password, key or token back; to find out why one fails, it is read on the NAS with `scripts/show-secrets.sh` | Accepted | 2026-12-23 |
 
 ## Format
 

@@ -102,6 +102,8 @@ class TestFiles:
         everything = client.get("/admin/files").json()
 
         assert client.get("/admin/files", params={"before": "2000-01-01T00:00:00Z"}).json() == []
+        first = client.get("/admin/files", params={"before": "2999-01-01T00:00:00Z", "limit": 1})
+        assert (len(first.json()), first.headers["X-Total-Count"]) == (1, "5")
         assert len(client.get("/admin/files", params={"before": "2999-01-01T00:00:00Z"}).json()) == 5
         seen, last = [], None
         while True:

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LANGUAGES, LANGUAGE_NAMES, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import { API } from '../shared'
-import { Check, Note, Section } from '../ui'
+import { Check, Flag, Note, Section, type Country } from '../ui'
 import { useT } from '../i18n'
 
 // System: kiosk behaviour settings, the language, the debug resets — and the database
@@ -169,15 +169,20 @@ export function DebugSection({ onResetTasks, onResetCoins }: {
 
 // One language for the whole household. Saving it changes Admin at once (onSaved) and the
 // kiosk at its next /config poll, within a minute.
+// The country whose flag stands for each language.
+export const LANGUAGE_COUNTRY: Record<Language, Country> = { fr: 'fr', en: 'gb', de: 'de' }
+
+// A tap on a flag is enough: the whole page changes at once, so there is nothing to confirm.
 export function LanguageSection({ onSaved }: { onSaved: (language: Language) => void }) {
   const current = useLanguage()
   const t = useT()
-  const [choice, setChoice] = useState<Language>(current)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
-  useEffect(() => { setChoice(current) }, [current])
+  const [saving, setSaving] = useState<Language | null>(null)
+  const [failed, setFailed] = useState(false)
 
-  const save = async () => {
-    setState('saving')
+  const save = async (choice: Language) => {
+    if (choice === current || saving) return
+    setSaving(choice)
+    setFailed(false)
     try {
       const res = await fetch(`${API}/admin/language`, {
         method: 'PUT',
@@ -186,26 +191,32 @@ export function LanguageSection({ onSaved }: { onSaved: (language: Language) => 
       })
       if (!res.ok) throw new Error(String(res.status))
       onSaved(toLanguage((await res.json()).language))
-      setState('saved')
     } catch {
-      setState('failed')
+      setFailed(true)
+    } finally {
+      setSaving(null)
     }
   }
 
   return (
-    <Section icon="🌐" title={t('language.title')} help={t('language.help')}>
+    <Section
+      icon={<Flag country={LANGUAGE_COUNTRY[current]} big />} title={t('language.title')} help={t('language.help')}
+      aside={<span className="text-sm text-white/85">{t(`common.flags.${LANGUAGE_COUNTRY[current]}`)}</span>}
+    >
       <div className="card flex flex-col gap-3">
-        <select
-          className="field" value={choice} aria-label={t('language.title')}
-          onChange={e => { setChoice(toLanguage(e.target.value)); setState('idle') }}
-        >
-          {LANGUAGES.map(l => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
-        </select>
-        {state === 'saved' && <Note ok>{t('language.saved')}</Note>}
-        {state === 'failed' && <Note>{t('language.failed')}</Note>}
-        <button onClick={save} disabled={choice === current || state === 'saving'} className="btn btn-main">
-          {state === 'saving' ? t('language.saving') : t('language.save')}
-        </button>
+        <div role="group" aria-label={t('language.title')} className="grid grid-cols-3 gap-2">
+          {LANGUAGES.map(l => (
+            <button
+              key={l} type="button" lang={l} aria-pressed={l === current} disabled={saving !== null} onClick={() => save(l)}
+              className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 px-1 py-3 ${l === current ? 'border-indigo-600 bg-indigo-50' : 'border-gray-200 hover:border-gray-400'}`}
+            >
+              <span className="text-4xl leading-none"><Flag country={LANGUAGE_COUNTRY[l]} big /></span>
+              <span className="text-sm font-bold">{LANGUAGE_NAMES[l]}</span>
+              <span className="text-xs text-gray-600">{saving === l ? t('language.saving') : l === current ? `✓ ${t('language.chosen')}` : t(`common.flags.${LANGUAGE_COUNTRY[l]}`)}</span>
+            </button>
+          ))}
+        </div>
+        {failed && <Note>{t('language.failed')}</Note>}
       </div>
     </Section>
   )

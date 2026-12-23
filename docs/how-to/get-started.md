@@ -75,8 +75,10 @@ generated once from it. The full walkthrough is in
 client) and [section 3](test-locally.md#3-first-time-oauth-token) (the token).
 
 You end up with a **`token.json`** file. Give it to Kids-TaDa when you add the child (next step): in the child's
-form, open **Google Tasks** and touch **Ajouter une connexion Google**. Kids-TaDa encrypts it. Keep the original
-somewhere safe.
+form, open **Google Tasks** and touch **Ajouter une autre connexion Google**. Kids-TaDa tries it with Google, then keeps it
+encrypted. Keep the original somewhere safe.
+
+**Several children, one Google account?** Give the file once. For the others, choose **la même que …** in the same place.
 
 **Check it worked:** the checklist's step 2 turns ✅ within a minute.
 

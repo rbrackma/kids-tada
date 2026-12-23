@@ -17,6 +17,7 @@ from app.schemas import (
     GifStatsOut,
     GiphyKeyRequest,
     GiphyKeywordsOut,
+    GiphyPausedIn,
     UpdateGifSettingsRequest,
     UpdateGiphyKeywordsRequest,
 )
@@ -44,6 +45,7 @@ from app.services.gifs import (
     get_per_download,
     giphy_state,
     max_per_download,
+    pause_giphy,
     pending_path,
     run_manual_gif_download_for_child,
     set_max_kept,
@@ -156,9 +158,16 @@ def remove_giphy_key(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B00
     return gif_stats(db)
 
 
+@router.put("/gifs/giphy-paused", response_model=GifStatsOut)
+def set_giphy_paused(body: GiphyPausedIn, db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - FastAPI DI idiom
+    """Off for now, or on again. The key stays on the NAS either way."""
+    pause_giphy(db, body.paused)
+    return gif_stats(db)
+
+
 @router.get("/kiosk/giphy/status")
 def kiosk_giphy_status(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
-    """{state: not_set | ok | refused} -- for the kiosk's ⚙️. The key itself is pasted in Admin."""
+    """{state: not_set | ok | paused | refused} -- for the kiosk's ⚙️. The key itself is pasted in Admin."""
     return {"state": giphy_state(db)}
 
 

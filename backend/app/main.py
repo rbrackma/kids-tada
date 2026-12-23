@@ -239,6 +239,7 @@ app.add_middleware(
     allow_origin_regex=r"^https?://[^/]+:(12345|9999)$",
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],
 )
 
 app.include_router(tasks_router)

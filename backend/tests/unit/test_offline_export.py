@@ -523,6 +523,20 @@ class TestTheEndpoints:
             "gifs_available", "avg_gif_bytes", "gif_bytes_total", "shell_bytes", "total_bytes",
         }
 
+    def test_the_newest_pack_is_apart_and_the_older_ones_go_together(self, client, export_dir):
+        export_dir.mkdir(parents=True, exist_ok=True)
+        names = [f"kids-tada-offline-2026-12-0{n}.zip" for n in range(1, 5)]
+        for name in names:
+            (export_dir / name).write_bytes(b"zip")
+        url = "/admin/offline-export"
+        shown = lambda **params: [e["filename"] for e in client.get(url, params=params).json()]
+        assert shown(scope="current") == names[-1:]
+        assert client.get(url, params={"scope": "history", "limit": 1}).headers["X-Total-Count"] == "3"
+        assert shown(scope="history", limit=2) == [names[2], names[1]]
+        assert shown(scope="history", limit=2, before=names[1]) == [names[0]]
+        assert client.delete(f"{url}/history").json() == {"deleted": 3}
+        assert shown() == names[-1:]
+
     def test_create_then_list_then_delete_round_trip(self, client):
         created = client.post("/admin/offline-export", json={"days": 2, "gif_count": 0})
         assert created.status_code == 200

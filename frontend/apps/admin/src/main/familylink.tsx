@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames, sendDelete } from '../shared'
+import { SecretHelp } from '../SecretHelp'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
@@ -86,6 +87,7 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
         </button>
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
       </StatusLine>
+      <div className="mb-3"><SecretHelp what="familylink" /></div>
       {state === 'ready' && status?.cookie_valid && <ChildLinks provider="family_link" service="Family Link" children={children} onChanged={check} />}
       {control.managed !== false && state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
       {state === 'ready' && <SessionJournal reloadKey={status} />}

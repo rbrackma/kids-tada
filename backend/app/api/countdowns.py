@@ -1,7 +1,7 @@
 from datetime import UTC
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -34,6 +34,7 @@ from app.services.countdowns import (
     acknowledge_countdown,
     admit_not_stopped,
     cancel_countdown,
+    count_countdown_history,
     create_super_stop_option,
     delete_countdown_from_history,
     delete_countdown_history,
@@ -53,6 +54,7 @@ from app.services.countdowns import (
     tick_extra_task,
     update_countdown,
 )
+from app.services.history import TOTAL_HEADER
 from app.services.tasks import UnknownChildError
 
 router = APIRouter(tags=["countdowns"])
@@ -132,6 +134,7 @@ def admin_start_countdown(
 
 @router.get("/countdowns", response_model=list[CountdownOut])
 def admin_list_countdowns(
+    response: Response,
     scope: Literal["current", "history"] | None = None,
     limit: int | None = Query(default=None, ge=1, le=500),
     before_id: int | None = None,
@@ -140,6 +143,8 @@ def admin_list_countdowns(
     """Admin's list (ADR-0053): `scope=current` is what's running or from today,
     `scope=history` the rest, paged with `limit` / `before_id`. No parameters: everything,
     as before."""
+    if scope == "history":
+        response.headers[TOTAL_HEADER] = str(count_countdown_history(db))
     return [_to_out(db, c) for c in list_countdowns(db, scope, limit, before_id)]
 
 

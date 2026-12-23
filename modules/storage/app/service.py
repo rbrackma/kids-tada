@@ -244,6 +244,14 @@ class WatchService:
                 query = query.filter(earlier)
             return query.order_by(Event.at.desc(), Event.id.desc()).limit(limit).all()
 
+    def count_events(self, before: datetime, child_id: str | None = None) -> int:
+        """How many changes there are from before a time (naive UTC): the size of Admin's history."""
+        with self._store.session() as db:
+            query = db.query(Event).filter(Event.at < before)
+            if child_id is not None:
+                query = query.filter(Event.child_id == child_id)
+            return query.count()
+
     def delete_events(
         self, before: datetime | None = None, event_id: int | None = None, child_id: str | None = None,
     ) -> int:

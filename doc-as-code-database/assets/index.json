@@ -35,7 +35,8 @@
     "child_settings",
     "gif_settings",
     "gif_download_settings",
-    "giphy_connection"
+    "giphy_connection",
+    "giphy_pause"
    ]
   },
   {

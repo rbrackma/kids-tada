@@ -269,3 +269,58 @@ class TestSwitching:
         task_lists.mirror_all(db, "child1", [{"id": "g", "title": "LMMJVSD - Lina - Soir",
                                               "tasks": [{"id": "t1", "title": "Lire"}]}])
         assert db.get(TaskList, "g").label == "Soir"
+
+
+GOOGLE = [{"id": "g", "title": "LMMJVSD - Lina - Soir", "tasks": [{"id": "t1", "title": "Lire"}]}]
+
+
+class TestThereAndBack:
+    """What a parent finds after trying Kids-TaDa's lists and going back, both ways."""
+
+    def shown(self, db):
+        lists = [lst for lst in task_lists.admin_view(db) if not lst["set_aside"]]
+        return {lst["label"]: [i["title"] for i in lst["items"]] for lst in lists}
+
+    @pytest.fixture
+    def edited(self, db):
+        """Copied from Google, switched to Kids-TaDa, then changed there."""
+        task_lists.mirror_all(db, "child1", GOOGLE)
+        task_lists.switch_to_builtin(db)
+        task_lists.update_item(db, "t1", title="Lire vingt minutes")
+        task_lists.create_item(db, "g", "Ranger")
+        own = task_lists.create_list(db, "child1", "Piscine")
+        task_lists.create_item(db, own.id, "Maillot")
+        return db
+
+    def back_to_google(self, db, still_there):
+        task_lists.switch_to_google(db, "keep_aside", lambda *_: pytest.fail("nothing to create"))
+        task_lists.mirror_all(db, "child1", still_there)
+
+    def test_google_shows_its_own_version_and_what_it_lacks_waits_aside(self, edited):
+        assert self.shown(edited) == {"Soir": ["Lire vingt minutes", "Ranger"], "Piscine": ["Maillot"]}
+        self.back_to_google(edited, GOOGLE)
+        assert self.shown(edited) == {"Soir": ["Lire"]}
+        assert [t.title for t in task_provider._from_copy(LINA, MONDAY)] == ["Lire"]
+
+        task_lists.mirror_all(edited, "child1", GOOGLE)  # later passes don't lose them either
+        task_lists.switch_to_builtin(edited)
+        # The added task and list are back. The changed title is Google's: the one thing not kept.
+        assert self.shown(edited) == {"Soir": ["Lire", "Ranger"], "Piscine": ["Maillot"]}
+
+    def test_an_empty_google_loses_nothing(self, edited):
+        self.back_to_google(edited, [])
+        task_lists.mirror_all(edited, "child1", [])
+        assert self.shown(edited) == {}
+        task_lists.switch_to_builtin(edited)
+        assert self.shown(edited) == {"Soir": ["Lire vingt minutes", "Ranger"], "Piscine": ["Maillot"]}
+
+    def test_a_list_deleted_in_google_later_on_does_not_come_back(self, edited):
+        self.back_to_google(edited, GOOGLE)
+        task_lists.mirror_all(edited, "child1", [])
+        task_lists.switch_to_builtin(edited)
+        assert self.shown(edited) == {"Piscine": ["Maillot"]}
+
+    def test_a_list_put_back_in_google_is_shown_again(self, edited):
+        self.back_to_google(edited, [])
+        task_lists.mirror_all(edited, "child1", GOOGLE)
+        assert self.shown(edited) == {"Soir": ["Lire"]}

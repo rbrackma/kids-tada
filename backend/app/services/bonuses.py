@@ -65,6 +65,12 @@ def list_bonuses(
     return query.order_by(CoinBonus.created_at.desc()).all()
 
 
+def count_bonus_history(db: Session) -> int:
+    return db.query(CoinBonus).filter(
+        history.not_hidden(history.BONUS, CoinBonus.id), CoinBonus.created_at < start_of_today_utc_naive()
+    ).count()
+
+
 def delete_bonus_from_history(db: Session, bonus_id: int) -> None:
     """Off Admin's list for good. The coins it gave, and its place in Stats, stay (ADR-0067).
     One the child can still tap is taken back first."""

@@ -70,6 +70,7 @@ export const fr = {
     },
     giphy: {
       ok: '✅ Giphy est connecté : de nouveaux GIFs arrivent chaque nuit.',
+      paused: 'En pause : un parent a coupé les nouveaux GIFs dans Admin → Famille → 🎞️ GIFs.',
       not_set: 'Pas connecté. Giphy envoie les GIFs qui fêtent une tâche faite. C’est facultatif.',
       refused: '⚠️ La clé Giphy ne marche plus : plus de nouveaux GIFs.',
       howTo: 'Comment se connecter ?',

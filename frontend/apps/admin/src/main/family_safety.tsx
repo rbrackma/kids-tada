@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChildSummary } from '../shared'
 import { STATUS_LINK, Section, StatusLine } from '../ui'
+import { SecretHelp } from '../SecretHelp'
 import { useT } from '../i18n'
 import { call, ChildPlaytime, HttpError, PlaytimeService } from './steam'
 import { ChildLinks } from './child_links'
@@ -47,6 +48,7 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
         </a>
         <a className={STATUS_LINK} href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>
       </StatusLine>
+      <div className="mb-3"><SecretHelp what="familysafety" /></div>
 
       {connected && <ChildLinks provider="family_safety" service="Family Safety" children={children} onChanged={load} />}
       {control.managed !== false && connected && linked.map(c => <ChildPlaytime key={c.id} child={c} service={FAMILY_SAFETY} />)}

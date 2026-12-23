@@ -128,7 +128,7 @@ export function ListsSection({ children }: { children: ChildSummary[] }) {
   const orphans = visible.filter(l => !shownChildren.some(c => c.id === l.childId) && !known.has(l.childId))
 
   return (
-    <Section icon="📋" title={t('lists.title')} help={t('lists.intro')}>
+    <Section icon="📋" title={t('lists.title')} help={<ListsHelp />}>
 
       {failed && <p className="text-sm text-red-300 mb-3">{t('lists.loadFailed')}</p>}
       {source && visible.length === 0 && shownChildren.length > 0 && <StartHere info={source} onSwitched={reload} />}
@@ -670,6 +670,26 @@ function AddItem({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
         className="flex-1 min-w-0 bg-transparent text-base  py-2"
       />
       {title.trim() && <button className={`${button} bg-indigo-600 text-white`} onClick={add}>{t('lists.add')}</button>}
+    </div>
+  )
+}
+
+// Behind « ? »: what happens to the lists when the household changes its mind, one way and the
+// other. Every line here is a test: `TestThereAndBack` in backend/tests/unit/test_task_lists.py.
+function ListsHelp() {
+  const t = useT()
+  const block = (title: string, lines: string[]) => (
+    <div>
+      <p className="font-bold text-white">{title}</p>
+      <ul className="mt-1 flex flex-col gap-1">{lines.map(l => <li key={l}>{l}</li>)}</ul>
+    </div>
+  )
+  return (
+    <div className="py-1 flex flex-col gap-4">
+      <p>{t('lists.intro')}</p>
+      {block(t('lists.switching.toKidsTada'), [t('lists.switching.takenOver'), t('lists.switching.googleUntouched')])}
+      {block(t('lists.switching.toGoogle'), [t('lists.switching.newLists'), t('lists.switching.addedTasks'), t('lists.switching.missing'), t('lists.switching.changed')])}
+      {block(t('lists.switching.always'), [t('lists.switching.kept'), t('lists.switching.back')])}
     </div>
   )
 }

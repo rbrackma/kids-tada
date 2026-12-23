@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -12,6 +12,7 @@ from app.services.bonuses import (
     BonusNotOwnedError,
     BonusUnavailableError,
     claim_bonus,
+    count_bonus_history,
     create_bonus,
     delete_bonus_from_history,
     delete_bonus_history,
@@ -19,6 +20,7 @@ from app.services.bonuses import (
     list_bonuses_for_child,
     revoke_bonus,
 )
+from app.services.history import TOTAL_HEADER
 from app.services.tasks import UnknownChildError
 
 router = APIRouter(tags=["bonuses"])
@@ -47,6 +49,7 @@ def admin_create_bonus(
 
 @router.get("/bonuses", response_model=list[BonusOut])
 def admin_list_bonuses(
+    response: Response,
     scope: Literal["current", "history"] | None = None,
     limit: int | None = Query(default=None, ge=1, le=500),
     before_id: int | None = None,
@@ -54,6 +57,8 @@ def admin_list_bonuses(
 ) -> list[BonusOut]:
     """Admin's list (ADR-0053): `scope=current` is today's bonuses, `scope=history` older ones,
     paged with `limit` / `before_id`. No parameters: everything, as before."""
+    if scope == "history":
+        response.headers[TOTAL_HEADER] = str(count_bonus_history(db))
     return [_to_out(b) for b in list_bonuses(db, scope, limit, before_id)]
 
 

@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
-import { DeleteButton, Field, HistoryList, Note, Rich, Section } from '../ui'
+import { DeleteButton, Field, HistoryList, historyPage, type HistoryPage, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
 import { HomeworkWindow } from '../main/values'
 import { fetchLogins, SchoolLogin, SchoolLoginForm } from './logins'
@@ -89,16 +89,16 @@ export type HomeworkCompletion = {
 // continuing from the last one shown (its time and id: homework ids are strings).
 export async function fetchHomeworkCompletions(
   scope: 'current' | 'history' = 'current', limit = 200, last: HomeworkCompletion | null = null,
-): Promise<HomeworkCompletion[]> {
+): Promise<HistoryPage<HomeworkCompletion>> {
   const params = new URLSearchParams({ scope, limit: String(limit) })
   if (last) { params.set('before', last.completedAt); params.set('before_id', last.id) }
   const res = await fetch(`${API}/homework/completions?${params}`)
   if (!res.ok) throw new Error(`completions ${res.status}`)
-  return (await res.json()).map((c: Record<string, never>) => ({
+  return historyPage(res, (await res.json()).map((c: Record<string, never>) => ({
     id: c['id'], childId: c['child_id'], subject: c['subject'], dueDate: c['due_date'],
     coinsAwarded: c['coins_awarded'], aheadOfHorizon: c['ahead_of_horizon'],
     completedAt: c['completed_at'], undoneAt: c['undone_at'],
-  }))
+  })))
 }
 
 export function syncStatusLabel(status: string, t: T): { text: string; className: string } {
@@ -271,7 +271,7 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
     // Completions come from the backend and must not be lost just because the
     // module is unreachable — undo is exactly what a parent reaches for when
     // something has gone wrong.
-    fetchHomeworkCompletions().then(setCompletions).catch(() => setCompletions([]))
+    fetchHomeworkCompletions().then(page => setCompletions(page.items)).catch(() => setCompletions([]))
     locateHomeworkModule()
       .then(() => Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears(), fetchLogins(HOMEWORK_API)]))
       .then(([s, subj, y, l]) => {
@@ -369,6 +369,11 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
     ...children.map(c => ({ id: c.id, name: c.name })),
     ...status.filter(s => !children.some(c => c.id === s.childId)).map(s => ({ id: s.childId, name: s.name })),
   ]
+  // Only these can be read: a child without a working login has nothing to fetch.
+  const synced = rows.filter(({ id }) => {
+    const state = logins?.find(l => l.childId === id)?.state
+    return status.some(s => s.childId === id) && state !== 'disconnected' && state !== 'broken'
+  }).map(r => r.name)
   const shownSubjects = subjects.filter(s => yearFilter === null || s.schoolYearId === yearFilter)
 
   return (
@@ -381,9 +386,10 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
             {rows.map(({ id, name }) => {
               const s = status.find(x => x.childId === id)
               const login = logins?.find(l => l.childId === id)
+              const connected = s && login?.state !== 'disconnected'
               const label = login?.state === 'broken'
                 ? { text: t('homework.login.brokenShort'), className: 'bg-red-100 text-red-700' }
-                : s ? syncStatusLabel(s.status, t) : { text: t('homework.login.none'), className: 'bg-gray-100 text-gray-600' }
+                : connected ? syncStatusLabel(s.status, t) : { text: t('homework.login.none'), className: 'bg-gray-100 text-gray-600' }
               return (
                 <div key={id} className="py-3 first:pt-0 last:pb-0 text-sm">
                   <p className="flex items-center gap-2 flex-wrap">
@@ -400,9 +406,12 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
                   )}
                   {s?.status === 'error' && s.detail && <p className="text-xs text-red-700 font-mono break-words">{s.detail}</p>}
                   {login?.state === 'broken' && <p className="mt-1">{t('homework.login.broken')}</p>}
-                  {logins && editing !== id && (
-                    <button type="button" onClick={() => setEditing(id)} className={`btn mt-2 w-full ${s ? 'btn-soft' : 'btn-main'}`}>
-                      {s ? t('homework.login.change') : `🔌 ${t('homework.login.connect')}`}
+                  {logins && (
+                    <button
+                      type="button" aria-expanded={editing === id} onClick={() => setEditing(editing === id ? null : id)}
+                      className={`btn mt-2 w-full ${connected || editing === id ? 'btn-soft' : 'btn-main'}`}
+                    >
+                      {editing === id ? `▴ ${t('homework.login.close')}` : connected ? t('homework.login.change') : `🔌 ${t('homework.login.connect')}`}
                     </button>
                   )}
                   {logins && editing === id && (
@@ -416,10 +425,13 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
               )
             })}
           </div>
-          {status.length > 0 && (
-            <button disabled={syncing} onClick={runSync} className="btn btn-main">
-              {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
-            </button>
+          {synced.length > 0 && (
+            <div className="border-t border-gray-200 pt-3 flex flex-col gap-2">
+              <button disabled={syncing} onClick={runSync} className="btn btn-main">
+                {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
+              </button>
+              <p className="text-xs text-gray-600">{t('homework.syncHelp', { names: synced.join(', ') })}</p>
+            </div>
           )}
         </div>
       </Section>

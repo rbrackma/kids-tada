@@ -210,3 +210,18 @@ def test_the_endpoints(client, api_db):
     assert len(client.get("/screen-time/rewards?scope=history&limit=10").json()) == 1
     assert client.delete("/screen-time/rewards/history").json() == {"deleted": 1}
     assert client.get("/screen-time/rewards?scope=history&limit=10").json() == []
+
+
+def test_the_real_number_comes_with_every_history(client, api_db):
+    """Not only « 10+ »: how many there are, whatever the page asked for."""
+    add_past(api_db)
+    for path, expected in [
+        ("/countdowns?scope=history", 3), ("/bonuses?scope=history", 3),
+        ("/homework/completions?scope=history", 2), ("/screen-time/rewards?scope=history", 1),
+        ("/rewards/history?owner_id=child1", 0),
+    ]:
+        page = client.get(f"{path}&limit=1", headers={"Origin": "http://nas.test:9999"})
+        assert page.headers["X-Total-Count"] == str(expected), path
+        assert "X-Total-Count" in page.headers["access-control-expose-headers"]
+    client.delete("/bonuses/history")
+    assert client.get("/bonuses?scope=history&limit=1").headers["X-Total-Count"] == "0"

@@ -10,6 +10,9 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 - **Current items** (what a parent can still act on, usually "today" or "running") stay open.
 - **Everything older** goes in `<HistoryList>` (`frontend/apps/admin/src/ui.tsx`): folded,
   10 most recent on opening, then « Afficher 100 de plus ».
+- **The title shows the real number**, never "10+", also while it is folded.
+- **Every history has a « ? »** that says deleting it changes neither the statistics nor the coins. `HistoryList` has
+  that text built in; a `help` of your own must say it too.
 - **Finished items of a working list are history too.** A list parents edit (rewards to win) keeps only
   what is still open, plus today's; used, done or bought ones from before go to a `<HistoryList>` under it,
   one per child or family pot. Never leave them struck through in the list.
@@ -39,13 +42,15 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
    - Declare the `/history` route before `/{id}`.
 6. Test: after deleting all, balance and stats are the same as before, and current entries are still there
    (`backend/tests/unit/test_history_delete.py`).
-7. Test: limit respected, `before_id` continues where the last page stopped, newest first.
+7. Send the whole number in the `X-Total-Count` header (`TOTAL_HEADER` in `services/history.py`), counted in SQL with the
+   same filters and without `before_id`.
+8. Test: limit respected, `before_id` continues where the last page stopped, newest first.
 
 ## Frontend
 
 ```tsx
 <HistoryList<Countdown>
-  fetchPage={(beforeId, limit) => fetchCountdownHistory(beforeId, limit)}
+  fetchPage={(beforeId, limit) => fetchCountdownHistory(beforeId, limit)}   // returns historyPage(res, items)
   getId={c => c.id}
   renderItem={(c, remove) => <CountdownRow countdown={c} remove={remove} />}
   deleteOne={c => sendDelete(`/countdowns/${c.id}`)}
@@ -57,8 +62,9 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 `fetchPage` must pass `limit` through: `HistoryList` asks for one more than it shows, to know
 whether a « plus » button is needed.
 
-A list that is not a log but the things themselves (scans, kept GIFs, offline packs) has a delete button per
-item and no "delete all": there, one tap would throw away real papers.
+A list that is not a log but the things themselves (scans, kept GIFs) has a delete button per
+item and no "delete all": there, one tap would throw away real papers. Offline packs are only copies: the newest stays
+open, the older ones are a `HistoryList` with "delete all" (`confirmAll` says that files really go).
 
 ## Don't
 

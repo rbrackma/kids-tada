@@ -74,8 +74,13 @@ pot's, for ever. The list now holds only what can still be won, with what was us
 was used before is « Utilisées », a history like the others, one per list. A used reward is
 really deleted, as coins and stats keep their own rows (`coin_transactions`, `reward_purchases`).
 
-Latest scans, kept GIFs and offline packs are deleted one by one only: they are the things
-themselves, not a log of them.
+Latest scans and kept GIFs are deleted one by one only: they are the things themselves, not a log of them.
+
+**Offline packs** (changed 2026-12-23) are only copies, and pile up. The newest stays open; the older ones are a
+history like the others, with « Tout supprimer », which erases their files.
+
+**The number beside a history** (added 2026-12-23) is the real one, never "10+": the backend sends it in
+`X-Total-Count`. Its « ? » says that deleting it changes neither the statistics nor the coins.
 
 ### 4. A superhero's typed task: 100 characters
 

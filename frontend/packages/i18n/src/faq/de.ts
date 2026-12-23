@@ -23,7 +23,7 @@ const de: Same<typeof fr> = {
       },
       see: {
         q: 'Kann ich ein eingegebenes Passwort wieder ansehen?',
-        a: 'Nein. Keine Seite zeigt es, auch dir nicht. Wenn du es vergessen hast, ändere es beim Dienst und dann in Admin.',
+        a: 'Nicht in Admin: Keine Seite zeigt es, auch dir nicht. Wenn eine Verbindung scheitert, schau unter ihrem Formular bei „Es klappt nicht?“ nach.\n\nNotfalls kann der NAS-Administrator es dort nachlesen, mit einem Befehl, der an derselben Stelle steht. Aus Sicherheitsgründen ist das der einzige Weg.',
       },
       leaked: {
         q: 'Ich glaube, jemand kennt eins meiner Passwörter. Was tun?',

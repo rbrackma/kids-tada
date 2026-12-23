@@ -48,6 +48,10 @@ def names(api):
     return [c["name"] for c in api.get("/config").json()["children"]]
 
 
+def remove(api, child_id, name):
+    return api.request("DELETE", f"/admin/household/children/{child_id}", json={"name": name})
+
+
 def test_an_old_env_is_taken_over_once(db, api, monkeypatch):
     old_env(monkeypatch, child_1_id="child1", child_1_name="Lina", child_1_token_file="t.json",
             child_2_id="child2", child_2_name="Hugo", coin_mode="shared")
@@ -57,7 +61,7 @@ def test_an_old_env_is_taken_over_once(db, api, monkeypatch):
         ("child1", "Lina", "t.json", True), ("child2", "Hugo", "", True)]
 
     api.put("/admin/household/children/child1", json={**LINA, "name": "Lili"})
-    api.delete("/admin/household/children/child2")
+    assert remove(api, "child2", " hugo ").status_code == 204
     api.put("/admin/household/values", json={"homework_coin_value": 5})
     household.start(db)  # the next start, with the same .env
     assert names(api) == ["Lili"]
@@ -77,7 +81,7 @@ def test_a_first_child_replaces_the_sample_one_without_a_restart(db, api, monkey
 
 def test_a_removed_child_keeps_its_id_and_comes_back(db, api):
     api.post("/admin/household/children", json=LINA)
-    api.delete("/admin/household/children/child1")
+    remove(api, "child1", "Lina")
     # Never the removed child's id: a new child must not find their coins.
     assert api.post("/admin/household/children", json={**LINA, "name": "Hugo"}).json()["id"] == "child2"
     assert [c["id"] for c in api.get("/admin/household/children").json()["removed"]] == ["child1"]
@@ -91,14 +95,45 @@ def test_a_child_that_is_not_right_is_refused(db, api, change):
     assert api.put("/admin/household/children/child9", json=LINA).status_code == 404
 
 
+TOKEN = {"refresh_token": "made-up", "client_id": "id", "client_secret": "secret"}
+
+
+def google_says(monkeypatch, state):
+    from app.services import gtasks_sync
+
+    monkeypatch.setattr(gtasks_sync, "connection_state", lambda _file: state)
+
+
 def test_a_google_token_is_kept_encrypted_and_offered(db, api, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "database_url", f"sqlite:///{(tmp_path / 'data.db').as_posix()}")
-    token = {"refresh_token": "made-up", "client_id": "id", "client_secret": "secret"}
-    assert api.post("/admin/household/google-token", json={"content": "{}"}).status_code == 422
-    name = api.post("/admin/household/google-token", json={"content": json.dumps(token)}).json()["google_file"]
+    google_says(monkeypatch, "ok")
+    name = api.post("/admin/household/google-token", json={"content": json.dumps(TOKEN)}).json()["google_file"]
     assert api.get("/admin/household/children").json()["google_tokens"] == [name]
     assert b"made-up" not in (tmp_path / name).read_bytes()
-    assert api.post("/admin/household/children", json={**LINA, "google_file": name}).status_code == 201
+    # A brother or sister can use the same one.
+    for child in (LINA, {**LINA, "name": "Hugo"}):
+        assert api.post("/admin/household/children", json={**child, "google_file": name}).status_code == 201
+
+    google_says(monkeypatch, "token_invalid")
+    check = api.get("/admin/household/google-check", params={"file": name})
+    assert check.json() == {"state": "token_invalid"}
+    assert api.get("/admin/household/google-check", params={"file": "../.env"}).status_code == 404
+
+
+def test_a_google_file_that_does_not_work_says_why_and_is_not_kept(db, api, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "database_url", f"sqlite:///{(tmp_path / 'data.db').as_posix()}")
+
+    def upload(content):
+        answer = api.post("/admin/household/google-token", json={"content": json.dumps(content)})
+        assert "made-up" not in answer.text
+        return answer.status_code, answer.json()["detail"]
+
+    assert upload({}) == (422, "not_a_token")
+    assert upload({"installed": {"client_id": "id"}}) == (422, "credentials_file")
+    for state, status in [("token_invalid", 422), ("api_disabled", 422), ("unreachable", 502)]:
+        google_says(monkeypatch, state)
+        assert upload(TOKEN) == (status, state)
+    assert household.google_tokens() == []
 
 
 def test_values_out_of_range_are_refused(db, api):
@@ -159,3 +194,39 @@ class TestLinks:
         monkeypatch.setattr(settings, "steam_provider_url", "")
         assert api.get("/admin/child-links/steam").status_code == 404
         assert api.get("/admin/child-links/other").status_code == 404
+
+
+def test_a_child_is_removed_only_with_their_name(db, api, monkeypatch):
+    api.post("/admin/household/children", json=LINA)
+    assert remove(api, "child1", "Hugo").json() == {"detail": "wrong_name"}
+    assert api.delete("/admin/household/children/child1").status_code == 422
+    assert names(api) == ["Lina"]
+    assert remove(api, "child1", "lina").status_code == 204
+    assert [c["name"] for c in api.get("/admin/household/children").json()["removed"]] == ["Lina"]
+
+
+def test_a_locked_household_removes_a_child_only_on_the_nas(db, api, monkeypatch, capsys):
+    from app import remove_child
+
+    api.post("/admin/household/children", json=LINA)
+    assert api.get("/admin/household/children").json()["deletion_only_on_nas"] is False
+    monkeypatch.setattr(settings, "child_deletion_only_on_nas", True)
+    assert remove(api, "child1", "Lina").status_code == 403
+    assert api.get("/admin/household/children").json()["deletion_only_on_nas"] is True
+    assert names(api) == ["Lina"]
+
+    monkeypatch.setattr(remove_child, "SessionLocal", sessionmaker(bind=db.get_bind()))
+    assert remove_child.main([]) == 0
+    assert "child1: Lina" in capsys.readouterr().out
+    assert remove_child.main(["child9"]) == 2
+    monkeypatch.setattr("builtins.input", lambda _: "Hugo")
+    assert remove_child.main(["child1"]) == 1
+    monkeypatch.setattr("builtins.input", lambda _: "Lina")
+    assert remove_child.main(["child1"]) == 0
+    db.expire_all()
+    assert [c.name for c in household.removed_children(db)] == ["Lina"]
+
+
+def test_the_lock_is_a_line_in_env():
+    assert Settings(_env_file=None, demo_mode=False).child_deletion_only_on_nas is False
+    assert Settings(_env_file=None, demo_mode=False, child_deletion_only_on_nas="true").child_deletion_only_on_nas is True

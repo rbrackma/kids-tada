@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { API, ChildSummary, formatBytes } from '../shared'
+import { API, ChildSummary, formatBytes, sendDelete } from '../shared'
 import { useT } from '../i18n'
-import { Field, Note, Rich, Section } from '../ui'
+import { DeleteButton, Field, HistoryList, historyPage, Note, Rich, Section, type HistoryPage } from '../ui'
 
 // Offline kiosk export (ADR-0045): a self-contained zip a household takes on holiday, with
 // no internet, no Docker, and no credentials of any kind in it — just that period's tasks
@@ -41,10 +41,32 @@ async function fetchEstimate(gifCount: number, childIds: string[]): Promise<Size
   return res.json()
 }
 
-async function fetchExports(): Promise<ExportEntry[]> {
-  const res = await fetch(`${API}/admin/offline-export`)
+// The newest pack is on the page; the ones before it are a history like the others (ADR-0053).
+async function fetchExports(scope: 'current' | 'history', limit = 1, last: ExportEntry | null = null): Promise<HistoryPage<ExportEntry>> {
+  const params = new URLSearchParams({ scope, limit: String(limit) })
+  if (last) params.set('before', last.filename)
+  const res = await fetch(`${API}/admin/offline-export?${params}`)
   if (!res.ok) throw new Error(`list failed: ${res.status}`)
-  return res.json()
+  return historyPage(res, await res.json())
+}
+
+const deletePack = (e: ExportEntry) => sendDelete(`/admin/offline-export/${encodeURIComponent(e.filename)}`)
+
+function Pack({ pack, remove }: { pack: ExportEntry; remove: ReactNode }) {
+  const t = useT()
+  const locale = useLocale()
+  return (
+    <div className="card !py-3 flex flex-col gap-2">
+      <p className="text-sm break-words">
+        {pack.filename}
+        <span className="block text-xs text-gray-600">{formatBytes(pack.size_bytes, t, locale)} · {formatDate(pack.created_at, locale)}</span>
+      </p>
+      <div className="flex gap-2">
+        <a href={downloadUrl(pack.filename)} download={pack.filename} className="btn btn-soft flex-1">⬇️ {t('offline.download')}</a>
+        {remove}
+      </div>
+    </div>
+  )
 }
 
 export default function OfflineExportSection({ children }: { children: ChildSummary[] }) {
@@ -66,7 +88,8 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
     }
   }, [children])
   const [estimate, setEstimate] = useState<SizeEstimate | null>(null)
-  const [exports, setExports] = useState<ExportEntry[]>([])
+  const [newest, setNewest] = useState<ExportEntry | null>(null)
+  const [version, setVersion] = useState(0)
   const [generating, setGenerating] = useState(false)
   const [justCreated, setJustCreated] = useState<ExportEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,7 +104,8 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
   }
 
   const refreshExports = useCallback(() => {
-    fetchExports().then(setExports).catch(() => {})
+    fetchExports('current').then(page => setNewest(page.items[0] ?? null)).catch(() => {})
+    setVersion(v => v + 1)
   }, [])
 
   useEffect(() => { refreshExports() }, [refreshExports])
@@ -125,11 +149,12 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
     }
   }
 
-  const remove = async (filename: string) => {
-    if (!window.confirm(t('offline.confirmDelete', { file: filename }))) return
-    await fetch(`${API}/admin/offline-export/${encodeURIComponent(filename)}`, { method: 'DELETE' })
-    if (justCreated?.filename === filename) setJustCreated(null)
-    refreshExports()
+  const removeNewest = (pack: ExportEntry) => {
+    setError(null)
+    deletePack(pack)
+      .then(() => { if (justCreated?.filename === pack.filename) setJustCreated(null) })
+      .catch(() => setError(t('history.deleteFailed')))
+      .finally(refreshExports)
   }
 
   const overAvailable = estimate !== null && gifCount > estimate.gifs_available
@@ -214,23 +239,19 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
         )}
       </div>
 
-      {exports.length > 0 && (
-        <div className="card !py-2 mt-3">
-          <h3 className="pt-2 text-sm font-bold">{t('offline.existing')}</h3>
-          <ul className="divide-y divide-gray-200">
-            {exports.map(e => (
-              <li key={e.filename} className="py-3 flex flex-col gap-2">
-                <p className="text-sm break-words">
-                  {e.filename}
-                  <span className="block text-xs text-gray-600">{formatBytes(e.size_bytes, t, locale)} · {formatDate(e.created_at, locale)}</span>
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <a href={downloadUrl(e.filename)} download={e.filename} className="btn btn-soft !px-2">⬇️ {t('offline.download')}</a>
-                  <button onClick={() => remove(e.filename)} className="btn btn-softbad !px-2">🗑 {t('common.delete')}</button>
-                </div>
-              </li>
-            ))}
-          </ul>
+      {newest && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-sm font-bold text-white">{t('offline.existing')}</h3>
+          <Pack pack={newest} remove={<DeleteButton onDelete={() => removeNewest(newest)} />} />
+          <HistoryList<ExportEntry>
+            label={t('offline.older')} help={t('offline.olderHelp')} confirmAll={t('offline.confirmDeleteOlder')}
+            fetchPage={(_beforeId, limit, last) => fetchExports('history', limit, last)}
+            getId={e => e.filename}
+            renderItem={(e, remove) => <Pack pack={e} remove={remove} />}
+            deleteOne={deletePack}
+            deleteAll={() => sendDelete('/admin/offline-export/history')}
+            reloadKey={version}
+          />
         </div>
       )}
     </Section>

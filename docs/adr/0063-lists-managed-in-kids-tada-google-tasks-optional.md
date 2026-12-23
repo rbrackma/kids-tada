@@ -137,6 +137,11 @@ Lists that came from Google (the copy, Google ids) are simply **Google's again**
 refreshes them from Google, and **edits made to them in Kids-TaDa while it was the source are
 overwritten**. The dialog says this in plain words before the switch.
 
+**Changed 2026-12-23: only changed texts are overwritten; nothing that is missing in Google is lost.** Before, a task added in Kids-TaDa to
+a list from Google, or a list Google no longer had, was marked deleted by the first pass and never came back. Now both are
+set aside, like the lists made in Kids-TaDa, and return with the built-in lists. The tests are `TestThereAndBack` in
+`backend/tests/unit/test_task_lists.py`; the « ? » of Admin → Listes says the same.
+
 Toggling to Google also lists what stops working: editing lists and tasks in Admin, the day
 checkboxes and the time field (back to the naming code and times in titles), and recurrence
 (tasks must repeat daily in Google again).
