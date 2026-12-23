@@ -143,11 +143,12 @@
   <section id="functional-flows">
     <h2>Functional Flows</h2>
     <p class="section-intro">
-      The system's nine operational flows, from the user's point of view — the first
+      The system's eleven operational flows, from the user's point of view — the first
       seven driven by Google Tasks and this project's own database, the eighth (school
       homework, timetable and grade compensation) by the pluggable Pronote provider
       module instead, and the ninth (a scanned document, filed and then synced to the
-      child's OneDrive) by the optional scan, classify and storage modules. Click a node in
+      child's OneDrive) by the optional scan, classify and storage modules. Flow 10 is screen
+      time earned by finishing a list, and Flow 11 what happens to a password. Click a node in
       the diagram to see its details in the table below,
       including the race conditions and the idempotency protections in place.
     </p>
@@ -369,6 +370,21 @@
       (<code>reason=bonus_revoked</code>) is inserted into the coin ledger to
       reverse the award — the same negative-write reversal principle used
       everywhere else, never a retroactive delete.
+    </p>
+
+    <h3>Flow 11 — Your passwords: what a parent can count on</h3>
+    <ul>
+      <li><strong>Entered once, in Admin.</strong> Tried with the service at once: a mistake shows right away.</li>
+      <li><strong>Never shown again,</strong> to anyone. Admin only says whether it works.</li>
+      <li><strong>Kept encrypted.</strong> A stolen database, or a backup of it, doesn't give the password away: the key is a file in another folder.</li>
+      <li><strong>Not protected from somebody who has the whole NAS,</strong> because Kids-TaDa starts by itself after a power cut.</li>
+      <li><strong>A lost key file costs little:</strong> enter the password again. Tasks and coins are untouched.</li>
+    </ul>
+    <p>
+      The Google, Family Link, Steam, Family Safety and OneDrive sign-ins don't follow this flow yet: they are
+      files on the NAS, in plain text. The full list is in <a href="../docs/security.md">Security</a>, and the
+      picture of where each file is in the
+      <a href="../doc-as-code-architecture/#passwords-and-keys">architecture page</a>.
     </p>
   </section>
 

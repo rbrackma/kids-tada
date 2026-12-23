@@ -11,12 +11,13 @@ and tell them apart with ``SCHULMANAGER_CHILD_N_STUDENT`` (the child's first
 name as Schulmanager spells it, or its numeric student id). The module logs in
 once per distinct account, not once per child.
 
-Credentials live in .env and never in the database — the module stores school
-data, not secrets.
+**Logins no longer belong in .env.** A parent enters them in Admin, and the module keeps them
+encrypted (ADR-0071). A block still found here is moved there once, at start, by
+``app/services/logins.py``.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ class SchulmanagerChildConfig:
     id: str
     name: str
     email: str
-    password: str
+    password: str = field(repr=False)
     # Which of the account's students this is: a first name or a numeric id.
     # Empty means "the only student on the account".
     student: str = ""
@@ -66,6 +67,7 @@ class Settings(BaseSettings):
     schulmanager_lookahead_days: int = 30
 
     _children: list[SchulmanagerChildConfig] = PrivateAttr(default_factory=list)
+    _passwords_in_env: set[str] = PrivateAttr(default_factory=set)
 
     def model_post_init(self, context: Any, /) -> None:
         extra = self.model_extra or {}
@@ -73,11 +75,11 @@ class Settings(BaseSettings):
         while child_id := extra.get(f"schulmanager_child_{i}_id"):
             email = extra.get(f"schulmanager_child_{i}_email")
             password = extra.get(f"schulmanager_child_{i}_password")
+            if password:
+                self._passwords_in_env.add(str(child_id))
             if not (email and password):
-                raise ValueError(
-                    f"SCHULMANAGER_CHILD_{i}_EMAIL and SCHULMANAGER_CHILD_{i}_PASSWORD are "
-                    f"both required (child '{child_id}')."
-                )
+                i += 1
+                continue  # a block a parent has emptied, once Admin had the login
             scale = str(extra.get(f"schulmanager_child_{i}_grade_scale") or "noten").lower()
             if scale not in GRADE_SCALES:
                 raise ValueError(
@@ -99,11 +101,18 @@ class Settings(BaseSettings):
             i += 1
 
     @property
+    def secrets_dir(self) -> Path:
+        """Beside .env, so in the deployment folder: /app/secrets/schulmanager in the container."""
+        return ENV_FILE.parent / "secrets" / "schulmanager"
+
+    @property
     def children(self) -> list[SchulmanagerChildConfig]:
         return self._children
 
-    def child(self, child_id: str) -> SchulmanagerChildConfig | None:
-        return next((c for c in self._children if c.id == child_id), None)
+    @property
+    def passwords_in_env(self) -> set[str]:
+        """Children whose password is still written in .env, moved or not."""
+        return self._passwords_in_env
 
 
 settings = Settings()

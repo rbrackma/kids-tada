@@ -303,7 +303,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
             {!tabOff('homework') && subNav('homework')}
             {pageIntro}
             {/* Homework provider module — its own container, its own admin surface */}
-            <div className={content('homework', 'school')}><HomeworkModuleManager /></div>
+            <div className={content('homework', 'school')}><HomeworkModuleManager children={children} /></div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
             <div className={content('homework', 'grades')}><GradeSettingsManager /></div>
             {about('homework')}

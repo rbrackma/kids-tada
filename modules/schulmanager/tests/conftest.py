@@ -12,6 +12,8 @@ os.environ["SCHULMANAGER_DATABASE_URL"] = f"sqlite:///{_db_path.as_posix()}"
 _empty_env = Path(tempfile.mkdtemp(prefix="kids-tada-test-env-")) / ".env"
 _empty_env.write_text("", encoding="utf-8")
 os.environ["KIDS_TADA_ENV_FILE"] = str(_empty_env)
+# The key to the logins goes beside that .env, never in the household's secrets folder.
+(_empty_env.parent / "secrets" / "schulmanager").mkdir(parents=True)
 
 import pytest
 

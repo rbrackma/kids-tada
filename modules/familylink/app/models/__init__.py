@@ -81,7 +81,7 @@ class CookieSession(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)  # UTC, naive
-    # "paste" (POST /admin/cookie), "env" (FAMILYLINK_INITIAL_COOKIE) or "found" (a cookie
+    # "paste" (POST /admin/cookie), "env" (FAMILYLINK_INITIAL_COOKIE, before ADR-0071) or "found" (a cookie
     # file already there when the module started, e.g. from before this journal existed).
     source: Mapped[str] = mapped_column(String, nullable=False)
     cookie_names: Mapped[str] = mapped_column(String, nullable=False, default="")  # comma-separated

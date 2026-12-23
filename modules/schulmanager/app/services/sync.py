@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import now_utc, today_local
 from app.core.config import SchulmanagerChildConfig, settings
 from app.models import Grade, Homework, Lesson, SchoolYear, Subject, SyncState
+from app.services import logins
 from app.services.schulmanager_client import SchulmanagerClient
 
 logger = logging.getLogger("uvicorn.error")
@@ -167,6 +168,10 @@ def get_client(child: SchulmanagerChildConfig, *, force_new: bool = False) -> Sc
         client.login()
         _clients[key] = client
     return client
+
+
+def forget_client(email: str, institution_id: int | None) -> None:
+    _clients.pop((email.casefold(), institution_id), None)
 
 
 def school_year_bounds(today: date) -> tuple[date, date]:
@@ -610,7 +615,7 @@ def sync_child(
 
 def sync_all(db: Session) -> list[SyncResult]:
     results = []
-    for child in settings.children:
+    for child in logins.children(db):
         try:
             results.append(sync_child(db, child))
         except Exception:  # noqa: BLE001 - one child must not stop the others

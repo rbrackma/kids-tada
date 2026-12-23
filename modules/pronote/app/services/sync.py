@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import now_utc, today_local
 from app.core.config import PronoteChildConfig, settings
 from app.models import Grade, Homework, Lesson, SchoolYear, Subject, SyncState
+from app.services import logins
 from app.services.pronote_client import create_client
 
 logger = logging.getLogger("uvicorn.error")
@@ -166,6 +167,10 @@ def get_client(child: PronoteChildConfig, *, force_new: bool = False):
         client = create_client(child.url, child.username, child.password, child.type_user)
         _clients[child.id] = client
     return client
+
+
+def forget_client(child_id: str) -> None:
+    _clients.pop(child_id, None)
 
 
 def _ensure_school_year(db: Session, start_day: date) -> SchoolYear:
@@ -476,7 +481,7 @@ def push_completion(db: Session, row: Homework) -> bool:
     Returns whether the push landed. A False here is not fatal: the row keeps
     `push_pending` and the next scheduled sync retries it.
     """
-    child = settings.child(row.child_id)
+    child = logins.child(db, row.child_id)
     if child is None:
         return False
 
@@ -508,7 +513,7 @@ def push_completion(db: Session, row: Homework) -> bool:
 
 def sync_all(db: Session) -> list[SyncResult]:
     results = []
-    for child in settings.children:
+    for child in logins.children(db):
         try:
             results.append(sync_child(db, child))
         except Exception:  # noqa: BLE001 - one child must not stop the others

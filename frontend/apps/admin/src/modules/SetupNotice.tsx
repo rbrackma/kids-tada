@@ -9,7 +9,8 @@ import { ModuleInfo } from './ModulesPanel'
 
 export type FeatureId = 'homework' | 'scans' | 'files'
 type OptionId = 'pronote' | 'schulmanager' | 'scans' | 'files'
-type Option = { id: OptionId; env: string[]; docs: string }
+// `login`: the account is entered here in Admin afterwards, never in .env (ADR-0071).
+type Option = { id: OptionId; env: string[]; docs: string; login?: boolean }
 
 // `containers`: one of them answering is enough for the feature to have something to show.
 // `options`: the ways to switch it on, with the lines .env needs. Values to fill in stay "...".
@@ -19,19 +20,12 @@ const FEATURES: Record<FeatureId, { containers: string[]; options: Option[] }> =
     options: [
       {
         id: 'pronote', docs: 'docs/how-to/enable-homework.md',
-        env: [
-          'PRONOTE_CHILD_1_ID=child1', 'PRONOTE_CHILD_1_NAME=...', 'PRONOTE_CHILD_1_URL=...',
-          'PRONOTE_CHILD_1_EDUCONNECT_USERNAME=...', 'PRONOTE_CHILD_1_EDUCONNECT_PASSWORD=...',
-          'PRONOTE_CHILD_1_TYPE_USER=eleve',
-        ],
+        env: [], login: true,
       },
       {
         id: 'schulmanager', docs: 'docs/how-to/enable-schulmanager.md',
-        env: [
-          'COMPOSE_PROFILES=schulmanager', 'SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006',
-          'SCHULMANAGER_CHILD_1_ID=child1', 'SCHULMANAGER_CHILD_1_NAME=...',
-          'SCHULMANAGER_CHILD_1_EMAIL=...', 'SCHULMANAGER_CHILD_1_PASSWORD=...',
-        ],
+        env: ['COMPOSE_PROFILES=schulmanager', 'SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006'],
+        login: true,
       },
     ],
   },
@@ -84,18 +78,21 @@ function OffOption({ option }: { option: Option }) {
             {t('setup.guide')} ↗
           </a>
         </li>
-        <li>
-          {t('setup.stepEnv')}
-          <Code lines={option.env} />
-          {option.env.some(line => line.startsWith('COMPOSE_PROFILES=')) && (
-            <p className="mt-1 text-xs text-gray-600">{t('setup.stepProfiles')}</p>
-          )}
-        </li>
+        {option.env.length > 0 && (
+          <li>
+            {t('setup.stepEnv')}
+            <Code lines={option.env} />
+            {option.env.some(line => line.startsWith('COMPOSE_PROFILES=')) && (
+              <p className="mt-1 text-xs text-gray-600">{t('setup.stepProfiles')}</p>
+            )}
+          </li>
+        )}
         <li>
           {t('setup.stepStart')}
           <Code lines={['sudo docker compose up -d']} />
         </li>
         <li>{t('setup.stepWait')}</li>
+        {option.login && <li>{t('setup.stepLogin')}</li>}
       </ol>
     </div>
   )

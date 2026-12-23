@@ -41,10 +41,11 @@ Giphy, so it has to be able to get it back.
 
 What isn't a password stays readable in the file: task titles, coins, children's ids, screen time.
 
-**Not covered here,** because they aren't in the database: the school passwords in `.env`, the Google files in
-`secrets/`, and the sign-ins each module keeps on its own volume (Family Link, Steam, Family Safety, OneDrive).
-They are still plain text. Against stolen disks, an encrypted NAS volume protects all of it at once; Synology
-offers it when a volume is created (DSM 7.2 and later).
+**Not covered here,** because they aren't in the database: the Google files in `secrets/`, and the sign-ins each
+module keeps on its own volume (Family Link, Steam, Family Safety, OneDrive). They are still plain text. The school
+passwords were in `.env`; [ADR-0071](0071-school-logins-entered-in-admin.md) encrypts them the same way. Against stolen
+disks, an encrypted NAS volume protects all of it at once; Synology offers it when a volume is created (DSM 7.2 and
+later).
 
 ## Alternatives
 

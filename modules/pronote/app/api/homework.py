@@ -13,9 +13,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.clock import now_utc
-from app.core.config import settings
 from app.db.session import get_db
 from app.models import Homework, SchoolYear, Subject
+from app.services import logins
 from app.services.sync import push_completion, sync_all
 
 router = APIRouter(tags=["provider"])
@@ -65,11 +65,11 @@ def _to_out(row: Homework, subject: Subject, year: SchoolYear) -> HomeworkOut:
 
 
 @router.get("/provider")
-def describe_provider() -> dict:
+def describe_provider(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return {
         "provider": PROVIDER,
         "capabilities": ["read_homework", "write_completion", "read_timetable", "read_grades"],
-        "children": [{"id": c.id, "name": c.name} for c in settings.children],
+        "children": [{"id": c.id, "name": c.name} for c in logins.children(db)],
     }
 
 

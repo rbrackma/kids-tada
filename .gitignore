@@ -24,6 +24,14 @@ google-api-token-*.json
 # Google files live here (ADR-0056); only its README is tracked.
 secrets/*
 !secrets/README.md
+# The two folders compose.yml mounts must exist (Docker on Synology doesn't make them);
+# the key each school module writes there is never committed (ADR-0071).
+!secrets/pronote/
+secrets/pronote/*
+!secrets/pronote/.gitkeep
+!secrets/schulmanager/
+secrets/schulmanager/*
+!secrets/schulmanager/.gitkeep
 
 # Node / pnpm
 node_modules/

@@ -8,6 +8,8 @@ dependencies = [
     "sqlalchemy>=2.0",
     "apscheduler>=3.10",
     "pydantic-settings>=2.7",
+    # Encrypts the school logins kept in the database (ADR-0071).
+    "cryptography>=44",
     "httpx>=0.28",
 ]
 

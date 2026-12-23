@@ -85,8 +85,10 @@ services:
     volumes:
       - kids-tada-school-pronote-data:/app/data
       # Same reason as the backend: pydantic-settings only reads the dynamic
-      # PRONOTE_CHILD_N_* fields from a real file on disk.
+      # PRONOTE_* fields from a real file on disk.
       - ./.env:/app/.env:ro
+      # Only this module's key to its encrypted school logins (ADR-0071), not the whole folder.
+      - ./secrets/pronote:/app/secrets/pronote
     env_file: .env
     restart: unless-stopped
     healthcheck:
@@ -111,8 +113,10 @@ services:
       - "8006:8006"
     volumes:
       - kids-tada-school-schulmanager-data:/app/data
-      # pydantic-settings only reads the dynamic SCHULMANAGER_CHILD_N_* fields from a real file.
+      # pydantic-settings only reads the dynamic SCHULMANAGER_* fields from a real file.
       - ./.env:/app/.env:ro
+      # Only this module's key to its encrypted school logins (ADR-0071), not the whole folder.
+      - ./secrets/schulmanager:/app/secrets/schulmanager
     env_file: .env
     restart: unless-stopped
     healthcheck:
