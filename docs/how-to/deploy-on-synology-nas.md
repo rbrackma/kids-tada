@@ -435,15 +435,15 @@ instead of waiting for the next poll, see step 8 below.
 
 ---
 
-## 7. Optional: Reverse Proxy for a Clean URL
+## 7. Optional: a Name Instead of the NAS's Address
 
-If you want `http://tasks.local` instead of `http://nas-ip:9999`, use Synology's built-in reverse proxy:
+Give the NAS a name in your router's DNS, for example `tasks.local`. Then open `http://tasks.local:9999` (Admin) and
+`http://tasks.local:12345` (kiosk). **Keep the port in the address.**
 
-1. DSM → **Control Panel → Login Portal → Advanced → Reverse Proxy**.
-2. Click **Create**:
-   - Source: `http`, hostname `tasks.local`, port `80`
-   - Destination: `http`, hostname `localhost`, port `9999`
-3. Add `tasks.local` to your router's DNS or to `/etc/hosts` on devices that need it.
+> **Don't use Synology's reverse proxy for this.** The pages call the backend and the modules on their own ports, and
+> the backend only accepts pages opened on ports 9999 and 12345, so a page served without its port stays empty.
+> The same goes for HTTPS through the reverse proxy: [ADR-0075](../adr/0075-no-https-at-home-a-tunnel-instead.md)
+> says why, and [Encrypt what crosses your Wi-Fi](encrypt-home-traffic.md) what to do instead.
 
 ---
 

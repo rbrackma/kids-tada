@@ -57,14 +57,18 @@ fingerprint. Kids-TaDa has to *use* it at the school's door, so it must be able 
 | A `database.key` alone | No, there is nothing in it to open |
 | The whole NAS, or an administrator account on it | **Yes** |
 | Your Wi-Fi, for example a child on a tablet | They can't read them. But **Admin has no password of its own yet**: anyone on the Wi-Fi can open it, and replace or erase a login ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)) |
-| Your Wi-Fi, and the skill to record its traffic | They could see a password **while you type it**: between your phone and the NAS, Admin uses plain `http`. Afterwards it never crosses the Wi-Fi again |
+| Your Wi-Fi, and the skill to record its traffic | They could see a password **while you type it**: between your phone and the NAS, Admin uses plain `http`. Afterwards it never crosses the Wi-Fi again. Accept it, or [use a tunnel](how-to/encrypt-home-traffic.md) ([ADR-0075](adr/0075-no-https-at-home-a-tunnel-instead.md)) |
 
 ## What you can do
 
 - **Never open the ports to the internet.** Kids-TaDa is made for your home network only.
 - **Back up the keys apart from the databases.** Both in one place is like leaving the key in the door.
-- **Encrypt the NAS volume** if you worry about theft: it covers everything on this page once the NAS is off. On
-  Synology you choose it when you create the volume (DSM 7.2 or later).
+- **Encrypt the NAS volume** if you worry about theft. On Synology you choose it when you create the volume (DSM 7.2
+  or later). It protects everything on this page if the *disks* are stolen. A stolen *NAS* unlocks the volume by
+  itself when it starts, unless the volume's key is kept on a second NAS
+  ([Synology's explanation](https://kb.synology.com/en-global/DSM/help/DSM/StorageManager/volume_create_volume?version=7)).
+- **Encrypt what crosses your Wi-Fi** with a tunnel, on the phone you use for Admin:
+  [how to](how-to/encrypt-home-traffic.md).
 - **Give your NAS administrator account a strong password** and two-factor sign-in.
 - **Prefer the child's own school account** to a parent's, if the school gives one: it opens less.
 - **Never paste a password, a cookie or `.env` in a chat or a GitHub issue.**
@@ -98,5 +102,8 @@ database by itself. Admin → École → « Connexion » then reminds you to del
 - Pictures: [what happens to a password](../doc-as-code-specifications/#functional-flows) (Flow 11) and
   [where each one is](../doc-as-code-architecture/#passwords-and-keys).
 - Every table, and which columns are encrypted: [the database page](../doc-as-code-database/).
+- Adding something that handles sensitive data: the [`sensitive-data`](../.claude/skills/sensitive-data/SKILL.md)
+  checklist. The short answers for parents are in the FAQ, `frontend/packages/i18n/src/faq/`
+  ([ADR-0074](adr/0074-frequently-asked-questions.md)).
 - Decisions: [ADR-0069](adr/0069-passwords-in-the-database-are-encrypted.md) (encryption),
   [ADR-0071](adr/0071-school-logins-entered-in-admin.md) (school logins).

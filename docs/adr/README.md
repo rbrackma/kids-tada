@@ -72,6 +72,8 @@
 | [0071](0071-school-logins-entered-in-admin.md) | School logins (Pronote, Schulmanager) entered in Admin, tried first, kept encrypted by the module that uses them; no password left in `.env` | **Accepted** | 2026-12-23 |
 | [0072](0072-dependencies-update-themselves.md) | Renovate opens a pull request for each newer version and merges it once the tests have really run; exact Python versions | **Accepted** | 2026-12-23 |
 | [0073](0073-database-page-from-the-code.md) | A page with every table and what protects it, written from the models; a test fails when a column is not explained | **Accepted** | 2026-12-23 |
+| [0074](0074-frequently-asked-questions.md) | Frequently asked questions, written once in three languages, shown on the kiosk and in Admin | **Accepted** | 2026-12-23 |
+| [0075](0075-no-https-at-home-a-tunnel-instead.md) | Plain `http` at home is a known, accepted risk; a tunnel closes it for those who want; why HTTPS isn't practical yet | **Accepted** | 2026-12-23 |
 
 ## Format
 

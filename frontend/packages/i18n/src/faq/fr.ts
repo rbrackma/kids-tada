@@ -1,0 +1,105 @@
+// The frequently asked questions, shown on the kiosk (« Aide ») and in Admin (ADR-0074). French is the
+// reference; `en.ts` and `de.ts` must have the same questions, or the build fails. Keep the answers
+// true: when a change makes one wrong, correct it here in the same pull request.
+// A blank line (\n\n) starts a new paragraph.
+
+const fr = {
+  passwords: {
+    title: '🔒 Mes mots de passe',
+    items: {
+      where: {
+        q: 'Où sont gardés mes mots de passe ?',
+        a: 'Sur ton NAS, chez toi, et nulle part ailleurs. La clé Giphy et les identifiants de l’école sont dans la base de données, chiffrés. Tu les tapes une fois dans Admin ; Kids-TaDa les essaie, puis les garde.',
+      },
+      stolen: {
+        q: 'Et si on vole le fichier de la base de données ?',
+        a: 'Tes mots de passe restent illisibles. La clé qui les ouvre est dans un autre dossier (« secrets »), et pas dans une copie de la base.\n\nLe reste se lit : tâches, pièces, devoirs, notes. Garde donc tes sauvegardes à l’abri, et la clé ailleurs que la base.',
+      },
+      nas: {
+        q: 'Et si on vole tout le NAS ?',
+        a: 'Alors tout peut être lu : Kids-TaDa redémarre seul après une coupure de courant, donc la clé est forcément sur le NAS.\n\nUn volume chiffré protège si on ne vole que les disques. Sur Synology, ça se choisit à la création du volume. Contre le vol du NAS entier, il faut en plus garder la clé du volume sur un deuxième NAS.',
+      },
+      plain: {
+        q: 'Qu’est-ce qui n’est pas encore chiffré ?',
+        a: 'Les connexions à Google, Family Link, Steam, Family Safety et OneDrive. Ce sont des fichiers sur le NAS. Tes mots de passe Steam et Microsoft n’y sont pas, seulement un jeton de connexion. Celle de Family Link ouvre le compte Google du parent.',
+      },
+      see: {
+        q: 'Puis-je revoir un mot de passe que j’ai tapé ?',
+        a: 'Non. Aucune page ne le montre, même à toi. Si tu l’as oublié, change-le auprès du service, puis dans Admin.',
+      },
+      leaked: {
+        q: 'Je crois que quelqu’un connaît un de mes mots de passe. Que faire ?',
+        a: 'Change-le d’abord auprès du service (école, Giphy, Google…), puis dans Admin. L’ancien ne sert alors plus à rien.',
+      },
+    },
+  },
+  network: {
+    title: '📶 Le réseau de la maison',
+    items: {
+      http: {
+        q: 'Ce que je tape est-il protégé sur le Wi-Fi ?',
+        a: 'Pas entièrement. Entre ton téléphone et le NAS, Kids-TaDa parle en « http », sans chiffrement. Quelqu’un déjà sur ton Wi-Fi, avec les bons outils, pourrait voir un mot de passe pendant que tu le tapes. Ensuite, il ne repasse plus par là.\n\nVers l’école ou Giphy, tout est chiffré. C’est un risque à accepter, ou à supprimer avec un tunnel (question suivante).',
+      },
+      tunnel: {
+        q: 'Comment mieux protéger ce que je tape ?',
+        a: '• Un bon mot de passe Wi-Fi, et le réseau « invités » pour les visiteurs.\n• Un tunnel chiffré comme Tailscale, sur le NAS et ton téléphone. Tu ouvres alors Admin avec l’adresse Tailscale du NAS, et tout ce qui circule est chiffré.\n• N’ouvre jamais les ports de Kids-TaDa vers internet.',
+      },
+      child: {
+        q: 'Mon enfant peut-il ouvrir Admin ?',
+        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse : Admin n’a pas encore de mot de passe. On ne peut pas y lire tes mots de passe, mais on peut y changer des réglages ou donner des pièces.',
+      },
+      internet: {
+        q: 'Peut-on y accéder depuis internet ?',
+        a: 'Non, tant que tu n’ouvres pas de port sur ta box. Kids-TaDa est fait pour la maison. Pour l’utiliser dehors, prends un tunnel comme Tailscale.',
+      },
+    },
+  },
+  data: {
+    title: '👨‍👩‍👧 Les données de la famille',
+    items: {
+      kept: {
+        q: 'Que garde Kids-TaDa sur mes enfants ?',
+        a: 'Leurs tâches cochées, leurs pièces, leurs récompenses et leur temps d’écran. Avec l’école : devoirs, emploi du temps et notes. Avec le scanner et OneDrive : les noms des fichiers. La page « Base de données » montre tout, table par table.',
+      },
+      sent: {
+        q: 'Est-ce que ça part quelque part ?',
+        a: 'Seulement vers les services que tu connectes, et seulement ce qu’il leur faut : un devoir coché vers Pronote, des mots à chercher vers Giphy. Pas de publicité, pas de statistiques envoyées.',
+      },
+      backup: {
+        q: 'Comment faire une sauvegarde ?',
+        a: 'Copie les volumes Docker « kids-tada-…-data » du NAS, et le dossier « secrets » à un autre endroit. Sans la clé, tout revient sauf les mots de passe, que tu retapes dans Admin.',
+      },
+    },
+  },
+  daily: {
+    title: '🏠 Au quotidien',
+    items: {
+      mistake: {
+        q: 'Un enfant a coché une tâche par erreur.',
+        a: 'Admin → Famille → Tâches : annule le clic. La pièce est reprise, et la tâche revient à l’écran.',
+      },
+      google: {
+        q: 'Ai-je besoin d’un compte Google ?',
+        a: 'Non. Les listes se créent dans Admin → Famille → Listes. Google Tasks est un choix, pour gérer les tâches de n’importe où.',
+      },
+      offline: {
+        q: 'Est-ce que ça marche sans internet ?',
+        a: 'L’écran, les listes créées dans Admin et les pièces, oui, tant que le Wi-Fi de la maison marche. L’école, les nouveaux GIF et le temps d’écran attendent le retour d’internet.',
+      },
+      orange: {
+        q: 'Pourquoi ⚙️ est-il orange sur l’écran ?',
+        a: 'Une connexion ne marche plus : Google, Steam, Family Link… Touche ⚙️ : chaque carte dit quoi faire, étape par étape.',
+      },
+      power: {
+        q: 'Et après une coupure de courant ?',
+        a: 'Rien à faire. Kids-TaDa redémarre avec le NAS, et l’écran se reconnecte seul.',
+      },
+      cost: {
+        q: 'Combien ça coûte ?',
+        a: 'Rien. Kids-TaDa est un projet libre : tu peux l’utiliser, le copier et l’améliorer.',
+      },
+    },
+  },
+}
+
+export default fr

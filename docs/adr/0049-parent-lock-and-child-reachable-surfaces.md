@@ -4,7 +4,8 @@
 **Status:** **Proposed — future improvement, not built.** Written down at the household's
 request; judged too large to do alongside the Steam module (ADR-0048).
 
-**See also:** [ADR-0043](0043-admin-modules-panel-and-tabs.md) (Admin has no authentication, by
+**See also:** [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (plain `http` at home, the risk accepted) ·
+[ADR-0043](0043-admin-modules-panel-and-tabs.md) (Admin has no authentication, by
 design so far) · [ADR-0046](0046-screen-time-rewards-and-family-link.md) (Family Link module) ·
 [ADR-0048](0048-steam-playtime-rewards.md) (Steam module)
 

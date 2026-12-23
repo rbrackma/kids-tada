@@ -32,7 +32,8 @@ back. This page says how.
    [Test locally](docs/how-to/test-locally.md) (backend and frontends without containers).
    `DEMO_MODE=true` gives you a working kiosk without any Google account.
 3. **Branch** from `main`: `git switch -c fix/short-description`.
-4. **Change**, then run every check with the one command CI also runs:
+4. **Change.** If it touches a password, a token or a child's data, follow the
+   [sensitive data checklist](.claude/skills/sensitive-data/SKILL.md). Then run every check with the one command CI also runs:
    ```bash
    python scripts/check.py --install   # once: virtualenvs and node_modules
    python scripts/check.py             # ruff + pytest per Python project, tsc + build per frontend

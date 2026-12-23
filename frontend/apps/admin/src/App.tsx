@@ -9,6 +9,7 @@ import { useT } from './i18n'
 import { THEMES, themeStyle } from './theme'
 import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
+import { FaqList } from './main/faq'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
 import { FAMILY_SUBS, MAIN_SYSTEM_SUBS, SUB_ICONS, useMainModule } from './main/MainModule'
@@ -29,14 +30,14 @@ const NAV = {
   family: FAMILY_SUBS,
   homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
-  system: ['modules', ...MAIN_SYSTEM_SUBS],
+  system: ['modules', ...MAIN_SYSTEM_SUBS, 'faq'],
 } as const
 export type TabId = keyof typeof NAV
 export type SubId = (typeof NAV)[TabId][number]
 
 const TAB_ICONS: Record<TabId, string> = { today: '🏠', family: '👨‍👩‍👧', homework: '🎒', documents: '📄', system: '⚙️' }
 const MORE_SUB_ICONS: Record<string, string> = {
-  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩',
+  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', faq: '❓',
 }
 
 // What each optional sub-tab needs running. A main tab is switched off when all of its are.
@@ -76,7 +77,7 @@ const CONTAINERS: Record<TabId, string[]> = {
 
 // The kiosk and the documentation. On a computer they close the column on the left; on a phone they
 // are behind « ☰ », so no page starts with four links (ADR-0067).
-function Links() {
+function Links({ onFaq }: { onFaq: () => void }) {
   const t = useT()
   const links: { href: string; icon: string; name: string }[] = [
     { href: `${window.location.protocol}//${window.location.hostname}:12345/`, icon: '📺', name: t('shell.kiosk') },
@@ -87,6 +88,15 @@ function Links() {
   ]
   return (
     <ul className="flex flex-col">
+      <li>
+        <button
+          onClick={onFaq}
+          className="w-full flex items-center gap-2.5 min-h-[2.75rem] px-2.5 rounded-lg text-sm text-left text-white hover:bg-white/10"
+        >
+          <span aria-hidden="true">❓</span>
+          <span className="flex-1">{t('shell.faq')}</span>
+        </button>
+      </li>
       {links.map(l => (
         <li key={l.href}>
           <a
@@ -266,7 +276,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
         </div>
         {menuOpen && (
           <nav aria-label={t('shell.links')} className="max-w-2xl mx-auto px-2 pb-3 flex flex-col gap-3 border-t border-white/15">
-            <Links />
+            <Links onFaq={() => open('system', 'faq')} />
             {deployment}
           </nav>
         )}
@@ -282,7 +292,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
             tabs={tabs} subTabs={subTabs} active={route.tab} activeSub={route.sub} onChange={open}
             label={t('shell.mainNav')}
           />
-          <nav aria-label={t('shell.links')} className="border-t border-white/15 pt-3"><Links /></nav>
+          <nav aria-label={t('shell.links')} className="border-t border-white/15 pt-3"><Links onFaq={() => open('system', 'faq')} /></nav>
           {deployment}
         </aside>
 
@@ -332,6 +342,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
               />
             </div>
             {main.system.map(s => <div key={s.id} className={shown('system', s.id)}>{s.node}</div>)}
+            <div className={shown('system', 'faq')}><FaqList /></div>
           </div>
         </main>
       </div>
