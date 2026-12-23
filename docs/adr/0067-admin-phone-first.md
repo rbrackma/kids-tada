@@ -69,6 +69,11 @@ time has no 🗑 until it is given or refused. Rows that coins or stats are coun
 `hidden_history`) rather than deleted. `HistoryList` requires both functions, so a new history without
 them doesn't compile; the skill `admin-history-lists` says the same.
 
+**Used rewards** (added 2026-12-23): they stayed struck through in each child's list, and in the family
+pot's, for ever. The list now holds only what can still be won, with what was used today below it; what
+was used before is « Utilisées », a history like the others, one per list. A used reward is
+really deleted, as coins and stats keep their own rows (`coin_transactions`, `reward_purchases`).
+
 Latest scans, kept GIFs and offline packs are deleted one by one only: they are the things
 themselves, not a log of them.
 

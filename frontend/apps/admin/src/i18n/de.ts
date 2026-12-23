@@ -563,7 +563,7 @@ export const de: Same<typeof fr> = {
   },
   rewards: {
     title: 'Belohnungen',
-    help: 'Eine nummerierte Liste pro Kind (oder für die Familienkasse) — die erste nicht eingelöste Belohnung steht oben am Kiosk und wird grün, sobald das Kind genug Münzen hat. „Einlösen“ zieht die Münzen ab und graut die Zeile aus, ohne sie zu löschen — „Rückgängig“ gibt die Münzen zurück und stellt sie wieder an ihren Platz.',
+    help: 'Eine nummerierte Liste pro Kind (oder für die Familienkasse) — die erste nicht eingelöste Belohnung steht oben am Kiosk und wird grün, sobald das Kind genug Münzen hat. „Einlösen“ zieht die Münzen ab und legt die Belohnung darunter ab. ↩ gibt die Münzen zurück und stellt sie wieder an ihren Platz. Eine eingelöste Belohnung zu löschen gibt ihre Münzen nicht zurück.',
     confirmDelete: 'Diese Belohnung löschen?',
     nameMissing: 'Ein Name ist nötig.',
     costInvalid: 'Der Preis muss eine ganze Zahl ≥ 1 sein.',
@@ -576,6 +576,8 @@ export const de: Same<typeof fr> = {
     useHelp: 'Markiert diese Belohnung als eingelöst und zieht die Münzen ab',
     empty: 'Noch keine Belohnung.',
     newPlaceholder: 'Neue Belohnung',
+    usedToday: 'Heute eingelöst',
+    used: 'Eingelöst',
     cost: 'Preis',
   },
   gifs: {

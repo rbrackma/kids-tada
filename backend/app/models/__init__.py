@@ -142,11 +142,11 @@ class Reward(Base):
     values only need to sort correctly, not stay contiguous.
 
     Redeeming ("use the coins for this") sets `redeemed_at` and debits a
-    CoinTransaction; the row is never deleted or moved out of the list —
-    it stays in place, rendered greyed out, so a parent can undo a mistaken
-    redemption (clears `redeemed_at`, refunds the coins) and the reward
-    reappears exactly where it was. Same reversible-ledger pattern as
-    CoinBonus revocation.
+    CoinTransaction; the row keeps its `position`, so a parent can undo a
+    mistaken redemption (clears `redeemed_at`, refunds the coins) and the
+    reward reappears exactly where it was. Used before today, it is history
+    (ADR-0053), which a parent can delete: the coins and the stats have
+    their own rows (CoinTransaction, RewardPurchase).
     """
 
     __tablename__ = "rewards"

@@ -580,7 +580,8 @@ type BackendReward = {
 
 async function fetchRewards(ownerId: string): Promise<Reward[]> {
   const path = ownerId === COMMON_BUCKET_ID ? '/rewards/common' : `/children/${ownerId}/rewards`
-  const res = await fetch(`${API}${path}`)
+  // Without the ones used on earlier days: the kiosk never shows them.
+  const res = await fetch(`${API}${path}?scope=current`)
   if (!res.ok) throw new Error(`GET rewards failed: ${res.status}`)
   const data: BackendReward[] = await res.json()
   return data

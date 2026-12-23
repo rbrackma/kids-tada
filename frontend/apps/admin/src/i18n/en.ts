@@ -563,7 +563,7 @@ export const en: Same<typeof fr> = {
   },
   rewards: {
     title: 'Rewards',
-    help: 'A numbered list per child (or for the family pot) — the first unused reward is the one shown at the top of the kiosk, and turns green as soon as the child has enough coins. "Use" takes the coins and greys the row out without deleting it — "Undo" gives the coins back and returns it to its place.',
+    help: 'A numbered list per child (or for the family pot) — the first unused reward is the one shown at the top of the kiosk, and turns green as soon as the child has enough coins. "Use" takes the coins and puts the reward away below. ↩ gives the coins back and returns it to its place. Deleting a used reward does not give its coins back.',
     confirmDelete: 'Delete this reward?',
     nameMissing: 'A name is needed.',
     costInvalid: 'The cost must be a whole number ≥ 1.',
@@ -576,6 +576,8 @@ export const en: Same<typeof fr> = {
     useHelp: 'Marks this reward as used and takes the coins',
     empty: 'No rewards yet.',
     newPlaceholder: 'New reward',
+    usedToday: 'Used today',
+    used: 'Used',
     cost: 'Price',
   },
   gifs: {

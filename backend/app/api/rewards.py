@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -12,6 +14,8 @@ from app.services.rewards import (
     RewardNotRedeemedError,
     create_reward,
     delete_reward,
+    delete_reward_history,
+    list_reward_history,
     list_rewards,
     move_reward,
     redeem_reward,
@@ -34,13 +38,17 @@ def _to_out(r: Reward, balance: int) -> RewardOut:
         id=r.id, child_id=r.child_id, title=r.title, coin_cost=r.coin_cost,
         position=r.position, redeemed=r.redeemed_at is not None,
         affordable=balance >= r.coin_cost, created_at=r.created_at.isoformat(),
+        redeemed_at=r.redeemed_at.isoformat() if r.redeemed_at else None,
     )
 
 
 @router.get("/children/{child_id}/rewards", response_model=list[RewardOut])
-def list_child_rewards(child_id: str, db: Session = Depends(get_db)) -> list[RewardOut]:  # noqa: B008 - FastAPI DI idiom
+def list_child_rewards(
+    child_id: str, scope: Literal["current"] | None = None, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> list[RewardOut]:
+    """`scope=current` leaves out the ones used before today (ADR-0053)."""
     balance = _owner_balance(db, child_id)
-    return [_to_out(r, balance) for r in list_rewards(db, child_id)]
+    return [_to_out(r, balance) for r in list_rewards(db, child_id, scope)]
 
 
 @router.post("/children/{child_id}/rewards", response_model=RewardOut)
@@ -57,9 +65,11 @@ def admin_create_child_reward(
 
 
 @router.get("/rewards/common", response_model=list[RewardOut])
-def list_common_rewards(db: Session = Depends(get_db)) -> list[RewardOut]:  # noqa: B008 - FastAPI DI idiom
+def list_common_rewards(
+    scope: Literal["current"] | None = None, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> list[RewardOut]:
     balance = get_common_balance(db)
-    return [_to_out(r, balance) for r in list_rewards(db, COMMON_BUCKET_ID)]
+    return [_to_out(r, balance) for r in list_rewards(db, COMMON_BUCKET_ID, scope)]
 
 
 @router.post("/rewards/common", response_model=RewardOut)
@@ -69,6 +79,24 @@ def admin_create_common_reward(body: CreateRewardRequest, db: Session = Depends(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return _to_out(reward, get_common_balance(db))
+
+
+@router.get("/rewards/history", response_model=list[RewardOut])
+def admin_reward_history(
+    owner_id: str,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    before_id: int | None = None,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> list[RewardOut]:
+    """What a child, or the family pot (`common`), used before today, last used first (ADR-0053)."""
+    balance = _owner_balance(db, owner_id)
+    return [_to_out(r, balance) for r in list_reward_history(db, owner_id, limit, before_id)]
+
+
+@router.delete("/rewards/history")
+def admin_delete_reward_history(owner_id: str, db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
+    """Empties that history; coins and stats stay as they are (ADR-0067)."""
+    return {"deleted": delete_reward_history(db, owner_id)}
 
 
 @router.patch("/rewards/{reward_id}", response_model=RewardOut)
@@ -90,8 +118,6 @@ def admin_delete_reward(reward_id: int, db: Session = Depends(get_db)) -> None: 
         delete_reward(db, reward_id)
     except RewardNotFoundError:
         raise HTTPException(status_code=404, detail="Unknown reward")
-    except RewardAlreadyRedeemedError:
-        raise HTTPException(status_code=409, detail="Can't delete an already-redeemed reward")
 
 
 @router.post("/rewards/{reward_id}/move", response_model=list[RewardOut])

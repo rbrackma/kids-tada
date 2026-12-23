@@ -131,8 +131,8 @@ export function BonusList({ children, bonuses, onRevoke, onDelete }: {
 // coin-pooled — ADR-0013) has its own ordered reward list. Position #1 (the
 // first non-redeemed row) is what the kiosk shows at the top of that owner's
 // screen. Redeeming ("use the coins for this") is parent-triggered — not a
-// child request/approval flow — and never removes the row, so a mistaken tap
-// can always be undone: coins refunded, row un-greyed, back in its spot.
+// child request/approval flow. A mistaken tap can be undone: coins refunded, back in its spot.
+// What was used today stays under the list; what was used before is history, folded (ADR-0053).
 
 export const COMMON_BUCKET_ID = 'common' // must match backend/app/services/rewards.py COMMON_BUCKET_ID
 
@@ -144,18 +144,19 @@ export type Reward = {
   position: number
   redeemed: boolean
   affordable: boolean   // owner's current balance >= coinCost — drives the neutral/green styling
+  redeemedAt: string | null
 }
 
 // GET/POST /children/{id}/rewards and /rewards/common response shape (see backend/app/schemas/__init__.py)
 export type BackendReward = {
   id: number; child_id: string; title: string; coin_cost: number; position: number
-  redeemed: boolean; affordable: boolean; created_at: string
+  redeemed: boolean; affordable: boolean; created_at: string; redeemed_at?: string | null
 }
 
 export function fromBackendReward(r: BackendReward): Reward {
   return {
     id: r.id, ownerId: r.child_id, title: r.title, coinCost: r.coin_cost,
-    position: r.position, redeemed: r.redeemed, affordable: r.affordable,
+    position: r.position, redeemed: r.redeemed, affordable: r.affordable, redeemedAt: r.redeemed_at ?? null,
   }
 }
 
@@ -164,10 +165,17 @@ export function rewardListPath(ownerId: string): string {
 }
 
 export async function fetchRewards(ownerId: string): Promise<Reward[]> {
-  const res = await fetch(`${API}${rewardListPath(ownerId)}`)
+  const res = await fetch(`${API}${rewardListPath(ownerId)}?scope=current`)
   if (!res.ok) throw new Error(`GET rewards failed: ${res.status}`)
   const data: BackendReward[] = await res.json()
   return data.map(fromBackendReward)
+}
+
+async function fetchRewardHistory(ownerId: string, beforeId: number | null, limit: number): Promise<Reward[]> {
+  const before = beforeId === null ? '' : `&before_id=${beforeId}`
+  const res = await fetch(`${API}/rewards/history?owner_id=${encodeURIComponent(ownerId)}&limit=${limit}${before}`)
+  if (!res.ok) throw new Error(`GET reward history failed: ${res.status}`)
+  return ((await res.json()) as BackendReward[]).map(fromBackendReward)
 }
 
 export function createReward(ownerId: string, title: string, coinCost: number): Promise<Response> {
@@ -210,7 +218,7 @@ export type RewardFormState = { title: string; coinCost: string }
 export const EMPTY_REWARD_FORM: RewardFormState = { title: '', coinCost: '' }
 
 export function OwnerRewardList({
-  ownerId, ownerLabel, ownerColor, rewards, onCreate, onUpdate, onDelete, onMove, onRedeem, onUndoRedeem,
+  ownerId, ownerLabel, ownerColor, rewards, onCreate, onUpdate, onDelete, onDeleteUsed, onMove, onRedeem, onUndoRedeem,
 }: {
   ownerId: string
   ownerLabel: string
@@ -219,20 +227,40 @@ export function OwnerRewardList({
   onCreate: (ownerId: string, title: string, coinCost: number) => void
   onUpdate: (id: number, title: string, coinCost: number) => void
   onDelete: (id: number) => void
+  onDeleteUsed: (id: number) => void
   onMove: (id: number, direction: 'up' | 'down') => void
   onRedeem: (id: number) => void
-  onUndoRedeem: (id: number) => void
+  onUndoRedeem: (id: number) => void | Promise<unknown>
 }) {
   const t = useT()
+  const locale = useLocale()
   const icon = useRewardUnitIcon()
+  // Bumped after an undo, so the folded history shows it.
+  const [historyVersion, setHistoryVersion] = useState(0)
   const [form, setForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editForm, setEditForm] = useState<RewardFormState>(EMPTY_REWARD_FORM)
   const [error, setError] = useState('')
 
-  const sorted = [...(rewards ?? [])].sort((a, b) => a.position - b.position)
-  // The first non-redeemed row, in display order — what the kiosk shows up top.
-  const kioskRewardId = sorted.find(r => !r.redeemed)?.id
+  const inOrder = [...(rewards ?? [])].sort((a, b) => a.position - b.position)
+  // The first one is what the kiosk shows up top.
+  const sorted = inOrder.filter(r => !r.redeemed)
+  const usedToday = inOrder.filter(r => r.redeemed)
+
+  const undo = (id: number) => Promise.resolve(onUndoRedeem(id)).then(() => setHistoryVersion(v => v + 1))
+  const usedRow = (r: Reward, remove: ReactNode) => (
+    <div className="flex items-center gap-2">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold">{r.title}</p>
+        <p className="text-xs text-gray-600">
+          {r.redeemedAt && `${new Date(`${r.redeemedAt}Z`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · `}
+          −{r.coinCost} {icon}
+        </p>
+      </div>
+      <IconButton label={t('rewards.undoHelp')} onClick={() => undo(r.id)}>↩</IconButton>
+      {remove}
+    </div>
+  )
 
   const validate = (f: RewardFormState): string => {
     if (!f.title.trim()) return t('rewards.nameMissing')
@@ -266,7 +294,8 @@ export function OwnerRewardList({
   const save = editingId === null ? submitNew : submitEdit
 
   return (
-    <div className="card mb-3 flex flex-col gap-2">
+    <div className="mb-5">
+    <div className="card flex flex-col gap-2">
       <h3 className="text-base font-bold" style={{ color: ownerColor }}>{ownerLabel}</h3>
 
       <ol className="flex flex-col divide-y divide-gray-200">
@@ -283,29 +312,23 @@ export function OwnerRewardList({
               <>
                 <div className="flex items-start gap-2">
                   <span className="w-5 shrink-0 font-bold text-gray-600">{i + 1}</span>
-                  <span className={`flex-1 min-w-0 text-sm font-semibold ${r.redeemed ? 'line-through text-gray-600' : ''}`}>
+                  <span className="flex-1 min-w-0 text-sm font-semibold">
                     {r.title}
-                    {r.id === kioskRewardId && <span className="chip ml-2 bg-blue-100 text-blue-900">📺 {t('rewards.onKiosk')}</span>}
+                    {i === 0 && <span className="chip ml-2 bg-blue-100 text-blue-900">📺 {t('rewards.onKiosk')}</span>}
                   </span>
-                  <span className={`chip shrink-0 ${!r.redeemed && r.affordable ? 'bg-green-100 text-green-900' : 'bg-gray-100 text-gray-700'}`}>
+                  <span className={`chip shrink-0 ${r.affordable ? 'bg-green-100 text-green-900' : 'bg-gray-100 text-gray-700'}`}>
                     {icon} {r.coinCost}
                   </span>
                 </div>
-                {r.redeemed ? (
-                  <button onClick={() => onUndoRedeem(r.id)} className="btn btn-softwarn self-start" title={t('rewards.undoHelp')}>
-                    ↩ {t('common.undo')}
+                <div className="flex gap-1.5">
+                  <button onClick={() => onRedeem(r.id)} className="btn btn-main flex-1 !px-2" title={t('rewards.useHelp')}>
+                    {icon} {t('rewards.use')}
                   </button>
-                ) : (
-                  <div className="flex gap-1.5">
-                    <button onClick={() => onRedeem(r.id)} className="btn btn-main flex-1 !px-2" title={t('rewards.useHelp')}>
-                      {icon} {t('rewards.use')}
-                    </button>
-                    <IconButton label={t('rewards.up')} disabled={i === 0} onClick={() => onMove(r.id, 'up')}>↑</IconButton>
-                    <IconButton label={t('rewards.down')} disabled={i === sorted.length - 1} onClick={() => onMove(r.id, 'down')}>↓</IconButton>
-                    <IconButton label={t('rewards.edit')} onClick={() => startEdit(r)}>✏️</IconButton>
-                    <IconButton label={t('common.delete')} onClick={() => onDelete(r.id)}>🗑</IconButton>
-                  </div>
-                )}
+                  <IconButton label={t('rewards.up')} disabled={i === 0} onClick={() => onMove(r.id, 'up')}>↑</IconButton>
+                  <IconButton label={t('rewards.down')} disabled={i === sorted.length - 1} onClick={() => onMove(r.id, 'down')}>↓</IconButton>
+                  <IconButton label={t('rewards.edit')} onClick={() => startEdit(r)}>✏️</IconButton>
+                  <IconButton label={t('common.delete')} onClick={() => onDelete(r.id)}>🗑</IconButton>
+                </div>
               </>
             )}
           </li>
@@ -321,6 +344,24 @@ export function OwnerRewardList({
           </RewardFields>
         </div>
       )}
+
+      {usedToday.length > 0 && (
+        <div className="border-t border-gray-200 pt-3 flex flex-col gap-2">
+          <h4 className="text-sm font-semibold text-gray-700">{t('rewards.usedToday')}</h4>
+          {usedToday.map(r => <div key={r.id}>{usedRow(r, <DeleteButton onDelete={() => onDeleteUsed(r.id)} />)}</div>)}
+        </div>
+      )}
+    </div>
+
+    <HistoryList<Reward>
+      label={t('rewards.used')}
+      fetchPage={(beforeId, limit) => fetchRewardHistory(ownerId, beforeId, limit)}
+      getId={r => r.id}
+      renderItem={(r, remove) => <div className="card !py-3">{usedRow(r, remove)}</div>}
+      deleteOne={r => sendDelete(`/rewards/${r.id}`)}
+      deleteAll={() => sendDelete(`/rewards/history?owner_id=${encodeURIComponent(ownerId)}`)}
+      reloadKey={historyVersion}
+    />
     </div>
   )
 }
@@ -352,16 +393,17 @@ function RewardFields({ form, setForm, onEnter, children }: {
 }
 
 export function RewardsManager({
-  children, rewardsByOwner, onCreate, onUpdate, onDelete, onMove, onRedeem, onUndoRedeem,
+  children, rewardsByOwner, onCreate, onUpdate, onDelete, onDeleteUsed, onMove, onRedeem, onUndoRedeem,
 }: {
   children: ChildSummary[]
   rewardsByOwner: Record<string, Reward[]>
   onCreate: (ownerId: string, title: string, coinCost: number) => void
   onUpdate: (id: number, title: string, coinCost: number) => void
   onDelete: (id: number) => void
+  onDeleteUsed: (id: number) => void
   onMove: (id: number, direction: 'up' | 'down') => void
   onRedeem: (id: number) => void
-  onUndoRedeem: (id: number) => void
+  onUndoRedeem: (id: number) => void | Promise<unknown>
 }) {
   const t = useT()
   const hasPool = children.some(c => c.coinPool)
@@ -375,7 +417,7 @@ export function RewardsManager({
           ownerLabel={child.name}
           ownerColor={child.color}
           rewards={rewardsByOwner[child.id]}
-          onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete}
+          onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete} onDeleteUsed={onDeleteUsed}
           onMove={onMove} onRedeem={onRedeem} onUndoRedeem={onUndoRedeem}
         />
       ))}
@@ -385,7 +427,7 @@ export function RewardsManager({
           ownerLabel={`👨‍👩‍👧‍👦 ${t('common.familyPot')}`}
           ownerColor="#7e22ce"
           rewards={rewardsByOwner[COMMON_BUCKET_ID]}
-          onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete}
+          onCreate={onCreate} onUpdate={onUpdate} onDelete={onDelete} onDeleteUsed={onDeleteUsed}
           onMove={onMove} onRedeem={onRedeem} onUndoRedeem={onUndoRedeem}
         />
       )}

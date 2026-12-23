@@ -283,6 +283,7 @@ class RewardOut(BaseModel):
     redeemed: bool
     affordable: bool  # current balance >= coin_cost — drives the neutral/green styling
     created_at: str
+    redeemed_at: str | None = None  # naive UTC, like created_at
 
 
 # ─── Screen-time rewards (ADR-0046) ──────────────────────────────────────────

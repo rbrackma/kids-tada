@@ -16,11 +16,12 @@ from CHILD_N_ID in .env, which the household controls.
 """
 from datetime import UTC, datetime
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import CoinTransaction, Reward, RewardPurchase
-from app.services.coins import pooled_child_ids
+from app.services.coins import pooled_child_ids, start_of_today_utc_naive
 from app.services.tasks import UnknownChildError
 
 COMMON_BUCKET_ID = "common"
@@ -31,7 +32,7 @@ class RewardNotFoundError(Exception):
 
 
 class RewardAlreadyRedeemedError(Exception):
-    """Redeem (or delete) called on a reward that's already redeemed."""
+    """Redeem called on a reward that's already redeemed."""
 
 
 class RewardNotRedeemedError(Exception):
@@ -92,16 +93,47 @@ def create_reward(db: Session, child_id: str, title: str, coin_cost: int) -> Rew
     return reward
 
 
-def list_rewards(db: Session, child_id: str) -> list[Reward]:
-    """Every reward for this owner, in display order. Redeemed rewards stay in
-    place (rendered greyed out) rather than being filtered out — a parent can
-    always see and undo them."""
-    return (
-        db.query(Reward)
-        .filter(Reward.child_id == child_id)
-        .order_by(Reward.position)
-        .all()
+def list_rewards(db: Session, child_id: str, scope: str | None = None) -> list[Reward]:
+    """This owner's rewards, in display order. `scope` "current" leaves out the ones used before
+    today: they are history (ADR-0053), see `list_reward_history`. None: every one."""
+    query = db.query(Reward).filter(Reward.child_id == child_id)
+    if scope == "current":
+        query = query.filter(
+            or_(Reward.redeemed_at.is_(None), Reward.redeemed_at >= start_of_today_utc_naive())
+        )
+    return query.order_by(Reward.position).all()
+
+
+def _used_before_today(db: Session, owner_id: str):
+    return db.query(Reward).filter(
+        Reward.child_id == owner_id, Reward.redeemed_at < start_of_today_utc_naive()
     )
+
+
+def list_reward_history(
+    db: Session, owner_id: str, limit: int | None = None, before_id: int | None = None
+) -> list[Reward]:
+    """Rewards used before today, last used first, paged (ADR-0053). Ids don't follow the order
+    of use, so `before_id` stands for the time that reward was used."""
+    query = _used_before_today(db, owner_id)
+    if before_id is not None:
+        last = db.get(Reward, before_id)
+        if last is None or last.redeemed_at is None:
+            return []  # deleted or given back meanwhile: Admin reloads from the top
+        query = query.filter(or_(
+            Reward.redeemed_at < last.redeemed_at,
+            and_(Reward.redeemed_at == last.redeemed_at, Reward.id < before_id),
+        ))
+    query = query.order_by(Reward.redeemed_at.desc(), Reward.id.desc())
+    return query.limit(limit).all() if limit else query.all()
+
+
+def delete_reward_history(db: Session, owner_id: str) -> int:
+    """Everything this owner used before today. The coins spent (the ledger) and the stats
+    (`RewardPurchase`) are rows of their own and stay (ADR-0067)."""
+    deleted = _used_before_today(db, owner_id).delete(synchronize_session=False)
+    db.commit()
+    return deleted
 
 
 def update_reward(
@@ -128,27 +160,25 @@ def update_reward(
 
 
 def delete_reward(db: Session, reward_id: int) -> None:
-    """Redeemed rewards can't be deleted — that would silently erase the fact
-    that coins were spent on it, with no way to undo. Undo the redemption
-    first if it truly needs to go."""
+    """Off the list for good. A used one keeps its coins spent and its place in the stats: both
+    are recorded elsewhere, only the undo goes (ADR-0067)."""
     reward = db.query(Reward).filter(Reward.id == reward_id).first()
     if reward is None:
         raise RewardNotFoundError(reward_id)
-    if reward.redeemed_at is not None:
-        raise RewardAlreadyRedeemedError(reward_id)
 
     db.delete(reward)
     db.commit()
 
 
 def move_reward(db: Session, reward_id: int, direction: str) -> list[Reward]:
-    """Swap this reward's position with its immediate neighbor. A no-op at
-    either end of the list. Returns the owner's full list in its new order."""
+    """Swap this reward's position with its neighbor among those still to win: used ones are shown
+    apart, so stepping over one would look like nothing happened. A no-op at either end. Returns
+    the owner's current list in its new order."""
     reward = db.query(Reward).filter(Reward.id == reward_id).first()
     if reward is None:
         raise RewardNotFoundError(reward_id)
 
-    rewards = list_rewards(db, reward.child_id)
+    rewards = [r for r in list_rewards(db, reward.child_id) if r.redeemed_at is None or r.id == reward_id]
     idx = next(i for i, r in enumerate(rewards) if r.id == reward_id)
     swap_idx = idx - 1 if direction == "up" else idx + 1
     if 0 <= swap_idx < len(rewards):
@@ -157,8 +187,7 @@ def move_reward(db: Session, reward_id: int, direction: str) -> list[Reward]:
             rewards[idx].position,
         )
         db.commit()
-        rewards = list_rewards(db, reward.child_id)
-    return rewards
+    return list_rewards(db, reward.child_id, "current")
 
 
 def redeem_reward(db: Session, reward_id: int) -> Reward:

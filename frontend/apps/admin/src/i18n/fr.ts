@@ -567,7 +567,7 @@ export const fr = {
   },
   rewards: {
     title: 'Récompenses',
-    help: "Liste numérotée par enfant (ou pour la cagnotte familiale) — la récompense n°1 non utilisée est celle affichée en haut de l'écran du kiosque, et passe au vert dès que l'enfant a assez de pièces. « Utiliser » débite les pièces et grise la ligne sans la supprimer — « Annuler » rend les pièces et la remet à sa place.",
+    help: "Liste numérotée par enfant (ou pour la cagnotte familiale) — la récompense n°1 non utilisée est celle affichée en haut de l'écran du kiosque, et passe au vert dès que l'enfant a assez de pièces. « Utiliser » débite les pièces et range la récompense en dessous. ↩ rend les pièces et la remet à sa place. Supprimer une récompense utilisée ne rend pas ses pièces.",
     confirmDelete: 'Supprimer cette récompense ?',
     nameMissing: 'Le nom est requis.',
     costInvalid: 'Le coût doit être un entier ≥ 1.',
@@ -580,6 +580,8 @@ export const fr = {
     useHelp: 'Marque cette récompense comme utilisée et débite les pièces',
     empty: "Aucune récompense pour l'instant.",
     newPlaceholder: 'Nouvelle récompense',
+    usedToday: 'Utilisées aujourd’hui',
+    used: 'Utilisées',
     cost: 'Prix',
   },
   gifs: {

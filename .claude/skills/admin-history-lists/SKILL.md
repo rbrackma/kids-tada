@@ -10,6 +10,9 @@ description: Use whenever an Admin section (frontend/apps/admin) shows, or a bac
 - **Current items** (what a parent can still act on, usually "today" or "running") stay open.
 - **Everything older** goes in `<HistoryList>` (`frontend/apps/admin/src/ui.tsx`): folded,
   10 most recent on opening, then « Afficher 100 de plus ».
+- **Finished items of a working list are history too.** A list parents edit (rewards to win) keeps only
+  what is still open, plus today's; used, done or bought ones from before go to a `<HistoryList>` under it,
+  one per child or family pot. Never leave them struck through in the list.
 - **The backend never returns a whole history table.**
 - **Every history can be deleted**: a 🗑 on each entry, and « Tout supprimer » for all of it, beside the
   title so it works while the history is folded (`HistoryList` draws it). Both ask once more. `deleteOne` and `deleteAll` are required props, so leaving them out is a

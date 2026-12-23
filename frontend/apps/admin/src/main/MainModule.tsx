@@ -297,6 +297,11 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
     deleteRewardRequest(id).then(refreshRewards).catch(() => {})
   }
 
+  // The 🗑 already asked once more. Its coins stay spent (ADR-0067).
+  const handleDeleteUsedReward = (id: number) => {
+    deleteRewardRequest(id).then(refreshRewards).catch(() => {})
+  }
+
   const handleMoveReward = (id: number, direction: 'up' | 'down') => {
     moveRewardRequest(id, direction).then(refreshRewards).catch(() => {})
   }
@@ -307,7 +312,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
   }
 
   const handleUndoRedeemReward = (id: number) => {
-    undoRedeemRewardRequest(id).then(() => { refreshRewards(); refreshTasksAndCoins() }).catch(() => {})
+    return undoRedeemRewardRequest(id).then(() => { refreshRewards(); refreshTasksAndCoins() }).catch(() => {})
   }
 
   // Ticks a task for the child, as if they had tapped it on the kiosk (same coin), or takes a tick
@@ -377,7 +382,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
             rewardsByOwner={rewardsByOwner}
             onCreate={handleCreateReward}
             onUpdate={handleUpdateReward}
-            onDelete={handleDeleteReward}
+            onDelete={handleDeleteReward} onDeleteUsed={handleDeleteUsedReward}
             onMove={handleMoveReward}
             onRedeem={handleRedeemReward}
             onUndoRedeem={handleUndoRedeemReward}

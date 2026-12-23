@@ -168,23 +168,98 @@ class TestDeleteReward:
 
         assert list_rewards(db, "child1") == []
 
-    def test_cannot_delete_a_redeemed_reward(self, db, monkeypatch):
+    def test_deleting_a_used_reward_keeps_the_coins_spent_and_the_stats(self, db, monkeypatch):
         _children(monkeypatch)
+        from app.models import RewardPurchase
+        from app.services.coins import get_balance
+        from app.services.rewards import create_reward, delete_reward, list_rewards, redeem_reward
+
+        reward = create_reward(db, "child1", title="A", coin_cost=4)
+        redeem_reward(db, reward.id)
+        before = get_balance(db, "child1")
+        delete_reward(db, reward.id)
+
+        assert list_rewards(db, "child1") == []
+        assert get_balance(db, "child1") == before
+        assert db.query(RewardPurchase).one().title == "A"
+
+
+class TestRewardHistory:
+    def _used(self, db, title, days_ago, owner="child1"):
+        """Created in the reverse order of use, on purpose: ids don't tell when."""
+        from datetime import timedelta
+
+        from app.services.coins import start_of_today_utc_naive
+        from app.services.rewards import create_reward, redeem_reward
+
+        reward = redeem_reward(db, create_reward(db, owner, title=title, coin_cost=2).id)
+        if days_ago:
+            reward.redeemed_at = start_of_today_utc_naive() - timedelta(days=days_ago)
+            db.commit()
+        return reward
+
+    def test_only_what_was_used_before_today_is_history(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.rewards import create_reward, list_reward_history, list_rewards
+
+        create_reward(db, "child1", title="open", coin_cost=1)
+        self._used(db, "today", 0)
+        self._used(db, "old", 3)
+        self._used(db, "other", 3, owner="child2")
+
+        assert [r.title for r in list_rewards(db, "child1", "current")] == ["open", "today"]
+        assert [r.title for r in list_reward_history(db, "child1")] == ["old"]
+
+    def test_pages_last_used_first(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.rewards import list_reward_history
+
+        for days in (1, 2, 3, 3, 5):
+            self._used(db, f"-{days}", days)
+        first = list_reward_history(db, "child1", limit=3)
+        rest = list_reward_history(db, "child1", limit=3, before_id=first[-1].id)
+
+        assert [r.title for r in first + rest] == ["-1", "-2", "-3", "-3", "-5"]
+        assert len({r.id for r in first + rest}) == 5
+
+    def test_delete_all_touches_only_that_history(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.models import RewardPurchase
+        from app.services.coins import get_balance
         from app.services.rewards import (
-            RewardAlreadyRedeemedError,
             create_reward,
-            delete_reward,
-            redeem_reward,
+            delete_reward_history,
+            list_reward_history,
+            list_rewards,
         )
 
-        reward = create_reward(db, "child1", title="A", coin_cost=1)
-        redeem_reward(db, reward.id)
+        create_reward(db, "child1", title="open", coin_cost=1)
+        for days in (0, 1, 2):
+            self._used(db, f"-{days}", days)
+        self._used(db, "other", 2, owner="child2")
+        before = get_balance(db, "child1")
 
-        with pytest.raises(RewardAlreadyRedeemedError):
-            delete_reward(db, reward.id)
+        assert delete_reward_history(db, "child1") == 2
+        assert list_reward_history(db, "child1") == []
+        assert [r.title for r in list_rewards(db, "child1")] == ["open", "-0"]
+        assert len(list_reward_history(db, "child2")) == 1
+        assert get_balance(db, "child1") == before
+        assert db.query(RewardPurchase).count() == 4
 
 
 class TestMoveReward:
+    def test_move_steps_over_used_rewards(self, db, monkeypatch):
+        _children(monkeypatch)
+        from app.services.rewards import create_reward, list_rewards, move_reward, redeem_reward
+
+        first = create_reward(db, "child1", title="A", coin_cost=1)
+        used = create_reward(db, "child1", title="used", coin_cost=1)
+        last = create_reward(db, "child1", title="B", coin_cost=2)
+        redeem_reward(db, used.id)
+        move_reward(db, last.id, "up")
+
+        assert [r.id for r in list_rewards(db, "child1") if not r.redeemed_at] == [last.id, first.id]
+
     def test_move_down_swaps_with_next(self, db, monkeypatch):
         _children(monkeypatch)
         from app.services.rewards import create_reward, move_reward

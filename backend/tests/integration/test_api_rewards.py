@@ -138,14 +138,27 @@ class TestDeleteReward:
         assert response.status_code == 204
         assert client.get("/children/child1/rewards").json() == []
 
-    def test_delete_redeemed_reward_returns_409(self, client, reward_children):
+    def test_history_is_empty_the_day_a_reward_is_used(self, client, reward_children):
+        created = client.post("/rewards/common", json={"title": "A", "coin_cost": 1})
+        owner = "common" if created.status_code == 200 else "child1"
+        if owner == "child1":
+            created = client.post("/children/child1/rewards", json={"title": "A", "coin_cost": 1})
+        client.post(f"/rewards/{created.json()['id']}/redeem")
+
+        assert client.get("/rewards/history", params={"owner_id": owner, "limit": 11}).json() == []
+        assert client.delete("/rewards/history", params={"owner_id": owner}).json() == {"deleted": 0}
+
+    def test_delete_a_used_reward(self, client, reward_children):
         created = client.post(
             "/children/child1/rewards", json={"title": "A", "coin_cost": 1}
         ).json()
         client.post(f"/rewards/{created['id']}/redeem")
+        listed = client.get("/children/child1/rewards", params={"scope": "current"}).json()
+        assert [r["id"] for r in listed] == [created["id"]] and listed[0]["redeemed_at"]
 
         response = client.delete(f"/rewards/{created['id']}")
-        assert response.status_code == 409
+        assert response.status_code == 204
+        assert client.get("/children/child1/rewards").json() == []
 
 
 class TestMoveReward:
