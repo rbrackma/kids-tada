@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { LanguageContext, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
-  fetchVersion, unitIcon,
+  fetchVersion, unitIcon, useBackendDown,
 } from './shared'
 import { BottomNav, PageIntro, SideNav, SubNav, TabDef, useNavRoute } from './ui'
 import { useT } from './i18n'
@@ -147,6 +147,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
   const route = useNavRoute<TabId, SubId>(NAV, legacyRoute)
   const main = useMainModule({ children, onRewardUnitSaved, onLanguageSaved, onOpen: sub => route.go('family', sub) })
   const [menuOpen, setMenuOpen] = useState(false)
+  const backendDown = useBackendDown()
 
   // So the browser breaks words, and a screen reader reads them, in the household's language.
   const language = useLanguage()
@@ -225,6 +226,12 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
       <DeploymentBadge label="kids-tada-admin-ui" info={adminVersion} />
     </div>
   )
+  // Only a word of warning: the page keeps what it has and goes on trying, as usual.
+  const connection = (
+    <p role="status" className="text-xs leading-tight font-semibold text-amber-300">
+      {backendDown && <><span aria-hidden="true">⚠️ </span>{t('shell.backendDown')}</>}
+    </p>
+  )
   const single = NAV[route.tab].length < 2
   const pageIntro = <PageIntro text={t(`pageIntro.${route.sub}`)} />
 
@@ -248,6 +255,7 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
               </span>
             </button>
           </h1>
+          <div className="max-w-[6.5rem] shrink-0 text-right">{connection}</div>
           <button
             onClick={() => setMenuOpen(o => !o)} aria-expanded={menuOpen} aria-label={t('shell.links')}
             className="w-12 h-12 grid place-items-center text-white text-2xl"
@@ -265,7 +273,10 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
 
       <div className="mx-auto max-w-2xl px-4 pt-4 pb-32 lg:max-w-6xl lg:px-6 lg:py-8 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         <aside className="hidden lg:flex flex-col gap-6 sticky top-8 self-start max-h-[calc(100vh-4rem)] overflow-y-auto pr-1">
-          <p className="px-2.5 text-xl font-extrabold text-white">{t('shell.title')}</p>
+          <div className="px-2.5 flex flex-col gap-1">
+            <p className="text-xl font-extrabold text-white">{t('shell.title')}</p>
+            {connection}
+          </div>
           <SideNav
             tabs={tabs} subTabs={subTabs} active={route.tab} activeSub={route.sub} onChange={open}
             label={t('shell.mainNav')}

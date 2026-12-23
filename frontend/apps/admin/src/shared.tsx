@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { useT, type T } from './i18n'
 
 // Things every part of the Admin uses: where the backend is, the reward icon, the deployment footer.
@@ -6,6 +6,49 @@ import { useT, type T } from './i18n'
 // Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
 // by IP must reach the backend on the NAS too, not its own localhost.
 export const API = `${window.location.protocol}//${window.location.hostname}:8000`
+
+const HEALTH_MS = 20_000
+const HEALTH_RETRY_MS = 5_000 // while it is down, so the warning goes away soon after it is back
+const HEALTH_TIMEOUT_MS = 5_000 // a switched-off NAS doesn't refuse, it just never answers
+
+// Whether the backend has stopped answering. Only for saying so: nothing on the page depends on it.
+export function useBackendDown(): boolean {
+  const [down, setDown] = useState(false)
+
+  useEffect(() => {
+    let timer: number | undefined
+    let request: AbortController | undefined
+
+    const check = async () => {
+      window.clearTimeout(timer)
+      request?.abort()
+      const mine = request = new AbortController()
+      const timeout = window.setTimeout(() => mine.abort(), HEALTH_TIMEOUT_MS)
+      const ok = await fetch(`${API}/health`, { signal: mine.signal, cache: 'no-store' }).then(r => r.ok, () => false)
+      window.clearTimeout(timeout)
+      if (request !== mine) return // a newer check, or the page closing, replaced this one
+      setDown(!ok)
+      timer = window.setTimeout(check, ok ? HEALTH_MS : HEALTH_RETRY_MS)
+    }
+    // A phone stops the timers in the background: check again as soon as the page is looked at.
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+
+    check()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', check)
+    window.addEventListener('offline', check)
+    return () => {
+      window.clearTimeout(timer)
+      request?.abort()
+      request = undefined
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', check)
+      window.removeEventListener('offline', check)
+    }
+  }, [])
+
+  return down
+}
 
 // Deletes, or throws when the backend refuses: HistoryList says so instead of dropping the line.
 export async function sendDelete(path: string, base = API): Promise<void> {

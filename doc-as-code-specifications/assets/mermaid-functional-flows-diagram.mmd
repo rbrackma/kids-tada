@@ -148,18 +148,18 @@ flowchart TD
     SCHED{{28. Scheduler\nAPScheduler daily cron, 03:00}}
     GIFSEARCH[[29. Giphy search per child keyword\ndedup by giphy_id]]
     GIFROW[(30. gif_candidates row\nstatus=pending)]
-    PARENT_GIF([31. Parent — Admin App\n'GIFs à valider' / 'GIFs gardés'])
+    PARENT_GIF([31. Parent — Admin App\n'GIFs téléchargés, pas encore approuvés' / 'GIFs utilisés dans le kiosque'])
     GIFDECIDE{{32. POST /gifs/id/decide\nkeep or discard}}
     GIFAPPROVED[(33. Approved GIF file\ndata/gifs/approved/)]
     GIFCELEB(["34. Celebration overlay\nGET /children/id/gifs — same overlay as node 13"])
     SCHED -->|G.1 runs 03:00 daily, skipped if the limit of kept GIFs is reached| GIFSEARCH
     GIFSEARCH -->|G.2 new giphy_id only, the number set in Admin for each child| GIFROW
-    GIFROW -->|G.3 shown in 'Charger les GIFs à valider'| PARENT_GIF
+    GIFROW -->|G.3 shown in 'Voir les GIFs pas encore approuvés'| PARENT_GIF
     PARENT_GIF -->|G.4 keep or discard| GIFDECIDE
     GIFDECIDE -->|G.5 keep moves the file to approved/ — row stays either way| GIFAPPROVED
     GIFDECIDE -.->|G.6 discard: id blocked forever, never re-downloaded| GIFROW
     GIFAPPROVED -->|G.7 fetched on task completion| GIFCELEB
-    PARENT_GIF -.->|G.8 re-review via 'GIFs gardés' — retire to free the disk cap| GIFAPPROVED
+    PARENT_GIF -.->|G.8 re-review via 'GIFs utilisés dans le kiosque' — retire to free the disk cap| GIFAPPROVED
   end
 
   subgraph H["H: Flow 8 — School Module (Homework, Timetable & Grades)"]
@@ -279,7 +279,7 @@ flowchart TD
   click SCHED href "#flow-step28" "AsyncIOScheduler job registered in main.py's lifespan, CronTrigger(hour=3, minute=0, timezone=settings.timezone) — app/services/gifs.py::run_daily_gif_download"
   click GIFSEARCH href "#flow-step29" "Round-robins through a child's keywords (cute cats until a parent chooses), paginating the Giphy search API via offset until quota new GIFs are found or a safety attempt-cap is hit"
   click GIFROW href "#flow-step30" "UNIQUE(child_id, giphy_id) — the row is never deleted, even once discarded, so a rejected id is never re-downloaded"
-  click PARENT_GIF href "#flow-step31" "Both sections are click-to-load (GIFs are heavy) — 'GIFs à valider' for the first pass, 'GIFs gardés' to re-review already-approved GIFs and free room under the limit set in the same section"
+  click PARENT_GIF href "#flow-step31" "Both sections are click-to-load (GIFs are heavy) — 'GIFs téléchargés, pas encore approuvés' for the first pass, 'GIFs utilisés dans le kiosque' to re-review already-approved GIFs and free room under the limit set in the same section"
   click GIFDECIDE href "#flow-step32" "Single endpoint for both review sections — app/services/gifs.py::decide_gif. A decided GIF is filtered out of the Admin list client-side immediately"
   click GIFAPPROVED href "#flow-step33" "Served to the kiosk via a StaticFiles mount at /gif-files/<child_id>/<giphy_id>.gif"
   click GIFCELEB href "#flow-step34" "Celebration.tsx fetches GET /children/{id}/gifs and picks one at random — falls back to a static ⭐️ if the child has no approved GIFs yet"

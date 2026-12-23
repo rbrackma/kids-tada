@@ -34,7 +34,7 @@ On the same page:
 1. **Mots-clés Giphy:** write a few words per child, separated by spaces. Until you do, Kids Tada looks for
    `cute cats`. Remove every word and save: that child gets no new GIF.
 2. **Télécharger maintenant** brings some at once. Otherwise they come every night at 3:00.
-3. **GIFs à valider:** keep the ones you like. Nothing reaches the kiosk without your approval.
+3. **GIFs téléchargés, pas encore approuvés:** keep the ones you like. Nothing reaches the kiosk without your approval.
 
 You can also set how many GIFs come per child each time (15 to begin with) and how many are kept (300 to begin
 with). A free key allows [100 calls an hour](https://developers.giphy.com/docs/api): each search is one call and

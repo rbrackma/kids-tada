@@ -8,8 +8,8 @@ import type { Task } from './tasks'
 import type { FamilySub } from './MainModule'
 
 // « Aujourd'hui », the page Admin opens on (ADR-0067): what a parent comes for. First whatever
-// waits for them, with the button that settles it; then each child's day at a glance; then the
-// four things a parent does most, one tap away.
+// waits for them, with the button that settles it (at the bottom when nothing does); then each
+// child's day at a glance; then the four things a parent does most, one tap away.
 
 export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, toGrant, banner, onOpen }: {
   children: ChildSummary[]
@@ -37,26 +37,31 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, to
     { sub: 'lists', icon: '📋', label: t('today.quick.lists') },
   ]
 
+  // Usually empty: then it closes the page instead of opening it.
+  const waiting = (
+    <Section icon="🔔" title={t('today.waiting')}>
+      {nothing && <p className="card text-sm">✓ {t('today.nothing')}</p>}
+      <div className="flex flex-col gap-2">
+        {toGrant}
+        {running.map(c => (
+          <OpenRow key={c.id} icon={c.mode === 'listen' ? '👂' : '✋'} onClick={() => onOpen('heroes')}>
+            <span className="font-bold">{c.pool ? t('common.familyPot') : children.find(x => x.id === c.childId)?.name}</span>
+            {' · '}{c.mode === 'listen' ? t('superHeroes.listen') : c.label}
+            <span className="block text-xs text-gray-600">{t('superHeroes.status.running')}</span>
+          </OpenRow>
+        ))}
+        {gifsPending > 0 && (
+          <OpenRow icon="🎞️" onClick={() => onOpen('gifs')}>{t('today.gifs', { count: gifsPending })}</OpenRow>
+        )}
+      </div>
+    </Section>
+  )
+
   return (
     <>
       {banner}
 
-      <Section icon="🔔" title={t('today.waiting')}>
-        {nothing && <p className="card text-sm">✓ {t('today.nothing')}</p>}
-        <div className="flex flex-col gap-2">
-          {toGrant}
-          {running.map(c => (
-            <OpenRow key={c.id} icon={c.mode === 'listen' ? '👂' : '✋'} onClick={() => onOpen('heroes')}>
-              <span className="font-bold">{c.pool ? t('common.familyPot') : children.find(x => x.id === c.childId)?.name}</span>
-              {' · '}{c.mode === 'listen' ? t('superHeroes.listen') : c.label}
-              <span className="block text-xs text-gray-600">{t('superHeroes.status.running')}</span>
-            </OpenRow>
-          ))}
-          {gifsPending > 0 && (
-            <OpenRow icon="🎞️" onClick={() => onOpen('gifs')}>{t('today.gifs', { count: gifsPending })}</OpenRow>
-          )}
-        </div>
-      </Section>
+      {!nothing && waiting}
 
       <Section icon="👧" title={t('today.children')}>
         <div className="flex flex-col gap-2">
@@ -112,6 +117,8 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, to
           ))}
         </div>
       </Section>
+
+      {nothing && waiting}
     </>
   )
 }
