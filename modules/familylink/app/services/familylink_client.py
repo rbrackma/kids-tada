@@ -58,21 +58,6 @@ class FamilyLinkAuthError(FamilyLinkError):
     """401/403 -- the cookie file is missing, invalid or expired (ADR-0046 Q4)."""
 
 
-def bootstrap_cookie_from_env(path: Path, initial_cookie: str) -> bool:
-    """One-time seed from FAMILYLINK_INITIAL_COOKIE (see app/core/config.py's
-    docstring for the security trade-off this accepts, and the "review by
-    end of 2026" note). Writes the cookie file only if it does not exist
-    yet -- so a later refresh pasted through POST /admin/cookie is never
-    silently overwritten by a stale .env value on the next restart. Returns
-    whether it actually wrote anything."""
-    if path.exists() or not initial_cookie:
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(initial_cookie, encoding="utf-8")
-    logger.info("Seeded %s from FAMILYLINK_INITIAL_COOKIE (first run only)", path)
-    return True
-
-
 def load_cookies(path: Path) -> dict[str, str]:
     """A raw `cookie:` header value, a DevTools cookie table, or a Netscape
     cookies.txt file. Identical logic to scripts/familylink_list.py --

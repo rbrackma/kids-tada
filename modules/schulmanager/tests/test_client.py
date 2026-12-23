@@ -80,7 +80,7 @@ def test_wrong_credentials_say_so():
 def test_a_login_for_several_schools_lists_them():
     answer = {"multipleAccounts": [{"id": 77, "label": "Gymnasium A"}, {"id": 78, "label": "B"}]}
     server = FakeServer(login_answers=[(200, answer)])
-    with pytest.raises(SchulmanagerLoginError, match="INSTITUTION_ID.*77 \\(Gymnasium A\\)"):
+    with pytest.raises(SchulmanagerLoginError, match="several schools.*77 \\(Gymnasium A\\)"):
         server.client().login()
 
 

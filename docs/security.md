@@ -1,0 +1,101 @@
+# Security: where your passwords are, and how they are protected
+
+Kids-TaDa runs on your own NAS and signs in to services for you: the school, Giphy, Google, Steam,
+Microsoft. This page says, for each password, where it is on the NAS, who can read it, and what you can do.
+
+## In short
+
+- **You type a password once, in Admin.** It is tried with the service right away. If it works, it is kept
+  encrypted. No page ever shows it again, not even to you.
+- **Somebody who steals a database file, or a backup of it, can't read the passwords in it.** The key that
+  opens them is a separate file, in another folder.
+- **Somebody who has your whole NAS can.** Kids-TaDa starts by itself after a power cut, so everything it
+  needs is on the NAS.
+- **Google, Steam, Microsoft and OneDrive sign-ins are not encrypted yet.** They are files on the NAS.
+- **No password belongs in `.env`.**
+
+## Where everything is
+
+"The project folder" is the folder with `compose.yml`, for example `/volume1/docker/kids-tada`. A *volume* is a
+folder Docker looks after, usually under `/volume1/@docker/volumes/`.
+
+| What | Where it is on the NAS | Protected how |
+|---|---|---|
+| Giphy key | Volume `kids-tada-backend-data`, in `kids-tasks.db` | **Encrypted** |
+| Pronote logins | Volume `kids-tada-school-pronote-data`, in `pronote.db` | **Encrypted**, username and password |
+| Schulmanager logins | Volume `kids-tada-school-schulmanager-data`, in `schulmanager.db` | **Encrypted**, email and password |
+| The key for Giphy | `secrets/database.key` in the project folder | A file only the NAS administrator can read |
+| The key for each school | `secrets/pronote/database.key`, `secrets/schulmanager/database.key` | Same; each module sees only its own |
+| Google Tasks files | `secrets/google-api-…json` | Plain text |
+| Family Link session | Volume `kids-tada-familylink-data`, `familylink-cookie.txt` | Plain text. It opens the parent's Google account |
+| Steam and Family Safety sign-ins | Volumes `kids-tada-steam-data`, `kids-tada-familysafety-data` | Plain text. Only a sign-in token: you type your password on Steam's or Microsoft's own page |
+| OneDrive sign-in | Volume `kids-tada-storage-onedrive-…-data` | Plain text, a sign-in token as well |
+| Tasks, coins, homework, grades, screen time | The databases above | Readable: not passwords, but private |
+| `.env` | The project folder | Plain text: names, ids and settings, **no password** |
+
+## What happens behind the scenes
+
+1. You paste a password in Admin and tap « Connecter ». It goes to the part of Kids-TaDa that needs it, and only
+   there: a school login goes to the school module, not to the main one.
+2. That part signs in to the service with it. If the service refuses, nothing is kept, and an older password that
+   works stays in place.
+3. If it works, the password is encrypted with [Fernet](https://cryptography.io/en/latest/fernet/) (AES, a
+   standard cipher, plus a check that nobody changed the value) and written to the database.
+4. The key for that is `database.key`. Kids-TaDa makes it by itself the first time, at random. If it can't,
+   the password is refused rather than stored in plain text.
+5. When it's needed, for the next homework update for example, the password is opened in memory and sent to the
+   service over HTTPS.
+
+**Why not "hashed", like on a website?** A website only checks your password, so it can keep a one-way
+fingerprint. Kids-TaDa has to *use* it at the school's door, so it must be able to get it back.
+
+## What it protects against, and what it doesn't
+
+| Somebody has | Can they read your passwords? |
+|---|---|
+| One database file, or a backup of the volumes | The Giphy key and school logins: **no**. In a backup of the Family Link, Steam, Family Safety and OneDrive volumes, those sign-ins: **yes** |
+| A `database.key` alone | No, there is nothing in it to open |
+| The whole NAS, or an administrator account on it | **Yes** |
+| Your Wi-Fi, for example a child on a tablet | They can't read them. But **Admin has no password of its own yet**: anyone on the Wi-Fi can open it, and replace or erase a login ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)) |
+| Your Wi-Fi, and the skill to record its traffic | They could see a password **while you type it**: between your phone and the NAS, Admin uses plain `http`. Afterwards it never crosses the Wi-Fi again |
+
+## What you can do
+
+- **Never open the ports to the internet.** Kids-TaDa is made for your home network only.
+- **Back up the keys apart from the databases.** Both in one place is like leaving the key in the door.
+- **Encrypt the NAS volume** if you worry about theft: it covers everything on this page once the NAS is off. On
+  Synology you choose it when you create the volume (DSM 7.2 or later).
+- **Give your NAS administrator account a strong password** and two-factor sign-in.
+- **Prefer the child's own school account** to a parent's, if the school gives one: it opens less.
+- **Never paste a password, a cookie or `.env` in a chat or a GitHub issue.**
+
+## Moving away from an older set-up
+
+School passwords used to be in `.env`. At the first start after the update, Kids-TaDa moves them into the encrypted
+database by itself. Admin → École → « Connexion » then reminds you to delete them from `.env`:
+
+1. Check that each child shows **OK** there.
+2. Delete the lines that start with `PRONOTE_CHILD_` or `SCHULMANAGER_CHILD_`, and `FAMILYLINK_INITIAL_COOKIE` if you
+   have it. An old copy of `.env` in a backup still holds them.
+3. Run `sudo docker compose up -d`. The reminder goes away.
+
+## If something goes wrong
+
+| What happens | What to do |
+|---|---|
+| `database.key` is lost, or a database is restored without it | Admin says « À reconnecter ». Enter that password again; nothing else is lost |
+| You think somebody has read a password | Change it at the service first, then in Admin |
+| Admin says the key's folder is missing | `compose.yml` is an older one. `git pull`, then start Kids-TaDa again |
+| You stop using a service | « Déconnecter » in Admin erases the login from the NAS |
+
+## For developers
+
+- A column that holds a password, key, token or cookie has the type `EncryptedString`; call `ensure_key()` before
+  accepting one. A test in the backend and in each school module fails on such a column in plain text.
+- An endpoint never returns a password, a username or a key. It returns a state: `ok`, `broken`, `disconnected`.
+- Code: `backend/app/db/secret_store.py`, `modules/pronote/app/db/secret_store.py`,
+  `modules/schulmanager/app/db/secret_store.py`.
+- Pictures: [what happens to a password](../doc-as-code-specifications/#functional-flows) (Flow 11) and
+  [where each one is](../doc-as-code-architecture/#passwords-and-keys).
+- Decisions: [ADR-0069](adr/0069-passwords-in-the-database-are-encrypted.md) (encryption),
+  [ADR-0071](adr/0071-school-logins-entered-in-admin.md) (school logins).

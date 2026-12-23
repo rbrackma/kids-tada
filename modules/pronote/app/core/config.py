@@ -4,12 +4,13 @@ Children are declared with indexed ``PRONOTE_CHILD_N_*`` blocks so the module
 can serve more than one child. ``PRONOTE_CHILD_N_ID`` must match the kiosk's
 own ``CHILD_N_ID``, since that is the key the kiosk correlates homework with.
 
-Credentials live in .env and never in the database — the module stores school
-data, not secrets.
+**Logins no longer belong in .env.** A parent enters them in Admin, and the module keeps them
+encrypted (ADR-0071). A block still found here is moved there once, at start, by
+``app/services/logins.py``.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ class PronoteChildConfig:
     name: str
     url: str
     username: str
-    password: str
+    password: str = field(repr=False)
     # EduConnect profile: "eleve" for a student account, "responsable" for a parent one.
     type_user: str = "eleve"
 
@@ -52,6 +53,7 @@ class Settings(BaseSettings):
     pronote_lookahead_days: int = 30
 
     _children: list[PronoteChildConfig] = PrivateAttr(default_factory=list)
+    _passwords_in_env: set[str] = PrivateAttr(default_factory=set)
 
     def model_post_init(self, context: Any, /) -> None:
         extra = self.model_extra or {}
@@ -60,30 +62,35 @@ class Settings(BaseSettings):
             url = extra.get(f"pronote_child_{i}_url")
             username = extra.get(f"pronote_child_{i}_educonnect_username")
             password = extra.get(f"pronote_child_{i}_educonnect_password")
+            i += 1
+            if password:
+                self._passwords_in_env.add(str(child_id))
             if not (url and username and password):
-                raise ValueError(
-                    f"PRONOTE_CHILD_{i}_URL, PRONOTE_CHILD_{i}_EDUCONNECT_USERNAME and "
-                    f"PRONOTE_CHILD_{i}_EDUCONNECT_PASSWORD are all required "
-                    f"(child '{child_id}')."
-                )
+                continue  # a block a parent has emptied, once Admin had the login
             self._children.append(
                 PronoteChildConfig(
                     id=str(child_id),
-                    name=str(extra.get(f"pronote_child_{i}_name", child_id)),
+                    name=str(extra.get(f"pronote_child_{i - 1}_name", child_id)),
                     url=str(url),
                     username=str(username),
                     password=str(password),
-                    type_user=str(extra.get(f"pronote_child_{i}_type_user", "eleve")),
+                    type_user=str(extra.get(f"pronote_child_{i - 1}_type_user", "eleve")),
                 )
             )
-            i += 1
+
+    @property
+    def secrets_dir(self) -> Path:
+        """Beside .env, so in the deployment folder: /app/secrets/pronote in the container."""
+        return ENV_FILE.parent / "secrets" / "pronote"
 
     @property
     def children(self) -> list[PronoteChildConfig]:
         return self._children
 
-    def child(self, child_id: str) -> PronoteChildConfig | None:
-        return next((c for c in self._children if c.id == child_id), None)
+    @property
+    def passwords_in_env(self) -> set[str]:
+        """Children whose password is still written in .env, moved or not."""
+        return self._passwords_in_env
 
 
 settings = Settings()

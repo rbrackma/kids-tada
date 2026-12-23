@@ -48,7 +48,16 @@ _PBKDF2_LENGTH = 512
 
 
 class SchulmanagerError(Exception):
-    """Schulmanager answered, but not with what we needed."""
+    """Schulmanager answered, but not with what we needed.
+
+    `code` names the reason for Admin, which has the words for it; `options` is what a parent can
+    choose from when the login covers several schools or several children.
+    """
+
+    def __init__(self, message: str, code: str = "unreachable", options: list[dict] | None = None):
+        super().__init__(message)
+        self.code = code
+        self.options = options or []
 
 
 class SchulmanagerLoginError(SchulmanagerError):
@@ -111,7 +120,9 @@ class SchulmanagerClient:
                     self._login_body(hash=hash_password(self._password, salt))
                 )
         if response.status_code == 401:
-            raise SchulmanagerLoginError("Schulmanager rejected the email or password")
+            raise SchulmanagerLoginError(
+                "Schulmanager rejected the email or password", "refused"
+            )
         if response.status_code >= 400:
             raise SchulmanagerLoginError(f"Schulmanager login failed: HTTP {response.status_code}")
 
@@ -121,12 +132,17 @@ class SchulmanagerClient:
                 f"{a.get('id')} ({a.get('label', '')})" for a in data["multipleAccounts"]
             )
             raise SchulmanagerLoginError(
-                "This login belongs to several schools; set SCHULMANAGER_CHILD_N_INSTITUTION_ID "
-                f"to one of: {accounts}"
+                f"This login belongs to several schools, choose one in Admin: {accounts}",
+                "choose_school",
+                [
+                    {"id": str(a.get("id")), "label": str(a.get("label") or a.get("id"))}
+                    for a in data["multipleAccounts"]
+                ],
             )
         if data.get("requireTwoFactorEmailCode") or data.get("requireTOTP"):
             raise SchulmanagerLoginError(
-                "This account has two-factor login switched on, which this module cannot do"
+                "This account has two-factor login switched on, which this module cannot do",
+                "two_factor",
             )
         if not data.get("jwt"):
             raise SchulmanagerLoginError("Schulmanager's login answer carried no token")
@@ -180,14 +196,21 @@ class SchulmanagerClient:
         nothing at all when the account has exactly one student."""
         students = self.students()
         if not students:
-            raise SchulmanagerError("This Schulmanager account has no student linked to it")
+            raise SchulmanagerError(
+                "This Schulmanager account has no student linked to it", "no_student"
+            )
         wanted = wanted.strip()
         if not wanted:
             if len(students) == 1:
                 return students[0]
             raise SchulmanagerError(
-                "This account has several students; set SCHULMANAGER_CHILD_N_STUDENT to one of: "
-                + ", ".join(_first_name(s) or str(s.get("id")) for s in students)
+                "This account has several students, choose one in Admin: "
+                + ", ".join(_first_name(s) or str(s.get("id")) for s in students),
+                "choose_student",
+                [
+                    {"id": str(s.get("id")), "label": _first_name(s) or str(s.get("id"))}
+                    for s in students
+                ],
             )
         for student in students:
             if str(student.get("id")) == wanted:

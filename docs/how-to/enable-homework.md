@@ -30,7 +30,7 @@ Three things to have to hand:
 |---|---|
 | The Pronote URL | The address you normally log in at, e.g. `https://0000000a.index-education.net/pronote/eleve.html` |
 | An EduConnect identifiant | Format `p.nomXX` — **not** a local Atrium account, and not FranceConnect |
-| Its password | Stored in `.env` only, never in any database |
+| Its password | You enter it in Admin; it is kept encrypted on the NAS ([Security](../security.md)) |
 
 > **Which profile?** `eleve` for a student's own account, `responsable` for a parent
 > account. This matters: it is a real field in EduConnect's login form, and the wrong
@@ -40,29 +40,17 @@ Three things to have to hand:
 
 ## 1. Configure
 
-All of it lives in `.env` (see `.env.example` for the annotated version). Nothing here
-is committed — `.env` is gitignored.
+The settings are in `.env`; the logins are not. You enter those in Admin, in step 3.
 
-### The module: one block per child
+### The module
+
+Nothing to set. One optional line, how often it asks the school (in seconds):
 
 ```bash
-PRONOTE_CHILD_1_ID=child1
-PRONOTE_CHILD_1_NAME=Lina
-PRONOTE_CHILD_1_URL=https://0000000a.index-education.net/pronote/eleve.html
-PRONOTE_CHILD_1_EDUCONNECT_USERNAME=t.example
-PRONOTE_CHILD_1_EDUCONNECT_PASSWORD=...
-PRONOTE_CHILD_1_TYPE_USER=eleve
-
-# Each sync is a full ENT login, so this is far less chatty than the Google Tasks poll.
 PRONOTE_SYNC_INTERVAL_SECONDS=1800
 ```
 
-> ⚠️ **`PRONOTE_CHILD_N_ID` must match the existing `CHILD_N_ID`.** That is the only
-> thing joining a Pronote account to a child on the kiosk. A mismatch produces no error —
-> just a child who never has any homework.
-
-Children without a Pronote account simply get no block, and no homework section appears
-for them.
+Children who aren't connected simply have no homework section on the kiosk.
 
 ### The backend: what gets shown, and what it pays
 
@@ -155,7 +143,20 @@ with `HOMEWORK_PROVIDER_URL=http://127.0.0.1:8001` in `.env`.
 
 ---
 
-## 3. Check it worked
+## 3. Connect each child
+
+1. Open **Admin → École → Devoirs**. Under **Connexion**, tap **Connecter** next to the child.
+2. Fill in the Pronote address, whose account it is, the identifiant and the password.
+3. Tap **Connecter**. The login is tried at the school right away, which takes a few seconds. If it is refused, Admin
+   says so and keeps nothing.
+
+The password is then kept encrypted and never shown again. To change it, use **Changer l’identifiant**; to erase it,
+**Déconnecter**. How it is protected: [Security](../security.md).
+
+> **Coming from an older set-up?** Logins in `PRONOTE_CHILD_N_*` lines of `.env` are moved here by themselves at the
+> first start. Admin then asks you to delete those lines.
+
+To check the module itself:
 
 ```bash
 curl http://localhost:8001/health
@@ -181,7 +182,7 @@ coin). This is so a child reads what they are ticking, and a stray tap on the wa
 Once step 3 shows an `OK` sync, a second strip appears **above** the homework strip — the very
 top of the screen: today's periods and the next school day's, side by side, each a small
 colour-coded chip per lesson (same colours as homework, from **Couleurs par matière**). It needs
-no configuration of its own — it reuses the same `PRONOTE_CHILD_N_*` credentials, the same sync,
+no configuration of its own — it reuses the same login, the same sync,
 and the same subject-colour table homework already set up. See
 [ADR-0026](../adr/0026-timetable-on-the-kiosk.md) for the full design.
 
@@ -268,8 +269,8 @@ so the history stays readable, and the reason (`homework_undo` vs
 | Symptom | Cause |
 |---|---|
 | Admin says **"Module injoignable"** | The `kids-tada-school-pronote` container isn't running, or port `8001` isn't reachable. `sudo docker compose ps` / `logs kids-tada-school-pronote`. |
-| Child shows **no homework section at all** | `PRONOTE_CHILD_N_ID` doesn't match their `CHILD_N_ID`, or they have no block. The backend asks the module which children it covers and hides the section for the rest. |
-| Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that `PRONOTE_CHILD_N_TYPE_USER` matches the account type. |
+| Child shows **no homework section at all** | They aren't connected in **Admin → École → Connexion**. The backend asks the module which children it covers and hides the section for the rest. |
+| Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that the kind of account (child or parent) is the right one. |
 | Homework appears, ticks **don't stick** | The module is reachable but Pronote isn't. Ticks queue (`pending_sync` in Admin) and retry on the next sync. |
 | A tick shows **"Ça n'a pas marché"** on the kiosk | The module itself was unreachable at that moment, so nothing was recorded. Tapping again is the right move. |
 | Coins **went down** without anyone touching the kiosk | Expected if that homework was un-ticked in Pronote — the reversal is automatic (see [Undoing an accidental tick](#undoing-an-accidental-tick)). Admin → École → 🏫 Devoirs → Devoirs cochés shows what was reversed and when. |

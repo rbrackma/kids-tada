@@ -38,10 +38,13 @@ flowchart TD
 %%   provider's optional module (familylink or steam) first; only when that is not
 %%   configured or fails does it land in Admin's original by-hand "à accorder" list. No
 %%   coins move.
+%%   Flow 11 is what happens to a password (ADR-0069, ADR-0071): entered once in Admin, tried
+%%   with the service, kept encrypted with a key from another folder, used when needed, never
+%%   shown again; and what the parent sees when the key file is lost.
 %%   LAYOUT: the flows are independent of each other, and the ELK layout packs unconnected
 %%   subgraphs side by side (about 4,700 px wide, in reverse order). The invisible links
 %%   (~~~) at the end of the body chain the last node of each flow to the first node of the
-%%   next, so they stack top to bottom, A to I. They draw nothing and mean nothing. Never put a
+%%   next, so they stack top to bottom, A to K. They draw nothing and mean nothing. Never put a
 %%   %% comment inside the body: the page treats every %% line as header and would cut off
 %%   everything above it.
 %%
@@ -56,6 +59,7 @@ flowchart TD
 %%   H: Flow 8 — School module: homework, timetable & grade compensation (Pronote)
 %%   I: Flow 9 — Scan, sort and OneDrive sync (scan, classify, storage modules)
 %%   J: Flow 10 — Screen-time rewards (rule per list(s) and provider, claim, automatic grant with a by-hand fallback)
+%%   K: Flow 11 — What happens to a password (Giphy key, school logins)
 %%
 %% Source:
 %%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py, gifs.py,
@@ -163,7 +167,7 @@ flowchart TD
   end
 
   subgraph H["H: Flow 8 — School Module (Homework, Timetable & Grades)"]
-    PARENT_PRONOTE([35. Parent — configures Pronote\nEduConnect credentials, one .env block per child])
+    PARENT_PRONOTE([35. Parent — configures Pronote\nEduConnect credentials, each child's login entered in Admin])
     SCHOOL_SYNC{{36. sync_child\none ENT login → homework + lessons + grades}}
     HW_STRIP([37. Homework strip on kiosk\ntickable, grouped by due date])
     HW_COMPLETE{{38. POST .../homework/id/complete}}
@@ -172,7 +176,7 @@ flowchart TD
     GRADE_ACK{{41. POST .../grades/id/acknowledge}}
     ADMIN_GRADES([42. Admin — Notes Pronote\ngrading scale + coin-eligible slider])
     ADMIN_HW([43. Admin — Module devoirs\nsubject colours, sync status, undo])
-    PARENT_PRONOTE -->|H.1 credentials in .env| SCHOOL_SYNC
+    PARENT_PRONOTE -->|H.1 login, tried first — Flow 11| SCHOOL_SYNC
     SCHOOL_SYNC -->|H.2 feeds| HW_STRIP
     SCHOOL_SYNC -->|H.3 feeds, read-only| TT_STRIP
     SCHOOL_SYNC -->|H.4 feeds, filtered by node 42's range| GRADE_STRIP
@@ -239,6 +243,29 @@ flowchart TD
     ST_RECONNECT -.->|J.11 automatic again| ST_AUTOGRANT
   end
 
+  subgraph K["K: Flow 11 — What Happens to a Password"]
+    PW_ENTER([68. Parent — Admin\npastes a key or a school login, once])
+    PW_TRY{{69. Tried with the service\nGiphy, Pronote or Schulmanager}}
+    PW_REFUSED([70. Admin says why\nnothing kept, an older one stays])
+    PW_KEY[/71. database.key\nmade by itself, in another folder/]
+    PW_STORE[(72. Kept encrypted\nin the database of the part that uses it)]
+    PW_USE{{73. Used when needed\nsync, new GIFs — over HTTPS}}
+    PW_STATE([74. Admin shows the state only\nOK · refused · to reconnect])
+    PW_LOST([75. Key file lost, or password changed\nAdmin asks for it again])
+    PW_ERASE([76. Parent disconnects\nthe login is erased])
+    PW_ENV[/77. Older .env lines\nmoved once, then to be deleted/]
+    PW_ENTER -->|K.1 sent once| PW_TRY
+    PW_TRY -.->|K.2 refused or no answer| PW_REFUSED
+    PW_TRY -->|K.3 works| PW_STORE
+    PW_KEY -->|K.4 closes and opens| PW_STORE
+    PW_STORE -->|K.5 opened in memory only| PW_USE
+    PW_STORE -->|K.6 never the password| PW_STATE
+    PW_USE -.->|K.7 refused one day| PW_LOST
+    PW_LOST -.->|K.8 enter it again| PW_ENTER
+    PW_ERASE -.->|K.9 erases| PW_STORE
+    PW_ENV -.->|K.10 at the first start| PW_STORE
+  end
+
   GTASKS_T -->|lists and tasks, live read| SYNC
   SYNC ~~~ KIOSK
   MERGE ~~~ TAP
@@ -248,6 +275,7 @@ flowchart TD
   GIFCELEB ~~~ PARENT_PRONOTE
   ADMIN_HW ~~~ SCAN_BTN
   SCAN_TRASH ~~~ ST_RULE
+  ST_TO_GRANT ~~~ PW_ENTER
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
   click GTASKS_T href "#flow-step2" "Child 1 lists must begin with CHILD_1_TASK_LIST_PREFIX — the only child configured in this repo's .env"
@@ -283,7 +311,7 @@ flowchart TD
   click GIFDECIDE href "#flow-step32" "Single endpoint for both review sections — app/services/gifs.py::decide_gif. A decided GIF is filtered out of the Admin list client-side immediately"
   click GIFAPPROVED href "#flow-step33" "Served to the kiosk via a StaticFiles mount at /gif-files/<child_id>/<giphy_id>.gif"
   click GIFCELEB href "#flow-step34" "Celebration.tsx fetches GET /children/{id}/gifs and picks one at random — falls back to a static ⭐️ if the child has no approved GIFs yet"
-  click PARENT_PRONOTE href "#flow-step35" "One PRONOTE_CHILD_N_* block per child (EduConnect identifiant + password), plus HOMEWORK_PROVIDER_URL pointing the backend at the module — see the Enable homework how-to"
+  click PARENT_PRONOTE href "#flow-step35" "Admin → École → Connexion: one login per child, tried at the school, then kept encrypted — see Flow 11"
   click SCHOOL_SYNC href "#flow-step36" "sync_child() in modules/pronote/app/services/sync.py — one Atrium Sud/EduConnect login feeds homework, lessons and grades, each replaced in its own savepoint so one failing does not fail the others (ADR-0022, ADR-0026, ADR-0028)"
   click HW_STRIP href "#flow-step37" "Everything actually due — overdue, today, the next day with homework — shown in full, never truncated; work revealed further ahead pays a bonus (ADR-0023)"
   click HW_COMPLETE href "#flow-step38" "Tells the provider module first, records locally second — coins are only ever awarded for a completion Pronote actually accepted (ADR-0022, ADR-0023)"
@@ -306,6 +334,16 @@ flowchart TD
   click ADMIN_SORT href "#flow-step55" "A document with no child is on no kiosk until a parent assigns one (ADR-0037); the Dossiers par matiere card appears when course folders are on (ADR-0039)"
   click ST_GEAR href "#flow-step66" "GET /kiosk/steam/status, /kiosk/familylink/status, /kiosk/familysafety/status, /kiosk/giphy/status: a state only, no account name, no link into Admin"
   click ST_RECONNECT href "#flow-step67" "One card for every provider (ConnectionCard.tsx): Steam is done on the kiosk, the two others on another device with the guide"
+  click PW_ENTER href "#flow-step68" "Famille → GIFs for Giphy, École → Connexion for each child's school login"
+  click PW_TRY href "#flow-step69" "A real sign-in, so a typing mistake shows at once and not half an hour later"
+  click PW_REFUSED href "#flow-step70" "Wrong login, service not answering, second code asked for, key folder missing"
+  click PW_KEY href "#flow-step71" "One per part: secrets/, secrets/pronote/, secrets/schulmanager/"
+  click PW_STORE href "#flow-step72" "Fernet (AES); if the key can't be used the password is refused, never kept in plain text"
+  click PW_USE href "#flow-step73" "Encrypted and not hashed, because the service needs the real password"
+  click PW_STATE href "#flow-step74" "No endpoint returns a password, a username or a key"
+  click PW_LOST href "#flow-step75" "Only the password is lost, nothing else"
+  click PW_ERASE href "#flow-step76" "It does not come back from .env either"
+  click PW_ENV href "#flow-step77" "Admin reminds the parent until the lines are gone"
   click ST_RULE href "#flow-step57" "Admin → Famille → 📱 Écrans → 📱 Temps d'écran. The provider comes first: Google Family Link, Steam or Microsoft Family Safety (ADR-0046, ADR-0048, ADR-0066); a rule can be linked to others, so one list gives time in several. Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
   click ST_RULE_ROW href "#flow-step58" "Keyed by the primary list's own Google id; any extra lists are stored alongside it, so renaming a list does not break the rule"
   click ST_LAST_TICK href "#flow-step59" "Finished = every targeted list that has at least one task today has every one of them ticked today — a list with nothing scheduled today never blocks it (a rule whose every list is inactive today never earns)"
@@ -327,4 +365,5 @@ flowchart TD
   style H fill:#fce8f3,stroke:#9d2a6b
   style I fill:#eef2ff,stroke:#4f46e5
   style J fill:#e0f2fe,stroke:#0369a1
+  style K fill:#f1f5f9,stroke:#334155
   style REWARDS_BIS fill:#fdecea,stroke:#c0392b

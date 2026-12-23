@@ -12,9 +12,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.session import get_db
 from app.models import Homework, SchoolYear, Subject, SyncState
+from app.services import logins
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -65,7 +65,7 @@ def connection_status(
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> list[ChildStatusOut]:
     out = []
-    for child in settings.children:
+    for child in logins.children(db):
         state = db.get(SyncState, child.id)
         total = db.query(Homework).filter_by(child_id=child.id).count()
         pending = db.query(Homework).filter_by(child_id=child.id, push_pending=True).count()

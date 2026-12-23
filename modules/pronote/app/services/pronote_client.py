@@ -48,6 +48,10 @@ from pronotepy.pronoteAPI import HEADERS
 _MAX_HOPS = 5
 
 
+class CredentialsRefusedError(ENTLoginError):
+    """EduConnect itself said no: a wrong username, password or profile."""
+
+
 def _form_inputs(form) -> dict:
     return {i.get("name"): i.get("value", "") for i in form.find_all("input") if i.get("name")}
 
@@ -111,7 +115,7 @@ def _sso_login(pronote_url: str, username: str, password: str, type_user: str):
     soup = BeautifulSoup(response.text, "html.parser")
 
     if not soup.find("input", {"name": "SAMLResponse"}):
-        raise ENTLoginError("EduConnect rejected the credentials")
+        raise CredentialsRefusedError("EduConnect rejected the credentials")
 
     # Hand the assertion back to the CAS, which issues a ticket and redirects
     # on to Pronote.

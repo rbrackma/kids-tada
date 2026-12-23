@@ -453,8 +453,8 @@
     <p class="section-intro">
       Where each password is kept, and what a stolen file gives away
       (<a href="../docs/adr/0069-passwords-in-the-database-are-encrypted.md">ADR-0069</a>).
-      Passwords in the database are encrypted, and the key that opens them is a file in another
-      folder. Click a node in the diagram to see its details in the table below.
+      The Giphy key and the school logins are encrypted, and the keys that open them are files in another
+      folder. For parents, in plain words: <a href="../docs/security.md">Security</a>. Click a node in the diagram to see its details in the table below.
     </p>
 
     <h3>Storage diagram</h3>
@@ -468,8 +468,8 @@
     <div class="prose">
       <h3>Somebody steals the database file. Do they have the passwords?</h3>
       <p>
-        <strong>No.</strong> They see scrambled text. They would also need
-        <code>secrets/database.key</code>, which is not in the database's volume, nor in a backup of it.
+        <strong>No.</strong> They see scrambled text. They would also need the matching
+        <code>database.key</code>, which is not on the database's volume, nor in a backup of it.
         They do see what isn't a password: task titles, coins, screen time.
       </p>
 
@@ -477,6 +477,18 @@
       <p>
         <strong>Then yes.</strong> The backend starts by itself after a power cut, so everything it
         needs to open the passwords is on the NAS. Only an encrypted NAS volume helps there.
+      </p>
+
+      <h3>What is still plain text?</h3>
+      <p>
+        The Google files in <code>secrets/</code>, and the Family Link, Steam, Family Safety and OneDrive
+        sign-ins on their modules' volumes. A backup of those volumes gives them away.
+      </p>
+
+      <h3>Why three keys?</h3>
+      <p>
+        Each part of Kids-TaDa opens only its own passwords. A bug in the Pronote module can't reveal the
+        Giphy key or the Google files, because its container never sees them.
       </p>
 
       <h3>Adding a password to the database</h3>

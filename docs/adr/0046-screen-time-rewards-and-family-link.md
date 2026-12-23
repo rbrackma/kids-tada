@@ -181,11 +181,8 @@ run; nothing was left changed. Questions 1 and 2 are answered; 3 and 4 are still
   - other reward kinds (TV, console) — the `kind` field leaves room for them;
   - iOS / Screen Time — Apple offers no comparable API;
   - carrying an unclaimed reward over to the next day.
-- ⚠️ **To review by end of 2026:** `FAMILYLINK_INITIAL_COOKIE` (step 3) lets the household seed
-  the module's cookie from `.env` for an easier first setup, in place of the original
-  `.env`-never-holds-it design. It's a one-time seed, never overwriting a cookie already pasted
-  through `POST /admin/cookie` — but a live session cookie in a shared config file is still a
-  weaker posture. Revisit whether to keep it once first-setup friction stops being the concern.
+- **Reviewed on 2026-12-23:** `FAMILYLINK_INITIAL_COOKIE`, which could seed the module's cookie from `.env`, is
+  removed ([ADR-0071](0071-school-logins-entered-in-admin.md)). The cookie is pasted to the module only.
 
 ## Implementation notes (step 1)
 
@@ -244,11 +241,8 @@ attempt on at all.
   Family Link expirée" as a warning, reusing its existing generic mechanism with no frontend
   change needed).
 - **The cookie** is pasted through this module's own `POST /admin/cookie` and lives only on its
-  volume — never in `.env`, never held by the backend (the ADR's own requirement). **One
-  deliberate exception, added at the household's request:** `FAMILYLINK_INITIAL_COOKIE` seeds the
-  cookie file from `.env` on first start only (never overwriting one already pasted through
-  `POST /admin/cookie`), trading a weaker security posture for an easier first setup. ⚠️ **Flagged
-  for review by end of 2026** — see `app/core/config.py`'s docstring and `.env.example`.
+  volume — never in `.env`, never held by the backend (the ADR's own requirement). (An exception,
+  `FAMILYLINK_INITIAL_COOKIE`, existed until [ADR-0071](0071-school-logins-entered-in-admin.md).)
 - **App-label and device-label resolution.** `ScreenTimeRule.device` and `.app` are free text a
   parent types in Admin (e.g. "Tablette", "Minecraft"); this module resolves them to the real
   Family Link device id / Android package name via `FAMILYLINK_CHILD_N_DEVICES` /

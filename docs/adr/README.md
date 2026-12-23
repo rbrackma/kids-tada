@@ -69,6 +69,7 @@
 | [0068](0068-giphy-connected-from-admin.md) | Giphy connected from Admin: the key is pasted, tried and never shown again; `cute cats` until a parent chooses; nothing in `.env` | **Accepted** | 2026-12-23 |
 | [0069](0069-passwords-in-the-database-are-encrypted.md) | Passwords in the database are encrypted; the key is a file in `secrets/`, made by itself, never beside the database | **Accepted** | 2026-12-23 |
 | [0070](0070-hand-a-screen-time-system-back-to-its-own-app.md) | Family Link, Steam or Family Safety handed back to its own app: Kids-TaDa then writes nothing there, rules are kept | **Accepted** | 2026-12-23 |
+| [0071](0071-school-logins-entered-in-admin.md) | School logins (Pronote, Schulmanager) entered in Admin, tried first, kept encrypted by the module that uses them; no password left in `.env` | **Accepted** | 2026-12-23 |
 
 ## Format
 

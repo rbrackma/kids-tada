@@ -203,19 +203,42 @@ also drive grade compensation, and pointing `HOMEWORK_PROVIDER_URL` at it. No ba
 frontend change. Running a module is never required: leave `HOMEWORK_PROVIDER_URL` empty
 and the kiosk looks exactly as it did before.
 
+## Security: your passwords
+
+Everything stays on your own NAS. You enter passwords in Admin, once: each is tried with the service, kept
+encrypted, and never shown again. None of them belongs in `.env`.
+
+| What | Where it is on the NAS | Protected how |
+|---|---|---|
+| Giphy key | The backend's database | **Encrypted**; the key is `secrets/database.key` |
+| School logins (Pronote, Schulmanager) | The school module's own database | **Encrypted**; the key is `secrets/pronote/` or `secrets/schulmanager/database.key` |
+| Google Tasks files | `secrets/` | Plain text |
+| Family Link, Steam, Family Safety and OneDrive sign-ins | A file on each module's own volume | Plain text |
+
+- **Stolen database file, or a backup of it:** the encrypted passwords can't be read without the key file, which is in
+  another folder. Back the two up separately.
+- **Stolen NAS, or its administrator account:** everything can be read, because Kids-TaDa starts without anyone typing a
+  password. An encrypted NAS volume protects stolen disks.
+- **Home network only:** Admin has no password of its own yet. Never open its ports to the internet.
+
+**[Security, in full](docs/security.md)**: what happens behind the scenes, what isn't protected, and what you can do.
+In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11) and
+[where each one is](doc-as-code-architecture/) (*Passwords and Keys*).
+
 ## Docs
 
 | Doc | What it covers |
 |---|---|
 | [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | For households that chose Google Tasks (optional): the app as the kiosk's remote, list names, daily repeats, following ticks from anywhere |
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google Tasks (optional), first child, first list, first tick, where help lives, with a check and a fix at every step |
+| [Security](docs/security.md) | Where every password is on the NAS, how it is protected, what happens behind the scenes, what isn't covered |
 | [Reward a finished list](docs/how-to/reward-a-finished-list.md) | A list worth 15 min of Steam or Family Link time, start to finish: Admin on the left, the kiosk on the right, frame by frame |
 | [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
 | [Modules](#modules) | Optional capabilities that run as their own container — currently homework, timetable and grades |
-| [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: `.env`, one extra container, and what the kiosk then shows (timetable and grades included) |
+| [Enable homework](docs/how-to/enable-homework.md) | Turn the homework module on: one extra container, each child's login in Admin, and what the kiosk then shows (timetable and grades included) |
 | [Classify scans](docs/how-to/classify-scans.md) | Run the rule-based document classifier over your scanned PDFs and tune it: which child, which subject, and exactly why (not yet part of the running stack) |
 | [Enable OneDrive sync](docs/how-to/enable-storage.md) | Keep each child's school folder on the NAS and in their OneDrive in step, both ways, and see what changed in Admin: sign-in, the safe first sync, permissions, what to verify |
 | [Enable the Family Link module](docs/how-to/enable-familylink.md) | Screen time granted by itself on Android and Chromebook: the Google session, each child's devices, renewing it |
@@ -363,7 +386,7 @@ kids-tada/
 │   ├── how-to/
 │   │   ├── test-locally.md              # Run backend + frontend without containers
 │   │   ├── add-an-extra-child.md        # One .env block, then the child's lists
-│   │   ├── enable-homework.md           # Turn the homework module on (.env + one extra container)
+│   │   ├── enable-homework.md           # Turn the homework module on (one container + logins in Admin)
 │   │   ├── setup-ci-on-github.md        # One-time GitHub repo config for the CI workflow
 │   │   ├── deploy-on-synology-nas.md    # NAS deployment — pulls pre-built images from GHCR by default
 │   │   ├── migrate-nas-deployment.md    # Rename/move a deployment without losing the DB

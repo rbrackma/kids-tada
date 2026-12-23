@@ -86,8 +86,8 @@ flowchart TD
     PAPP{{8. FastAPI app\nmodules/pronote}}
     PCLI[[9. pronote_client.py\nAtrium Sud + EduConnect login]]
     PSYNC[[10. sync.py\nreconcile homework · replace lessons · replace grades]]
-    PDB[(11. SQLite pronote.db\nhomework · subjects · years · lessons · grades)]
-    PADMIN{{12. /admin endpoints\ncolours · years · status}}
+    PDB[(11. SQLite pronote.db\nhomework · subjects · years · lessons · grades · logins, encrypted)]
+    PADMIN{{12. /admin endpoints\ncolours · years · status · logins}}
   end
 
   subgraph D["D: Upstream — France"]
@@ -162,7 +162,7 @@ flowchart TD
   click PCLI href "#mod-step9" "Works around four upstream problems pronotepy does not handle"
   click PSYNC href "#mod-step10" "Content-hash keys, kiosk-wins reconciliation, orphan pruning — plus a wholesale lesson replace per run (ADR-0026)"
   click PDB href "#mod-step11" "The module's own database — never the kiosk's"
-  click PADMIN href "#mod-step12" "Subject colours, school years, per-child connection health"
+  click PADMIN href "#mod-step12" "Subject colours, school years, per-child connection health, and each child's login — tried, then kept encrypted (ADR-0071)"
   click CAS href "#mod-step13" "Two forms on one page: local account vs EduConnect delegation"
   click EDU href "#mod-step14" "Local-storage probe, then credentials with csrf_token + typeUser"
   click PRO href "#mod-step15" "Session-scoped homework ids — unusable as a stored key"

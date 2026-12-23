@@ -30,7 +30,6 @@ from app.services.familylink_client import (
     FamilyLinkAuthError,
     FamilyLinkClient,
     FamilyLinkError,
-    bootstrap_cookie_from_env,
 )
 
 logger = logging.getLogger("uvicorn.error")
@@ -137,12 +136,10 @@ def _cookie_health_job() -> None:
 async def lifespan(app: FastAPI):
     init_db()
     cookie_file = Path(settings.familylink_module_cookie_file)
-    if bootstrap_cookie_from_env(cookie_file, settings.familylink_initial_cookie):
-        _journal(lambda db: cookie_journal.start(db, cookie_file, "env"))
+    if settings.cookie_left_in_env:
         logger.warning(
-            "Cookie file seeded from FAMILYLINK_INITIAL_COOKIE -- a real session cookie "
-            "sitting in .env is a security trade-off accepted for easier first setup "
-            "(see app/core/config.py's docstring); flagged for review by end of 2026."
+            "FAMILYLINK_INITIAL_COOKIE is still in .env and is not read any more (ADR-0071). "
+            "It opens a Google account: delete the line."
         )
     # A cookie already there with no open session: follow its life from now on.
     _journal(lambda db: cookie_journal.ensure_started(db, cookie_file, pasted_at(cookie_file)))

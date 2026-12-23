@@ -1,8 +1,9 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { API, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
 import { DeleteButton, Field, HistoryList, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
+import { fetchLogins, SchoolLogin, SchoolLoginForm } from './logins'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
 
@@ -250,9 +251,12 @@ export function AheadBonusSetting() {
   )
 }
 
-export function HomeworkModuleManager() {
+export function HomeworkModuleManager({ children }: { children: ChildSummary[] }) {
   const t = useT()
   const [status, setStatus] = useState<SyncStatus[]>([])
+  const [logins, setLogins] = useState<SchoolLogin[] | null>(null)
+  // The child whose login is being typed.
+  const [editing, setEditing] = useState<string | null>(null)
   const [subjects, setSubjects] = useState<ModuleSubject[]>([])
   const [years, setYears] = useState<SchoolYear[]>([])
   const [reachable, setReachable] = useState<'checking' | 'ok' | 'down'>('checking')
@@ -268,8 +272,9 @@ export function HomeworkModuleManager() {
     // something has gone wrong.
     fetchHomeworkCompletions().then(setCompletions).catch(() => setCompletions([]))
     locateHomeworkModule()
-      .then(() => Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears()]))
-      .then(([s, subj, y]) => {
+      .then(() => Promise.all([fetchModuleStatus(), fetchModuleSubjects(), fetchSchoolYears(), fetchLogins(HOMEWORK_API)]))
+      .then(([s, subj, y, l]) => {
+        setLogins(l)
         setStatus(s); setSubjects(subj); setYears(y); setReachable('ok')
         if (yearFilter === null) {
           setYearFilter(y.find(year => year.isActive)?.id ?? y[0]?.id ?? null)
@@ -356,35 +361,67 @@ export function HomeworkModuleManager() {
     )
   }
 
+  const german = HOMEWORK_CONTAINER.includes('schulmanager')
+  // Every child of the kiosk, connected or not, then any the module alone knows.
+  const rows = [
+    ...children.map(c => ({ id: c.id, name: c.name })),
+    ...status.filter(s => !children.some(c => c.id === s.childId)).map(s => ({ id: s.childId, name: s.name })),
+  ]
   const shownSubjects = subjects.filter(s => yearFilter === null || s.schoolYearId === yearFilter)
 
   return (
     <>
-      {/* Connection health, per child */}
+      {/* Each child's login at the school, and how its last sync went */}
       <Section icon="🔌" title={t('homework.connection')} help={t('homework.help')}>
         <div className="card flex flex-col gap-3">
-          {status.length === 0 && <p className="text-sm">{t('homework.noChild')}</p>}
-          {status.map(s => {
-            const label = syncStatusLabel(s.status, t)
-            return (
-              <div key={s.childId} className="text-sm">
-                <p className="flex items-center gap-2 flex-wrap">
-                  <span className="text-base font-bold">{s.name}</span>
-                  {s.schoolClass && <span className="text-gray-700">{s.schoolClass}</span>}
-                  <span className={`chip ml-auto ${label.className}`}>{label.text}</span>
-                </p>
-                <p className="text-xs text-gray-600">
-                  {t('homework.count', { count: s.homeworkTotal })}
-                  {s.pendingSync > 0 && ` · ${t('homework.pendingSync', { count: s.pendingSync })}`}
-                  {' · '}{s.lastSuccessAt ? t('homework.lastSync', { when: formatRelativeTime(s.lastSuccessAt, t) }) : t('homework.neverSynced')}
-                </p>
-                {s.status === 'error' && s.detail && <p className="text-xs text-red-700 font-mono break-words">{s.detail}</p>}
-              </div>
-            )
-          })}
-          <button disabled={syncing} onClick={runSync} className="btn btn-main">
-            {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
-          </button>
+          {logins?.some(l => l.leftInEnv) && (
+            <Note><Rich text={t('homework.login.leftInEnv')} nodes={{ lines: <code className="font-mono whitespace-nowrap">{german ? 'SCHULMANAGER_CHILD' : 'PRONOTE_CHILD'}</code> }} /></Note>
+          )}
+          {rows.length === 0 && <p className="text-sm">{t('homework.noChild')}</p>}
+          <div className="divide-y divide-gray-200">
+            {rows.map(({ id, name }) => {
+              const s = status.find(x => x.childId === id)
+              const login = logins?.find(l => l.childId === id)
+              const label = login?.state === 'broken'
+                ? { text: t('homework.login.brokenShort'), className: 'bg-red-100 text-red-700' }
+                : s ? syncStatusLabel(s.status, t) : { text: t('homework.login.none'), className: 'bg-gray-100 text-gray-600' }
+              return (
+                <div key={id} className="py-3 first:pt-0 last:pb-0 text-sm">
+                  <p className="flex items-center gap-2 flex-wrap">
+                    <span className="text-base font-bold">{name}</span>
+                    {s?.schoolClass && <span className="text-gray-700">{s.schoolClass}</span>}
+                    <span className={`chip ml-auto ${label.className}`}>{label.text}</span>
+                  </p>
+                  {s && (
+                    <p className="text-xs text-gray-600">
+                      {t('homework.count', { count: s.homeworkTotal })}
+                      {s.pendingSync > 0 && ` · ${t('homework.pendingSync', { count: s.pendingSync })}`}
+                      {' · '}{s.lastSuccessAt ? t('homework.lastSync', { when: formatRelativeTime(s.lastSuccessAt, t) }) : t('homework.neverSynced')}
+                    </p>
+                  )}
+                  {s?.status === 'error' && s.detail && <p className="text-xs text-red-700 font-mono break-words">{s.detail}</p>}
+                  {login?.state === 'broken' && <p className="mt-1">{t('homework.login.broken')}</p>}
+                  {logins && editing !== id && (
+                    <button type="button" onClick={() => setEditing(id)} className={`btn mt-2 w-full ${s ? 'btn-soft' : 'btn-main'}`}>
+                      {s ? t('homework.login.change') : `🔌 ${t('homework.login.connect')}`}
+                    </button>
+                  )}
+                  {logins && editing === id && (
+                    <SchoolLoginForm
+                      api={HOMEWORK_API} german={german} childId={id} login={login}
+                      defaultUrl={logins.find(l => l.url)?.url ?? ''}
+                      onChanged={runSync} onClose={() => setEditing(null)}
+                    />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {status.length > 0 && (
+            <button disabled={syncing} onClick={runSync} className="btn btn-main">
+              {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
+            </button>
+          )}
         </div>
       </Section>
 

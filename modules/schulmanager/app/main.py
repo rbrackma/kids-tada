@@ -13,15 +13,18 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from app.api.admin import router as admin_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
+from app.api.logins import router as logins_router
 from app.api.timetable import router as timetable_router
-from app.core.config import ENV_FILE, settings
-from app.db.session import init_db
+from app.core.config import settings
+from app.db.session import SessionLocal, get_db, init_db
+from app.services import logins
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -29,7 +32,6 @@ scheduler = AsyncIOScheduler()
 
 
 def _sync_job() -> None:
-    from app.db.session import SessionLocal
     from app.services.sync import sync_all
 
     db = SessionLocal()
@@ -42,14 +44,10 @@ def _sync_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    if not settings.children:
-        logger.warning(
-            "No Schulmanager children configured. Populate %s with SCHULMANAGER_CHILD_1_ID, "
-            "SCHULMANAGER_CHILD_1_EMAIL and SCHULMANAGER_CHILD_1_PASSWORD.",
-            ENV_FILE,
-        )
-    else:
-        logger.info("Schulmanager module configured for %d child(ren)", len(settings.children))
+    with SessionLocal() as db:
+        logins.import_from_env(db)
+        count = len(logins.children(db))
+    logger.info("Schulmanager module: %d child(ren) connected (Admin → École)", count)
 
     scheduler.add_job(
         _sync_job,
@@ -79,6 +77,7 @@ app.include_router(homework_router)
 app.include_router(timetable_router)
 app.include_router(grades_router)
 app.include_router(admin_router)
+app.include_router(logins_router)
 
 
 def _memory_mib() -> int | None:
@@ -100,10 +99,10 @@ def memory() -> dict:
 
 
 @app.get("/health")
-def health() -> dict:
+def health(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return {
         "status": "ok",
         "memory_mib": _memory_mib(),
         "provider": "schulmanager",
-        "children": len(settings.children),
+        "children": len(logins.children(db)),
     }

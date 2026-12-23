@@ -125,10 +125,8 @@ FAMILYLINK_TIMEZONE=Europe/Paris
 > ⚠️ **`FAMILYLINK_CHILD_N_ID` must match the existing `CHILD_N_ID`.** That is the only
 > thing joining a Family Link account to a kiosk child.
 
-Nothing here is the Google cookie itself — that's step 3, either pasted through the
-module's own endpoint or (with a noted security trade-off, flagged for review by end of
-2026) seeded once from `.env`. Either way it ends up stored only on this module's own
-volume (ADR-0046: "the backend never holds the Google cookies. Only this module does").
+Nothing here is the Google cookie itself: that's step 3. It ends up stored only on this module's own volume
+(ADR-0046: "the backend never holds the Google cookies. Only this module does").
 
 ---
 
@@ -151,37 +149,7 @@ expected, not an error.
 
 ## 3. Give it a cookie
 
-Two ways to do this — pick whichever fits. Both end with the exact same file on the
-module's volume; neither is more "real" than the other.
-
-### Option A — `.env` (easier first setup, a real security trade-off)
-
-> ⚠️ **Review by end of 2026.** This puts a live Google session cookie in a file shared
-> with every other container that mounts `.env`, instead of only on this module's own
-> volume — a weaker posture than ADR-0046's original design. Added at the household's
-> own request, for a smoother first run. Revisit whether it's still worth keeping once
-> first-setup friction isn't the concern anymore.
-
-Paste the contents of `scripts/live_cookies.txt` (step C above) as one `.env` value --
-**an inline value, not a file path.** It's one long line, often 1000+ characters, since
-every one of these cookies is needed (fake values shown; see `.env.example` for the
-full shape):
-
-```bash
-FAMILYLINK_INITIAL_COOKIE=SID=g.a000AbCd...; HSID=AbCdEf...; SSID=AbCdEf...; APISID=AbCdEf...; SAPISID=AbCdEf...; __Secure-1PAPISID=AbCdEf...; __Secure-1PSID=g.a000AbCd...; __Secure-3PAPISID=AbCdEf...; __Secure-3PSID=g.a000AbCd...; NID=AbCdEfGhIjKl...; SIDCC=AbCdEf...
-```
-
-This only takes effect on the module's **very first start with no cookie file yet** —
-once it has one (from this or from Option B), restarting never overwrites it, so a
-later refresh always needs Option B regardless of what's still sitting in `.env`.
-Restart (or first-start) the module, then delete the file:
-
-```bash
-sudo docker compose up -d kids-tada-familylink
-rm scripts/live_cookies.txt
-```
-
-### Option B — `POST /admin/cookie` (how a refresh always works, whichever you chose above)
+Send it to the module, which keeps it on its own volume:
 
 ```bash
 python3 -c "
@@ -197,14 +165,16 @@ print(urllib.request.urlopen(req).read().decode())
 "
 ```
 
-(A plain `curl -d` would need the cookie text hand-wrapped into JSON first, which risks
-mangling it — this reads the file and does that wrapping for you.) Then delete the file:
+Then delete the file:
 
 ```bash
 rm scripts/live_cookies.txt
 ```
 
-**Either way, never paste the cookie into a chat, or leave it sitting in a file in this
+The cookie never goes in `.env`. `FAMILYLINK_INITIAL_COOKIE`, an older way to do this, is no longer read: delete the line
+if you have it ([ADR-0071](../adr/0071-school-logins-entered-in-admin.md)).
+
+**Never paste the cookie into a chat, or leave it sitting in a file in this
 repo longer than it takes to use it** — it opens the whole Google account, exactly like
 `scripts/familylink_list.py`'s own warning.
 

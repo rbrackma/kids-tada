@@ -13,29 +13,7 @@ evaluating the product and has no data in it, so it is no use here.
 
 ---
 
-## 1. Add the children to `.env`
-
-One block per child. `SCHULMANAGER_CHILD_N_ID` must match the kiosk's own `CHILD_N_ID`.
-
-```bash
-SCHULMANAGER_CHILD_1_ID=child1
-SCHULMANAGER_CHILD_1_NAME=Lena
-SCHULMANAGER_CHILD_1_EMAIL=parent@example.com
-SCHULMANAGER_CHILD_1_PASSWORD=...
-SCHULMANAGER_CHILD_1_STUDENT=Lena
-SCHULMANAGER_CHILD_1_GRADE_SCALE=noten
-```
-
-- **One parent login, several children.** Repeat the same email and password in each block, and
-  set `STUDENT` to the child's first name as Schulmanager spells it (or the numeric student id).
-  The module logs in once for all of them. With only one child on the login, `STUDENT` can stay
-  empty.
-- **`GRADE_SCALE`:** `noten` (1 to 6, most classes) or `punkte` (0 to 15, Oberstufe).
-- **`INSTITUTION_ID`:** only if your login belongs to several schools. The module's status in
-  Admin then lists them with their ids.
-- **Two-factor login** is not supported. The status in Admin says so if it is on.
-
-## 2. Switch the module on
+## 1. Switch the module on
 
 Two lines in `.env`:
 
@@ -51,14 +29,27 @@ instead of Pronote. Then, on the NAS:
 docker compose up -d
 ```
 
-## 3. Check it in Admin
+## 2. Connect each child in Admin
 
-Admin → **École** → **🏫 Devoirs**:
+1. Open Admin → **École** → **Devoirs**. Under **Connexion**, tap **Connecter** next to the child.
+2. Enter the email or username and the password, and how the class is graded: **1 to 6** (Noten, most classes) or
+   **0 to 15** (Punkte, Oberstufe).
+3. Tap **Connecter**. The login is tried right away. If it covers several children or several schools, Admin shows them:
+   tap the right one.
 
-- the tab shows `kids-tada-school-schulmanager` *en marche*;
-- **Module devoirs** shows each child's last sync and class (e.g. `7b`). An error names the reason
-  (wrong password, several students on the login, two-factor);
-- **↻ Synchroniser** pulls at once instead of waiting for the next half-hour poll.
+Several children on one parent login: do this once per child, with the same email and password. When you later change
+the password for one, it changes for all of them.
+
+The password is kept encrypted and never shown again ([Security](../security.md)). **Two-factor login** is not supported;
+Admin says so if it is on.
+
+> **Coming from an older set-up?** Logins in `SCHULMANAGER_CHILD_N_*` lines of `.env` are moved here by themselves at the
+> first start. Admin then asks you to delete those lines.
+
+## 3. Check it
+
+**Connexion** shows each child's last sync and class (e.g. `7b`), or the reason for an error.
+**Synchroniser** pulls at once instead of waiting for the next half-hour poll.
 
 ### Grades
 

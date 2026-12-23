@@ -27,6 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.db.secret_store import EncryptedString
 from app.db.session import Base
 
 
@@ -174,3 +175,17 @@ class Grade(Base):
     out_of: Mapped[float] = mapped_column(Float, nullable=False)
     date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class SchoolLogin(Base):
+    """One child's login at the school, entered in Admin (ADR-0071). The username and the password
+    are encrypted; the rest is not secret. `connected` stays False after "disconnect"."""
+
+    __tablename__ = "school_logins"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    connected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    username: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    password: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    url: Mapped[str] = mapped_column(String, nullable=False, default="")
+    type_user: Mapped[str] = mapped_column(String, nullable=False, default="eleve")
