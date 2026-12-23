@@ -69,3 +69,16 @@ class DailyBaseline(Base):
     child_id: Mapped[str] = mapped_column(String, primary_key=True)
     day: Mapped[str] = mapped_column(String, primary_key=True)  # local date, YYYY-MM-DD
     total_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ChildLink(Base):
+    """Which Steam account is which kiosk child's, chosen in Admin (ADR-0078).
+
+    A child a parent has unlinked keeps a row with no `external_id`, so an old line in .env
+    can't link them again at the next start.
+    """
+
+    __tablename__ = "child_links"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    external_id: Mapped[str | None] = mapped_column(String, nullable=True)

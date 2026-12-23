@@ -34,8 +34,8 @@ browser, but a program is refused. You sign in once as the child instead (step 5
 
 | Name | Example | What it is |
 |---|---|---|
-| **Child id** | `child1` | The id in `.env`; only used to name the container |
-| **NAS folder** | `First Last` | The child's folder under the share — their `CHILD_1_NAME` in `.env`, the name shown on the kiosk. **You do not set it again**: compose reads it from there. (A name containing `/ \ : * ? " < > |` would differ, because classify strips those characters from the folder name; unusual, but rename the child if it applies) |
+| **Child id** | `child1` | Only used to name the container |
+| **NAS folder** | `First Last` | The child's folder under the share — **exactly the name they have in Admin** (Système → 👧 Enfants). You write it once more in `.env`, as `CHILD_1_NAME`, because Docker needs it before Kids-TaDa runs. After a new name in Admin, change it here too, and rename the folder. (A name containing `/ \ : * ? " < > |` would differ, because classify strips those characters from the folder name; unusual, but rename the child if it applies) |
 | **OneDrive folder** | `school-folder/2026-2027-quatrieme` | From the **root of the OneDrive**, no leading `/`, and **no `Documents/`** (in a OneDrive web address that word is the library, which *is* the root) |
 | **Your DSM ids** | `1029` and `100` | The user and group the synced files will belong to. **Not `0`** |
 
@@ -56,7 +56,8 @@ SCAN_OUTPUT_GID=100
 # A folder on the NAS that holds an empty skeleton of the OneDrive path, one folder per child.
 STORAGE_ENGINE_DIR=/volume1/onedrive-engine
 
-# The child's OneDrive folder. Their NAS folder is their CHILD_1_NAME, read from `.env` directly.
+# The child's name, exactly as in Admin: it is their folder on the NAS. Then their OneDrive folder.
+CHILD_1_NAME=John
 STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme
 ```
 
@@ -66,12 +67,12 @@ set `STORAGE_SHARE_PATH` to a folder of its own.
 
 Edit `.env` however you like. To append the lines from a terminal, **use this single command rather
 than a multi-line here-document**: a pasted `<<EOF … EOF` sometimes loses its closing line in a
-terminal, and then nothing at all is written. Adjust the ids and the OneDrive folder first, and make
+terminal, and then nothing at all is written. Adjust the ids, the name and the OneDrive folder first, and make
 sure `storage` is in `COMPOSE_PROFILES`:
 
 ```bash
 cp .env .env.bak-before-storage
-printf '%s\n' '' '# --- OneDrive sync (ADR-0038) ---' 'COMPOSE_FILE=compose.yml:compose.storage.yml' 'STORAGE_UID=1029' 'STORAGE_GID=100' 'SCAN_OUTPUT_UID=1029' 'SCAN_OUTPUT_GID=100' 'STORAGE_ENGINE_DIR=/volume1/onedrive-engine' 'STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme' >> .env
+printf '%s\n' '' '# --- OneDrive sync (ADR-0038) ---' 'COMPOSE_FILE=compose.yml:compose.storage.yml' 'STORAGE_UID=1029' 'STORAGE_GID=100' 'SCAN_OUTPUT_UID=1029' 'SCAN_OUTPUT_GID=100' 'STORAGE_ENGINE_DIR=/volume1/onedrive-engine' 'CHILD_1_NAME=John' 'STORAGE_CHILD1_REMOTE=school-folder/2026-2027-quatrieme' >> .env
 sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=scan,classify,storage/' .env
 ```
 

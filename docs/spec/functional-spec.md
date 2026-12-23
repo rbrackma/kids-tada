@@ -6,7 +6,7 @@
 
 **Version:** 1.0
 **Date:** 2026-08-31
-**Children:** Configured via `CHILD_N_*` environment variables (see `.env.example`)
+**Children:** Set in Admin → Système → 👧 Enfants (ADR-0078)
 
 ---
 
@@ -35,7 +35,7 @@ Landscape orientation, 10–13". Split vertically into two equal fixed columns.
 ```
 
 - Both children's tasks are always visible.
-- Column order matches the `CHILD_N_*` order in `.env`. Each child gets an equal-width column.
+- Columns are in the order the children were added in Admin. Each child gets an equal-width column.
 - Tapping a task in a column asserts that child's identity for the action.
 - Completed tasks show a checkmark; tapping them again has no effect.
 
@@ -57,7 +57,7 @@ On network retry or double-tap, server returns `409` and screen updates UI witho
 
 ### Task-list Sources
 
-Each child configures an explicit `CHILD_N_TASK_LIST_PREFIX` in `.env`. A Google Tasks list belongs to that child either through the list-title convention below (child-name segment matched, case-insensitive) or, for a list not yet renamed to it, whenever its title begins with the configured non-empty prefix, for example `Child 1 - `.
+Each child has a list prefix, set in Admin (empty: their first name). A Google Tasks list belongs to that child either through the list-title convention below (child-name segment matched, case-insensitive) or, for a list not yet renamed to it, whenever its title begins with the configured non-empty prefix, for example `Child 1 - `.
 
 Multiple children may use task lists in the same Google account; the server lists that account once per sync cycle and maps its lists by prefix.
 

@@ -1,9 +1,12 @@
-import { makeTranslate, useTranslator, type Language } from '@kids-tada/i18n'
+import { makeTranslate, useTranslator, type Key as KeyOf, type Language } from '@kids-tada/i18n'
 import { de } from './de'
 import { en } from './en'
 import { fr } from './fr'
 
 const CATALOGS: Record<Language, typeof fr> = { fr, en, de }
+
+/** The name of a text, for a table that holds them. */
+export type Key = KeyOf<typeof fr>
 
 /** `const t = useT()` then `t('topbar.refresh')`, in the household language. */
 export function useT() {

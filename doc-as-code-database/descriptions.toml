@@ -11,7 +11,7 @@
 [common]
 links = "Web links the teacher gave"
 id = "The row's own number"
-child_id = "Which child, by the id in `.env` (`child1`…), never the name"
+child_id = "Which child, by their id (`child1`…), never the name"
 created_at = "When the row was made"
 updated_at = "Last change"
 undone_at = "Set when it was undone; the row stays"
@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
+tables = ["household_children", "household_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
 
 [[group]]
 id = "pronote"
@@ -95,21 +95,21 @@ id = "familylink"
 app = "modules/familylink"
 title = "Family Link"
 intro = "What was given, and what to put back at midnight. The Google cookie is not in here: it is a file next to the database."
-tables = ["grants", "schedule_snapshots", "cookie_sessions", "cookie_events"]
+tables = ["child_links", "grants", "schedule_snapshots", "cookie_sessions", "cookie_events"]
 
 [[group]]
 id = "steam"
 app = "modules/steam"
 title = "Steam"
 intro = "What was given, and how much a child has played. The sign-in is a file next to the database."
-tables = ["grants", "daily_baselines"]
+tables = ["child_links", "grants", "daily_baselines"]
 
 [[group]]
 id = "familysafety"
 app = "modules/familysafety"
 title = "Microsoft Family Safety"
 intro = "What was given, and which day to put back. The sign-in is a file next to the database."
-tables = ["grants", "raised_days"]
+tables = ["child_links", "grants", "raised_days"]
 
 [database.backend]
 file = "kids-tasks.db"
@@ -339,6 +339,26 @@ scale_worst = "The worst grade"
 coin_threshold_min = "Start of the range that pays"
 coin_threshold_max = "End of it"
 
+[table.backend.household_children]
+_about = "The children, added and edited in Admin (Système → Enfants). Every other table knows them by `id` only."
+id = "`child1`, `child2`…, never used twice"
+name = "The name on the kiosk"
+color = "The child's colour"
+coin_pool = "Whether their coins go to the family pot"
+task_list_prefix = "How the names of their Google lists start"
+google_file = "Which file in `secrets/` opens their Google Tasks; the name only"
+removed_at = "Set when a parent removed the child; everything about them stays"
+
+[table.backend.household_settings]
+_about = "The coins, the homework window and the school module, changed in Admin. One row."
+default_coin_value = "Coins for a task"
+homework_coin_value = "Coins for a piece of homework"
+grade_coin_value = "Coins for a good grade"
+document_filing_coins = "Coins for filing a scan under a school subject"
+homework_base_horizon_days = "How many days of homework always show"
+homework_max_extra_days = "How many more days a child may look ahead"
+school_module = "`pronote` or `schulmanager`"
+
 [table.backend.language_settings]
 _about = "The language of the kiosk and Admin."
 id = "Always `global`: one line for the household"
@@ -551,6 +571,12 @@ baselined_at = "When it was first read"
 
 # ── screen-time modules ──────────────────────────────────────────────────────
 
+[table."modules/familylink".child_links]
+_about = "Which Family Link account is which child's, chosen in Admin."
+external_id = "The account's number at Family Link; empty once a parent unlinked it"
+devices = "Names given to devices in an older `.env`"
+apps = "Names given to apps in an older `.env`"
+
 [table."modules/familylink".grants]
 _about = "One reward given in Family Link, and what to put back."
 _links = ["reward_id > @backend.screen_time_rewards.id : gives"]
@@ -587,6 +613,10 @@ at = "When"
 kind = "What happened"
 detail = "Names of the cookies renewed, never their values"
 
+[table."modules/steam".child_links]
+_about = "Which Steam account is which child's, chosen in Admin."
+external_id = "The account's number at Steam; empty once a parent unlinked it"
+
 [table."modules/steam".grants]
 _about = "One reward given in Steam."
 _links = ["reward_id > @backend.screen_time_rewards.id : gives"]
@@ -603,6 +633,10 @@ restored_at = "When that was done"
 [table."modules/steam".daily_baselines]
 _about = "The play time shown by Steam at the start of a day: today's is the difference."
 total_seconds = "Total play time, in seconds"
+
+[table."modules/familysafety".child_links]
+_about = "Which Family Safety account is which child's, chosen in Admin."
+external_id = "The account's number at Family Safety; empty once a parent unlinked it"
 
 [table."modules/familysafety".grants]
 _about = "One reward given in Family Safety."

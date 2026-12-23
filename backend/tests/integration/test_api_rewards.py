@@ -45,8 +45,8 @@ def reward_children(monkeypatch):
     app.dependency_overrides[get_db] = override_get_db
 
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json"),
-        ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json"),
+        ChildConfig("child1", "Child 1", "", "#f6bf26", "token1.json"),
+        ChildConfig("child2", "Child 2", "", "#4285f4", "token2.json"),
     ])
 
     yield RewardTestChildren(TestSession)
@@ -248,8 +248,8 @@ class TestCommonBucketRewards:
     def test_created_when_pool_configured(self, client, reward_children, monkeypatch):
         from app.core.config import ChildConfig, settings
         monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-            ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json", coin_pool=True),
-            ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json", coin_pool=True),
+            ChildConfig("child1", "Child 1", "", "#f6bf26", "token1.json", coin_pool=True),
+            ChildConfig("child2", "Child 2", "", "#4285f4", "token2.json", coin_pool=True),
         ])
 
         response = client.post("/rewards/common", json={"title": "Family trip", "coin_cost": 50})

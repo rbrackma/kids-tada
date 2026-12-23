@@ -12,7 +12,7 @@ Related reading:
 - **[How the Steam connection works](steam-connection-explained.md)**: what you'll see on your phone, with screenshots, and what Kids-TaDa keeps. Read this first.
 - [ADR-0048](../adr/0048-steam-playtime-rewards.md): why it works this way, and the spike results
 - [Steam spike runbook](../spikes/steam-playtime-spike.md): how each call was checked against a real family
-- [Add an extra child](add-an-extra-child.md): the `CHILD_N_*` blocks that `STEAM_CHILD_N_ID` must match
+- [Add an extra child](add-an-extra-child.md)
 
 ---
 
@@ -27,7 +27,7 @@ game, so the *Jeu* a rule names is only a label: the kiosk card says "30 min de 
 2. raises it by the reward's minutes until midnight;
 3. reads it back, and only reports success if Steam really shows the new limit.
 
-How step 2 is done is set by `STEAM_GRANT_METHOD`, from the spike's results (see the ADR):
+How step 2 is done is set by `STEAM_GRANT_METHOD` in `.env` (without it, `temporary`), from the spike's results (see the ADR):
 
 | Method | What it writes | At midnight |
 |---|---|---|
@@ -51,21 +51,23 @@ undocumented Steam API: Valve can break it without notice.
 
 ## 1. Start the module
 
-In `.env` (see `.env.example`'s "Steam module" section):
+In `.env`, add `steam` to `COMPOSE_PROFILES`. That is the only line:
 
 ```bash
-COMPOSE_PROFILES=...,steam            # add steam to what's already there
-STEAM_TIMEZONE=Europe/Paris
+COMPOSE_PROFILES=...,steam            # keep what's already there
 ```
 
 ```bash
-sudo docker compose --profile steam build kids-tada-steam
-sudo docker compose up -d kids-tada-steam
+sudo docker compose up -d
 ```
+
+Admin → Système → 🧩 Modules now shows Steam under **À réparer**, because it isn't connected yet: **Réparer ici**
+leads to the right section.
 
 ## 2. Sign in with a QR code
 
-Open **`http://<nas>:8005/admin/login`** in a browser and click **Afficher le QR code**.
+Admin → Famille → 📱 Écrans → 🎮 Temps de jeu Steam → **Se connecter (QR code)** opens the module's page
+(`http://<nas>:8005/admin/login`). Click **Afficher le QR code**.
 [How the Steam connection works](steam-connection-explained.md) shows every screen you'll meet,
 including the one-time Steam Guard setup if your Steam app doesn't have it yet. Then on your
 phone, in the **Steam mobile app** signed in as the **parent** account: **Steam Guard** tab (the
@@ -88,29 +90,11 @@ The page says *Connecté* and shows how long the sign-in lasts (about 200 days).
 > curl -X POST http://<nas>:8005/admin/pin -H "Content-Type: application/json" -d '{"pin": "…"}'
 > ```
 
-## 3. Map each child
+## 3. Say which account is whose
 
-```bash
-curl http://<nas>:8005/admin/family
-```
-
-Each child appears with `"role": "child"` and their 17-digit `steamid`. Put them in `.env`, one
-block per child. `STEAM_CHILD_N_ID` must be the same as that child's `CHILD_N_ID`:
-
-```bash
-STEAM_CHILD_1_ID=child1
-STEAM_CHILD_1_STEAMID=7656119xxxxxxxxxx
-```
-
-Restart so the module reads them, and check:
-
-```bash
-sudo docker compose up -d kids-tada-steam
-curl http://<nas>:8005/admin/family            # now shows "configured_as": "child1"
-curl http://<nas>:8005/people/child1/playtime  # today's limit, as Steam has it
-```
-
-`minutes_today` must match what Steam's Family page shows for today.
+In the same section, **Quel compte pour quel enfant ?** lists the children of your Steam Family. Choose one for each
+child. Steam only gives numbers, so each has a link to its profile, to see whose it is. Today's limit, shown just
+below, must match what Steam's Family page shows.
 
 ## 4. Try a grant by hand
 
@@ -124,19 +108,9 @@ curl -X POST http://<nas>:8005/grant -H "Content-Type: application/json" \
 
 The same `reward_id` again is a no-op.
 
-## 5. Tell the backend to use it
+## 5. Create the reward
 
-```bash
-STEAM_PROVIDER_URL=anything-non-empty
-```
-
-Compose substitutes the real address (`http://kids-tada-steam:8005`). Restart the backend:
-
-```bash
-sudo docker compose up -d kids-tada-backend
-```
-
-Then in Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**, create a rule with the provider
+In Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**, create a rule with the provider
 **Steam** (the whole story, with screenshots: [Reward a finished list](reward-a-finished-list.md)):
 
 - *Compte*: a label, e.g. "PC".
@@ -199,10 +173,10 @@ with their own Steam app) is refused and never saved.
 | `/health` says `"sign_in_valid": false` | Expired or revoked. Sign in again (step 2). |
 | The QR page says the code expired | It wasn't approved in time. Click the button again. |
 | `/admin/family` or a grant fails with *EResult 15* | The account isn't an adult of this Steam Family, or the write needs the Family PIN (step 2). |
-| `POST /grant` returns **422** | No `STEAM_CHILD_N_*` block for that kiosk child id. |
+| `POST /grant` returns **422** | That child isn't linked to an account: step 3. |
 | `POST /grant` returns **502** "reads X min, not Y" | Steam accepted the write but didn't apply it. Try another `STEAM_GRANT_METHOD`. |
 | `base_minutes: null` in the grant answer | The child has no limit today, so there was nothing to raise. |
-| A claim on the kiosk never auto-grants | `STEAM_PROVIDER_URL` is empty, or the backend wasn't restarted (step 5). Admin's module card says so. |
+| A claim never grants by itself | The child has no account (step 3), or **Seulement Steam** is chosen. Admin → Système → 🧩 Modules says what is missing. |
 | The child doesn't see the extra time | Ask them to restart Steam: a running client may only pick it up on its next start. |
 
 ## Local development

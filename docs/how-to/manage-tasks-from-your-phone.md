@@ -28,7 +28,7 @@ DAYCODE - Childname - Label        e.g.  MTWTF-- - Hugo - Morning
 | Part | What it is |
 |---|---|
 | `DAYCODE` | 7 characters, Monday to Sunday: the day's letter when the list runs that day, `-` when it doesn't. English (`MTWTFSS`) or French (`LMMJVSD`) letters. `MTWTF--` = school days only, `MTWTFSS` = every day |
-| `Childname` | The child's `CHILD_N_TASK_LIST_PREFIX` from `.env` (usually the first name), any case |
+| `Childname` | The start of the list names set in Admin → Système → 👧 Enfants (empty: the first name), in capitals or not |
 | `Label` | Free text. It's the section title on the kiosk (`Morning`, `After school`, `20:30 - after dinner`) |
 
 In the app: the tabs at the top → **+ New list**.
@@ -37,7 +37,7 @@ In the app: the tabs at the top → **+ New list**.
 
 A list whose name doesn't follow the rule is ignored, and the kiosk's empty column tells you
 which lists it saw and which name is closest. See the troubleshooting table in
-[Get started](get-started.md#step-4--create-the-task-list-in-google-tasks).
+[Get started](get-started.md#step-4--create-the-first-task-list).
 
 ## 2. Add the tasks, and make each one repeat daily
 

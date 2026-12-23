@@ -8,7 +8,7 @@ from app.services import task_provider
 from app.services.gtasks_sync import diagnose_child_setup, diagnose_lists
 
 MONDAY = date(2026, 12, 14)
-JOHN = ChildConfig("child1", "John", "John", "#fff", "c.json", "missing-token.json")
+JOHN = ChildConfig("child1", "John", "John", "#fff", "missing-token.json")
 
 
 def _lists(*titles: str) -> list[dict]:
@@ -59,8 +59,9 @@ class TestDemoMode:
         env.write_text(body, encoding="utf-8")
         return Settings(_env_file=env)
 
-    def test_adds_john_when_no_child_is_configured(self, tmp_path):
-        s = self._settings(tmp_path, "DEMO_MODE=true\n")
+    def test_adds_john_when_no_child_is_configured(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("DEMO_MODE")
+        s = self._settings(tmp_path, "")
         assert [(c.id, c.name, c.is_demo) for c in s.children] == [("demo", "John", True)]
         assert s.demo_active
 
@@ -72,8 +73,8 @@ class TestDemoMode:
         assert [c.id for c in s.children] == ["child1"]
         assert not s.demo_active
 
-    def test_off_by_default(self, tmp_path):
-        assert self._settings(tmp_path, "").children == []
+    def test_can_be_switched_off(self, tmp_path):
+        assert self._settings(tmp_path, "DEMO_MODE=false\n").children == []
 
     def test_demo_tasks_keep_their_ids(self):
         tasks = task_provider.DemoTaskProvider().list_tasks(JOHN, MONDAY)

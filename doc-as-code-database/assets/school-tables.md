@@ -7,7 +7,7 @@ One homework item a child ticked on the kiosk.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The homework's id, from the school module | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `subject` | School subject, copied so the history stays readable | text |  |
 | `due_date` | The day it is due | date |  |
 | `coins_awarded` | Coins paid by the last tick | number |  |
@@ -23,7 +23,7 @@ One grade a child has seen and tapped.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The grade's id, from the school module | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `subject` | School subject, copied so the history stays readable | text |  |
 | `grade_value` | The grade | decimal |  |
 | `out_of` | On what scale | decimal |  |
@@ -37,7 +37,7 @@ One scanned document a child was paid for filing.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The document's id, from the sorting module | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `folder` | Where it was filed | text |  |
 | `coins_awarded` | Coins paid | number |  |
 | `awarded_at` | When it paid | date and time |  |

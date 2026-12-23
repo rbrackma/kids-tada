@@ -8,7 +8,7 @@ A child's Pronote login, entered in Admin.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `connected` | False after « Déconnecter » | yes / no |  |
 | `username` | The identifiant, scrambled | scrambled text | 🔒 encrypted, can be empty |
 | `password` | The password, scrambled | scrambled text | 🔒 encrypted, can be empty |
@@ -46,7 +46,7 @@ One homework item from Pronote.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Pronote's own id | text | identifies the row, → [homework_completions](#table-backend-homework_completions) |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `school_year_id` | Its school year | number | → [school_years](#table-pronote-school_years) |
 | `subject_id` | Its subject | number | → [subjects](#table-pronote-subjects) |
 | `description` | What to do | long text |  |
@@ -66,7 +66,7 @@ One hour of the timetable.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Pronote's own id | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `subject_id` | Its subject | number | → [subjects](#table-pronote-subjects) |
 | `day` | Which day | date |  |
 | `start` | Start | date and time |  |
@@ -82,7 +82,7 @@ One grade from Pronote.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Pronote's own id | text | identifies the row, → [grade_acknowledgements](#table-backend-grade_acknowledgements) |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `subject_id` | Its subject | number | → [subjects](#table-pronote-subjects) |
 | `grade_value` | The grade | decimal |  |
 | `out_of` | On what scale | decimal |  |
@@ -95,7 +95,7 @@ How the last look at the school went, per child.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `school_class` | The class | text |  |
 | `last_run_at` | Last try | date and time | can be empty |
 | `last_success_at` | Last time it worked | date and time | can be empty |

@@ -1,7 +1,7 @@
 # ADR-0011: Configurable Children via Environment Variables
 
 **Date:** 2026-08-31
-**Status:** Accepted
+**Status:** Superseded by [ADR-0078](0078-settings-in-admin-not-in-env.md): children are added in Admin
 **Supersedes context from:** ADR-0004 (children configured via `CHILD_N_*` vars, not hardcoded)
 
 ## Context

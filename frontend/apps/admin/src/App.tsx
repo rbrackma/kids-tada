@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { LanguageContext, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
@@ -13,6 +13,7 @@ import { FaqList } from './main/faq'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
 import { FAMILY_SUBS, MAIN_SYSTEM_SUBS, SUB_ICONS, useMainModule } from './main/MainModule'
+import { SchoolChoice } from './main/values'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
 import ClassifyManager from './scans/ClassifyManager'
 import StorageManager from './storage/StorageManager'
@@ -117,8 +118,10 @@ export default function App() {
   const [children, setChildren] = useState<ChildSummary[]>([])
   const [rewardUnit, setRewardUnit] = useState('coin')
   const [language, setLanguage] = useState<Language>('fr')
+  // The kiosk shows the sample child, or nobody: the first page asks for a real one.
+  const [nobody, setNobody] = useState(false)
 
-  useEffect(() => {
+  const loadConfig = useCallback(() => {
     fetch(`${API}/config`)
       .then(r => r.json())
       .then(data => {
@@ -134,29 +137,32 @@ export default function App() {
         setChildren(loaded)
         setRewardUnit(data.reward_unit ?? 'coin')
         setLanguage(toLanguage(data.language))
+        setNobody(data.demo === true || loaded.length === 0)
       })
       .catch(() => {})
   }, [])
+  useEffect(loadConfig, [loadConfig])
 
   return (
     <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={unitIcon(rewardUnit)}>
-      <Dashboard children={children} onRewardUnitSaved={setRewardUnit} onLanguageSaved={setLanguage} />
+      <Dashboard children={children} nobody={nobody} onChildrenChanged={loadConfig} onRewardUnitSaved={setRewardUnit} onLanguageSaved={setLanguage} />
     </RewardUnitContext.Provider>
     </LanguageContext.Provider>
   )
 }
 
 // Inside the language provider, so every text here follows the household language.
-function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
-  children: ChildSummary[]; onRewardUnitSaved: (unit: string) => void; onLanguageSaved: (l: Language) => void
+function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onLanguageSaved }: {
+  children: ChildSummary[]; nobody: boolean; onChildrenChanged: () => void
+  onRewardUnitSaved: (unit: string) => void; onLanguageSaved: (l: Language) => void
 }) {
   const t = useT()
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
   const [adminVersion, setAdminVersion] = useState<VersionInfo | null>(null)
   const modules = useModules()
   const route = useNavRoute<TabId, SubId>(NAV, legacyRoute)
-  const main = useMainModule({ children, onRewardUnitSaved, onLanguageSaved, onOpen: sub => route.go('family', sub) })
+  const main = useMainModule({ children, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen: sub => route.go('family', sub) })
   const [menuOpen, setMenuOpen] = useState(false)
   const backendDown = useBackendDown()
 
@@ -175,8 +181,6 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
   }
   const tabOff = (tab: TabId) => (NAV[tab] as readonly SubId[]).every(isOff)
 
-  // Opening a tab lands on something that works when it can: with only OneDrive switched on,
-  // « Documents » opens on the recent files, not on the greyed-out scans.
   // Opening a tab lands on something that works when it can: with only OneDrive switched on,
   // « Documents » opens on the recent files, not on the greyed-out scans.
   const open = (tab: TabId, sub?: SubId) => {
@@ -301,7 +305,20 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
           <SchemaSection />
           <SetupNotice features={needed} modules={modules.modules} />
 
-          <div className={shown('today')}>{pageIntro}{main.today}</div>
+          <div className={shown('today')}>
+            {pageIntro}
+            {nobody && (
+              <a href="#system/children" className="card mb-5 flex items-center gap-3 border-l-8 border-amber-400">
+                <span aria-hidden="true" className="text-3xl">👋</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-base font-bold">{t('children.first')}</span>
+                  <span className="block text-sm text-gray-700">{t('children.firstText')}</span>
+                </span>
+                <span aria-hidden="true" className="text-2xl text-gray-500">›</span>
+              </a>
+            )}
+            {main.today}
+          </div>
 
           <div className={shown('family')}>
             {subNav('family')}
@@ -314,7 +331,10 @@ function Dashboard({ children, onRewardUnitSaved, onLanguageSaved }: {
             {!tabOff('homework') && subNav('homework')}
             {pageIntro}
             {/* Homework provider module — its own container, its own admin surface */}
-            <div className={content('homework', 'school')}><HomeworkModuleManager children={children} /></div>
+            <div className={content('homework', 'school')}>
+              {modules.modules.some(m => m.container === 'kids-tada-school-schulmanager' && m.state !== 'off') && <SchoolChoice />}
+              <HomeworkModuleManager children={children} />
+            </div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
             <div className={content('homework', 'grades')}><GradeSettingsManager /></div>
             {about('homework')}

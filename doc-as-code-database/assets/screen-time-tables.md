@@ -7,7 +7,7 @@ A parent's rule: finish this list, earn this time.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `provider` | `family_link`, `steam` or `family_safety` | text |  |
 | `task_list_id` | The list to finish | text | → [task_lists](#table-backend-task_lists) |
 | `task_list_label` | Its name, copied | text |  |
@@ -31,7 +31,7 @@ Time earned by one rule on one day, from earned to given.
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
 | `rule_id` | The rule. One reward per rule per day at most | number | → [screen_time_rules](#table-backend-screen_time_rules) |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `reward_date` | The day it was earned | date |  |
 | `provider` | `family_link`, `steam` or `family_safety` | text |  |
 | `task_list_id` | The list, copied from the rule | text |  |
@@ -66,7 +66,7 @@ Minutes really played on a day, copied from the module, for the statistics.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `provider` | `family_link`, `steam` or `family_safety` | text | identifies the row |
 | `day` | Which day | date | identifies the row |
 | `minutes` | How many minutes | number |  |

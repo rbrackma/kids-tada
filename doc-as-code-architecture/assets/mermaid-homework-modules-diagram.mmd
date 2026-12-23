@@ -14,8 +14,8 @@ flowchart TD
 %%   There are two: Pronote (group C, France — the first, ADR-0022) and
 %%   Schulmanager Online (group F, Germany — ADR-0055), with the same
 %%   endpoints and the same Admin surface. Only ONE runs at a time: node 28,
-%%   compose's SCHOOL_MODULE_URL, fills the backend's single
-%%   HOMEWORK_PROVIDER_URL, Pronote by default. Nothing in groups A, B or E
+%%   a choice in Admin, made only when both run, sets the backend's single
+%%   school address, Pronote by default. Nothing in groups A, B or E
 %%   changes when the household switches.
 %%
 %%   The split is also a blast-radius decision: everything in groups C, D, F
@@ -80,7 +80,7 @@ flowchart TD
     GDB[(25. grade_acknowledgements\n+ grade_settings + coin ledger)]
   end
 
-  SWITCH{28. compose.yml\nHOMEWORK_PROVIDER_URL =\nSCHOOL_MODULE_URL or Pronote\none school module at a time}
+  SWITCH{28. Admin → École → Devoirs\nwhich school the kiosk reads\nPronote unless changed\none school module at a time}
 
   subgraph C["C: Pronote module — own container :8001"]
     PAPP{{8. FastAPI app\nmodules/pronote}}
@@ -121,7 +121,7 @@ flowchart TD
   GSVC -->|"speaks only this, read-only"| A
   A -->|"implemented by one of"| SWITCH
   SWITCH -->|"default · :8001"| PAPP
-  SWITCH -->|"SCHOOL_MODULE_URL set · :8006"| SAPP
+  SWITCH -->|"Schulmanager chosen · :8006"| SAPP
   HAPI --> HSVC
   TAPI --> TSVC
   GAPI --> GSVC
@@ -178,7 +178,7 @@ flowchart TD
   click GDB href "#mod-step25" "New tables, not columns — same create_all reasoning as node 7"
   click GSTRIP href "#mod-step26" "No persistent empty state — mounts only while something new/good exists, above even the timetable"
   click GADM href "#mod-step27" "Grading scale plus a slider that is both the display filter and the coin-eligible range"
-  click SWITCH href "#mod-step28" "compose fills the backend's single HOMEWORK_PROVIDER_URL from SCHOOL_MODULE_URL, Pronote by default — ADR-0055"
+  click SWITCH href "#mod-step28" "Chosen in Admin when both modules run, Pronote by default — ADR-0055, ADR-0078"
   click SAPP href "#mod-step29" "The German sibling: same contract, same admin surface, its own image and volume"
   click SCLI href "#mod-step30" "One login call (two variants tried), then every read in one batch"
   click SSYNC href "#mod-step31" "A failed read fails only its own part; German Noten become 0-15 points so higher is better"

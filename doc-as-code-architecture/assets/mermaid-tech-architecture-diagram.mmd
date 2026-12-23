@@ -116,12 +116,12 @@ optional · profile familysafety · see ADR-0066}}
   API -->|completion log + coin ledger| DB
   API -->|after a tick, an undo, every poll| SCREENTIME
   SCREENTIME -->|rules + rewards tables| DB
-  SCREENTIME -.->|"automatic grant attempt, only if FAMILYLINK_PROVIDER_URL is set"| FAMILYLINKMOD
+  SCREENTIME -.->|"automatic grant attempt, only if its profile is on"| FAMILYLINKMOD
   FAMILYLINKMOD -.->|"unofficial API, cookie auth"| FAMILYLINK
   SCREENTIME -.->|"fallback: not configured, or the attempt failed — parent grants by hand"| FAMILYLINK
-  SCREENTIME -.->|"automatic grant attempt, only if STEAM_PROVIDER_URL is set"| STEAMMOD
+  SCREENTIME -.->|"automatic grant attempt, only if its profile is on"| STEAMMOD
   STEAMMOD -.->|"undocumented API, QR sign-in from the Steam app"| STEAM
-  SCREENTIME -.->|"automatic grant attempt, only if FAMILYSAFETY_PROVIDER_URL is set"| FAMILYSAFETYMOD
+  SCREENTIME -.->|"automatic grant attempt, only if its profile is on"| FAMILYSAFETYMOD
   FAMILYSAFETYMOD -.->|"undocumented API, sign-in on Microsoft's own page"| FAMILYSAFETY
   API -.->|"provider contract, only if configured"| HWMOD
   API -.->|"documents contract, only if configured"| CLSMOD
@@ -147,7 +147,7 @@ optional · profile familysafety · see ADR-0066}}
   click GAUTH href "#arch-step2" "OAuth 2.0 — server-only, never client-side (ADR-0002)"
   click SYNC href "#arch-step3" "fetch_tasks_for_token() builds a fresh Google API client and lists tasks on every call — see app/services/tasks.py"
   click API href "#arch-step4" "FastAPI + uvicorn, CORS enabled for :12345 and :9999. Routes: /health, /config, GET+POST /children/{id}/tasks..."
-  click CFG href "#arch-step5" "pydantic-settings reads .env at startup"
+  click CFG href "#arch-step5" "The few settings Docker needs come from .env; the rest is set in Admin and kept in the database (ADR-0078)"
   click DB href "#arch-step6" "SQLite via SQLAlchemy — task_occurrences (completion log), coin_transactions (append-only ledger), coin_bonuses (admin-granted, tap-to-claim), gif_candidates (one Giphy result per child, status pending/approved/discarded — drives both the daily download's dedupe and the Admin review queues). No Reward/Redemption tables exist yet"
   click MIGRATE href "#arch-step7" "alembic is a listed dependency but nothing calls it — Base.metadata.create_all() runs at startup instead (app/db/session.py)"
   click SCREEN href "#arch-step8" "React kiosk — polls GET /children/{id}/tasks every 60s, tap-to-complete posts real coin awards; fetches GET /children/{id}/gifs for its own approved celebration GIFs"

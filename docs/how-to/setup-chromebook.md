@@ -87,7 +87,7 @@ npm install -g pnpm
 git clone https://github.com/rbrackma/kids-tada.git ~/kids-tada
 cd ~/kids-tada
 cp .env.example .env
-nano .env   # fill in CHILD_1_* and CHILD_2_* (see .env.example)
+# The file works as it is: the children go in Admin → Système → 👧 Enfants, once it runs.
 
 # Backend
 cd backend

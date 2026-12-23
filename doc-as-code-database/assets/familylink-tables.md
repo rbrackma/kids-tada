@@ -1,5 +1,16 @@
 <!-- Written by scripts/database_docs.py from the models: change those or descriptions.toml. -->
 
+### child_links
+
+Which Family Link account is which child's, chosen in Admin.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
+| `external_id` | The account's number at Family Link; empty once a parent unlinked it | text | can be empty |
+| `devices` | Names given to devices in an older `.env` | text |  |
+| `apps` | Names given to apps in an older `.env` | text |  |
+
 ### grants
 
 One reward given in Family Link, and what to put back.
@@ -7,7 +18,7 @@ One reward given in Family Link, and what to put back.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `reward_id` | The reward this answers: a second try finds it and gives nothing twice | text | identifies the row, → [screen_time_rewards](#table-backend-screen_time_rewards) |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `app_package` | The app, when it was for one app | text | can be empty |
 | `device_id` | The device, when it was for a whole device | text | can be empty |
 | `minutes` | How many minutes | number |  |
@@ -22,7 +33,7 @@ The last weekly schedule read, shown when Google doesn't answer.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `data` | The schedule, as one text | text |  |
 | `synced_at` | When it was read | date and time |  |
 

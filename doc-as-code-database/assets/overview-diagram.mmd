@@ -6,7 +6,7 @@ flowchart LR
     G_superheroes["Superheroes and GIFs<br/>9 tables 🔒"]
     G_screen_time["Screen time<br/>4 tables"]
     G_school["School and documents, on the kiosk's side<br/>5 tables"]
-    G_household["Household settings and upkeep<br/>4 tables"]
+    G_household["Household settings and upkeep<br/>6 tables"]
   end
   subgraph DB_pronote["pronote.db"]
     G_pronote["Pronote<br/>7 tables 🔒"]
@@ -21,13 +21,13 @@ flowchart LR
     G_storage["OneDrive files<br/>3 tables"]
   end
   subgraph DB_familylink["familylink.db"]
-    G_familylink["Family Link<br/>4 tables"]
+    G_familylink["Family Link<br/>5 tables"]
   end
   subgraph DB_steam["steam.db"]
-    G_steam["Steam<br/>2 tables"]
+    G_steam["Steam<br/>3 tables"]
   end
   subgraph DB_familysafety["familysafety.db"]
-    G_familysafety["Microsoft Family Safety<br/>2 tables"]
+    G_familysafety["Microsoft Family Safety<br/>3 tables"]
   end
   ENV -.->|child_id, in every database| G_tasks
   G_screen_time -.->|needs| G_tasks

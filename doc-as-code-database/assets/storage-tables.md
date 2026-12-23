@@ -6,7 +6,7 @@ One file in a child's folder, as last seen.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `rel_path` | Its place and name | text | identifies the row |
 | `size` | Its size, in bytes | number |  |
 | `mtime_ns` | When it was last changed on disk | number |  |
@@ -20,7 +20,7 @@ A file that appeared, changed or went away: what Admin lists as recent.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `rel_path` | Its place and name | text | → [watched_files](#table-storage-watched_files) |
 | `kind` | Appeared, changed or removed | text |  |
 | `size` | Its size afterwards | number | can be empty |
@@ -32,5 +32,5 @@ Children whose folder has been read once, so old files aren't announced as new.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `baselined_at` | When it was first read | date and time |  |

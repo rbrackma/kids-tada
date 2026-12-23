@@ -11,12 +11,12 @@
 # one stops `docker compose` with a message instead of starting something too big.
 #
 # One block per child. To add a child, copy the service and its volume, rename `child1` in the
-# service name, container name and volume (use the child's id from .env), read CHILD_2_NAME
+# service name, container name and volume, read CHILD_2_NAME
 # instead of CHILD_1_NAME, and add a matching STORAGE_<CHILD>_REMOTE variable.
 #
-# The child's folder on the NAS is their name from `.env` (CHILD_1_NAME, the name the kiosk and
-# classify use), read here directly rather than repeated in a setting of its own: a second copy
-# would be one more thing to forget when a child is renamed.
+# The child's folder on the NAS is their name (CHILD_1_NAME in .env): it must be exactly the name set
+# in Admin, which classify uses for the folder. Docker mounts it before Kids-TaDa runs, so it can't be
+# read from Admin (ADR-0078). After a new name in Admin, change it here too.
 #
 # This is somebody else's image, pinned by digest and deliberately NOT in Watchtower's list: an
 # unattended update of a sync client that can delete files is not wanted. Update it by hand,

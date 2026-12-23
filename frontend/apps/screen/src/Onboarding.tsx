@@ -170,7 +170,6 @@ function Checklist({ api, demoName }: { api: string; demoName: string | null }) 
           {hasChild ? t('onboarding.step3.ok', { count: status.children }) : (
             <>
               <span>{t('onboarding.step3.todo')}</span>
-              <Cmd>docker compose up -d kids-tada-backend</Cmd>
               {demoName && <span className="text-gray-500">{t('onboarding.step3.demo', { name: demoName })}</span>}
             </>
           )}

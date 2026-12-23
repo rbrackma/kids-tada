@@ -18,8 +18,11 @@ def test_children_with_a_gap(tmp_path):
 @pytest.mark.parametrize("text", [
     "FAMILYSAFETY_CHILD_1_ID=child1\n",
     "FAMILYSAFETY_CHILD_1_ID=child1\nFAMILYSAFETY_CHILD_1_MEMBER_ID=kid@example.test\n",
-    "FAMILYSAFETY_GRANT_METHOD=weekly\n",
 ])
-def test_a_wrong_setting_stops_the_module(tmp_path, text):
+def test_a_wrong_old_line_is_skipped(tmp_path, text):
+    assert _settings(tmp_path, text).children == []
+
+
+def test_a_wrong_setting_stops_the_module(tmp_path):
     with pytest.raises(ValueError):
-        _settings(tmp_path, text)
+        _settings(tmp_path, "FAMILYSAFETY_GRANT_METHOD=weekly\n")

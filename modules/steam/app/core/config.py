@@ -1,9 +1,8 @@
 """Configuration for the Steam provider module (ADR-0048).
 
-Children are declared with indexed ``STEAM_CHILD_N_*`` blocks, the same
-pattern as the Family Link module. ``STEAM_CHILD_N_ID`` must match the
-kiosk's own ``CHILD_N_ID`` -- that is how a ``POST /grant`` naming a kiosk
-child id is resolved to the child's 64-bit SteamID.
+Which account is which child's is chosen in Admin and kept in this module's database
+(ADR-0078, app/services/child_links.py), which fills ``settings.children``. The
+``STEAM_CHILD_N_*`` blocks of an older .env are only read to take them over once.
 
 The Steam sign-in never touches .env: a parent signs in by scanning a QR
 code with the Steam mobile app (``/admin/login``), and the resulting refresh
@@ -12,15 +11,18 @@ PIN, if Steam asks for one (``POST /admin/pin``). Unlike Family Link there is
 deliberately no ``*_INITIAL_*`` seed from .env.
 """
 
+import logging
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger("uvicorn.error")
 
 # Same trick as the kiosk backend and the other modules: pydantic-settings
 # only captures the dynamic STEAM_CHILD_N_* keys from an actual .env FILE.
@@ -58,7 +60,10 @@ class Settings(BaseSettings):
         default="./data/steam-pin.txt", validation_alias="STEAM_MODULE_PIN_FILE"
     )
 
-    steam_timezone: str = "Europe/Paris"
+    # The household's TIMEZONE; STEAM_TIMEZONE only for whoever set one before (ADR-0078).
+    steam_timezone: str = Field(
+        default="Europe/Paris", validation_alias=AliasChoices("STEAM_TIMEZONE", "TIMEZONE")
+    )
 
     steam_grant_method: str = "temporary"
 
@@ -78,24 +83,29 @@ class Settings(BaseSettings):
                 f"STEAM_GRANT_METHOD must be one of {', '.join(GRANT_METHODS)} "
                 f"(got {self.steam_grant_method!r})."
             )
+        self._children = self.children_from_env()
+
+    def children_from_env(self) -> list[SteamChildConfig]:
+        """The STEAM_CHILD_N_* blocks of an .env written before Admin had this (ADR-0078). Gaps in
+        the numbers are fine. A block that isn't right is skipped: Admin is where it is set now,
+        and an old line must not keep the module from starting."""
         extra = self.model_extra or {}
-        # Every STEAM_CHILD_N_ID present, gaps allowed -- only CHILD_2 may have Steam.
         indices = sorted(
-            int(match.group(1))
-            for key in extra
-            if (match := re.fullmatch(r"steam_child_(\d+)_id", key))
+            int(match.group(1)) for key in extra if (match := re.fullmatch(r"steam_child_(\d+)_id", key))
         )
+        children = []
         for i in indices:
             child_id = str(extra[f"steam_child_{i}_id"])
-            steamid = str(extra.get(f"steam_child_{i}_steamid") or "").strip()
-            if not steamid:
-                raise ValueError(f"STEAM_CHILD_{i}_STEAMID is required (child '{child_id}').")
-            if not _STEAMID.match(steamid):
-                raise ValueError(
-                    f"STEAM_CHILD_{i}_STEAMID must be a 17-digit SteamID64 starting with 7656 "
-                    f"(child '{child_id}') -- not the account name or the profile URL."
-                )
-            self._children.append(SteamChildConfig(id=child_id, steamid=steamid))
+            account = str(extra.get(f"steam_child_{i}_steamid") or "").strip()
+            if not _STEAMID.match(account):
+                logger.warning("STEAM_CHILD_%d_STEAMID is not a Steam account id: skipped. "
+                               "Link the child in Admin instead.", i)
+                continue
+            children.append(SteamChildConfig(id=child_id, steamid=account))
+        return children
+
+    def set_children(self, children: list[SteamChildConfig]) -> None:
+        self._children = children
 
     @property
     def secrets_dir(self) -> Path:

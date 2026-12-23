@@ -106,4 +106,6 @@ def health(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI id
         "memory_mib": _memory_mib(),
         "provider": "pronote",
         "children": len(logins.children(db)),
+        # Kept, but can no longer be opened: to be typed in again (Admin's module panel says so).
+        "broken_logins": sum(login["state"] == "broken" for login in logins.describe(db)),
     }

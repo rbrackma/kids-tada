@@ -183,6 +183,21 @@ class FamilyLinkClient:
             raise FamilyLinkError(f"Unexpected status {status} from families/mine/members")
         return True
 
+    def get_members(self) -> list[dict]:
+        """The family: [{id, name, child}], `child` for a supervised member."""
+        status, data = self._call("GET", "families/mine/members")
+        members = data.get("members") if isinstance(data, dict) else None
+        if status != 200 or not isinstance(members, list):
+            raise FamilyLinkError(f"Google didn't list the family (HTTP {status})")
+        return [
+            {
+                "id": str(m.get("userId")),
+                "name": str((m.get("profile") or {}).get("displayName") or ""),
+                "child": bool((m.get("memberSupervisionInfo") or {}).get("isSupervisedMember")),
+            }
+            for m in members if isinstance(m, dict) and m.get("userId")
+        ]
+
     def get_app_usage_limit(self, child_id: str, package_name: str) -> dict | None:
         status, data = self._call("GET", f"people/{child_id}/appsandusage", params=APPSANDUSAGE_PARAMS)
         if status != 200 or not data:

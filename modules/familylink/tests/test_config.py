@@ -46,8 +46,5 @@ def test_no_child_blocks_at_all_is_still_fine():
     assert _settings().children == []
 
 
-def test_a_child_missing_its_person_id_is_a_clear_error():
-    import pytest
-
-    with pytest.raises(ValueError, match="FAMILYLINK_CHILD_2_PERSON_ID"):
-        _settings(familylink_child_2_id="child2")
+def test_a_child_missing_its_person_id_is_skipped():
+    assert _settings(familylink_child_2_id="child2").children == []

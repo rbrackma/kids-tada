@@ -3,6 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames } from '../shared'
 import { useT, type T } from '../i18n'
 import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
+import { ChildLinks } from './child_links'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Steam playtime, managed from Admin (ADR-0048 follow-up): the same settings as the
@@ -109,11 +110,12 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     call<Status>('/steam/status')
       .then(s => { setStatus(s); setState('ready') })
       .catch(e => setState(e instanceof HttpError && e.status === 404 ? 'off' : 'down'))
   }, [])
+  useEffect(load, [load])
 
   if (state === 'off') return null  // module not set up: nothing to show (Admin's module panel says how)
 
@@ -138,10 +140,8 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
         <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
       </StatusLine>
 
+      {state === 'ready' && status?.sign_in_valid && <ChildLinks provider="steam" service="Steam" children={children} onChanged={load} />}
       {control.managed !== false && state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
-      {state === 'ready' && status?.sign_in_valid && steamChildren.length === 0 && (
-        <p className="text-sm text-white/80">{t('steam.noChild')}</p>
-      )}
     </Section>
   )
 }

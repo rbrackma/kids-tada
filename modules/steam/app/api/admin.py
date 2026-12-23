@@ -15,10 +15,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_client, read_pin
 from app.core.config import settings
+from app.db.session import get_db
+from app.services import child_links
 from app.services.secret_file import KEY_PROBLEM, SecretStorageError, ensure_key, write_secret
 from app.services.steam_client import (
     QRChallenge,
@@ -177,7 +180,7 @@ def status(client: SteamClient = Depends(get_client)) -> AdminStatusOut:  # noqa
 @router.get("/family", response_model=FamilyOut)
 def family(client: SteamClient = Depends(get_client)) -> FamilyOut:  # noqa: B008 - FastAPI DI idiom
     """Every member of the signed-in account's Steam Family -- where a parent
-    finds each child's STEAM_CHILD_N_STEAMID during setup."""
+    could look up a child's SteamID by hand. Admin uses /links."""
     try:
         data = client.get_family()
     except SteamError as exc:
@@ -203,6 +206,47 @@ def sign_in_days_left(client: SteamClient, now: datetime | None = None) -> int |
     except SteamAuthError:
         return None
     return max(0, (creds.expires_at - (now or datetime.now(UTC))).days)
+
+
+class AccountOut(BaseModel):
+    id: str
+    name: str  # empty when the service gives none
+    child: bool  # a supervised account: what a parent is looking for
+
+
+class LinksOut(BaseModel):
+    links: dict[str, str]  # kiosk child id -> account id
+    # None: the family can't be read now (not signed in, or the service doesn't answer).
+    accounts: list[AccountOut] | None
+
+
+class LinkIn(BaseModel):
+    account_id: str | None = Field(default=None, max_length=100)  # None unlinks
+
+
+def _links() -> dict[str, str]:
+    return {c.id: c.steamid for c in settings.children}
+
+
+@router.get("/links", response_model=LinksOut)
+def links(client: SteamClient = Depends(get_client)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
+    """Which account is which child's, and the family's accounts to choose from (ADR-0078)."""
+    try:
+        members = (client.get_family().get("family_group") or {}).get("members") or []
+        # Steam gives numbers only: Admin links each to its public Steam page.
+        accounts = [AccountOut(id=str(m.get("steamid")), name="", child=str(m.get("role")) == "2") for m in members]
+    except SteamError:
+        accounts = None
+    return LinksOut(links=_links(), accounts=accounts)
+
+
+@router.put("/links/{child_id}")
+def put_link(child_id: str, payload: LinkIn, db: Session = Depends(get_db)) -> dict[str, str]:  # noqa: B008 - FastAPI DI idiom
+    try:
+        child_links.set_link(db, child_id, (payload.account_id or "").strip() or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _links()
 
 
 _LOGIN_PAGE = """<!doctype html>

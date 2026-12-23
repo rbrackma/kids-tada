@@ -77,6 +77,31 @@ export const de: Same<typeof fr> = {
       note: 'Alles andere geht auch ohne Giphy. Das ⚙️ blinkt dafür nicht noch einmal.',
     },
   },
+  problems: {
+    intro: 'Auf dem Handy der Eltern, etwa 2 Minuten:',
+    howTo: 'Wie beheben?',
+    open: 'Admin → {place} öffnen.',
+    wait: 'Hier verschwindet die Warnung nach ein paar Minuten von selbst.',
+    names: {
+      pronote: 'Pronote', schulmanager: 'Schulmanager', scanner: 'Scanner', classifier: 'Ablage der Scans',
+      storage: 'OneDrive-Ordner', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
+    },
+    places: {
+      modules: 'System → 🧩 Module',
+      school: 'Schule → 🏫 Hausaufgaben',
+      familyLink: 'Familie → 📱 Bildschirm → Family-Link-Bildschirmzeit',
+      steam: 'Familie → 📱 Bildschirm → Steam-Spielzeit',
+      familySafety: 'Familie → 📱 Bildschirm → Computerzeit (Family Safety)',
+    },
+    no_answer: { what: 'Dieses Modul antwortet nicht.', do: 'Seine Karte ist rot: Den Befehl „restart“ kopieren und auf dem NAS eingeben.' },
+    no_child_linked: { what: 'Verbunden, aber kein Kind ist mit seinem Konto verknüpft: Nichts kann gewährt werden.', do: 'Unter „Welches Konto für welches Kind?“ das Konto jedes Kindes wählen.' },
+    school_login_broken: { what: 'Die Anmeldung bei der Schule funktioniert nicht mehr: Neue Hausaufgaben kommen nicht an.', do: 'Unter „Verbindung“ Benutzername und Passwort des Kindes neu eingeben.' },
+    school_no_login: { what: 'Noch kein Kind ist mit der Schule verbunden.', do: 'Unter „Verbindung“ Benutzername und Passwort des Kindes eingeben.' },
+    kiosk_reads_pronote: { what: 'Schulmanager ist eingeschaltet, aber dieser Bildschirm liest noch Pronote.', do: 'Ganz oben Schulmanager wählen.' },
+    scan_dir_missing: { what: 'Der Ordner mit den Scans ist nicht zu finden.', do: 'Den Schritten auf der Scan-Karte folgen.' },
+    storage_root_missing: { what: 'Der mit OneDrive synchronisierte Ordner ist nicht zu finden.', do: 'Den Schritten auf der OneDrive-Karte folgen.' },
+    scanner_stuck: { what: 'Die Taste des Scanners wird nicht mehr überwacht.', do: 'Auf seiner Karte den Befehl „restart“ kopieren und auf dem NAS eingeben.' },
+  },
   database: {
     title: 'Datenbank-Update',
     why: {
@@ -185,7 +210,7 @@ export const de: Same<typeof fr> = {
     step3: {
       title: 'Erstes Kind hinzufügen',
       ok: '{count} Kind(er) eingerichtet.',
-      todo: 'In .env den Block CHILD_1_* auskommentieren (zum Beispiel CHILD_1_NAME=John), dann das Backend neu starten.',
+      todo: 'Auf dem Handy oder am Computer Admin → System → 👧 Kinder öffnen: Ein Name und eine Farbe reichen.',
       demo: 'Bis dahin zeigt {name} (Demo-Modus), wie es aussieht.',
     },
     step4: {
@@ -216,7 +241,7 @@ export const de: Same<typeof fr> = {
     no_list_today: 'Die Listen von {name} sind heute nicht dran:',
     no_builtin_list: '{name} hat noch keine Aufgabenliste.',
     ok: 'Die Liste ist da, hat aber heute keine Aufgabe.',
-    fix: 'In Google Tasks oder in .env korrigieren: Der Bildschirm aktualisiert sich innerhalb einer Minute.',
+    fix: "In Google Tasks oder in Admin → System → 👧 Kinder korrigieren: Der Bildschirm aktualisiert sich innerhalb einer Minute.",
     fixBuiltin: 'Ein Elternteil legt sie in Admin → Familie → 📋 Listen an: Der Bildschirm aktualisiert sich in unter einer Minute.',
   },
   googleConnection: {

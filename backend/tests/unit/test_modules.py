@@ -166,15 +166,6 @@ class TestSwitchedOnAndSilentIsDown:
 
 
 class TestRunningButNotDoingItsJob:
-    def test_a_classifier_the_backend_is_not_wired_to_says_so(self, world, monkeypatch):
-        """The two-switch trap: the container runs, but .env never told the backend to use it."""
-        monkeypatch.setattr(settings, "documents_provider_url", "")
-
-        result = status("kids-tada-scanner-classifier")
-
-        assert result.state == UP
-        assert "DOCUMENTS_PROVIDER_URL" in result.warning
-
     def test_a_classifier_that_cannot_see_the_scans_folder_says_so(self, world):
         world.answers["kids-tada-scanner-classifier"] = {"status": "ok", "scan_dir_exists": False}
 
@@ -185,21 +176,13 @@ class TestRunningButNotDoingItsJob:
 
         assert "dossier synchronisé" in status("kids-tada-storage").warning
 
-    def test_a_familylink_module_with_an_expired_cookie_says_so(self, world):
-        world.answers["kids-tada-familylink"] = {"status": "ok", "cookie_valid": False}
-
-        result = status("kids-tada-familylink")
-
-        assert result.state == UP  # reachable, just not signed in -- not a fake DOWN
-        assert "expirée" in result.warning
-
     def test_a_running_schulmanager_module_the_backend_does_not_read_says_so(
         self, world, monkeypatch
     ):
         # The world is a Pronote household; this one also starts Schulmanager's container.
         monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,familysafety,schulmanager")
         assert status("kids-tada-school-schulmanager").state == UP
-        assert "SCHOOL_MODULE_URL" in status("kids-tada-school-schulmanager").warning
+        assert status("kids-tada-school-schulmanager").warning_note["code"] == "kiosk_reads_pronote"
 
     def test_schulmanager_in_use_means_pronote_is_off_and_no_warning(self, world, monkeypatch):
         monkeypatch.setenv("COMPOSE_PROFILES", "scan,classify,storage,familylink,steam,familysafety,schulmanager")
@@ -209,25 +192,12 @@ class TestRunningButNotDoingItsJob:
         assert status("kids-tada-school-schulmanager").warning == ""
         assert status("kids-tada-school-pronote").state == OFF
 
-    def test_a_steam_module_with_an_expired_token_says_so(self, world):
-        world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": False, "sign_in_days_left": None}
-
-        result = status("kids-tada-steam")
-
-        assert result.state == UP
-        assert "Steam expirée" in result.warning
-
     def test_a_steam_token_about_to_expire_is_flagged_ahead_of_time(self, world):
         world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": True, "sign_in_days_left": 3}
 
         assert "expire dans 3 jour" in status("kids-tada-steam").warning
         # The code Admin translates (ADR-0051) travels with the sentence.
         assert status("kids-tada-steam").warning_note == {"code": "steam_expiring", "params": {"days": 3}}
-
-    def test_a_running_steam_module_the_backend_never_calls_says_so(self, world, monkeypatch):
-        monkeypatch.setattr(settings, "steam_provider_url", "")
-
-        assert "STEAM_PROVIDER_URL" in status("kids-tada-steam").warning
 
     @pytest.mark.parametrize("health,words", [
         ({"signed_in": False, "sign_in_valid": None}, "Pas connecté à Microsoft"),
@@ -239,10 +209,29 @@ class TestRunningButNotDoingItsJob:
 
         assert words in status("kids-tada-familysafety").warning
 
-    def test_a_running_family_safety_module_the_backend_never_calls_says_so(self, world, monkeypatch):
-        monkeypatch.setattr(settings, "familysafety_provider_url", "")
+    @pytest.mark.parametrize(("container", "health", "code"), [
+        ("kids-tada-familylink", {"cookie_valid": False}, "familylink_expired"),
+        ("kids-tada-familylink", {"cookie_valid": None}, "familylink_not_connected"),
+        ("kids-tada-familylink", {"cookie_valid": True, "children": 0}, "no_child_linked"),
+        ("kids-tada-steam", {"sign_in_valid": False}, "steam_expired"),
+        ("kids-tada-steam", {"sign_in_valid": None}, "steam_not_connected"),
+        ("kids-tada-steam", {"sign_in_valid": True, "sign_in_days_left": 90, "children": 0}, "no_child_linked"),
+        ("kids-tada-familysafety", {"signed_in": True, "sign_in_valid": True, "children": 0}, "no_child_linked"),
+        ("kids-tada-school-pronote", {"children": 1, "broken_logins": 1}, "school_login_broken"),
+    ])
+    def test_says_what_a_parent_has_to_do(self, world, container, health, code):
+        world.answers[container] = {"status": "ok", **health}
 
-        assert "FAMILYSAFETY_PROVIDER_URL" in status("kids-tada-familysafety").warning
+        assert status(container).state == UP  # reachable, just not doing its job: not a fake DOWN
+        assert status(container).warning_note["code"] == code
+
+    def test_the_kiosk_hears_only_codes_and_guides(self, world, monkeypatch):
+        monkeypatch.setattr(modules, "_kiosk_cache", None)
+        world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": True, "children": 0}
+
+        assert modules.kiosk_problems() == [
+            {"container": "kids-tada-steam", "docs": "docs/how-to/enable-steam.md", "code": "no_child_linked"},
+        ]
 
     def test_a_healthy_module_has_no_warning(self, world):
         assert all(s.warning == "" for s in module_statuses())

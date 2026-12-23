@@ -21,8 +21,9 @@ from app.api.admin import sign_in_state
 from app.api.deps import credentials_path, get_client
 from app.api.grants import router as grants_router
 from app.api.playtime import router as playtime_router
-from app.core.config import ENV_FILE, settings
-from app.db.session import init_db
+from app.core.config import settings
+from app.db.session import SessionLocal, init_db
+from app.services import child_links
 from app.services.familysafety_client import FamilySafetyClient
 from app.services.secret_file import encrypt_existing
 
@@ -77,14 +78,13 @@ def _sign_in_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with SessionLocal() as db:
+        child_links.load(db)
     encrypt_existing(Path(settings.familysafety_module_credentials_file))
-    if not settings.children:
-        logger.warning(
-            "No Family Safety children configured. Populate %s with FAMILYSAFETY_CHILD_1_ID and "
-            "FAMILYSAFETY_CHILD_1_MEMBER_ID.", ENV_FILE,
-        )
+    if settings.children:
+        logger.info("Family Safety module: %d child(ren) linked", len(settings.children))
     else:
-        logger.info("Family Safety module configured for %d child(ren)", len(settings.children))
+        logger.warning("No child is linked to a Family Safety account yet: Admin → Family → Screen time.")
     scheduler.add_job(
         _sign_in_job, IntervalTrigger(seconds=settings.familysafety_health_check_seconds),
         id="familysafety-sign-in", next_run_time=datetime.now(UTC) + timedelta(seconds=10),

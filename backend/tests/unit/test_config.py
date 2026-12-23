@@ -9,22 +9,20 @@ passing kwargs directly is the simplest way to exercise model_post_init in isola
 from app.core.config import Settings
 
 
-def test_a_child_without_google_files_is_a_built_in_lists_child():
-    """Both files are optional since built-in lists (ADR-0063): a household without Google
-    names neither."""
+def test_a_child_without_a_google_file_is_a_built_in_lists_child():
+    """The file is optional since built-in lists (ADR-0063): a household without Google
+    names none."""
     settings = Settings(_env_file=None, child_1_id="child1", child_1_name="Lina")
 
-    assert [(c.id, c.credentials_file, c.token_file) for c in settings.children] == [("child1", "", "")]
+    assert [(c.id, c.token_file) for c in settings.children] == [("child1", "")]
 
 
-def test_child_with_both_credentials_and_token_parses():
+def test_an_old_child_block_parses():
     settings = Settings(
         _env_file=None,
         child_1_id="child1",
-        child_1_credentials_file="creds.json",
         child_1_token_file="token.json",
     )
 
     assert len(settings.children) == 1
-    assert settings.children[0].credentials_file == "creds.json"
     assert settings.children[0].token_file == "token.json"

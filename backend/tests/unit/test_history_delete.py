@@ -44,7 +44,7 @@ from app.services.tasks import _today_local
 def children(monkeypatch):
     from app.core.config import ChildConfig, settings
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "Lina", "", "#000000", "c.json", "t.json"),
+        ChildConfig("child1", "Lina", "", "#000000", "t.json"),
     ])
 
 

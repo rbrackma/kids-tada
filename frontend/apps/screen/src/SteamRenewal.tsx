@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLocale } from '@kids-tada/i18n'
 import { DatabaseSection, DatabaseStatus, needsDatabaseUpdate } from './DatabaseUpdate'
 import { ConnectionCard, GuideQr, QR_SIZE, QrSlot, guideUrl } from './ConnectionCard'
+import { ModuleProblem, ModuleProblemCard, hasItsOwnCard } from './ModuleProblem'
 import { useT } from './i18n'
 
 // ⚙️ in the kiosk's top bar: "Connexions · Réservé aux parents". It shows whether the
@@ -24,7 +25,9 @@ import { useT } from './i18n'
 //   the guide's QR code. Never connected, the button blinks until it is opened once on this screen,
 //   then never again for that. A key that stops working blinks like the others.
 //
-// All four share one look: `ConnectionCard`, steps 1-2-3-4 then a QR code.
+// - Any other module with a problem (ADR-0078): `ModuleProblemCard`, from /kiosk/modules.
+//
+// All of them share one look: `ConnectionCard`, steps 1-2-3-4 then a QR code.
 //
 // Safe on a child's screen: /kiosk/steam/* and /kiosk/{familylink,familysafety,giphy}/status
 // return a state
@@ -69,6 +72,10 @@ export function ConnectionsButton({ api, database }: {
   const [familyLink, setFamilyLink] = useState<FamilyLinkState | null>(null)
   const [familySafety, setFamilySafety] = useState<FamilySafetyState | null>(null)
   const [giphy, setGiphy] = useState<GiphyState | null>(null)
+  const [problems, setProblems] = useState<ModuleProblem[]>([])
+  // Down on two looks in a row: a module that is only restarting after an update makes nothing blink.
+  const [stillDown, setStillDown] = useState<string[]>([])
+  const downBefore = useRef<string[]>([])
   const [giphySeen, setGiphySeen] = useState(() => {
     try { return localStorage.getItem(GIPHY_SEEN_KEY) === 'true' } catch { return false }
   })
@@ -80,6 +87,14 @@ export function ConnectionsButton({ api, database }: {
     getJson<{ state: FamilyLinkState }>(`${api}/kiosk/familylink/status`).then(s => setFamilyLink(s?.state ?? null))
     getJson<{ state: FamilySafetyState }>(`${api}/kiosk/familysafety/status`).then(s => setFamilySafety(s?.state ?? null))
     getJson<{ state: GiphyState }>(`${api}/kiosk/giphy/status`).then(s => setGiphy(s?.state ?? null))
+    // null: a backend older than this screen, which has no such list.
+    getJson<{ problems: ModuleProblem[] }>(`${api}/kiosk/modules`).then(s => {
+      const found = s?.problems ?? []
+      const down = found.filter(p => p.code === 'no_answer').map(p => p.container)
+      setProblems(found.filter(p => !hasItsOwnCard(p)))
+      setStillDown(down.filter(c => downBefore.current.includes(c)))
+      downBefore.current = down
+    })
   }, [api])
 
   useEffect(() => {
@@ -88,18 +103,21 @@ export function ConnectionsButton({ api, database }: {
     return () => clearInterval(id)
   }, [loadStatus])
 
-  const steamOn = !!steam && steam.state !== 'off'
-  const familyLinkOn = !!familyLink && familyLink !== 'off'
-  const familySafetyOn = !!familySafety && familySafety !== 'off'
+  // One card per module: the one that says what to repair.
+  const hasProblem = (container: string) => problems.some(p => p.container === container)
+  const steamOn = !!steam && steam.state !== 'off' && !hasProblem('kids-tada-steam')
+  const familyLinkOn = !!familyLink && familyLink !== 'off' && !hasProblem('kids-tada-familylink')
+  const familySafetyOn = !!familySafety && familySafety !== 'off' && !hasProblem('kids-tada-familysafety')
+  const problemAlert = problems.some(p => p.code !== 'no_answer' || stillDown.includes(p.container))
   const databaseAlert = needsDatabaseUpdate(database?.status ?? null)
   // Nothing to show (a backend older than ADR-0068, or not answering): no button at all.
-  if (!steamOn && !familyLinkOn && !familySafetyOn && !giphy && !databaseAlert) return null
+  if (!steamOn && !familyLinkOn && !familySafetyOn && !giphy && !databaseAlert && problems.length === 0) return null
   const steamAlert = steamOn && (steam.state === 'expired' || steam.state === 'expiring')
   const familyLinkAlert = familyLink === 'expired'
   const familySafetyAlert = familySafety === 'expired'
   const giphyAlert = giphy === 'refused'
   const giphyOffer = giphy === 'not_set' && !giphySeen
-  const needsAttention = steamAlert || familyLinkAlert || familySafetyAlert || giphyAlert || giphyOffer || databaseAlert
+  const needsAttention = steamAlert || familyLinkAlert || familySafetyAlert || giphyAlert || giphyOffer || databaseAlert || problemAlert
 
   const show = () => {
     setOpen(true)
@@ -121,7 +139,7 @@ export function ConnectionsButton({ api, database }: {
         title={t('connections.button')}
         aria-label={t('connections.button')}
       >
-        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}{familySafetyAlert ? ' 💻⚠️' : ''}{giphyAlert ? ' 🎞️⚠️' : giphyOffer ? ' 🎞️' : ''}
+        ⚙️{databaseAlert ? ' 🗄️⚠️' : ''}{problemAlert ? ' 🧩⚠️' : ''}{steamAlert ? ' 🎮⚠️' : ''}{familyLinkAlert ? ' 📱⚠️' : ''}{familySafetyAlert ? ' 💻⚠️' : ''}{giphyAlert ? ' 🎞️⚠️' : giphyOffer ? ' 🎞️' : ''}
       </button>
       {/* Portalled to <body>: the top bar clips anything positioned inside it, so a
           full-screen overlay rendered there would be invisible. */}
@@ -141,6 +159,7 @@ export function ConnectionsButton({ api, database }: {
                 <DatabaseSection status={database.status} apply={database.apply} />
               </div>
             )}
+            {problems.map(p => <ModuleProblemCard key={p.container} problem={p} />)}
             {steamOn && <SteamSection api={api} status={steam} alert={steamAlert} onConnected={loadStatus} />}
             {familyLinkOn && <FamilyLinkSection state={familyLink} />}
             {familySafetyOn && <FamilySafetySection state={familySafety} />}

@@ -189,7 +189,7 @@ remote.
 
 > **Google is optional.** Steps 2a to 2c's Google files are only for a household that wants its
 > task lists in Google Tasks. Without Google, the lists are made in Admin → Famille → 📋 Listes: skip 2a and
-> 2b, and in 2c copy no Google files and leave the `CHILD_N_*_FILE` lines out
+> 2b
 > ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
 
 ### 2a. Google Tasks API credentials (only with Google Tasks)
@@ -234,13 +234,8 @@ You need OAuth2 credentials for a Google Cloud project with the Google Tasks API
 
 1. Go to **APIs & Services → Credentials → Create Credentials → OAuth 2.0 Client ID**.
 2. Application type: **Desktop app** → give it any name → **Create**.
-3. Click **Download JSON** and save it. Every child needs `CHILD_N_CREDENTIALS_FILE` set
-   explicitly in `.env` — there's no shared/global default (see `.env.example`). If every
-   child shares one Google account, the generic `google-api-credentials.json` is fine —
-   just point every child's `CHILD_N_CREDENTIALS_FILE` at that same filename. If
-   different children use different Google accounts, name it per-account instead — e.g.
-   `google-api-credentials-account1.json`. Whatever name(s) you pick, the files go in the
-   `secrets/` folder next to `compose.yml` (step 2c), which compose mounts as a whole.
+3. Click **Download JSON** and save it at the repo root as `google-api-credentials.json`. Children on different Google
+   accounts need one file per account, for example `google-api-credentials-account2.json`.
 
 ### 2b. Generate the OAuth token (only with Google Tasks; one-time, on your dev machine)
 
@@ -273,29 +268,21 @@ print('google-api-token.json written')
 
 A browser window opens — log in with the Google account that owns the children's task lists.
 This writes `google-api-token.json` next to `google-api-credentials.json` at the repo root.
-Keep both files safe; they grant read access to the task lists. Repeat this whole step once
+Keep both files safe on your computer: they grant access to the task lists. You give `google-api-token.json` to
+Kids-TaDa in Admin, in the child's form → **Google Tasks** → **Ajouter une connexion Google**; no copy to the NAS. Repeat this whole step once
 per distinct Google account if different children use different accounts.
 
-### 2c. Copy credentials and environment to the NAS
+### 2c. Create the `.env` file on the NAS
 
 ```bash
-# From your dev machine — repeat for every credentials/token file pair you have.
-# They go in secrets/: compose mounts that whole folder (ADR-0056).
-ssh your-user@nas-ip mkdir -p /volume1/docker/kids-tada/secrets
-scp google-api-credentials-account1.json google-api-token-account1.json your-user@nas-ip:/volume1/docker/kids-tada/secrets/
-
 ssh your-user@nas-ip
 cd /volume1/docker/kids-tada
 cp .env.example .env
-nano .env   # fill in the CHILD_N_* blocks and anything else you need
+nano .env   # only if your time zone or your modules differ
 ```
 
-Fill in at minimum one `CHILD_N_*` block per child. With Google Tasks, set `CHILD_N_TASK_LIST_PREFIX` to the exact prefix
-used by that child's Google Tasks list titles, for example `Child 1 - `. Empty prefixes match no lists.
-See [add-an-extra-child.md](add-an-extra-child.md#naming-your-task-lists-adr-0019) for how to name the
-lists themselves — `DAYCODE - Childname - Label` is the recommended convention.
-
-See `.env.example` in the repo for the full list of available variables.
+The file works as it is. Once everything runs (step 3), the children go in **Admin → Système → 👧 Enfants**: see
+[Add a child](add-an-extra-child.md), and [how to name Google lists](add-an-extra-child.md#naming-your-task-lists-adr-0019).
 
 ### 2d. Celebration GIFs (optional, later)
 
@@ -500,7 +487,7 @@ them private. Everything about passwords: [Security](../security.md).
 | `permission denied while trying to connect to the Docker daemon socket` | Prefix the command with `sudo` — stock DSM has no separate `docker` group, `docker.sock` is `root:root` only. See [step 0](#0-ssh-account-and-docker-access-once-before-step-1). |
 | SSH key auth rejected even though `authorized_keys` looks correct | DSM's home-service resets the home directory to `777`, and OpenSSH's `StrictModes` then refuses to trust it — a `chmod` fix won't stick. See the callout in [step 0](#0-ssh-account-and-docker-access-once-before-step-1); simplest is to just use password auth. |
 | Admin dashboard shows "Backend: down" but `curl .../health` works | A browser extension (ad blocker, privacy/VPN shield) is blocking requests to the private NAS IP — see the note under [step 4](#4-verify-from-your-browser). |
-| `/config` returns `{"children": []}` despite a filled-in `.env` | `.env` isn't reaching the container as an actual file — confirm `compose.yml`'s backend service still has the `./.env:/app/.env:ro` volume mount (pydantic-settings only reads the dynamic `CHILD_N_*` fields from a real file, not from `env_file:`-injected process env vars alone). |
+| The kiosk shows John, the sample child | No child yet: add yours in Admin → Système → 👧 Enfants. |
 | `Conflict. The container name "/kids-tada-…" is already in use` | Compose no longer recognises the running containers as its own. Run `sudo sh scripts/build-from-source.sh`: once the build has worked, it removes the old containers and creates new ones. No data is lost: it is in volumes and folders |
 | Port 8000, 9999 or 12345 already in use | Change the left-hand port in `compose.yml`, e.g. `"8080:8000"` |
 | Container exits immediately | `sudo docker compose logs <service>` — usually a missing `.env` or bad credentials path |

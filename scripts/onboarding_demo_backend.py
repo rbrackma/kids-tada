@@ -81,7 +81,6 @@ def main() -> None:
     if with_child:
         (work / "secrets" / "google-api-token-account1.json").write_text("{}", encoding="utf-8")
         env += ["CHILD_1_ID=child1", "CHILD_1_NAME=John", "CHILD_1_TASK_LIST_PREFIX=John", "CHILD_1_COLOR=#f6bf26",
-                "CHILD_1_CREDENTIALS_FILE=google-api-credentials-account1.json",
                 "CHILD_1_TOKEN_FILE=google-api-token-account1.json"]
     (work / ".env").write_text("\n".join(env) + "\n", encoding="utf-8")
     os.environ["KIDS_TADA_ENV_FILE"] = str(work / ".env")

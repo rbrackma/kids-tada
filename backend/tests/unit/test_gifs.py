@@ -18,7 +18,7 @@ def _children(db, monkeypatch, *, keywords: dict):
     from app.core.config import ChildConfig, settings
     from app.services.child_settings import set_giphy_keywords_override
     children = [
-        ChildConfig(cid, cid, "", "#000000", "c.json", "t.json") for cid in keywords
+        ChildConfig(cid, cid, "", "#000000", "t.json") for cid in keywords
     ]
     for cid, kws in keywords.items():
         set_giphy_keywords_override(db, cid, kws)
@@ -159,7 +159,7 @@ class TestRunManualGifDownloadForChild:
         from app.core.config import ChildConfig
         from app.services.child_settings import set_giphy_keywords_override
         set_giphy_keywords_override(db, "child1", keywords)
-        return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
+        return ChildConfig("child1", "child1", "", "#000000", "t.json")
 
     def test_downloads_as_many_as_a_night_does(self, db, monkeypatch, tmp_path):
         import app.services.gifs as gifs_module
@@ -396,7 +396,7 @@ class TestGiphyLimit:
             raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
 
         monkeypatch.setattr(gifs_module.urllib.request, "urlopen", refuse)
-        child = ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
+        child = ChildConfig("child1", "child1", "", "#000000", "t.json")
 
         with pytest.raises(gifs_module.GiphyLimitError):
             gifs_module.run_manual_gif_download_for_child(db, child)
@@ -441,7 +441,7 @@ class TestWhenGiphyIsNoHelp:
         monkeypatch.setattr(gifs_module, "search_giphy", lambda *_, offset=0, **__: results if offset == 0 else [])
         if download:
             monkeypatch.setattr(gifs_module, "download_gif", download)
-        child = ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
+        child = ChildConfig("child1", "child1", "", "#000000", "t.json")
         return gifs_module.run_manual_gif_download_for_child(db, child)
 
     @pytest.mark.parametrize("images", [{}, None, {"downsized": {}}, {"downsized": None}, {"downsized": {"url": ""}}])

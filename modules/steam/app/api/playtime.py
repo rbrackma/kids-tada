@@ -80,7 +80,7 @@ class TodayIn(BaseModel):
 def _steamid(child: str) -> str:
     cfg = settings.child(child)
     if cfg is None:
-        raise HTTPException(status_code=422, detail=f"No STEAM_CHILD_N_* block configured for kiosk child {child!r}")
+        raise HTTPException(status_code=422, detail=f"Kiosk child {child!r} is not linked to a Steam account (Admin)")
     return cfg.steamid
 
 

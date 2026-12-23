@@ -12,13 +12,13 @@ this one.
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client
 from app.core.config import settings
 from app.db.session import get_db
-from app.services import cookie_journal
+from app.services import child_links, cookie_journal
 from app.services.cookie_keeper import mark_pasted
 from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
 from app.services.secret_file import KEY_PROBLEM, SecretStorageError, write_secret
@@ -114,3 +114,42 @@ def status(client: FamilyLinkClient = Depends(get_client)) -> AdminStatusOut:  #
             cookie_valid=False,
             detail=str(exc),
         )
+
+
+class AccountOut(BaseModel):
+    id: str
+    name: str  # empty when the service gives none
+    child: bool  # a supervised account: what a parent is looking for
+
+
+class LinksOut(BaseModel):
+    links: dict[str, str]  # kiosk child id -> account id
+    # None: the family can't be read now (not signed in, or the service doesn't answer).
+    accounts: list[AccountOut] | None
+
+
+class LinkIn(BaseModel):
+    account_id: str | None = Field(default=None, max_length=100)  # None unlinks
+
+
+def _links() -> dict[str, str]:
+    return {c.id: c.person_id for c in settings.children}
+
+
+@router.get("/links", response_model=LinksOut)
+def links(client: FamilyLinkClient = Depends(get_client)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
+    """Which account is which child's, and the family's accounts to choose from (ADR-0078)."""
+    try:
+        accounts = [AccountOut(**m) for m in client.get_members()]
+    except FamilyLinkError:
+        accounts = None
+    return LinksOut(links=_links(), accounts=accounts)
+
+
+@router.put("/links/{child_id}")
+def put_link(child_id: str, payload: LinkIn, db: Session = Depends(get_db)) -> dict[str, str]:  # noqa: B008 - FastAPI DI idiom
+    try:
+        child_links.set_link(db, child_id, (payload.account_id or "").strip() or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _links()

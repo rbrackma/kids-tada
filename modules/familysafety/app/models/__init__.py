@@ -63,3 +63,16 @@ class RaisedDay(Base):
 
     def add_written(self, minutes: int) -> None:
         self.written = ",".join(str(v) for v in sorted(self.written_values() | {minutes}))
+
+
+class ChildLink(Base):
+    """Which Family Safety account is which kiosk child's, chosen in Admin (ADR-0078).
+
+    A child a parent has unlinked keeps a row with no `external_id`, so an old line in .env
+    can't link them again at the next start.
+    """
+
+    __tablename__ = "child_links"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    external_id: Mapped[str | None] = mapped_column(String, nullable=True)

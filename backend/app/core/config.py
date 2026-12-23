@@ -23,9 +23,8 @@ class ChildConfig:
     name: str
     task_list_prefix: str
     color: str
-    credentials_file: str
     token_file: str
-    coin_pool: bool = False  # resolved at load time from CHILD_N_COIN_POOL or COIN_MODE (ADR-0013)
+    coin_pool: bool = False  # shares its coins with the others (ADR-0013)
     # The sample child DEMO_MODE adds while no real child is configured (ADR-0056). Its tasks
     # come from the built-in DemoTaskProvider, never from Google.
     is_demo: bool = False
@@ -42,14 +41,15 @@ class Settings(BaseSettings):
         env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow"
     )
 
+    # What stays in .env is what has to be known before the database is open, or by Docker
+    # (ADR-0078). The coins, the homework window and the children below are only the first values:
+    # app/services/household.py puts Admin's in their place at start and after each change.
     database_url: str = "sqlite:///./kids-tasks.db"
     timezone: str = "Europe/Paris"
 
     default_coin_value: int = 1
-    screen_sleep_after_seconds: int = 60
 
-    # Family-wide default for whether children's coins pool together (ADR-0013).
-    # Any child can override this individually via CHILD_N_COIN_POOL.
+    # Only read to take over an older .env (ADR-0078): each child's own choice is in Admin.
     coin_mode: Literal["individual", "shared"] = "individual"
 
     # Homework provider module (ADR-0022). Base URL of the container that
@@ -107,41 +107,44 @@ class Settings(BaseSettings):
     # (ADR-0054). 0 switches it off. Measure only — nothing alerts on it yet.
     memory_sample_seconds: int = 600
 
-    # First-run onboarding (ADR-0056). DEMO_MODE=true shows a sample child, John, with a few
-    # built-in tasks, as long as no CHILD_N_* block is configured: a household sees the kiosk
-    # working before setting up Google. Once a real child exists it has no effect at all.
-    demo_mode: bool = False
+    # First-run onboarding (ADR-0056): a sample child, John, with a few built-in tasks, as long as
+    # no child has been added in Admin. DEMO_MODE=false shows an empty Welcome screen instead.
+    demo_mode: bool = True
     # Where the Google credential and token files live (compose mounts ./secrets here). A
-    # CHILD_N_*_FILE that isn't found as written is also looked for in this folder, so a plain
-    # file name in .env works wherever the file sits (see resolve_secret_file).
+    # token file that isn't found as written is also looked for in this folder, so a plain
+    # file name works wherever the file sits (see resolve_secret_file).
     secrets_dir: str = "secrets"
 
     _children: list[ChildConfig] = PrivateAttr(default_factory=list)
 
     def model_post_init(self, context: Any, /) -> None:
+        self.set_children(self.children_from_env())
+
+    def children_from_env(self) -> list[ChildConfig]:
+        """The CHILD_N_* blocks of an .env written before Admin had the children (ADR-0078)."""
         extra = self.model_extra or {}
+        children = []
         i = 1
         while child_id := extra.get(f"child_{i}_id"):
-            # Both optional since built-in lists (ADR-0063): a household without Google sets
-            # neither. With Google, there is still no shared default: each child names its own.
-            credentials_file = extra.get(f"child_{i}_credentials_file") or ""
-            token_file = extra.get(f"child_{i}_token_file") or ""
-            coin_pool_override = extra.get(f"child_{i}_coin_pool", self.coin_mode)
-            self._children.append(ChildConfig(
-                id=child_id,
-                name=extra.get(f"child_{i}_name", child_id),
-                task_list_prefix=extra.get(f"child_{i}_task_list_prefix", ""),
-                color=extra.get(f"child_{i}_color", "#888888"),
-                credentials_file=credentials_file,
-                token_file=token_file,
-                coin_pool=str(coin_pool_override).strip().lower() == "shared",
+            coin_pool = extra.get(f"child_{i}_coin_pool", self.coin_mode)
+            children.append(ChildConfig(
+                id=str(child_id),
+                name=str(extra.get(f"child_{i}_name", child_id)),
+                task_list_prefix=str(extra.get(f"child_{i}_task_list_prefix", "")),
+                color=str(extra.get(f"child_{i}_color", "#888888")),
+                token_file=str(extra.get(f"child_{i}_token_file") or ""),
+                coin_pool=str(coin_pool).strip().lower() == "shared",
             ))
             i += 1
-        if not self._children and self.demo_mode:
-            self._children.append(ChildConfig(
+        return children
+
+    def set_children(self, children: list[ChildConfig]) -> None:
+        if not children and self.demo_mode:
+            children = [ChildConfig(
                 id=DEMO_CHILD_ID, name=DEMO_CHILD_NAME, task_list_prefix=DEMO_CHILD_NAME,
-                color="#f6bf26", credentials_file="", token_file="", is_demo=True,
-            ))
+                color="#f6bf26", token_file="", is_demo=True,
+            )]
+        self._children = children
 
     @property
     def demo_active(self) -> bool:
@@ -157,7 +160,7 @@ settings = Settings()
 
 
 def resolve_secret_file(name: str) -> Path | None:
-    """Where a CHILD_N_CREDENTIALS_FILE / CHILD_N_TOKEN_FILE actually is, or None.
+    """Where a child's Google token file actually is, or None.
 
     Looked for as written (relative to the working directory), then in its parent (a backend
     started from backend/ in local development), then by file name in SECRETS_DIR and its

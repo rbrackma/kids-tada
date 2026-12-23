@@ -102,18 +102,18 @@ flowchart TD
     screen -->|"GET tasks/coins/rewards every 60s;<br/>POST on tap: tick a task, claim a reward"| api
     admin -->|"GET the same data every 60s;<br/>POST: adjust coins, undo a tick, grant a reward"| api
     api -.->|"provider contract"| pronote
-    api -.->|"same contract,<br/>if SCHOOL_MODULE_URL set"| schulmanager
+    api -.->|"same contract,<br/>if chosen in Admin"| schulmanager
     api -.->|"documents strip"| classify
-    api -.->|"POST /grant on claim,<br/>if FAMILYLINK_PROVIDER_URL set"| familylink_module
+    api -.->|"POST /grant on claim,<br/>if its profile is on"| familylink_module
     admin -.->|"direct"| classify
     admin -.->|"direct"| storage
     scan -->|"PDFs"| nas
     classify -->|"files on accept"| nas
     admin -.->|"parent grants screen time<br/>(manual fallback)"| familylink
     familylink_module -.->|"writes to"| familylink
-    api -.->|"POST /grant on claim,<br/>if STEAM_PROVIDER_URL set"| steam_module
+    api -.->|"POST /grant on claim,<br/>if its profile is on"| steam_module
     steam_module -.->|"writes to"| steam
-    api -.->|"POST /grant on claim,<br/>if FAMILYSAFETY_PROVIDER_URL set"| familysafety_module
+    api -.->|"POST /grant on claim,<br/>if its profile is on"| familysafety_module
     familysafety_module -.->|"writes to"| familysafety
     nas <-->|"two-way sync"| engine
     engine <-->|"OAuth"| onedrive
@@ -144,7 +144,7 @@ child's computer reaches the NAS too, so that folder is **not a backup**: recove
 own recycle bin. See the [Scanning, Sorting & OneDrive Sync](#interactive-documentation-pages)
 diagram for how a document travels from the button to the child's OneDrive. **FamilyLink** grants
 and restores a screen-time reward in Google Family Link automatically, as soon as a child claims
-it on the kiosk — off by default (`FAMILYLINK_PROVIDER_URL` empty), and whenever a grant attempt
+it on the kiosk — off by default (its Compose profile is not on), and whenever a grant attempt
 fails for any reason it falls back to a parent acting by hand in the Family Link app, same as
 before this module existed (see [Modules](#modules)).
 
@@ -176,13 +176,13 @@ the implementation changes nothing else.
 | **Homework** | Optional, off by default | School homework on the kiosk — a strip in the timeline (tap to read an item large, then **Terminé** to tick it), a detail panel, coins on completion, and a bonus for working ahead | [`modules/pronote`](modules/pronote/) — Pronote via the Atrium Sud ENT and EduConnect (France) |
 | **Timetable** | Optional, off by default (same module) | Today's and the next school day's class periods, side by side above the homework strip, colour-coded by subject so a child can see which books to pack at a glance | Same [`modules/pronote`](modules/pronote/) — a second, read-only endpoint on the same login |
 | **Grades** | Optional, off by default (same module) | New grades from "Mes notes" that fall inside an admin-configured range (a grading scale, worst to best, plus a coin-earning range on it, default 16–20 on 0–20) surface at the very top of the kiosk — tap to acknowledge for a coin, and the strip disappears once nothing new/good remains | Same [`modules/pronote`](modules/pronote/) — a third, read-only endpoint on the same login; filtering, coins and settings live on the backend |
-| **Homework, timetable & grades (Germany)** | Optional, off by default (`COMPOSE_PROFILES=schulmanager` + `SCHOOL_MODULE_URL`) | The same three strips, for a school that uses **Schulmanager Online** instead of Pronote. Ticks stay in kids-tada (Schulmanager has no "done" box); German grades show on the 15-point scale. **Built on sample data only, not yet checked against a real account** | [`modules/schulmanager`](modules/schulmanager/) — Schulmanager's unofficial JSON API, as documented by two Home Assistant integrations ([ADR-0055](docs/adr/0055-schulmanager-online-school-module.md), [how to enable](docs/how-to/enable-schulmanager.md)) |
+| **Homework, timetable & grades (Germany)** | Optional, off by default (`COMPOSE_PROFILES=schulmanager`, then chosen in Admin) | The same three strips, for a school that uses **Schulmanager Online** instead of Pronote. Ticks stay in kids-tada (Schulmanager has no "done" box); German grades show on the 15-point scale. **Built on sample data only, not yet checked against a real account** | [`modules/schulmanager`](modules/schulmanager/) — Schulmanager's unofficial JSON API, as documented by two Home Assistant integrations ([ADR-0055](docs/adr/0055-schulmanager-online-school-module.md), [how to enable](docs/how-to/enable-schulmanager.md)) |
 | **Scanning** | Optional, off by default (`COMPOSE_PROFILES=scan`) | Press a ScanSnap iX500's button and a searchable PDF appears in a NAS folder. Unlike the rows above it has **no link to the kiosk** and does not use the provider contract — it shares only the NAS and the deployment | [`modules/scan`](modules/scan/) — SANE (`scanimage`) driving the scanner over USB, `img2pdf` + `ocrmypdf` |
 | **Sorting scans** | Optional, off by default (`COMPOSE_PROFILES=scan,classify`) | Proposes which child and subject each scan belongs to, from its text and with no language model, and files it into `<child>/<subject>/` when a child accepts. **The kiosk shows each child their own documents with a one-tap accept or a correction**; parents tune the rules and review recent scans in Admin (**🗂️ Classement des scans**). A bad scan can be deleted — from the kiosk (two taps, own waiting scans only) or from Admin — into a restorable trash that is only erased after 30 days | [`modules/classify`](modules/classify/) — keyword rules over the OCR text; children's names come from the backend |
 | **OneDrive sync** | Optional, off by default (`COMPOSE_PROFILES=storage`) | Each child's school folder on the NAS is kept in step with their OneDrive **in both directions** — a file the child saves on their PC appears on the NAS, one filed from the kiosk (a scan a child accepts) reaches OneDrive. **Admin shows which files were added, changed or removed** (**☁️ Fichiers récents**). Like scanning it has **no link to the kiosk** | [`modules/storage`](modules/storage/) — a read-only folder observer, plus the off-the-shelf [`abraunegg/onedrive`](https://github.com/abraunegg/onedrive) client per child ([`compose.storage.yml`](compose.storage.yml)) |
-| **Screen-time rewards (Family Link)** | Optional, off by default (`COMPOSE_PROFILES=familylink` + `FAMILYLINK_PROVIDER_URL` on the backend) | A parent rewards a child finishing a whole Google Tasks list with screen time (a device, or one app): Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran** sets the rule (provider, child, list, minutes, device, optional app); a 📱 card appears on the kiosk when the list is finished, the child taps to claim it. With this module enabled, claiming grants it for real in Family Link immediately; **any failure (not configured, module down, Google rejects it) falls back to Admin's `À accorder` list** for a parent to grant by hand, exactly as step 1 always worked | [`modules/familylink`](modules/familylink/) — talks to Google's unofficial, reverse-engineered Family Link API; the Google cookie lives only on its own volume, never in `.env` or the backend |
-| **Screen-time rewards (Steam)** | Optional, off by default (`COMPOSE_PROFILES=steam` + `STEAM_PROVIDER_URL` on the backend) | The same rules, with the provider **Steam**: claiming adds the rule's minutes to the child's **whole Steam account for today** (Steam Families limits playtime per account, never per game — the rule's game is a label). Steam drops it at midnight by itself. Same fallback to `À accorder` on any failure. Admin → 📱 Écrans → **🎮 Temps de jeu Steam** also manages the child's Steam playtime limits (allowed hours and time limit per day, today's extra time) without opening Steam | [`modules/steam`](modules/steam/) — Steam's undocumented `IParentalService` (approach proven by [ha-steam-parental](https://github.com/nathanloehlein/ha-steam-parental)); the parent signs in by scanning a QR code with the Steam mobile app, and that sign-in lives only on the module's own volume |
-| **Screen-time rewards (Family Safety)** | Optional, off by default (`COMPOSE_PROFILES=familysafety` + `FAMILYSAFETY_PROVIDER_URL` on the backend). Adding time works on a real family; whether a **locked** PC then opens is still to be checked | The same rules, for a **Windows PC**: claiming raises today's Windows limit, and the module puts it back after midnight. Meant to be **linked with a Steam rule**, so one finished list opens both with one tap. A PC locked by a parent, or a day without allowed hours, waits for a decision in Admin. Same fallback to `À accorder` on any failure. Admin → 📱 Écrans → **💻 Temps d'ordinateur** manages the Windows limits per day | [`modules/familysafety`](modules/familysafety/) — the undocumented API of Microsoft's Family Safety app (approach from [pyfamilysafety](https://github.com/pantherale0/pyfamilysafety)); the parent signs in on Microsoft's own page, and that sign-in lives only on the module's own volume |
+| **Screen-time rewards (Family Link)** | Optional, off by default (`COMPOSE_PROFILES=familylink`) | A parent rewards a child finishing a whole Google Tasks list with screen time (a device, or one app): Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran** sets the rule (provider, child, list, minutes, device, optional app); a 📱 card appears on the kiosk when the list is finished, the child taps to claim it. With this module enabled, claiming grants it for real in Family Link immediately; **any failure (not configured, module down, Google rejects it) falls back to Admin's `À accorder` list** for a parent to grant by hand, exactly as step 1 always worked | [`modules/familylink`](modules/familylink/) — talks to Google's unofficial, reverse-engineered Family Link API; the Google cookie lives only on its own volume, never in `.env` or the backend |
+| **Screen-time rewards (Steam)** | Optional, off by default (`COMPOSE_PROFILES=steam`) | The same rules, with the provider **Steam**: claiming adds the rule's minutes to the child's **whole Steam account for today** (Steam Families limits playtime per account, never per game — the rule's game is a label). Steam drops it at midnight by itself. Same fallback to `À accorder` on any failure. Admin → 📱 Écrans → **🎮 Temps de jeu Steam** also manages the child's Steam playtime limits (allowed hours and time limit per day, today's extra time) without opening Steam | [`modules/steam`](modules/steam/) — Steam's undocumented `IParentalService` (approach proven by [ha-steam-parental](https://github.com/nathanloehlein/ha-steam-parental)); the parent signs in by scanning a QR code with the Steam mobile app, and that sign-in lives only on the module's own volume |
+| **Screen-time rewards (Family Safety)** | Optional, off by default (`COMPOSE_PROFILES=familysafety`). Adding time works on a real family; whether a **locked** PC then opens is still to be checked | The same rules, for a **Windows PC**: claiming raises today's Windows limit, and the module puts it back after midnight. Meant to be **linked with a Steam rule**, so one finished list opens both with one tap. A PC locked by a parent, or a day without allowed hours, waits for a decision in Admin. Same fallback to `À accorder` on any failure. Admin → 📱 Écrans → **💻 Temps d'ordinateur** manages the Windows limits per day | [`modules/familysafety`](modules/familysafety/) — the undocumented API of Microsoft's Family Safety app (approach from [pyfamilysafety](https://github.com/pantherale0/pyfamilysafety)); the parent signs in on Microsoft's own page, and that sign-in lives only on the module's own volume |
 
 - **Turn it on:** [Enable homework](docs/how-to/enable-homework.md) (the timetable and grades strips need no extra module config — grade filtering is set from Admin)
 - **How it fits together:** [Homework, Timetable & Grades Modules diagram](#interactive-documentation-pages) — the contract, the Pronote implementation, and the upstream systems, node by node
@@ -200,8 +200,8 @@ Supporting a different country's school system means writing a sibling container
 serves the same four required endpoints (`GET /provider`, `GET /homework`,
 `POST /homework/{id}/completion`, `POST /sync`), plus two further **optional** ones: `GET
 /timetable` if it should also drive the timetable strip, and `GET /grades` if it should
-also drive grade compensation, and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or
-frontend change. Running a module is never required: leave `HOMEWORK_PROVIDER_URL` empty
+also drive grade compensation, and adding it to `SCHOOLS` in `backend/app/services/household.py`. No backend or
+frontend change. Running a module is never required: connect no child to a school
 and the kiosk looks exactly as it did before.
 
 ## Security: your passwords
@@ -237,7 +237,7 @@ In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11)
 |---|---|
 | [Manage the tasks from your phone](docs/how-to/manage-tasks-from-your-phone.md) | For households that chose Google Tasks (optional): the app as the kiosk's remote, list names, daily repeats, following ticks from anywhere |
 | [Encrypt what crosses your Wi-Fi](docs/how-to/encrypt-home-traffic.md) | Optional: a tunnel between your phone and the NAS, so nobody on the Wi-Fi can see a password while you type it |
-| [Get started](docs/how-to/get-started.md) | **Start here**: containers, Google Tasks (optional), first child, first list, first tick, where help lives, with a check and a fix at every step |
+| [Get started](docs/how-to/get-started.md) | **Start here**: containers, first child, Google Tasks (optional), first list, first tick, where help lives, with a check and a fix at every step |
 | [Security](docs/security.md) | Where every password is on the NAS, how it is protected, what happens behind the scenes, what isn't covered |
 | [Reward a finished list](docs/how-to/reward-a-finished-list.md) | A list worth 15 min of Steam or Family Link time, start to finish: Admin on the left, the kiosk on the right, frame by frame |
 | [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
@@ -253,7 +253,7 @@ In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11)
 | [Enable the Family Safety module](docs/how-to/enable-familysafety.md) | Time granted by itself on a Windows PC: signing in to Microsoft, each child's account, what to do when it stops |
 | [Enable scanning](docs/how-to/enable-scanning.md) | Press a ScanSnap iX500's button, get a searchable PDF in a NAS folder: USB check, share folder, `.env`, first-scan checklist |
 | [Test locally](docs/how-to/test-locally.md) | Run backend + frontend without containers, including Google OAuth setup |
-| [Add an extra child](docs/how-to/add-an-extra-child.md) | One `.env` block, then the child's lists in Admin (or in Google Tasks), no code changes |
+| [Add an extra child](docs/how-to/add-an-extra-child.md) | Add, change or remove a child in Admin, then link their lists, school and accounts: no file to edit |
 | [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) | One-time repo config for the image-publishing workflow, plus the image download table |
 | [Deploy on Synology NAS](docs/how-to/deploy-on-synology-nas.md) | Full walkthrough: SSH/Docker access, credentials, Watchtower, backups, troubleshooting |
 | [Migrate/rename a NAS deployment](docs/how-to/migrate-nas-deployment.md) | Move to a new directory/project name **without losing the database** — the volume-rename gotcha and its fix |

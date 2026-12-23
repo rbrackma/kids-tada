@@ -77,6 +77,31 @@ export const en: Same<typeof fr> = {
       note: 'Everything else works without Giphy. The ⚙️ will not blink for this again.',
     },
   },
+  problems: {
+    intro: 'On the parent’s phone, about 2 minutes:',
+    howTo: 'How to fix it?',
+    open: 'Open Admin → {place}.',
+    wait: 'Here, the warning goes away by itself in a few minutes.',
+    names: {
+      pronote: 'Pronote', schulmanager: 'Schulmanager', scanner: 'Scanner', classifier: 'Scan sorting',
+      storage: 'OneDrive folders', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
+    },
+    places: {
+      modules: 'System → 🧩 Modules',
+      school: 'School → 🏫 Homework',
+      familyLink: 'Family → 📱 Screens → Family Link screen time',
+      steam: 'Family → 📱 Screens → Steam play time',
+      familySafety: 'Family → 📱 Screens → Computer time (Family Safety)',
+    },
+    no_answer: { what: 'This module doesn’t answer.', do: 'Its card is red: copy the "restart" command and type it on the NAS.' },
+    no_child_linked: { what: 'Connected, but no child is linked to their account: nothing can be granted.', do: 'Under "Which account for which child?", pick each child’s account.' },
+    school_login_broken: { what: 'The school login stopped working: new homework doesn’t arrive.', do: 'Under "Connection", enter the child’s username and password again.' },
+    school_no_login: { what: 'No child is connected to the school yet.', do: 'Under "Connection", enter the child’s username and password.' },
+    kiosk_reads_pronote: { what: 'Schulmanager is switched on, but this screen still reads Pronote.', do: 'At the very top, choose Schulmanager.' },
+    scan_dir_missing: { what: 'The scans folder can’t be found.', do: 'Follow the steps on the scans card.' },
+    storage_root_missing: { what: 'The folder synced with OneDrive can’t be found.', do: 'Follow the steps on the OneDrive card.' },
+    scanner_stuck: { what: 'The scanner’s button is no longer watched.', do: 'On its card, copy the "restart" command and type it on the NAS.' },
+  },
   database: {
     title: 'Database update',
     why: {
@@ -185,7 +210,7 @@ export const en: Same<typeof fr> = {
     step3: {
       title: 'Add your first child',
       ok: '{count} child(ren) configured.',
-      todo: 'In .env, uncomment the CHILD_1_* block (for example CHILD_1_NAME=John), then restart the backend.',
+      todo: "On a phone or a computer, open Admin → System → 👧 Children: a name and a colour are enough.",
       demo: 'Meanwhile, {name} (demo mode) shows what it looks like.',
     },
     step4: {
@@ -216,7 +241,7 @@ export const en: Same<typeof fr> = {
     no_list_today: "{name}'s lists aren't scheduled for today:",
     no_builtin_list: "{name} has no task list yet.",
     ok: 'The list is there, but it has no task for today.',
-    fix: 'Fix it in Google Tasks or in .env: this screen updates within a minute.',
+    fix: "Fix it in Google Tasks, or in Admin → System → 👧 Children: this screen updates within a minute.",
     fixBuiltin: 'A parent makes one in Admin → Family → 📋 Lists: the screen updates within a minute.',
   },
   googleConnection: {

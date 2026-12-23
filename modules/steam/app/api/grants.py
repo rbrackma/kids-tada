@@ -88,7 +88,7 @@ def playtime(
 ) -> PlaytimeResponse:
     cfg = settings.child(child)
     if cfg is None:
-        raise HTTPException(status_code=422, detail=f"No STEAM_CHILD_N_* block configured for kiosk child {child!r}")
+        raise HTTPException(status_code=422, detail=f"Kiosk child {child!r} is not linked to a Steam account (Admin)")
     try:
         data = client.get_playtime(cfg.steamid)
     except SteamError as exc:

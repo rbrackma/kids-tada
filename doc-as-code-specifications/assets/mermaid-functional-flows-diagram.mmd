@@ -60,6 +60,7 @@ flowchart TD
 %%   I: Flow 9 — Scan, sort and OneDrive sync (scan, classify, storage modules)
 %%   J: Flow 10 — Screen-time rewards (rule per list(s) and provider, claim, automatic grant with a by-hand fallback)
 %%   K: Flow 11 — What happens to a password (Giphy key, school logins)
+%%   L: Flow 12 — Where settings are made, and how a problem leads to its repair (ADR-0078)
 %%
 %% Source:
 %%   backend/app/services/gtasks_sync.py, tasks.py, coins.py, bonuses.py, gifs.py,
@@ -266,6 +267,25 @@ flowchart TD
     PW_ENV -.->|K.10 at the first start| PW_STORE
   end
 
+  subgraph L["L: Flow 12 — Settings and Repairs"]
+    SET_ENV[/78. .env\nwhich modules start/]
+    SET_CHILD([79. Parent — Admin → Enfants\nadds a child: name and colour])
+    SET_LINK([80. Which account for which child?\nchosen from the service's own list])
+    SET_DB[(81. Kept in the databases\nused at once, no restart)]
+    SET_CHECK{{82. Is every module fine?\nchecked again and again}}
+    SET_REPAIR([83. Admin → Modules → À réparer\none button to the right section])
+    SET_KIOSK([84. Kiosk ⚙️\nwhat is wrong, where in Admin, guide QR code])
+    SET_ENV -->|L.1 starts them| SET_CHECK
+    SET_ENV -.->|L.2 older lines, copied once| SET_DB
+    SET_CHILD -->|L.3 saves| SET_DB
+    SET_CHILD -->|L.4 one line per account| SET_LINK
+    SET_LINK -->|L.5 saves| SET_DB
+    SET_CHECK -.->|L.6 a problem| SET_REPAIR
+    SET_CHECK -.->|L.7 a problem| SET_KIOSK
+    SET_KIOSK -.->|L.8 the parent goes there| SET_REPAIR
+    SET_REPAIR -->|L.9 signs in, or links a child| SET_LINK
+  end
+
   GTASKS_T -->|lists and tasks, live read| SYNC
   SYNC ~~~ KIOSK
   MERGE ~~~ TAP
@@ -276,10 +296,11 @@ flowchart TD
   ADMIN_HW ~~~ SCAN_BTN
   SCAN_TRASH ~~~ ST_RULE
   ST_TO_GRANT ~~~ PW_ENTER
+  PW_ENV ~~~ SET_ENV
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
-  click GTASKS_T href "#flow-step2" "Child 1 lists must begin with CHILD_1_TASK_LIST_PREFIX — the only child configured in this repo's .env"
-  click GTASKS_P href "#flow-step3" "Supported by the config schema, but CHILD_2_* is commented out in .env.example and not set up here"
+  click GTASKS_T href "#flow-step2" "Child 1 lists begin with the prefix set in Admin → Système → 👧 Enfants"
+  click GTASKS_P href "#flow-step3" "As many children as you add in Admin, each with their own prefix"
   click ENDPOINT href "#flow-step4" "GET /children/{id}/tasks or POST .../complete — both call gtasks_sync directly, no caching layer"
   click SYNC href "#flow-step5" "fetch_tasks_for_token() builds a fresh Google API client and lists tasks every single call — see app/services/tasks.py"
   click KIOSK href "#flow-step6" "React screen app — 60s setInterval poll, see TASKS_POLL_INTERVAL_MS in App.tsx"
@@ -295,7 +316,7 @@ flowchart TD
   click UNDO_TAP href "#flow-step16" "The ↩ Annuler button next to a completed task in TodaysTasks — re-enabled once the backend route existed (was disabled with a tooltip before ADR-0014)"
   click UNDO_POST href "#flow-step25" "app/api/tasks.py::uncomplete — same ownership-check pattern as complete (ADR-0008)"
   click UNDO_ROW href "#flow-step26" "undone_at mirrors CoinBonus.revoked_at — the completion row is kept for audit, not deleted"
-  click UNDO_COIN href "#flow-step27" "Looks up the original positive CoinTransaction for this occurrence and reverses that exact amount, not the current DEFAULT_COIN_VALUE"
+  click UNDO_COIN href "#flow-step27" "Looks up the original positive CoinTransaction for this occurrence and reverses that exact amount, not the amount set today"
   click PARENT_ADMIN href "#flow-step17" "BonusManager form in the admin app — child dropdown, coin count, hourly dropdown (06:00-22:00, ADR-0016), and an optional free-text message ('why')"
   click CREATE_BONUS href "#flow-step18" "Validates the child exists and amount > 0 — see app/services/bonuses.py create_bonus()"
   click BONUS_ROW href "#flow-step19" "Status is derived from timestamps, not a separate column: claimed_at and revoked_at both null = pending"
@@ -344,6 +365,13 @@ flowchart TD
   click PW_LOST href "#flow-step75" "Only the password is lost, nothing else"
   click PW_ERASE href "#flow-step76" "It does not come back from .env either"
   click PW_ENV href "#flow-step77" "Read once, to move them; then the parent can delete the lines"
+  click SET_ENV href "#flow-step78" "COMPOSE_PROFILES is the only switch of an optional module"
+  click SET_CHILD href "#flow-step79" "Admin → Système → 👧 Enfants: on the kiosk within a minute, nothing to restart"
+  click SET_LINK href "#flow-step80" "Steam, Family Safety and Family Link each list their own children's accounts"
+  click SET_DB href "#flow-step81" "The backend's database for the children and coins, each module's own for its accounts"
+  click SET_CHECK href "#flow-step82" "GET /admin/modules and GET /kiosk/modules, from the same check"
+  click SET_REPAIR href "#flow-step83" "What only the NAS can fix shows the command and the guide instead"
+  click SET_KIOSK href "#flow-step84" "Words and a QR code, no link into Admin: a child uses this screen (ADR-0049)"
   click ST_RULE href "#flow-step57" "Admin → Famille → 📱 Écrans → 📱 Temps d'écran. The provider comes first: Google Family Link, Steam or Microsoft Family Safety (ADR-0046, ADR-0048, ADR-0066); a rule can be linked to others, so one list gives time in several. Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
   click ST_RULE_ROW href "#flow-step58" "Keyed by the primary list's own Google id; any extra lists are stored alongside it, so renaming a list does not break the rule"
   click ST_LAST_TICK href "#flow-step59" "Finished = every targeted list that has at least one task today has every one of them ticked today — a list with nothing scheduled today never blocks it (a rule whose every list is inactive today never earns)"
@@ -366,4 +394,5 @@ flowchart TD
   style I fill:#eef2ff,stroke:#4f46e5
   style J fill:#e0f2fe,stroke:#0369a1
   style K fill:#f1f5f9,stroke:#334155
+  style L fill:#ecfdf5,stroke:#047857
   style REWARDS_BIS fill:#fdecea,stroke:#c0392b

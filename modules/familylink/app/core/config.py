@@ -1,9 +1,8 @@
 """Configuration for the Family Link provider module (ADR-0046 step 3).
 
-Children are declared with indexed ``FAMILYLINK_CHILD_N_*`` blocks, the same
-pattern as the Pronote module. ``FAMILYLINK_CHILD_N_ID`` must match the
-kiosk's own ``CHILD_N_ID`` -- that is how a ``POST /grant`` naming a kiosk
-child id is resolved to the Family Link person id Google's API needs.
+Which account is which child's is chosen in Admin and kept in this module's database
+(ADR-0078, app/services/child_links.py), which fills ``settings.children``. The
+``FAMILYLINK_CHILD_N_*`` blocks of an older .env are only read to take them over once.
 
 The Google session cookie never comes from .env: it lives only in a file on this
 module's own volume, written by a parent pasting a fresh export (ADR-0046). The
@@ -11,15 +10,18 @@ first set-up could once take it from ``FAMILYLINK_INITIAL_COOKIE``; that is gone
 (ADR-0071).
 """
 
+import logging
 import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger("uvicorn.error")
 
 # Same trick as the kiosk backend and the Pronote module: pydantic-settings
 # only captures values from an actual .env FILE on disk.
@@ -72,7 +74,10 @@ class Settings(BaseSettings):
         default="./data/familylink-cookie.txt", validation_alias="FAMILYLINK_MODULE_COOKIE_FILE"
     )
 
-    familylink_timezone: str = "Europe/Paris"
+    # The household's TIMEZONE; FAMILYLINK_TIMEZONE only for whoever set one before (ADR-0078).
+    familylink_timezone: str = Field(
+        default="Europe/Paris", validation_alias=AliasChoices("FAMILYLINK_TIMEZONE", "TIMEZONE")
+    )
 
     # How often to check for app-limit grants whose restore_at has passed.
     # Restores are also attempted once at start-up, so a late check here
@@ -88,31 +93,33 @@ class Settings(BaseSettings):
     _children: list[FamilyLinkChildConfig] = PrivateAttr(default_factory=list)
 
     def model_post_init(self, context: Any, /) -> None:
+        self._children = self.children_from_env()
+
+    def children_from_env(self) -> list[FamilyLinkChildConfig]:
+        """The FAMILYLINK_CHILD_N_* blocks of an .env written before Admin had this (ADR-0078). Gaps in
+        the numbers are fine. A block that isn't right is skipped: Admin is where it is set now,
+        and an old line must not keep the module from starting."""
         extra = self.model_extra or {}
-        # Scan for every FAMILYLINK_CHILD_N_ID present, rather than counting up
-        # from 1 and stopping at the first gap -- a household's children are
-        # not guaranteed to have Family Link accounts starting at N=1 (e.g.
-        # only CHILD_2 has one), and a gap must not silently hide every child
-        # after it.
         indices = sorted(
-            int(match.group(1))
-            for key in extra
-            if (match := re.fullmatch(r"familylink_child_(\d+)_id", key))
+            int(match.group(1)) for key in extra if (match := re.fullmatch(r"familylink_child_(\d+)_id", key))
         )
+        children = []
         for i in indices:
-            child_id = extra[f"familylink_child_{i}_id"]
-            person_id = extra.get(f"familylink_child_{i}_person_id")
-            if not person_id:
-                raise ValueError(
-                    f"FAMILYLINK_CHILD_{i}_PERSON_ID is required (child '{child_id}')."
-                )
-            devices = _parse_label_map(extra.get(f"familylink_child_{i}_devices", ""))
-            apps = _parse_label_map(extra.get(f"familylink_child_{i}_apps", ""))
-            self._children.append(
-                FamilyLinkChildConfig(
-                    id=str(child_id), person_id=str(person_id), devices=devices, apps=apps
-                )
-            )
+            child_id = str(extra[f"familylink_child_{i}_id"])
+            account = str(extra.get(f"familylink_child_{i}_person_id") or "").strip()
+            if not account:
+                logger.warning("FAMILYLINK_CHILD_%d_PERSON_ID is not a Family Link account id: skipped. "
+                               "Link the child in Admin instead.", i)
+                continue
+            children.append(FamilyLinkChildConfig(
+                id=child_id, person_id=account,
+                devices=_parse_label_map(extra.get(f"familylink_child_{i}_devices", "")),
+                apps=_parse_label_map(extra.get(f"familylink_child_{i}_apps", "")),
+            ))
+        return children
+
+    def set_children(self, children: list[FamilyLinkChildConfig]) -> None:
+        self._children = children
 
     @property
     def secrets_dir(self) -> Path:

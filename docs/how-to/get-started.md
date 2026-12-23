@@ -74,14 +74,9 @@ generated once from it. The full walkthrough is in
 [Test locally, section 1](test-locally.md#1-google-tasks-api-credentials) (creating the project and
 client) and [section 3](test-locally.md#3-first-time-oauth-token) (the token).
 
-Put both files in the **`secrets/`** folder next to `compose.yml`:
-
-```
-secrets/google-api-credentials-account1.json
-secrets/google-api-token-account1.json
-```
-
-Kids-TaDa encrypts the token in that folder the first time it uses it. Keep the original on your computer.
+You end up with a **`token.json`** file. Give it to Kids-TaDa when you add the child (next step): in the child's
+form, open **Google Tasks** and touch **Ajouter une connexion Google**. Kids-TaDa encrypts it. Keep the original
+somewhere safe.
 
 **Check it worked:** the checklist's step 2 turns ✅ within a minute.
 
@@ -89,7 +84,7 @@ Kids-TaDa encrypts the token in that folder the first time it uses it. Keep the 
 
 | Step 2 says | What to do |
 |---|---|
-| ⏳ to do | The files aren't in `secrets/`, or their names don't contain `token`. |
+| ⏳ to do | No Google file has been added yet. |
 | ❌ Google rejects the token | It expired or was revoked. Generate it again. A token for an app still in **Testing** expires after 7 days: publish the app (test-locally.md, "Choose an access mode"). |
 | ❌ Google Tasks doesn't answer | The NAS has no internet, or the Google Tasks API isn't enabled in the project (`Error 403: accessNotConfigured` in the backend logs). |
 
@@ -102,32 +97,14 @@ it in Admin → Famille → 📋 Listes: [Fix the Google Tasks connection (or st
 
 ## Step 3 — Add your first child
 
-In `.env`, uncomment the `CHILD_1_*` block and give your child's name:
+Open **Admin → Système → 👧 Enfants** (`http://<host>:9999`), touch **Ajouter un enfant**, give a first name and a
+colour, then **Ajouter**. No file to edit, nothing to restart. While there is no child, Admin's first page leads there too.
 
-```ini
-CHILD_1_ID=child1
-CHILD_1_NAME=John
-CHILD_1_COLOR=#f6bf26
-```
+With Google Tasks (step 2), open **Google Tasks** in the same form and choose the connection.
 
-With Google Tasks (step 2), add the list prefix and the two Google files too:
-
-```ini
-CHILD_1_TASK_LIST_PREFIX=John
-CHILD_1_CREDENTIALS_FILE=google-api-credentials-account1.json
-CHILD_1_TOKEN_FILE=google-api-token-account1.json
-```
-
-Then apply it (a plain `restart` would keep the old values):
-
-```bash
-docker compose up -d kids-tada-backend
-```
-
-**Check it worked:** the demo banner disappears and John's column is yours. Since there's no
+**Check it worked:** within a minute the demo banner disappears and your child's column is there. Since there's no
 list yet, the column says why (next step).
 
-**If it didn't:** `docker compose logs kids-tada-backend | head -30`; the last lines say why.
 More children: [Add an extra child](add-an-extra-child.md).
 
 ---
@@ -162,7 +139,7 @@ DAYCODE - Childname - Label        e.g.  LMMJVSD - John - Morning
 - `DAYCODE`: 7 letters, Monday to Sunday, a letter for an active day, `-` for an inactive one.
   French (`LMMJVSD`) or English (`MTWTFSS`) letters both work: `MTWTF-- - John - School` is
   weekdays only.
-- `Childname`: the child's `CHILD_N_TASK_LIST_PREFIX` (here `John`), any case.
+- `Childname`: the start of the list names set for the child in Admin (empty: their first name, here `John`), in capitals or not.
 - The older `John - Morning` (prefix only, every day) still works.
 
 Open [tasks.google.com](https://tasks.google.com), or the Google Tasks app on your phone, with

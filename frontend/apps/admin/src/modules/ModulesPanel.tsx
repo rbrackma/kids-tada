@@ -4,6 +4,7 @@ import { API, formatBytes, formatRelativeTime, formatVersion, shortSha } from '.
 import { Fold, Rich, WithFlags } from '../ui'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
+import { repairAddress, repairedInAdmin } from './repair'
 
 // Which containers are running and answering (ADR-0043). One card per container, so a new user
 // sees at a glance what is part of the system, what is switched on, and what is not answering.
@@ -271,7 +272,12 @@ function Commands({ module: m }: { module: ModuleInfo }) {
 }
 
 function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; memory?: MemoryInfo; memoryDays: number }) {
-  const [open, setOpen] = useState(false)
+  // What is put right on the NAS (a container that is down, a folder it can't see) shows its commands
+  // and its guide at once; the rest has a button to its place in Admin.
+  const address = repairAddress(m.container)
+  const toRepair = !!m.warning && repairedInAdmin(m.container, m.warningNote?.code)
+  const [chosen, setOpen] = useState<boolean | null>(null)
+  const open = chosen ?? (m.state === 'down' || (!!m.warning && !toRepair))
   const t = useT()
   const style = STATE_STYLE[m.state]
   const detail = moduleDetail(m, t)
@@ -303,8 +309,13 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
         <div className="text-xs rounded-md bg-amber-50 text-amber-900 px-3 py-2 break-words">⚠️ {moduleWarning(m, t)}</div>
       )}
 
+      {address && m.state === 'up' && (
+        <a href={address} className={`btn mt-1 ${toRepair ? 'btn-main' : 'btn-soft'}`}>
+          {toRepair ? `🔧 ${t('modulePanel.repair')}` : t('modulePanel.settings')} →
+        </a>
+      )}
       <button
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen(!open)}
         className="btn btn-soft mt-1"
         aria-expanded={open}
       >
@@ -319,12 +330,15 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   modules: ModuleInfo[]; checkedAt: Date | null; unreachable: boolean; refreshing: boolean; onRefresh: () => void
 }) {
   const running = modules.filter(m => m.state === 'up' && !m.warning).length
-  const attention = modules.filter(m => m.state === 'down' || m.warning).length
+  const needsAttention = (m: ModuleInfo) => m.state === 'down' || !!m.warning
+  const attention = modules.filter(needsAttention).length
   const off = modules.filter(m => m.state === 'off').length
-  const core = modules.filter(m => !m.optional)
+  // What needs a parent comes first, open, wherever it would be otherwise (ADR-0078).
+  const broken = modules.filter(needsAttention)
+  const core = modules.filter(m => !m.optional && !needsAttention(m))
   // Optional modules that are switched off are folded away: most households never want them,
   // and a parent who does opens the fold (it says how to switch each one on).
-  const optional = modules.filter(m => m.optional && m.state !== 'off')
+  const optional = modules.filter(m => m.optional && m.state !== 'off' && !needsAttention(m))
   const optionalOff = modules.filter(m => m.optional && m.state === 'off')
   const t = useT()
   const locale = useLocale()
@@ -373,6 +387,13 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
           {modules.length > 0 && ` ${t('modulePanel.lastKnown')}`}
           {' '}<code className="font-mono select-all">sudo docker compose logs --tail 50 kids-tada-backend</code>
         </div>
+      )}
+
+      {broken.length > 0 && (
+        <>
+          <div className="text-base font-bold text-white mb-2">🔧 {t('modules.broken')}</div>
+          <div className="grid gap-3 xl:grid-cols-2 mb-6">{broken.map(card)}</div>
+        </>
       )}
 
       {nas && (

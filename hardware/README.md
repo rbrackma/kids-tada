@@ -106,4 +106,4 @@ python3 scripts/setup-pir.py --test   # verify PIR wiring
 ### Screen sleep
 
 The backend serves PIR state at `GET /pir/status`. The screen app polls this and triggers DPMS
-blanking after `screen_sleep_after_seconds` (default: 60 s) of no motion.
+blanking after 60 seconds of no motion.

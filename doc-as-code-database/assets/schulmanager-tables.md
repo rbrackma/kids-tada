@@ -8,7 +8,7 @@ A child's Schulmanager login, entered in Admin.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `connected` | False after « Déconnecter » | yes / no |  |
 | `email` | The email or username, scrambled | scrambled text | 🔒 encrypted, can be empty |
 | `password` | The password, scrambled | scrambled text | 🔒 encrypted, can be empty |
@@ -47,7 +47,7 @@ One homework item from Schulmanager. Ticks stay in Kids-TaDa.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Schulmanager's own id | text | identifies the row, → [homework_completions](#table-backend-homework_completions) |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `school_year_id` | Its school year | number | → [school_years](#table-schulmanager-school_years) |
 | `subject_id` | Its subject | number | → [subjects](#table-schulmanager-subjects) |
 | `description` | What to do | long text |  |
@@ -65,7 +65,7 @@ One hour of the timetable.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Schulmanager's own id | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `subject_id` | Its subject | number | → [subjects](#table-schulmanager-subjects) |
 | `day` | Which day | date |  |
 | `start` | Start | date and time |  |
@@ -81,7 +81,7 @@ One grade from Schulmanager.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Schulmanager's own id | text | identifies the row, → [grade_acknowledgements](#table-backend-grade_acknowledgements) |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `subject_id` | Its subject | number | → [subjects](#table-schulmanager-subjects) |
 | `grade_value` | The grade | decimal |  |
 | `out_of` | On what scale | decimal |  |
@@ -94,7 +94,7 @@ How the last look at the school went, per child.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `school_class` | The class | text |  |
 | `last_run_at` | Last try | date and time | can be empty |
 | `last_success_at` | Last time it worked | date and time | can be empty |

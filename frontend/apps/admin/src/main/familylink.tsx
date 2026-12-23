@@ -5,6 +5,7 @@ import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { AddMinutes, SaveBar, minutesText } from './steam'
+import { ChildLinks } from './child_links'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
@@ -41,6 +42,7 @@ const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'
 // Bedtime times, every 15 minutes (the current value is always kept in the list).
 const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 const LIMIT_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 130, 150, 180, 210, 240, 300, 360, 480, 600, 720]
+const RENEW_GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/enable-familylink.md#renew-the-cookie-when-it-expires'
 const FAMILY_LINK_URL = 'https://familylink.google.com'
 
 function syncedText(iso: string, locale: string): string {
@@ -76,11 +78,15 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
         {state === 'down' && <span className="text-amber-300">{t('familyLink.down')}</span>}
         {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ {t('familyLink.connected')}</span>}
         {state === 'ready' && !status?.cookie_valid && <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>}
+        {state === 'ready' && !status?.cookie_valid && (
+          <a className={STATUS_LINK} href={RENEW_GUIDE} target="_blank" rel="noreferrer">📖 {t('familyLink.howToConnect')} ↗</a>
+        )}
         <button onClick={check} disabled={checking} className={STATUS_LINK} title={t('familyLink.checkHelp')}>
           {checking ? '…' : `↻ ${t('familyLink.check')}`}
         </button>
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
       </StatusLine>
+      {state === 'ready' && status?.cookie_valid && <ChildLinks provider="family_link" service="Family Link" children={children} onChanged={check} />}
       {control.managed !== false && state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
       {state === 'ready' && <SessionJournal reloadKey={status} />}
     </Section>

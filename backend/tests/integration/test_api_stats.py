@@ -8,7 +8,7 @@ from app.services import stats as stats_service
 def _with_db(monkeypatch, db):
     from app.core.config import ChildConfig, settings
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "Lina", "", "#000000", "c.json", "t.json"),
+        ChildConfig("child1", "Lina", "", "#000000", "t.json"),
     ])
     real = stats_service.stats
 
@@ -33,7 +33,7 @@ def test_json_figures_for_a_period(client, db, monkeypatch):
 def test_unknown_child_and_period(client, db, monkeypatch):
     from app.core.config import ChildConfig, settings
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "Lina", "", "#000000", "c.json", "t.json"),
+        ChildConfig("child1", "Lina", "", "#000000", "t.json"),
     ])
     assert client.get("/stats", params={"who": "nobody"}).status_code == 404
     assert client.get("/stats", params={"period": "decade"}).status_code == 422

@@ -3,6 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
 import { DeleteButton, Field, HistoryList, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
+import { HomeworkWindow } from '../main/values'
 import { fetchLogins, SchoolLogin, SchoolLoginForm } from './logins'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
@@ -350,6 +351,7 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
             }}
           />
         </div>
+        <HomeworkWindow />
         <AheadBonusSetting />
         {/* Still listed while the module is down: a parent looking for undo is
             usually here *because* something went wrong. The undo itself needs
@@ -426,6 +428,7 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
         completions={completions} undoing={undoing} onUndo={undoCompletion} onDeleted={reload} historyKey={historyKey}
       />
 
+      <HomeworkWindow />
       <AheadBonusSetting />
 
       {/* Set once and rarely touched again: folded */}

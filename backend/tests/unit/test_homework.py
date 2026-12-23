@@ -38,7 +38,6 @@ def child(monkeypatch):
                 name="Lina",
                 task_list_prefix="Lina - ",
                 color="#f6bf26",
-                credentials_file="c.json",
                 token_file="t.json",
             )
         ],

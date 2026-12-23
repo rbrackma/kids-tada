@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Start everything the Admin dashboard talks to, with a made-up family and every module on.
 
-    backend/.venv/Scripts/python scripts/admin_demo_backend.py [fr|en|de] [--modules-off]
+    backend/.venv/Scripts/python scripts/admin_demo_backend.py [fr|en|de] [--modules-off | --problems | --empty]
+
+--problems: some modules are down, signed out or without a child. --empty: no child yet.
 
 To look at Admin with all its pages filled in — on a phone-sized window, for screenshots —
 without any account. It is the real backend on :8000 with a fresh temporary database, plus
@@ -140,6 +142,10 @@ MODULES = {
     },
     8010: {
         **{f"/{m}/admin/status": SIGNED_IN for m in ("steam", "familysafety", "familylink")},
+        **{f"/{m}/admin/links": {"links": {"child1": f"{n}1"}, "accounts": [
+            {"id": f"{n}1", "name": name("Lina"), "child": True}, {"id": f"{n}2", "name": name("Hugo"), "child": True},
+            {"id": f"{n}3", "name": name("Alex"), "child": False}]}
+           for m, n, name in (("steam", "7656119000000000", lambda _: ""), ("familysafety", "900", str), ("familylink", "100", str))},
         **{f"/{m}/people/{c}/schedule": playtime(c) for m in ("steam", "familysafety") for c in ("child1", "child2")},
         **{f"/familylink/people/{c}/schedule": family_link(c) for c in ("child1", "child2")},
         **{f"/familylink/people/{c}/catalog": {
@@ -154,6 +160,13 @@ MODULES = {
     },
 }
 
+
+# What --problems shows: one module of each kind that needs a parent.
+PROBLEMS = {
+    "kids-tada-school-pronote": "school_login_broken", "kids-tada-school-schulmanager": "kiosk_reads_pronote",
+    "kids-tada-steam": "no_child_linked", "kids-tada-familylink": "familylink_expired", "kids-tada-storage": "no_answer",
+    "kids-tada-scanner-classifier": "scan_dir_missing",
+}
 
 DELETED: set[int] = set()
 FILE_HISTORY = [filed_file(i + 20, iso(days=1 + i)) for i in range(6)]
@@ -201,6 +214,12 @@ class Handler(BaseHTTPRequestHandler):
             body = copy.deepcopy(MODULES[8010][path.replace("/today", "/schedule")])
         if self.command != "GET" and path == "/admin/rules":
             body = {"rules": SCANS_RULES, "reclassified": {"checked": 4, "changed": 1}}
+        if "/admin/links/" in path:
+            links, child = path.rsplit("/", 1)
+            body = MODULES[8010][links]
+            body["links"].pop(child, None)
+            if account := json.loads(sent)["account_id"]:
+                body["links"][child] = account
         if path.startswith("/admin/logins/") and self.command != "GET":
             code, body = school_login(self.command, path, sent)
         payload = json.dumps(body).encode()
@@ -326,12 +345,14 @@ def main() -> None:
     args = sys.argv[1:]
     language = next((a for a in args if a in ("fr", "en", "de")), "fr")
     on = "--modules-off" not in args
+    problems = PROBLEMS if "--problems" in args else {}
 
     work = Path(tempfile.mkdtemp(prefix="kids-tada-admin-demo-"))
     env = [f"DATABASE_URL=sqlite:///{(work / 'demo.db').as_posix()}", f"SECRETS_DIR={work.as_posix()}", "MEMORY_SAMPLE_SECONDS=0",
-           "CHILD_1_ID=child1", "CHILD_1_NAME=Lina", "CHILD_1_COLOR=#e11d74",
-           "CHILD_2_ID=child2", "CHILD_2_NAME=Hugo", "CHILD_2_COLOR=#2563eb",
-           "CHILD_2_COIN_POOL=shared"]
+           "DEMO_MODE=true"]
+    if "--empty" not in args:
+        env += ["CHILD_1_ID=child1", "CHILD_1_NAME=Lina", "CHILD_1_COLOR=#e11d74",
+                "CHILD_2_ID=child2", "CHILD_2_NAME=Hugo", "CHILD_2_COLOR=#2563eb", "CHILD_2_COIN_POOL=shared"]
     if on:
         env += [f"{name}_PROVIDER_URL=http://127.0.0.1:8010/{path}" for name, path in
                 (("STEAM", "steam"), ("FAMILYLINK", "familylink"), ("FAMILYSAFETY", "familysafety"))]
@@ -344,6 +365,7 @@ def main() -> None:
     from app.api import modules as modules_api
     from app.db.session import SessionLocal, init_db
     from app.main import app
+    from app.services import modules as modules_service
     from app.services.modules import REGISTRY, ModuleStatus
 
     # Nothing runs in Docker here: say what a household with every module on would see.
@@ -353,12 +375,16 @@ def main() -> None:
             state = "up" if not spec.optional else ("up" if on else "off")
             if spec.container.endswith(("watchtower", "<id>")) and state == "up":
                 state = "unknown"
-            if spec.container.endswith("schulmanager"):
+            warning = problems.get(spec.container)
+            if spec.container.endswith("schulmanager") and not warning:
                 state = "off"
+            if warning == "no_answer":
+                state, warning = "down", None
             out.append(ModuleStatus(container=spec.container, title=spec.title, description=spec.description, optional=spec.optional,
-                                    profile=spec.profile, state=state, docs=spec.docs, version="1.150.0", git_sha="0000000", started_at=iso(hours=3)))
+                                    profile=spec.profile, state=state, docs=spec.docs, version="1.150.0", git_sha="0000000", started_at=iso(hours=3),
+                                    warning=warning or "", warning_note={"code": warning, "params": {}} if warning else None))
         return out
-    modules_api.module_statuses = statuses
+    modules_api.module_statuses = modules_service.module_statuses = statuses
 
     # No Giphy either: a key starting with « demo » is accepted, any other refused, and nothing is found.
     from app.services import gifs
@@ -374,8 +400,9 @@ def main() -> None:
             layer.kwargs["allow_origin_regex"] = r"^http://localhost:\d+$"
 
     init_db()
-    with SessionLocal() as db:
-        seed(db, language)
+    if "--empty" not in args:
+        with SessionLocal() as db:
+            seed(db, language)
     if on:
         for port in MODULES:
             for server in (ThreadingHTTPServer, ServerV6):  # Windows tries ::1 first for "localhost"

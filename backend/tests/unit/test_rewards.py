@@ -14,8 +14,8 @@ import pytest
 def _children(monkeypatch, coin_pool=False):
     from app.core.config import ChildConfig, settings
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json", coin_pool=coin_pool),
-        ChildConfig("child2", "child2", "", "#000000", "c.json", "t.json", coin_pool=coin_pool),
+        ChildConfig("child1", "child1", "", "#000000", "t.json", coin_pool=coin_pool),
+        ChildConfig("child2", "child2", "", "#000000", "t.json", coin_pool=coin_pool),
     ])
 
 

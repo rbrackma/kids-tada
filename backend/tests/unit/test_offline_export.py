@@ -64,8 +64,8 @@ class FakeProvider:
 @pytest.fixture
 def two_children(monkeypatch):
     children = [
-        ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "creds-secret.json", "token-secret.json"),
-        ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "creds-secret.json", "token-secret.json"),
+        ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "token-secret.json"),
+        ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "token-secret.json"),
     ]
     monkeypatch.setitem(settings.__pydantic_private__, "_children", children)
     return children
@@ -503,12 +503,13 @@ def client(monkeypatch, gif_storage, export_dir):
         "lina": {0: [ProviderTask("t1", "Ranger", "Le matin", "list-1")]},
         "jade": {0: [ProviderTask("j1", "Ranger ses jouets", "Journée", "list-j")]},
     })
-    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "c.json", "t.json"),
-        ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "c.json", "t.json"),
-    ])
     monkeypatch.setattr(task_provider_module, "_provider", fake)
     with TestClient(app) as c:
+        # After the start, which reads the children from the database.
+        monkeypatch.setitem(settings.__pydantic_private__, "_children", [
+            ChildConfig("lina", "Lina", "Lina - ", "#f6bf26", "t.json"),
+            ChildConfig("jade", "Jade", "Jade - ", "#a855f7", "t.json"),
+        ])
         yield c
     app.dependency_overrides.pop(get_db, None)
 

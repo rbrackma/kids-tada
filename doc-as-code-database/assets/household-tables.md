@@ -1,5 +1,35 @@
 <!-- Written by scripts/database_docs.py from the models: change those or descriptions.toml. -->
 
+### household_children
+
+The children, added and edited in Admin (Système → Enfants). Every other table knows them by `id` only.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | `child1`, `child2`…, never used twice | text | identifies the row |
+| `name` | The name on the kiosk | text |  |
+| `color` | The child's colour | text |  |
+| `coin_pool` | Whether their coins go to the family pot | yes / no |  |
+| `task_list_prefix` | How the names of their Google lists start | text |  |
+| `google_file` | Which file in `secrets/` opens their Google Tasks; the name only | text |  |
+| `position` | Order on the screen | number |  |
+| `removed_at` | Set when a parent removed the child; everything about them stays | date and time | can be empty |
+
+### household_settings
+
+The coins, the homework window and the school module, changed in Admin. One row.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | The row's own number | text | identifies the row |
+| `default_coin_value` | Coins for a task | number |  |
+| `homework_coin_value` | Coins for a piece of homework | number |  |
+| `grade_coin_value` | Coins for a good grade | number |  |
+| `document_filing_coins` | Coins for filing a scan under a school subject | number |  |
+| `homework_base_horizon_days` | How many days of homework always show | number |  |
+| `homework_max_extra_days` | How many more days a child may look ahead | number |  |
+| `school_module` | `pronote` or `schulmanager` | text |  |
+
 ### language_settings
 
 The language of the kiosk and Admin.

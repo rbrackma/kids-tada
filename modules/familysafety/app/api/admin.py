@@ -2,7 +2,7 @@
 
 - ``GET /admin/login``: the sign-in page. The parent signs in on Microsoft's own page,
   then pastes the address of the blank page they land on. No password passes here.
-- ``GET /admin/family``: the family's members and their ids, for .env.
+- ``GET /admin/family``: the family's members and their ids.
 - ``GET /admin/status``: what Admin's section shows.
 """
 
@@ -13,10 +13,13 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from app.api.deps import credentials_path, get_client
 from app.core.config import settings
+from app.db.session import get_db
+from app.services import child_links
 from app.services.familysafety_client import (
     FamilySafetyAuthError,
     FamilySafetyClient,
@@ -125,6 +128,45 @@ def family(client: FamilySafetyClient = Depends(get_client)) -> list[Member]:  #
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     by_member = {c.member_id: c.id for c in settings.children}
     return [Member(**m, configured_as=by_member.get(m["id"])) for m in members]
+
+
+class AccountOut(BaseModel):
+    id: str
+    name: str  # empty when the service gives none
+    child: bool  # a supervised account: what a parent is looking for
+
+
+class LinksOut(BaseModel):
+    links: dict[str, str]  # kiosk child id -> account id
+    # None: the family can't be read now (not signed in, or the service doesn't answer).
+    accounts: list[AccountOut] | None
+
+
+class LinkIn(BaseModel):
+    account_id: str | None = Field(default=None, max_length=100)  # None unlinks
+
+
+def _links() -> dict[str, str]:
+    return {c.id: c.member_id for c in settings.children}
+
+
+@router.get("/links", response_model=LinksOut)
+def links(client: FamilySafetyClient = Depends(get_client)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
+    """Which account is which child's, and the family's accounts to choose from (ADR-0078)."""
+    try:
+        accounts = [AccountOut(id=m["id"], name=m["first_name"], child=m["supervised"]) for m in client.get_members()]
+    except FamilySafetyError:
+        accounts = None
+    return LinksOut(links=_links(), accounts=accounts)
+
+
+@router.put("/links/{child_id}")
+def put_link(child_id: str, payload: LinkIn, db: Session = Depends(get_db)) -> dict[str, str]:  # noqa: B008 - FastAPI DI idiom
+    try:
+        child_links.set_link(db, child_id, (payload.account_id or "").strip() or None)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _links()
 
 
 _LOGIN_PAGE = """<!doctype html>

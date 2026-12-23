@@ -73,7 +73,7 @@ def _naive_utc(moment: datetime) -> datetime:
 def member_id(child_id: str) -> str:
     child = settings.child(child_id)
     if child is None:
-        raise UnknownChildError(f"No FAMILYSAFETY_CHILD_N_* block configured for kiosk child {child_id!r}")
+        raise UnknownChildError(f"Kiosk child {child_id!r} is not linked to a Family Safety account (Admin)")
     return child.member_id
 
 

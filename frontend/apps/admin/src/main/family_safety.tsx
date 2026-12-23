@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChildSummary } from '../shared'
 import { STATUS_LINK, Section, StatusLine } from '../ui'
 import { useT } from '../i18n'
 import { call, ChildPlaytime, HttpError, PlaytimeService } from './steam'
+import { ChildLinks } from './child_links'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Windows time, managed from Admin (ADR-0066): the limits of Microsoft Family Safety's
@@ -20,11 +21,12 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     call<Status>('/familysafety/status')
       .then(s => { setStatus(s); setState('ready') })
       .catch(e => setState(e instanceof HttpError && e.status === 404 ? 'off' : 'down'))
   }, [])
+  useEffect(load, [load])
 
   if (state === 'off') return null  // module not set up: Admin's module panel says how
   const linked = children.filter(c => status?.configured_children.includes(c.id))
@@ -46,8 +48,8 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
         <a className={STATUS_LINK} href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>
       </StatusLine>
 
+      {connected && <ChildLinks provider="family_safety" service="Family Safety" children={children} onChanged={load} />}
       {control.managed !== false && connected && linked.map(c => <ChildPlaytime key={c.id} child={c} service={FAMILY_SAFETY} />)}
-      {connected && linked.length === 0 && <p className="text-sm text-white/80">{t('familySafety.noChild')}</p>}
     </Section>
   )
 }

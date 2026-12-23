@@ -197,7 +197,7 @@ def _one_child(gif_db, monkeypatch, giphy_keywords):
     from app.services.child_settings import set_giphy_keywords_override
 
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json"),
+        ChildConfig("child1", "child1", "", "#000000", "t.json"),
     ])
     if giphy_keywords is not None:
         with gif_db() as db:

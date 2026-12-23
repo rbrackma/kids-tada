@@ -35,6 +35,8 @@ from pathlib import Path
 _empty_env = Path(tempfile.mkdtemp(prefix="kids-tada-test-env-")) / ".env"
 _empty_env.write_text("", encoding="utf-8")
 os.environ["KIDS_TADA_ENV_FILE"] = str(_empty_env)
+# No sample child unless a test asks for it (ADR-0056).
+os.environ["DEMO_MODE"] = "false"
 # Nor the household's secrets folder: the encryption key a test makes stays in a temporary one.
 os.environ["SECRETS_DIR"] = tempfile.mkdtemp(prefix="kids-tada-test-secrets-")
 

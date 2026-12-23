@@ -12,7 +12,7 @@ Related reading:
 - [ADR-0028](../adr/0028-grades-on-the-kiosk.md) — grades ("Mes notes") at the very top, admin-filtered and coin-earning
 - [Homework & Timetable Modules diagram](../../doc-as-code-architecture/#homework-modules) — the contract and the Pronote implementation, clickable
 - [Deploy on Synology NAS](deploy-on-synology-nas.md) — the surrounding deployment this plugs into
-- [Add an extra child](add-an-extra-child.md) — the `CHILD_N_*` blocks these settings must line up with
+- [Add an extra child](add-an-extra-child.md)
 
 ---
 
@@ -40,43 +40,25 @@ Three things to have to hand:
 
 ## 1. Configure
 
-The settings are in `.env`; the logins are not. You enter those in Admin, in step 3.
+Everything is in Admin. Nothing goes in `.env`:
 
-### The module
-
-Nothing to set. One optional line, how often it asks the school (in seconds):
-
-```bash
-PRONOTE_SYNC_INTERVAL_SECONDS=1800
-```
+| What | Where in Admin |
+|---|---|
+| Each child's school login | École → Devoirs → **Connexion** (step 3) |
+| How many days of homework show, and how many more a child may ask for | École → Devoirs → **Quels devoirs s'affichent** |
+| Coins for a piece of homework, for a good grade | Famille → 🪙 Pièces → **Combien ça rapporte** |
+| Which grades are good enough to show | École → 🌟 Notes |
+| Pronote or Schulmanager, when both run | École → Devoirs → **Quelle école affiche l'écran ?** |
 
 Children who aren't connected simply have no homework section on the kiosk.
 
-### The backend: what gets shown, and what it pays
-
-```bash
-# Empty disables homework entirely. compose.yml overrides this for the stack;
-# set it to http://127.0.0.1:8001 only for local dev.
-HOMEWORK_PROVIDER_URL=
-
-# Floor of the always-visible window. 1 = "up to and including tomorrow".
-HOMEWORK_BASE_HORIZON_DAYS=1
-# How many days PAST that window a child may reveal for themselves.
-HOMEWORK_MAX_EXTRA_DAYS=7
-
-HOMEWORK_COIN_VALUE=1
-
-# Grades ("Mes notes", ADR-0028). Reuses HOMEWORK_PROVIDER_URL above — same
-# module, no separate URL. What counts as "good enough to show" is set in
-# Admin, not here (a household-wide slider, not an env var).
-GRADE_COIN_VALUE=1
-```
-
-**`HOMEWORK_BASE_HORIZON_DAYS` is a floor, not the whole rule.** When nothing is due
-inside it, the window stretches to the next day that *does* have homework. That is what
+**The days that always show are a floor, not the whole rule.** When nothing is due
+inside them, the window stretches to the next day that *does* have homework. That is what
 makes "next day's homework is always shown" true on a Friday, when the literal next day
 is a Saturday with nothing on it — no school calendar or holiday table needed. Full
 reasoning in [ADR-0023](../adr/0023-homework-on-the-kiosk.md).
+
+One optional line in `.env`: `PRONOTE_SYNC_INTERVAL_SECONDS`, how often the module asks the school (1800 without it).
 
 ---
 
@@ -88,11 +70,8 @@ reasoning in [ADR-0023](../adr/0023-homework-on-the-kiosk.md).
 sudo docker compose build kids-tada-school-pronote && sudo docker compose up -d
 ```
 
-This brings up the new `kids-tada-school-pronote` service (port `8001`, volume
-`kids-tada-school-pronote-data`) and restarts `kids-tada-backend` with the homework settings.
-`compose.yml` sets `HOMEWORK_PROVIDER_URL=http://kids-tada-school-pronote:8001` for you —
-inside the compose network the module is reachable by its container name, not on the host's
-loopback.
+This brings up `kids-tada-school-pronote` (port `8001`, volume `kids-tada-school-pronote-data`). The kiosk's
+backend already knows its address: nothing to set.
 
 **No database migration is needed** for a first install — the tables are created at
 startup.
@@ -139,7 +118,7 @@ cd modules/pronote && PYTHONPATH=. python -m uvicorn app.main:app --port 8001
 cd backend && python -m uvicorn app.main:app --port 8000
 ```
 
-with `HOMEWORK_PROVIDER_URL=http://127.0.0.1:8001` in `.env`.
+with `HOMEWORK_PROVIDER_URL=http://127.0.0.1:8001` in `.env`: only outside Docker, where nothing sets it for you.
 
 ---
 
@@ -210,7 +189,7 @@ That range is *both* the display filter and the coin range: a grade outside it n
 the kiosk at all.
 
 The strip only ever shows up when there is something new to see — tapping a grade acknowledges it
-(awards `GRADE_COIN_VALUE` coins) and removes it for good, and once nothing is left the whole strip
+(for the coins set under **Combien ça rapporte**) and removes it for good, and once nothing is left the whole strip
 disappears. There is no "Tout voir" panel and, unlike homework, **no undo** — a mistaken tap is
 corrected with Admin's existing manual coin-adjustment tool (**🪙 Ajuster les pièces**).
 
@@ -276,7 +255,7 @@ so the history stays readable, and the reason (`homework_undo` vs
 | Coins **went down** without anyone touching the kiosk | Expected if that homework was un-ticked in Pronote — the reversal is automatic (see [Undoing an accidental tick](#undoing-an-accidental-tick)). Admin → École → 🏫 Devoirs → Devoirs cochés shows what was reversed and when. |
 | **Annuler** fails in Admin | The module is unreachable, so the upstream tick cannot be cleared. Nothing is reversed locally either, deliberately — retry once the container is back. |
 | Re-completing homework awards **no coins** | It has already paid out twice (the undo/redo cap). The tick still registers and still reaches Pronote; it just does not pay a third time. |
-| Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check `HOMEWORK_BASE_HORIZON_DAYS` isn't set to `0`. |
+| Saturday shows **nothing to do** | Expected if nothing is due until Monday *and* Monday's items are already done. Otherwise the window should have stretched to Monday — check **Quels devoirs s'affichent** in Admin → École → Devoirs. |
 | **No timetable strip**, but homework works fine | Either the module image predates `read_timetable` (rebuild `kids-tada-school-pronote`), or the child's synced window genuinely has no lessons at all — check **Admin → École → 🏫 Devoirs → Connexion** for a recent successful sync. |
 | Timetable's **next school day column is empty** | Expected during a long holiday: nothing was found within the synced lookahead window. It resolves itself as soon as new lessons enter that window. |
 | **No grades strip**, even though "Mes notes" clearly has one | Either the module image predates `read_grades` (rebuild `kids-tada-school-pronote`), or the grade is genuinely outside **Admin → École → 🌟 Notes**'s configured range — check the range before assuming a bug. |
@@ -293,7 +272,7 @@ Nothing here can affect chores or coins: homework failures are contained by desi
 The kiosk backend speaks a small, country-agnostic contract and knows nothing about
 Pronote. Another system means a new container implementing the four required endpoints —
 `GET /provider`, `GET /homework`, `POST /homework/{id}/completion`, `POST /sync` —
-and pointing `HOMEWORK_PROVIDER_URL` at it. No backend or frontend change. `GET /timetable`
+and adding it to `SCHOOLS` in `backend/app/services/household.py`. No other backend or frontend change. `GET /timetable`
 is a fifth, **optional** endpoint ([ADR-0026](../adr/0026-timetable-on-the-kiosk.md)): omit it
 (and leave `read_timetable` out of `capabilities`) and the kiosk simply shows no timetable
 strip — homework still works. `GET /grades` is a sixth, likewise **optional** endpoint

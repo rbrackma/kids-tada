@@ -738,3 +738,40 @@ class HiddenHistoryEntry(Base):
     kind: Mapped[str] = mapped_column(String, primary_key=True)
     item_id: Mapped[str] = mapped_column(String, primary_key=True)
     hidden_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class HouseholdChild(Base):
+    """A child of the household, added and edited in Admin (ADR-0078). At start and after each
+    change, `services/household.py` copies these rows into `settings.children`, which the rest of
+    the code reads. A removed child keeps its row, and everything under its id: it can come back.
+    """
+
+    __tablename__ = "household_children"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    color: Mapped[str] = mapped_column(String, nullable=False)
+    coin_pool: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Google Tasks only; both empty for a child whose lists are Kids-TaDa's own.
+    task_list_prefix: Mapped[str] = mapped_column(String, nullable=False, default="")
+    # The name of a file in secrets/, not what is in it.
+    google_file: Mapped[str] = mapped_column(String, nullable=False, default="")
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class HouseholdSettings(Base):
+    """The household's coins, homework window and school module (ADR-0078). A single row, filled
+    from .env at the first start and changed in Admin from then on.
+    """
+
+    __tablename__ = "household_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    default_coin_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    homework_coin_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    grade_coin_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    document_filing_coins: Mapped[int] = mapped_column(Integer, nullable=False)
+    homework_base_horizon_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    homework_max_extra_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    school_module: Mapped[str] = mapped_column(String, nullable=False)

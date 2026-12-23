@@ -1,0 +1,161 @@
+"""The children, the coins and the modules' switches, set in Admin instead of .env (ADR-0078)."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.config import Settings, settings
+from app.db.session import Base, get_db
+from app.main import app
+from app.services import household, task_provider
+
+LINA = {"name": "Lina", "color": "#e11d74"}
+
+
+@pytest.fixture
+def db(monkeypatch, tmp_path):
+    """A new household, and the global settings as they were once the test is over."""
+    kept = {name: getattr(settings, name) for name in (*household.NUMBERS, *household._ADDRESSES, "homework_provider_url")}
+    children = settings.children
+    monkeypatch.setattr(settings, "secrets_dir", str(tmp_path))
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        yield session
+    settings._children = children
+    for name, value in kept.items():
+        setattr(settings, name, value)
+    task_provider._provider = None
+
+
+@pytest.fixture
+def api(db):
+    app.dependency_overrides[get_db] = lambda: db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def old_env(monkeypatch, **lines):
+    children = Settings(_env_file=None, demo_mode=False, **lines).children
+    monkeypatch.setattr(Settings, "children_from_env", lambda self: children)
+
+
+def names(api):
+    return [c["name"] for c in api.get("/config").json()["children"]]
+
+
+def test_an_old_env_is_taken_over_once(db, api, monkeypatch):
+    old_env(monkeypatch, child_1_id="child1", child_1_name="Lina", child_1_token_file="t.json",
+            child_2_id="child2", child_2_name="Hugo", coin_mode="shared")
+    monkeypatch.setattr(settings, "homework_coin_value", 3)
+    household.start(db)
+    assert [(c.id, c.name, c.token_file, c.coin_pool) for c in settings.children] == [
+        ("child1", "Lina", "t.json", True), ("child2", "Hugo", "", True)]
+
+    api.put("/admin/household/children/child1", json={**LINA, "name": "Lili"})
+    api.delete("/admin/household/children/child2")
+    api.put("/admin/household/values", json={"homework_coin_value": 5})
+    household.start(db)  # the next start, with the same .env
+    assert names(api) == ["Lili"]
+    assert settings.homework_coin_value == 5
+
+
+def test_a_first_child_replaces_the_sample_one_without_a_restart(db, api, monkeypatch):
+    monkeypatch.setattr(settings, "demo_mode", True)
+    household.start(db)
+    assert api.get("/config").json()["demo"] is True
+    assert isinstance(task_provider.get_task_provider(), task_provider.DemoTaskProvider)
+
+    assert api.post("/admin/household/children", json=LINA).json()["id"] == "child1"
+    assert names(api) == ["Lina"]
+    assert not isinstance(task_provider._provider, task_provider.DemoTaskProvider)
+
+
+def test_a_removed_child_keeps_its_id_and_comes_back(db, api):
+    api.post("/admin/household/children", json=LINA)
+    api.delete("/admin/household/children/child1")
+    # Never the removed child's id: a new child must not find their coins.
+    assert api.post("/admin/household/children", json={**LINA, "name": "Hugo"}).json()["id"] == "child2"
+    assert [c["id"] for c in api.get("/admin/household/children").json()["removed"]] == ["child1"]
+    api.post("/admin/household/children/child1/restore")
+    assert names(api) == ["Hugo", "Lina"]
+
+
+@pytest.mark.parametrize("change", [{"name": "  "}, {"color": "red"}, {"google_file": "../.env"}])
+def test_a_child_that_is_not_right_is_refused(db, api, change):
+    assert api.post("/admin/household/children", json={**LINA, **change}).status_code == 422
+    assert api.put("/admin/household/children/child9", json=LINA).status_code == 404
+
+
+def test_a_google_token_is_kept_encrypted_and_offered(db, api, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "database_url", f"sqlite:///{(tmp_path / 'data.db').as_posix()}")
+    token = {"refresh_token": "made-up", "client_id": "id", "client_secret": "secret"}
+    assert api.post("/admin/household/google-token", json={"content": "{}"}).status_code == 422
+    name = api.post("/admin/household/google-token", json={"content": json.dumps(token)}).json()["google_file"]
+    assert api.get("/admin/household/children").json()["google_tokens"] == [name]
+    assert b"made-up" not in (tmp_path / name).read_bytes()
+    assert api.post("/admin/household/children", json={**LINA, "google_file": name}).status_code == 201
+
+
+def test_values_out_of_range_are_refused(db, api):
+    assert api.put("/admin/household/values", json={"homework_max_extra_days": 99}).status_code == 422
+    assert api.put("/admin/household/values", json={"default_coin_value": 2}).json()["default_coin_value"] == 2
+    assert settings.default_coin_value == 2
+
+
+class TestModules:
+    def test_a_profile_is_the_only_switch(self, db, monkeypatch):
+        monkeypatch.setenv("COMPOSE_PROFILES", "steam,classify")
+        monkeypatch.setattr(settings, "familylink_provider_url", "on")
+        household.start(db)
+        assert settings.steam_provider_url == "http://kids-tada-steam:8005"
+        assert settings.documents_provider_url == "http://kids-tada-scanner-classifier:8002"
+        assert settings.familylink_provider_url == ""
+
+    def test_outside_compose_an_address_stays(self, db, monkeypatch):
+        monkeypatch.delenv("COMPOSE_PROFILES", raising=False)
+        monkeypatch.setattr(settings, "steam_provider_url", "http://127.0.0.1:8005")
+        monkeypatch.setattr(settings, "familylink_provider_url", "on")
+        household.start(db)
+        assert (settings.steam_provider_url, settings.familylink_provider_url) == ("http://127.0.0.1:8005", "")
+
+    def test_the_school_is_chosen_in_admin(self, db, api, monkeypatch):
+        monkeypatch.setattr(settings, "homework_provider_url", household.SCHOOLS["pronote"])
+        household.start(db)
+        assert api.put("/admin/household/values", json={"school_module": "schulmanager"}).json()["school_module"] == "schulmanager"
+        assert settings.homework_provider_url == household.SCHOOLS["schulmanager"]
+
+    @pytest.mark.parametrize(("given", "school"), [("schulmanager", "schulmanager"), ("pronote", "schulmanager")])
+    def test_a_german_household_stays_german(self, db, monkeypatch, given, school):
+        """With the old second switch, or with the profile alone."""
+        monkeypatch.setenv("COMPOSE_PROFILES", "schulmanager")
+        monkeypatch.setattr(settings, "homework_provider_url", household.SCHOOLS[given])
+        household.start(db)
+        assert household.values(db)["school_module"] == school
+
+    def test_a_school_at_its_own_address_is_left_alone(self, db, monkeypatch):
+        monkeypatch.setattr(settings, "homework_provider_url", "http://127.0.0.1:8001")
+        household.start(db)
+        assert settings.homework_provider_url == "http://127.0.0.1:8001"
+        assert household.values(db)["school_module"] is None
+
+
+class TestLinks:
+    def test_goes_to_the_module(self, db, api, monkeypatch):
+        from app.api import steam
+
+        api.post("/admin/household/children", json=LINA)
+        calls = []
+        monkeypatch.setattr(steam, "_call", lambda *a: calls.append(a) or {"child1": "76561190000000002"})
+        assert api.put("/admin/child-links/steam/child1", json={"account_id": "76561190000000002"}).status_code == 200
+        assert calls == [("PUT", "/admin/links/child1", {"account_id": "76561190000000002"})]
+        assert api.put("/admin/child-links/steam/child9", json={"account_id": None}).status_code == 404
+
+    def test_a_module_that_is_off(self, db, api, monkeypatch):
+        monkeypatch.setattr(settings, "steam_provider_url", "")
+        assert api.get("/admin/child-links/steam").status_code == 404
+        assert api.get("/admin/child-links/other").status_code == 404

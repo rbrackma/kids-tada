@@ -46,7 +46,7 @@ ordinary expiry — that's exactly why question 4 needs more data points over ti
 
 ## 1. App daily limit — raise, read back, restore
 
-Fill in `.env` (see `.env.example`): `FAMILYLINK_TEST_CHILD_ID`, `FAMILYLINK_TEST_APP_PACKAGE` (an
+Fill in `.env`: `FAMILYLINK_TEST_CHILD_ID`, `FAMILYLINK_TEST_APP_PACKAGE` (an
 app that already has a limit, e.g. one of the entries `scripts/familylink_list.py` printed with a
 `limit {...}` suffix).
 

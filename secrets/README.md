@@ -20,5 +20,5 @@ the folders even while they are empty.
 Where every password is, and how it is protected: [docs/security.md](../docs/security.md).
 
 How to get the Google files: [docs/how-to/get-started.md](../docs/how-to/get-started.md), step 2.
-`compose.yml` mounts this whole folder into the backend; in `.env`, a bare file name such as
-`CHILD_1_TOKEN_FILE=google-api-token-account1.json` is found here.
+`compose.yml` mounts this whole folder into the backend. Google files added in Admin (Système → 👧 Enfants) land here,
+encrypted.

@@ -11,8 +11,8 @@ from app.models import PlayTimeDay, Reward, RewardPurchase, TaskDayCount
 def _children(monkeypatch):
     from app.core.config import ChildConfig, settings
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "Lina", "", "#000000", "c.json", "t.json"),
-        ChildConfig("child2", "Hugo", "", "#000000", "c.json", "t.json"),
+        ChildConfig("child1", "Lina", "", "#000000", "t.json"),
+        ChildConfig("child2", "Hugo", "", "#000000", "t.json"),
     ])
 
 

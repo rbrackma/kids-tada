@@ -7,7 +7,7 @@ import pytest
 from app.core.config import ChildConfig, settings
 from app.services import task_lists
 
-LINA = ChildConfig("child1", "Lina", "Lina", "#f6bf26", "creds.json", "token.json")
+LINA = ChildConfig("child1", "Lina", "Lina", "#f6bf26", "token.json")
 
 
 @pytest.fixture

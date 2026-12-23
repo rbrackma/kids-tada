@@ -28,8 +28,8 @@ def test_map_task_lists_to_children_requires_non_empty_exact_prefix():
     from app.services.gtasks_sync import map_task_lists_to_children
 
     children = [
-        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "credentials.json", "token.json"),
-        ChildConfig("child2", "Child 2", "", "#4285f4", "credentials.json", "token.json"),
+        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "token.json"),
+        ChildConfig("child2", "Child 2", "", "#4285f4", "token.json"),
     ]
     task_lists = [
         {"id": "child1-chores", "title": "Child 1 - Chores"},
@@ -47,8 +47,8 @@ def test_map_task_lists_to_children_matches_new_convention_by_parsed_child_name(
     from app.services.gtasks_sync import map_task_lists_to_children
 
     children = [
-        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json"),
-        ChildConfig("child2", "Hugo", "Hugo - ", "#4285f4", "credentials.json", "token.json"),
+        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "token.json"),
+        ChildConfig("child2", "Hugo", "Hugo - ", "#4285f4", "token.json"),
     ]
     task_lists = [
         {"id": "list-1", "title": "LMMJVSD - Lina - Réveil"},
@@ -69,8 +69,8 @@ def test_group_children_by_token_keeps_shared_account_together():
     from app.services.gtasks_sync import group_children_by_token
 
     children = [
-        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "credentials.json", "shared.json"),
-        ChildConfig("child2", "Child 2", "Child 2 - ", "#4285f4", "credentials.json", "shared.json"),
+        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "shared.json"),
+        ChildConfig("child2", "Child 2", "Child 2 - ", "#4285f4", "shared.json"),
     ]
 
     assert group_children_by_token(children) == {"shared.json": children}
@@ -88,7 +88,7 @@ def test_fetch_tasks_for_children_reads_matching_lists_and_all_pages():
         "items": [{"id": "task-1", "title": "Tidy room"}]
     }
     children = [
-        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "credentials.json", "shared.json")
+        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "shared.json")
     ]
 
     assert fetch_tasks_for_children(service, children) == {
@@ -118,7 +118,7 @@ def test_fetch_tasks_for_children_extracts_list_label_from_new_convention():
         "items": [{"id": "task-1", "title": "Brosser les dents"}]
     }
     children = [
-        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
+        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "token.json")
     ]
 
     result = fetch_tasks_for_children(service, children, today=date(2026, 9, 7))  # a Monday
@@ -143,7 +143,7 @@ def test_fetch_tasks_for_children_skips_list_on_an_inactive_weekday():
         "items": [{"id": "task-1", "title": "Maths"}]
     }
     children = [
-        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
+        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "token.json")
     ]
 
     result = fetch_tasks_for_children(service, children, today=date(2026, 9, 9))  # a Wednesday
@@ -157,7 +157,7 @@ def test_fetch_tasks_for_token_uses_one_tasks_service_for_an_account():
 
     service = Mock()
     children = [
-        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "credentials.json", "shared.json")
+        ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "shared.json")
     ]
 
     with patch("app.services.gtasks_sync._credentials") as credentials, patch(
@@ -182,7 +182,7 @@ def test_fetch_task_lists_for_token_returns_only_matching_list_metadata():
         ]
     }
     children = [
-        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
+        ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "token.json")
     ]
 
     with patch("app.services.gtasks_sync._credentials"), patch(

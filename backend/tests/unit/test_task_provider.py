@@ -25,7 +25,7 @@ def restore_default_provider():
     task_provider._provider = previous
 
 
-CHILD = ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
+CHILD = ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "token.json")
 
 
 class TestTheDefaultProvider:
@@ -219,7 +219,7 @@ class TestGoogleListGroups:
     def test_returns_each_list_with_its_label_and_full_title(self):
         from app.services.task_provider import GoogleTasksProvider, TaskGroup
 
-        child = ChildConfig("child1", "Lina", "Lina", "#fff", "c.json", "t.json")
+        child = ChildConfig("child1", "Lina", "Lina", "#fff", "t.json")
         lists = {"child1": [
             {"id": "L1", "title": "--M---- - Lina - Mercredi après-midi"},
             {"id": "L2", "title": "Lina - ancienne liste"},

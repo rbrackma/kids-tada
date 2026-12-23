@@ -13,6 +13,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.bonuses import router as bonuses_router
+from app.api.child_links import router as child_links_router
 from app.api.coins import router as coins_router
 from app.api.countdowns import router as countdowns_router
 from app.api.debug import router as debug_router
@@ -23,6 +24,7 @@ from app.api.familysafety import router as familysafety_router
 from app.api.gifs import router as gifs_router
 from app.api.grades import router as grades_router
 from app.api.homework import router as homework_router
+from app.api.household import router as household_router
 from app.api.kiosk_playtime import router as kiosk_playtime_router
 from app.api.language import router as language_router
 from app.api.memory import router as memory_router
@@ -39,9 +41,10 @@ from app.api.steam import router as steam_router
 from app.api.task_lists import router as task_lists_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
-from app.core.config import ENV_FILE, ChildConfig, settings
+from app.core.config import ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
-from app.db.session import get_db, init_db
+from app.db.session import SessionLocal, get_db, init_db
+from app.services import household
 from app.services.countdowns import sweep_expired_countdowns
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 from app.services.google_token import encrypt_tokens_in_secrets
@@ -117,31 +120,15 @@ def _memory_sample_job() -> None:
 
 
 def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
-    if any(c.is_demo for c in children):
-        logger.warning(
-            "DEMO_MODE: no child is configured in %s, so the kiosk shows the sample child "
-            "'%s' with built-in tasks. Add a CHILD_1_* block (docs/how-to/get-started.md, "
-            "step 3) to replace it with your own.", ENV_FILE, children[0].name,
-        )
-        return
-    if not children:
-        logger.warning(
-            "No children are configured. Populate %s with CHILD_1_ID, CHILD_1_NAME, "
-            "CHILD_1_TASK_LIST_PREFIX, and CHILD_1_COLOR (docs/how-to/get-started.md, step 3), "
-            "or set DEMO_MODE=true to see a sample child first. No Google Tasks API check was run.",
-            ENV_FILE,
-        )
+    if not children or any(c.is_demo for c in children):
+        logger.warning("No child yet: add the first one in Admin → System → Children.")
         return
 
     logger.info("Checking Google Tasks API access for %d configured child(ren)", len(children))
-    for position, child in enumerate(children, start=1):
-        if not child.task_list_prefix:
-            logger.warning(
-                "CHILD_%d_TASK_LIST_PREFIX is empty. Set it in %s to the exact prefix "
-                "of this child's Google Tasks list titles.",
-                position,
-                ENV_FILE,
-            )
+    for child in children:
+        if child.token_file and not child.task_list_prefix:
+            logger.warning("%s reads Google Tasks without the start of its lists' names: "
+                           "Admin → System → Children.", child.id)
 
     from app.services.gtasks_sync import validate_google_tasks_access
 
@@ -154,11 +141,9 @@ def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
 async def lifespan(app: FastAPI):
     init_db()
     encrypt_tokens_in_secrets()
+    with SessionLocal() as db:
+        household.start(db)
     log_google_tasks_startup_status(settings.children)
-    if settings.demo_active:
-        from app.services.task_provider import DemoTaskProvider, set_task_provider
-
-        set_task_provider(DemoTaskProvider())
     # There is no background sync job: every /children/{id}/tasks request reads Google Tasks
     # live (app/services/task_provider.py, ADR-0044) — a periodic poll was once planned here
     # but never built, and nothing depends on it existing.
@@ -260,6 +245,7 @@ app.include_router(tasks_router)
 app.include_router(task_lists_router)
 app.include_router(bonuses_router)
 app.include_router(coins_router)
+app.include_router(child_links_router)
 app.include_router(countdowns_router)
 app.include_router(debug_router)
 app.include_router(documents_router)
@@ -270,6 +256,7 @@ app.include_router(gifs_router)
 app.include_router(grades_router)
 app.include_router(homework_router)
 app.include_router(kiosk_playtime_router)
+app.include_router(household_router)
 app.include_router(language_router)
 app.include_router(modules_router)
 app.include_router(memory_router)
@@ -321,6 +308,6 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
         ],
         "reward_unit": get_reward_unit(db),
         "language": get_language(db),
-        # The only child is DEMO_MODE's sample child (ADR-0056): the kiosk says so.
+        # No child added yet: the only one is the sample child (ADR-0056): the kiosk says so.
         "demo": settings.demo_active,
     }

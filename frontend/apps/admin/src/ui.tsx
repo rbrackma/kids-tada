@@ -289,8 +289,10 @@ export function useNavRoute<T extends string, S extends string>(
     window.addEventListener('hashchange', onChange)
     // An old address is rewritten once, so the bar shows where the page really is.
     const now = read()
-    if (window.location.hash && window.location.hash !== address(now.tab, now.sub)) {
-      window.history.replaceState(null, '', address(now.tab, now.sub))
+    // `#family/screen/steam`: the third part names a block to open, see Section.
+    const here = address(now.tab, now.sub)
+    if (window.location.hash && window.location.hash !== here && !window.location.hash.startsWith(`${here}/`)) {
+      window.history.replaceState(null, '', here)
     }
     return () => {
       window.removeEventListener('popstate', onChange)
@@ -330,6 +332,20 @@ export function Section({ icon, title, help, count, fold, defaultOpen = false, a
     return saved === null ? defaultOpen : saved === '1'
   })
   const [helpOpen, setHelpOpen] = useState(false)
+  // A link such as `#family/screen/steam` opens this block and brings it into view.
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!fold) return
+    let timer = 0
+    const reveal = () => {
+      if (window.location.hash.split('/')[2] !== fold) return
+      setOpen(true)
+      timer = window.setTimeout(() => box.current?.scrollIntoView({ block: 'start' }), 150)
+    }
+    reveal()
+    window.addEventListener('hashchange', reveal)
+    return () => { window.clearTimeout(timer); window.removeEventListener('hashchange', reveal) }
+  }, [fold])
   const toggle = () => {
     if (key) localStorage.setItem(key, open ? '0' : '1')
     setOpen(!open)
@@ -342,7 +358,7 @@ export function Section({ icon, title, help, count, fold, defaultOpen = false, a
     </>
   )
   return (
-    <section className={fold ? 'mb-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3 py-1' : 'mb-7'}>
+    <section ref={box} className={fold ? 'scroll-mt-20 mb-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3 py-1' : 'mb-7'}>
       <div className={`flex items-center gap-2 ${fold ? '' : 'mb-2'}`}>
         <h2 className="flex-1 min-w-0">
           {fold ? (

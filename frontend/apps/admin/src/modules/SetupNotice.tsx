@@ -24,7 +24,7 @@ const FEATURES: Record<FeatureId, { containers: string[]; options: Option[] }> =
       },
       {
         id: 'schulmanager', docs: 'docs/how-to/enable-schulmanager.md',
-        env: ['COMPOSE_PROFILES=schulmanager', 'SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006'],
+        env: ['COMPOSE_PROFILES=schulmanager'],
         login: true,
       },
     ],
@@ -33,7 +33,7 @@ const FEATURES: Record<FeatureId, { containers: string[]; options: Option[] }> =
     containers: ['kids-tada-scanner-classifier'],
     options: [{
       id: 'scans', docs: 'docs/how-to/enable-scanning.md',
-      env: ['COMPOSE_PROFILES=scan,classify', 'DOCUMENTS_PROVIDER_URL=http://kids-tada-scanner-classifier:8002'],
+      env: ['COMPOSE_PROFILES=scan,classify'],
     }],
   },
   files: {

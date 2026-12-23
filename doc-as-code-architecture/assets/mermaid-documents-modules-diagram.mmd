@@ -68,7 +68,7 @@ flowchart TD
   end
 
   subgraph D["D: Kiosk backend and frontends"]
-    BAPI{{13. backend /children/id/documents\nproxy · DOCUMENTS_PROVIDER_URL}}
+    BAPI{{13. backend /children/id/documents\nproxy · on with profile classify}}
     STRIP([14. Kiosk strip Documents a ranger\naccept or correct])
     ADMC([15. Admin Classement des scans\nrules · assign a child · Dossiers par matiere])
     ADMF([16. Admin Fichiers recents\nread-only list])
@@ -128,7 +128,7 @@ flowchart TD
   click FILEIT href "#doc-step10" "The only place a document moves: exact-name check against a fresh folder listing, refused if the folder vanished or became a link"
   click CDB href "#doc-step11" "Only the household's edits are stored, never the built-in words; new tables are created at start-up"
   click CADM href "#doc-step12" "Called by Admin straight from the browser, like the homework module — not through the backend (ADR-0034)"
-  click BAPI href "#doc-step13" "Off unless DOCUMENTS_PROVIDER_URL is set; an unreachable module is HTTP 200 available:false, never an error a child sees (ADR-0033)"
+  click BAPI href "#doc-step13" "Off unless the classify profile is on; an unreachable module is HTTP 200 available:false, never an error a child sees (ADR-0033)"
   click STRIP href "#doc-step14" "No empty state. Shows a few topic words and the school's colour per folder; a coin for filing under a course, none for a delete (ADR-0041)"
   click ADMC href "#doc-step15" "The card Dossiers par matiere only appears when course folders are on (ADR-0039)"
   click ADMF href "#doc-step16" "Hidden when the storage container is not running (ADR-0038)"

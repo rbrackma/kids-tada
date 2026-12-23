@@ -18,21 +18,23 @@ fit together: the [connection diagram](../../doc-as-code-architecture/) (*Family
 
 ## 1. Start the module
 
-In `.env` (see `.env.example`'s "Microsoft Family Safety module" section):
+In `.env`, add `familysafety` to `COMPOSE_PROFILES`. That is the only line:
 
 ```bash
-COMPOSE_PROFILES=...,familysafety      # add familysafety to what's already there
-FAMILYSAFETY_TIMEZONE=Europe/Paris
+COMPOSE_PROFILES=...,familysafety      # keep what's already there
 ```
 
 ```bash
-sudo docker compose up -d kids-tada-familysafety
+sudo docker compose up -d
 ```
+
+Admin → Système → 🧩 Modules now shows it under **À réparer**, because it isn't connected yet: **Réparer ici** leads
+to the right section.
 
 ## 2. Sign in
 
-On a computer or a phone at home, open **`http://<nas>:8008/admin/login`** and follow the page. Once step 4 is
-done, it also opens from Admin → Famille → 📱 Écrans → 💻 Temps d'ordinateur → **Se connecter**.
+On a computer or a phone at home: Admin → Famille → 📱 Écrans → 💻 Temps d'ordinateur → **Se connecter**, and follow
+the page (its own address is `http://<nas>:8008/admin/login`).
 
 1. Open Microsoft's sign-in page from there, and sign in as the **parent**.
 2. You land on a **blank page**. That is normal.
@@ -45,35 +47,12 @@ done, it also opens from Admin → Famille → 📱 Écrans → 💻 Temps d'ord
   this page. Do them again; nothing else to change.
 - **To cut it off:** change the Microsoft password, or delete the module's volume.
 
-## 3. Map each child
+## 3. Say which account is whose
 
-```bash
-curl http://<nas>:8008/admin/family
-```
+In the same section, **Quel compte pour quel enfant ?** lists the children of your Microsoft family. Choose one for
+each child. The Windows limits shown just below must match the Family Safety app.
 
-Put each child's id in `.env`. `FAMILYSAFETY_CHILD_N_ID` must be the same as that child's `CHILD_N_ID`:
-
-```bash
-FAMILYSAFETY_CHILD_1_ID=child1
-FAMILYSAFETY_CHILD_1_MEMBER_ID=...
-```
-
-```bash
-sudo docker compose up -d kids-tada-familysafety
-curl http://<nas>:8008/people/child1/schedule   # must match the Family Safety app
-```
-
-## 4. Tell the backend to use it
-
-```bash
-FAMILYSAFETY_PROVIDER_URL=anything-non-empty
-```
-
-```bash
-sudo docker compose up -d kids-tada-backend
-```
-
-## 5. Create the reward
+## 4. Create the reward
 
 Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**. To open the PC **and** Steam with one finished list,
 choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du temps ailleurs*. See
@@ -89,7 +68,7 @@ kept for when you switch back. To check: the limits disappear from this section,
 
 ## How the minutes are added
 
-`FAMILYSAFETY_GRANT_METHOD` picks one:
+`FAMILYSAFETY_GRANT_METHOD` in `.env` picks one (without it, `daily`):
 
 | Method | What it does | Good to know |
 |---|---|---|
@@ -109,9 +88,9 @@ If you allow it, Windows opens right away, for those minutes only.
 |---|---|
 | The kiosk's ⚙️ is orange with 💻⚠️ | The sign-in no longer works. Do step 2 again |
 | The sign-in page refuses the address | The code works once and for a few minutes: start again. Or the account isn't a parent of the configured children |
-| `POST /grant` returns **422** | No `FAMILYSAFETY_CHILD_N_*` block for that child |
+| `POST /grant` returns **422** | That child isn't linked to an account: step 3 |
 | "Microsoft shows no Windows schedule" | Turn on Screen time for Windows in Family Safety. A single limit shared with Xbox may not be supported |
-| A claim never grants by itself | `FAMILYSAFETY_PROVIDER_URL` is empty, or the backend wasn't restarted |
+| A claim never grants by itself | The child has no account (step 3), or **Seulement Family Safety** is chosen. Admin → Système → 🧩 Modules says what is missing |
 | Windows is open but Steam is blocked | Family Safety can also limit or block an **app**: check *App and game limits* |
 
 If anything fails, the reward is never lost: it waits in Admin's **À accorder**.

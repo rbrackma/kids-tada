@@ -2,6 +2,9 @@ erDiagram
 %% Written by scripts/database_docs.py from the models: change those, not this file.
 %% Tables of: Microsoft Family Safety. Only the columns that link, identify or are encrypted;
 %% all of them are in familysafety-tables.md.
+  child_links {
+    String child_id PK
+  }
   grants {
     String reward_id PK, FK
     String child_id

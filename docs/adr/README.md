@@ -76,6 +76,8 @@
 | [0075](0075-no-https-at-home-a-tunnel-instead.md) | Plain `http` at home is a known, accepted risk; a tunnel closes it for those who want; why HTTPS isn't practical yet | **Accepted** | 2026-12-23 |
 | [0076](0076-sign-ins-in-files-are-encrypted.md) | The Google, Family Link, Steam and Family Safety sign-ins are encrypted in their files, each key in another place; OneDrive can't be | **Accepted** | 2026-12-23 |
 | [0077](0077-extra-time-from-todays-overview.md) | A « Temps en plus » button per system in today's overview; when it is closed, the time also opens it | **Accepted** | 2026-12-23 |
+| [0078](0078-settings-in-admin-not-in-env.md) | Children, linked accounts and coins are set in Admin; `.env` only says what to start, and every problem leads to its repair | **Accepted** | 2026-12-23 |
+| [0079](0079-one-screen-per-child.md) | A child's own screen by address (`/emma`, `/emma-leo`), what Family Link and Family Safety can filter, and pairing as the real lock | **Proposed** | 2026-12-23 |
 
 ## Format
 

@@ -35,38 +35,20 @@ services:
     volumes:
       - kids-tada-backend-data:/app/data
       # Bind-mounted (not just env_file: below) because pydantic-settings only reads
-      # the dynamic CHILD_N_* fields from an actual file on disk, not from the process
+      # an older .env's CHILD_N_* lines from an actual file on disk, not from the process
       # environment alone — see KIDS_TADA_ENV_FILE in backend/Dockerfile.
       - ./.env:/app/.env:ro
       # Google OAuth credential and token files, one pair per Google account (see
       # docs/how-to/get-started.md, step 2). A folder, not one mount per file: a file mount
       # whose file doesn't exist yet makes Docker create a DIRECTORY in its place, which broke
-      # a first start before Google was set up (ADR-0056). CHILD_N_CREDENTIALS_FILE /
-      # CHILD_N_TOKEN_FILE can stay bare file names: the backend also looks in here.
+      # a first start before Google was set up (ADR-0056). Admin puts new ones here.
       - ./secrets:/app/secrets
     env_file: .env
     environment:
-      # Overrides the local-dev value in .env: inside the compose network the
-      # module is reachable by its container name, not on the host's loopback.
-      # Pronote unless the household's school uses Schulmanager Online (ADR-0055):
-      # then .env sets SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006
-      # and COMPOSE_PROFILES includes `schulmanager`.
+      # The school module's address. Which of the two is used is chosen in Admin → School
+      # (ADR-0078); an older .env's SCHOOL_MODULE_URL is only read at the first start. The other
+      # modules need no line: COMPOSE_PROFILES in .env starts them, and connects them too.
       HOMEWORK_PROVIDER_URL: ${SCHOOL_MODULE_URL:-http://kids-tada-school-pronote:8001}
-      # The switch for the documents feature (ADR-0033): set DOCUMENTS_PROVIDER_URL to
-      # ANYTHING in .env and this substitutes the address of the classify container;
-      # leave it empty and the feature stays off. So a value written before the container
-      # was renamed (http://classify:8002) keeps working instead of pointing at a
-      # hostname that no longer exists.
-      DOCUMENTS_PROVIDER_URL: ${DOCUMENTS_PROVIDER_URL:+http://kids-tada-scanner-classifier:8002}
-      # Same switch, for the Family Link automatic-grant module (ADR-0046 step 3):
-      # set FAMILYLINK_PROVIDER_URL to anything non-empty in .env to turn on
-      # automatic granting. Leave it empty (the default) and a claimed reward
-      # behaves exactly as step 1 always did -- Admin's manual "to grant" list.
-      FAMILYLINK_PROVIDER_URL: ${FAMILYLINK_PROVIDER_URL:+http://kids-tada-familylink:8004}
-      # Same switch for the Steam module (ADR-0048).
-      STEAM_PROVIDER_URL: ${STEAM_PROVIDER_URL:+http://kids-tada-steam:8005}
-      # Same switch for the Microsoft Family Safety module (ADR-0066).
-      FAMILYSAFETY_PROVIDER_URL: ${FAMILYSAFETY_PROVIDER_URL:+http://kids-tada-familysafety:8008}
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped
@@ -107,8 +89,8 @@ services:
 
   # The German sibling of the Pronote module (ADR-0055): Schulmanager Online's
   # homework, timetable and grades, speaking the same provider contract. Off by
-  # default, behind its own profile; SCHOOL_MODULE_URL (above) points the
-  # backend at it instead of Pronote. Same port inside and on the NAS, so Admin
+  # default, behind its own profile; Admin → School then picks it instead of
+  # Pronote. Same port inside and on the NAS, so Admin
   # can reach its admin surface the way it reaches Pronote's on 8001.
   kids-tada-school-schulmanager:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-school-schulmanager:latest

@@ -14,7 +14,7 @@ from app.services.child_settings import (
 
 
 def _child() -> ChildConfig:
-    return ChildConfig("child1", "child1", "", "#000000", "c.json", "t.json")
+    return ChildConfig("child1", "child1", "", "#000000", "t.json")
 
 
 class TestGetGiphyKeywordsOverride:

@@ -111,3 +111,19 @@ class CookieEvent(Base):
     # pasted | check-ok | check-failed | check-error | rotated | unchanged | refused | rotate-failed
     kind: Mapped[str] = mapped_column(String, nullable=False)
     detail: Mapped[str] = mapped_column(String, nullable=False, default="")
+
+
+class ChildLink(Base):
+    """Which Family Link account is which kiosk child's, chosen in Admin (ADR-0078).
+
+    A child a parent has unlinked keeps a row with no `external_id`, so an old line in .env
+    can't link them again at the next start.
+    """
+
+    __tablename__ = "child_links"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    external_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # JSON, {name: id}: the names given in .env to devices and apps before Admin offered lists.
+    devices: Mapped[str] = mapped_column(String, nullable=False, default="{}")
+    apps: Mapped[str] = mapped_column(String, nullable=False, default="{}")

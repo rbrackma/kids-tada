@@ -151,18 +151,11 @@ subject** it belongs to; when a child accepts on the kiosk, the PDF is moved to
 `<child>/<subject>/` inside the same folder. See
 [ADR-0032](../adr/0032-classify-service-and-filing.md) for exactly what it may and may not do.
 
-**Turn it on.** Two settings in `.env`, because two containers are involved — one starts the
-classifier, the other tells the backend where to find it so the kiosk can show its proposals.
-Keep `scan` in the profiles:
+**Turn it on.** One word in `.env`, next to `scan`:
 
 ```bash
 COMPOSE_PROFILES=scan,classify
-DOCUMENTS_PROVIDER_URL=http://kids-tada-scanner-classifier:8002
 ```
-
-(Compose replaces that URL with the classifier's real in-network address, so what matters is
-that it is **non-empty** — a value written before the containers were renamed, like
-`http://classify:8002`, keeps working. Leave it empty to keep the feature off.)
 
 ```bash
 sudo docker compose up -d
@@ -260,10 +253,7 @@ except turning the coin off.
   There is **no coin** for `Autre`, `Administratif`, `Bulletins` or a folder no subject maps to; **none
   for deleting** a scan; and **none for anything done in Admin**. It is paid once per document.
 
-  ```ini
-  # .env — optional. Default 1; 0 stops paying for scans.
-  DOCUMENT_FILING_COINS=1
-  ```
+  The amount is in Admin → Famille → 🪙 Pièces → **Combien ça rapporte** (**rien** stops paying for scans).
 
   Nothing checks that the folder was the *right* one, so a wrong filing still pays. Do not rely on this to
   reward careful filing; a parent can take a coin back with the manual adjustment in Admin.
@@ -354,7 +344,7 @@ shows nothing extra; parents see what changed in **Admin → Documents → 🗂�
 3. **Add to `.env`**: `COMPOSE_FILE=compose.yml:compose.storage.yml`, `storage` in
    `COMPOSE_PROFILES`, your DSM ids as `STORAGE_UID/GID` **and the same ids as `SCAN_OUTPUT_UID/GID`**,
    `STORAGE_ENGINE_DIR`, and `STORAGE_CHILD1_REMOTE` (the OneDrive folder). The child's NAS folder is
-   read from `CHILD_1_NAME`; you do not repeat it.
+   read from `CHILD_1_NAME`: exactly the name they have in Admin.
 4. **Sign in and take a first copy** (download only), **preview** the two-way sync, then start it.
 5. **Only then turn on `CLASSIFY_COURSE_FOLDERS=true`** ([above](#filing-into-your-own-course-folders-optional)).
    The course folders must exist before classify can file into them, and they arrive with the first copy.
@@ -393,7 +383,7 @@ shows nothing extra; parents see what changed in **Admin → Documents → 🗂�
 | PDFs cannot be renamed or deleted from your PC | They are owned by root — set `SCAN_OUTPUT_UID` / `SCAN_OUTPUT_GID` ([step 3](#3-configure-env)) |
 | Admin → Système → 🧩 Modules shows the scanner red, or with a ⚠️, or `docker compose ps` says `unhealthy` | The ⚠️ line says what happened (a failed scan with its reason, or the module no longer watching the button). Otherwise the module stopped touching `/tmp/scan-heartbeat` or its `/health` doesn't answer: `sudo docker compose logs kids-tada-scanner-scansnap` for the crash, then `sudo docker compose restart kids-tada-scanner-scansnap` |
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
-| A scan does not appear on the kiosk | Check in this order: (1) `DOCUMENTS_PROVIDER_URL` is set (non-empty) in `.env` **and** the backend was restarted (`sudo docker compose up -d`); (2) the `kids-tada-scanner-classifier` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
+| A scan does not appear on the kiosk | Check in this order: (1) `classify` is in `COMPOSE_PROFILES`, and `sudo docker compose up -d` was run since; (2) the `kids-tada-scanner-classifier` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
 | The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `kids-tada-scanner-classifier` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs kids-tada-scanner-classifier` |
 | Admin says « Module injoignable » under Classement des scans | The `kids-tada-scanner-classifier` container is not running, or port 8002 is not reachable from your browser. `sudo docker compose ps` should list `kids-tada-scanner-classifier`; the section works only while it is up. (Children's kiosks are unaffected — they reach it through the backend.) |
 

@@ -81,6 +81,31 @@ export const fr = {
       note: 'Sans Giphy, tout le reste marche. Le ⚙️ ne clignotera plus pour ça.',
     },
   },
+  problems: {
+    intro: 'Sur le téléphone du parent, environ 2 minutes :',
+    howTo: 'Comment réparer ?',
+    open: 'Ouvrir Admin → {place}.',
+    wait: 'Ici, l’alerte disparaît toute seule en quelques minutes.',
+    names: {
+      pronote: 'Pronote', schulmanager: 'Schulmanager', scanner: 'Scanner', classifier: 'Classement des scans',
+      storage: 'Dossiers OneDrive', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
+    },
+    places: {
+      modules: 'Système → 🧩 Modules',
+      school: 'École → 🏫 Devoirs',
+      familyLink: 'Famille → 📱 Écrans → Temps d’écran Family Link',
+      steam: 'Famille → 📱 Écrans → Temps de jeu Steam',
+      familySafety: 'Famille → 📱 Écrans → Temps d’ordinateur',
+    },
+    no_answer: { what: 'Ce module ne répond pas.', do: 'Sa carte est en rouge : copier la commande « restart » et la taper sur le NAS.' },
+    no_child_linked: { what: 'Connecté, mais aucun enfant n’est relié à son compte : rien ne peut être accordé.', do: 'Dans « Quel compte pour quel enfant ? », choisir le compte de chaque enfant.' },
+    school_login_broken: { what: 'La connexion à l’école ne marche plus : les nouveaux devoirs n’arrivent pas.', do: 'Dans « Connexion », saisir à nouveau l’identifiant et le mot de passe de l’enfant.' },
+    school_no_login: { what: 'Aucun enfant n’est encore connecté à l’école.', do: 'Dans « Connexion », saisir l’identifiant et le mot de passe de l’enfant.' },
+    kiosk_reads_pronote: { what: 'Schulmanager est activé, mais cet écran lit encore Pronote.', do: 'Tout en haut, choisir Schulmanager.' },
+    scan_dir_missing: { what: 'Le dossier des scans est introuvable.', do: 'Suivre les étapes de la carte « scans ».' },
+    storage_root_missing: { what: 'Le dossier synchronisé avec OneDrive est introuvable.', do: 'Suivre les étapes de la carte « OneDrive ».' },
+    scanner_stuck: { what: 'Le bouton du scanner n’est plus surveillé.', do: 'Sur sa carte, copier la commande « restart » et la taper sur le NAS.' },
+  },
   database: {
     title: 'Mise à jour de la base de données',
     why: {
@@ -189,7 +214,7 @@ export const fr = {
     step3: {
       title: 'Ajouter le premier enfant',
       ok: '{count} enfant(s) configuré(s).',
-      todo: 'Dans .env, décommente le bloc CHILD_1_* (par exemple CHILD_1_NAME=John), puis redémarre le backend.',
+      todo: "Sur un téléphone ou un ordinateur, ouvre Admin → Système → 👧 Enfants : un prénom et une couleur suffisent.",
       demo: "En attendant, {name} (mode démo) montre à quoi ça ressemble.",
     },
     step4: {
@@ -220,7 +245,7 @@ export const fr = {
     no_list_today: "Les listes de {name} ne sont pas prévues aujourd'hui :",
     no_builtin_list: "{name} n'a pas encore de liste de tâches.",
     ok: "La liste est là, mais elle n'a aucune tâche pour aujourd'hui.",
-    fix: "Corrige-le dans Google Tasks ou dans .env : l'écran se met à jour en moins d'une minute.",
+    fix: "Corrige-le dans Google Tasks, ou dans Admin → Système → 👧 Enfants : l'écran se met à jour en moins d'une minute.",
     fixBuiltin: "Un parent la crée dans Admin → Famille → 📋 Listes : l'écran se met à jour en moins d'une minute.",
   },
   googleConnection: {

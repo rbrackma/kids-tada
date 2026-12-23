@@ -12,8 +12,8 @@ from app.services import task_lists, task_provider
 
 MONDAY = date(2026, 9, 7)
 WEDNESDAY = date(2026, 9, 9)
-LINA = ChildConfig("child1", "Lina", "Lina", "#f6bf26", "creds.json", "token.json")
-HUGO = ChildConfig("child2", "Hugo", "Hugo", "#4285f4", "creds.json", "token.json")
+LINA = ChildConfig("child1", "Lina", "Lina", "#f6bf26", "token.json")
+HUGO = ChildConfig("child2", "Hugo", "Hugo", "#4285f4", "token.json")
 
 
 @pytest.fixture

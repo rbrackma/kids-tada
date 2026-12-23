@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.services.modules import module_statuses
+from app.services.modules import kiosk_problems, module_statuses
 
 router = APIRouter(tags=["modules"])
 
@@ -32,7 +32,7 @@ class ModuleOut(BaseModel):
     # up | down | off | unknown — see services/modules.py for what each means.
     state: str
     detail: str
-    # Running, but not doing its job (e.g. the documents switch in .env is empty).
+    # Running, but not doing its job (e.g. no child is linked to its account).
     warning: str
     # The same two, translatable; the French strings above stay for an older Admin.
     detail_notes: list[NoteOut] = []
@@ -54,3 +54,9 @@ def list_modules() -> ModulesOut:
         checked_at=datetime.now(UTC),
         modules=[ModuleOut(**asdict(status)) for status in module_statuses()],
     )
+
+
+@router.get("/kiosk/modules")
+def kiosk_modules() -> dict:
+    """The modules that need a parent, for the kiosk's ⚙️."""
+    return {"problems": kiosk_problems()}

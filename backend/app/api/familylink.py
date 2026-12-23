@@ -3,7 +3,7 @@ kids-tada-familylink module, like app/api/steam.py for Steam: the daily limit fo
 weekday (editable) and the bedtime hours (shown), with the last-known schedule when Google
 can't be reached. Admin only: the kiosk never calls these.
 
-404 when the module isn't configured (FAMILYLINK_PROVIDER_URL empty), 502 when it can't
+404 when the module isn't switched on (COMPOSE_PROFILES), 502 when it can't
 be reached; the module's own 422/502 are passed through with their message.
 """
 
@@ -31,7 +31,7 @@ TIMEOUT_SECONDS = 30.0
 def _call(method: str, path: str, json: Any = None) -> Any:
     url = settings.familylink_provider_url
     if not url:
-        raise HTTPException(status_code=404, detail="Family Link module is not configured (FAMILYLINK_PROVIDER_URL)")
+        raise HTTPException(status_code=404, detail="The Family Link module is not switched on")
     try:
         response = httpx.request(method, f"{url.rstrip('/')}{path}", json=json, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError as exc:

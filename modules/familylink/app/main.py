@@ -22,9 +22,9 @@ from app.api.admin import router as admin_router
 from app.api.deps import get_client
 from app.api.grants import router as grants_router
 from app.api.schedule import router as schedule_router
-from app.core.config import ENV_FILE, settings
-from app.db.session import init_db
-from app.services import cookie_journal
+from app.core.config import settings
+from app.db.session import SessionLocal, init_db
+from app.services import child_links, cookie_journal
 from app.services.cookie_keeper import age_text, pasted_at, rotate
 from app.services.familylink_client import (
     FamilyLinkAuthError,
@@ -136,18 +136,16 @@ def _cookie_health_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with SessionLocal() as db:
+        child_links.load(db)
     cookie_file = Path(settings.familylink_module_cookie_file)
     encrypt_existing(cookie_file)
     # A cookie already there with no open session: follow its life from now on.
     _journal(lambda db: cookie_journal.ensure_started(db, cookie_file, pasted_at(cookie_file)))
-    if not settings.children:
-        logger.warning(
-            "No Family Link children configured. Populate %s with FAMILYLINK_CHILD_1_ID, "
-            "FAMILYLINK_CHILD_1_PERSON_ID and FAMILYLINK_CHILD_1_DEVICES.",
-            ENV_FILE,
-        )
+    if settings.children:
+        logger.info("Family Link module: %d child(ren) linked", len(settings.children))
     else:
-        logger.info("Family Link module configured for %d child(ren)", len(settings.children))
+        logger.warning("No child is linked to a Family Link account yet: Admin → Family → Screen time.")
 
     scheduler.add_job(
         _restore_job,

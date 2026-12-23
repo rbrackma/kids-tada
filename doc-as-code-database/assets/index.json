@@ -75,6 +75,8 @@
    "file": "kids-tasks.db",
    "volume": "kids-tada-backend-data",
    "tables": [
+    "household_children",
+    "household_settings",
     "language_settings",
     "reward_unit_settings",
     "hidden_history",
@@ -150,6 +152,7 @@
    "file": "familylink.db",
    "volume": "kids-tada-familylink-data",
    "tables": [
+    "child_links",
     "grants",
     "schedule_snapshots",
     "cookie_sessions",
@@ -164,6 +167,7 @@
    "file": "steam.db",
    "volume": "kids-tada-steam-data",
    "tables": [
+    "child_links",
     "grants",
     "daily_baselines"
    ]
@@ -176,6 +180,7 @@
    "file": "familysafety.db",
    "volume": "kids-tada-familysafety-data",
    "tables": [
+    "child_links",
     "grants",
     "raised_days"
    ]

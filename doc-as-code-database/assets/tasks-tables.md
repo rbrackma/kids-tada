@@ -17,7 +17,7 @@ One list of tasks for one child: a section on the kiosk.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Google's own id for a copy, `kt-…` for a list made in Admin | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `label` | Its name | text |  |
 | `days` | The days it shows, Monday to Sunday: `1111100` is school days | text |  |
 | `position` | Order on the screen | number |  |
@@ -48,7 +48,7 @@ One task ticked, by one child, on one day. Nothing is written for a task not don
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The task's id and the date, so the same task counts once a day | text | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `google_task_id` | The task that was ticked | text | → [task_items](#table-backend-task_items) |
 | `occurrence_date` | The day it counts for | date |  |
 | `title` | The title that day | text |  |
@@ -62,7 +62,7 @@ Every coin won or spent, one line each, never changed afterwards. A child's bala
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `task_occurrence_id` | The ticked task that paid, if it was a task. Unique per child: a double tap pays once | text | → [task_occurrences](#table-backend-task_occurrences), can be empty |
 | `amount` | Coins, negative when spent or taken back | number |  |
 | `reason` | Why: a task, a bonus, a reward, a correction… | text |  |
@@ -75,7 +75,7 @@ Coins a parent offers. The child taps the card to get them.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `amount` | How many coins | number |  |
 | `time_band` | The hour it shows under on the kiosk: `17:00` | text |  |
 | `message` | The parent's words for the child | text | can be empty |
@@ -90,7 +90,7 @@ What coins can buy: one line per reward in a child's list.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `title` | Its title | text |  |
 | `coin_cost` | Its price | number |  |
 | `position` | Order on the screen | number |  |
@@ -106,7 +106,7 @@ A reward as it was the day it was bought, so a new price doesn't change history.
 | `id` | The row's own number | number | identifies the row |
 | `reward_id` | The reward in the list | number | → [rewards](#table-backend-rewards) |
 | `owner_id` | Whose list it was in: a child, or the family pot | text |  |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `title` | Its title | text |  |
 | `coin_cost` | The price paid | number |  |
 | `purchased_at` | When it was bought | date and time |  |
@@ -118,7 +118,7 @@ How many tasks a list had on a day, and how many were done, for the statistics.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `list_id` | Which list | text | identifies the row, → [task_lists](#table-backend-task_lists) |
 | `day` | Which day | date | identifies the row |
 | `label` | The list's name that day | text |  |

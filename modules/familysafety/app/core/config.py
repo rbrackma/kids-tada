@@ -1,24 +1,26 @@
 """Configuration for the Microsoft Family Safety provider module (ADR-0066).
 
-Children are declared with indexed ``FAMILYSAFETY_CHILD_N_*`` blocks, the same
-pattern as the Steam module. ``FAMILYSAFETY_CHILD_N_ID`` must match the kiosk's
-own ``CHILD_N_ID``; ``FAMILYSAFETY_CHILD_N_MEMBER_ID`` is the child's id in the
-Microsoft family, listed by ``GET /admin/family`` once a parent has signed in.
+Which account is which child's is chosen in Admin and kept in this module's database
+(ADR-0078, app/services/child_links.py), which fills ``settings.children``. The
+``FAMILYSAFETY_CHILD_N_*`` blocks of an older .env are only read to take them over once.
 
 The Microsoft sign-in never touches .env: a parent signs in on Microsoft's own
 page (``/admin/login``) and the resulting refresh token lives only in a file on
 this module's volume.
 """
 
+import logging
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger("uvicorn.error")
 
 # Same trick as the other modules: pydantic-settings only captures the dynamic
 # FAMILYSAFETY_CHILD_N_* keys from an actual .env FILE.
@@ -47,7 +49,10 @@ class Settings(BaseSettings):
         default="./data/familysafety-credentials.json",
         validation_alias="FAMILYSAFETY_MODULE_CREDENTIALS_FILE",
     )
-    familysafety_timezone: str = "Europe/Paris"
+    # The household's TIMEZONE; FAMILYSAFETY_TIMEZONE only for whoever set one before (ADR-0078).
+    familysafety_timezone: str = Field(
+        default="Europe/Paris", validation_alias=AliasChoices("FAMILYSAFETY_TIMEZONE", "TIMEZONE")
+    )
     familysafety_grant_method: str = "daily"
 
     # How often the sign-in is checked (and logged on change), and how often raised
@@ -63,25 +68,29 @@ class Settings(BaseSettings):
                 f"FAMILYSAFETY_GRANT_METHOD must be one of {', '.join(GRANT_METHODS)} "
                 f"(got {self.familysafety_grant_method!r})."
             )
+        self._children = self.children_from_env()
+
+    def children_from_env(self) -> list[FamilySafetyChildConfig]:
+        """The FAMILYSAFETY_CHILD_N_* blocks of an .env written before Admin had this (ADR-0078). Gaps in
+        the numbers are fine. A block that isn't right is skipped: Admin is where it is set now,
+        and an old line must not keep the module from starting."""
         extra = self.model_extra or {}
-        # Every FAMILYSAFETY_CHILD_N_ID present, gaps allowed.
         indices = sorted(
-            int(match.group(1))
-            for key in extra
-            if (match := re.fullmatch(r"familysafety_child_(\d+)_id", key))
+            int(match.group(1)) for key in extra if (match := re.fullmatch(r"familysafety_child_(\d+)_id", key))
         )
+        children = []
         for i in indices:
             child_id = str(extra[f"familysafety_child_{i}_id"])
-            member_id = str(extra.get(f"familysafety_child_{i}_member_id") or "").strip()
-            if not member_id:
-                raise ValueError(f"FAMILYSAFETY_CHILD_{i}_MEMBER_ID is required (child '{child_id}').")
-            # It goes into a URL path; Microsoft's ids are letters, digits and dashes.
-            if not re.fullmatch(r"[A-Za-z0-9-]+", member_id):
-                raise ValueError(
-                    f"FAMILYSAFETY_CHILD_{i}_MEMBER_ID must be the id GET /admin/family shows "
-                    f"(child '{child_id}') -- not an email address or a name."
-                )
-            self._children.append(FamilySafetyChildConfig(id=child_id, member_id=member_id))
+            account = str(extra.get(f"familysafety_child_{i}_member_id") or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9-]+", account):
+                logger.warning("FAMILYSAFETY_CHILD_%d_MEMBER_ID is not a Family Safety account id: skipped. "
+                               "Link the child in Admin instead.", i)
+                continue
+            children.append(FamilySafetyChildConfig(id=child_id, member_id=account))
+        return children
+
+    def set_children(self, children: list[FamilySafetyChildConfig]) -> None:
+        self._children = children
 
     @property
     def secrets_dir(self) -> Path:

@@ -31,7 +31,7 @@ The things to stop that a parent prepared for a child: one tap on the kiosk.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `label` | Its name | text |  |
 | `created_at` | When the row was made | date and time |  |
 
@@ -41,7 +41,7 @@ Children for whom the kiosk doesn't offer the superheroes. No line means offered
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 
 ### super_hero_image_choices
 
@@ -49,7 +49,7 @@ Which superhero picture a child sees. No line means the usual one.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `mode` | `stop` or `listen` | text | identifies the row |
 | `image` | The picture's name, or `none` | text |  |
 
@@ -61,7 +61,7 @@ One GIF downloaded for one child. A refused one keeps its line, so it never come
 |---|---|---|---|
 | `id` | The row's own number | number | identifies the row |
 | `giphy_id` | Giphy's own id | text |  |
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text |  |
+| `child_id` | Which child, by their id (`child1`…), never the name | text |  |
 | `keyword` | The search that found it | text |  |
 | `title` | Its title | text |  |
 | `status` | `pending`, `approved` or `discarded` | text |  |
@@ -74,7 +74,7 @@ What to search on Giphy for a child.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `child_id` | Which child, by the id in `.env` (`child1`…), never the name | text | identifies the row |
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `giphy_keywords` | The search words | text |  |
 
 ### gif_settings

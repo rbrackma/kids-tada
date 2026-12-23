@@ -105,14 +105,18 @@ def test_every_hostname_used_between_containers_exists_and_listens_on_that_port(
                 assert host in services, f"{name}.{key} points at unknown host {host!r}"
                 assert _listens_on(services[host], int(port)), f"{host} does not listen on {port}"
                 checked += 1
-    assert checked >= 3, "expected the backend->pronote, backend->classify, classify->backend links"
+    assert checked >= 2, "expected the backend->pronote and classify->backend links"
 
 
-def test_the_documents_switch_substitutes_the_new_address_whatever_old_value_is_in_env(services):
-    # A .env written before the rename says http://classify:8002; that must keep working.
-    value = services["kids-tada-backend"]["environment"]["DOCUMENTS_PROVIDER_URL"]
+def test_the_backend_knows_each_modules_profile_and_address(services):
+    # Starting a module is what connects it (ADR-0078): these two must say the same as compose.yml.
+    from app.services import household
 
-    assert value == "${DOCUMENTS_PROVIDER_URL:+http://kids-tada-scanner-classifier:8002}"
+    addresses = [*household._ADDRESSES.values(), ("schulmanager", household.SCHOOLS["schulmanager"])]
+    for profile, address in addresses:
+        host, port = address.removeprefix("http://").split(":")
+        assert services[host]["profiles"] == [profile]
+        assert _listens_on(services[host], int(port))
 
 
 def test_volumes_are_pinned_and_named_after_the_container_that_owns_them(compose, services):

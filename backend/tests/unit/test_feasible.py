@@ -12,8 +12,8 @@ TODAY = date(2026, 12, 21)  # a Monday
 def _children(monkeypatch, coin_pool=False):
     from app.core.config import ChildConfig, settings
     monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-        ChildConfig("child1", "Lina", "", "#000000", "c.json", "t.json", coin_pool=coin_pool),
-        ChildConfig("child2", "Hugo", "", "#000000", "c.json", "t.json", coin_pool=coin_pool),
+        ChildConfig("child1", "Lina", "", "#000000", "t.json", coin_pool=coin_pool),
+        ChildConfig("child2", "Hugo", "", "#000000", "t.json", coin_pool=coin_pool),
     ])
     monkeypatch.setattr(settings, "timezone", "Europe/Paris")
     monkeypatch.setattr(feasible, "today_local", lambda: TODAY)

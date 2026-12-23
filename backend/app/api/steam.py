@@ -5,7 +5,7 @@ hours, time limit per day, today's extra time) from Admin instead of the Steam a
 Admin only: the kiosk never calls these, so a child can't change their own limits. (Like
 the rest of Admin, they rely on the home network, ADR-0043 -- there is no login.)
 
-404 when the module isn't configured (STEAM_PROVIDER_URL empty), 502 when it can't be
+404 when the module isn't switched on (COMPOSE_PROFILES), 502 when it can't be
 reached; the module's own 422/502 (bad input, Steam refused) are passed through with
 their message.
 """
@@ -30,7 +30,7 @@ TIMEOUT_SECONDS = 15.0  # a write is read, write, read back -- three Steam calls
 def _call(method: str, path: str, json: Any = None) -> Any:
     url = settings.steam_provider_url
     if not url:
-        raise HTTPException(status_code=404, detail="Steam module is not configured (STEAM_PROVIDER_URL)")
+        raise HTTPException(status_code=404, detail="The Steam module is not switched on")
     try:
         response = httpx.request(method, f"{url.rstrip('/')}{path}", json=json, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError as exc:

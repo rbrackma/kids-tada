@@ -23,7 +23,7 @@ is `off`, not `down`; one that is switched on and silent is `down`. Without that
 """
 
 import logging
-import os
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -34,6 +34,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
+from app.services import household
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -49,18 +50,10 @@ OFF = "off"  # not switched on (an optional module the household does not use)
 UNKNOWN = "unknown"  # nothing can be asked of it over the network
 
 
-def _profiles() -> set[str] | None:
-    """The compose profiles the household switched on, or None when this is not known."""
-    raw = os.environ.get("COMPOSE_PROFILES")
-    if raw is None:
-        return None
-    return {p.strip() for p in raw.split(",") if p.strip()}
-
-
 def _profile_on(profile: str) -> Callable[[], bool | None]:
     def enabled() -> bool | None:
-        profiles = _profiles()
-        return None if profiles is None else profile in profiles
+        on = household.profiles()
+        return None if on is None else profile in on
 
     return enabled
 
@@ -300,6 +293,12 @@ def _info(spec: ModuleSpec, payload: dict) -> list[Note]:
     )]
 
 
+_SCHOOLS = ("kids-tada-school-pronote", "kids-tada-school-schulmanager")
+_NO_CHILD_LINKED = Note(
+    "no_child_linked", "Connecté, mais aucun enfant n'est relié à son compte : rien ne peut être accordé."
+)
+
+
 def _warning(spec: ModuleSpec, payload: dict) -> Note | None:
     """Something that is running but not doing its job — the failures a green light would hide."""
     if spec.container == "kids-tada-scanner-scansnap":
@@ -320,29 +319,23 @@ def _warning(spec: ModuleSpec, payload: dict) -> Note | None:
                 "Les journaux : docker logs kids-tada-scanner-scansnap.",
                 {"time": at, "message": message},
             )
-    if spec.container == "kids-tada-scanner-classifier":
-        if not settings.documents_provider_url:
-            return Note(
-                "documents_url_empty",
-                "Le conteneur tourne, mais la bande « Documents à ranger » est désactivée : "
-                "DOCUMENTS_PROVIDER_URL est vide dans .env.",
-            )
-        if payload.get("scan_dir_exists") is False:
-            return Note("scan_dir_missing", "Le dossier des scans est introuvable depuis ce conteneur.")
+    if spec.container == "kids-tada-scanner-classifier" and payload.get("scan_dir_exists") is False:
+        return Note("scan_dir_missing", "Le dossier des scans est introuvable depuis ce conteneur.")
     if spec.container == "kids-tada-storage" and payload.get("root_exists") is False:
         return Note("storage_root_missing", "Le dossier synchronisé est introuvable depuis ce conteneur.")
-    if spec.container == "kids-tada-familylink" and payload.get("cookie_valid") is False:
-        return Note(
-            "familylink_expired",
-            "Connexion Family Link expirée : les récompenses Family Link attendent dans « À accorder ». "
-            "Pour la renouveler (≈ 2 min, sur le PC) : sur le kiosque, touche ⚙️ (en haut) → Family Link → "
-            "« Comment la renouveler ? » — les étapes et un QR code vers le guide pas à pas.",
-        )
-    if spec.container == "kids-tada-steam":
-        if payload.get("sign_in_valid") is False:
+    if spec.container == "kids-tada-familylink":
+        if payload.get("cookie_valid") is not True and "cookie_valid" in payload:
             return Note(
-                "steam_expired",
-                "Connexion Steam expirée : reconnecte-toi (QR code) sur la page /admin/login du module.",
+                "familylink_expired" if payload["cookie_valid"] is False else "familylink_not_connected",
+                "Kids-TaDa n'est plus connecté à Family Link : les récompenses attendent dans « À accorder ».",
+            )
+        if payload.get("children") == 0:
+            return _NO_CHILD_LINKED
+    if spec.container == "kids-tada-steam":
+        if payload.get("sign_in_valid") is not True and "sign_in_valid" in payload:
+            return Note(
+                "steam_expired" if payload["sign_in_valid"] is False else "steam_not_connected",
+                "Kids-TaDa n'est pas connecté à Steam : les récompenses attendent dans « À accorder ».",
             )
         days_left = payload.get("sign_in_days_left")
         if isinstance(days_left, int) and days_left <= STEAM_TOKEN_WARN_DAYS:
@@ -351,38 +344,34 @@ def _warning(spec: ModuleSpec, payload: dict) -> Note | None:
                 f"La connexion Steam expire dans {days_left} jour(s) : reconnecte-toi bientôt (QR code).",
                 {"days": days_left},
             )
-        if not settings.steam_provider_url:
-            return Note(
-                "steam_url_empty",
-                "Le conteneur tourne, mais STEAM_PROVIDER_URL est vide dans .env : rien n'est accordé automatiquement.",
-            )
+        if payload.get("children") == 0:
+            return _NO_CHILD_LINKED
     if spec.container == "kids-tada-familysafety":
         if payload.get("sign_in_valid") is False or payload.get("signed_in") is False:
             return Note(
                 "family_safety_signed_out",
-                "Pas connecté à Microsoft : les récompenses Family Safety attendent dans « À accorder ». "
-                "Connecte-toi sur la page /admin/login du module (port 8008).",
+                "Pas connecté à Microsoft : les récompenses Family Safety attendent dans « À accorder ».",
             )
         if payload.get("signed_in") and payload.get("sign_in_valid") is None:
             return Note(
                 "family_safety_silent",
                 "Microsoft ne répond pas pour l'instant : les récompenses attendent dans « À accorder ».",
             )
-        if not settings.familysafety_provider_url:
-            return Note(
-                "family_safety_url_empty",
-                "Le conteneur tourne, mais FAMILYSAFETY_PROVIDER_URL est vide dans .env : "
-                "rien n'est accordé automatiquement.",
-            )
+        if payload.get("children") == 0:
+            return _NO_CHILD_LINKED
     if (
         spec.container == "kids-tada-school-schulmanager"
         and spec.container not in settings.homework_provider_url
     ):
         return Note(
             "kiosk_reads_pronote",
-            "Le conteneur tourne, mais le kiosque lit encore Pronote : mets "
-            "SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006 dans .env.",
+            "Le conteneur tourne, mais le kiosque lit encore Pronote : choisis Schulmanager dans Admin → École.",
         )
+    if spec.container in _SCHOOLS and payload.get("broken_logins"):
+        return Note("school_login_broken", "Une connexion à l'école ne marche plus : saisis-la à nouveau.")
+    # Pronote's container always runs, school or not: only the one switched on by choice is told.
+    if spec.container == "kids-tada-school-schulmanager" and payload.get("children") == 0:
+        return Note("school_no_login", "Aucun enfant n'est connecté à l'école.")
     return None
 
 
@@ -447,3 +436,26 @@ def module_statuses() -> list[ModuleStatus]:
         futures = {name: pool.submit(_get, url) for name, url in urls.items()}
         probes = {name: future.result() for name, future in futures.items()}
     return [_status(spec, probes.get(spec.container)) for spec in REGISTRY]
+
+
+# The kiosk asks every few minutes, and from several screens: the modules are asked once.
+_KIOSK_CACHE_SECONDS = 60
+_kiosk_cache: tuple[float, list[dict]] | None = None
+
+
+def kiosk_problems() -> list[dict]:
+    """What needs a parent, for the kiosk's ⚙️ (ADR-0078): the container, what is wrong as a code,
+    and the guide. No detail of an error: this is a child's screen (ADR-0049)."""
+    global _kiosk_cache
+    if _kiosk_cache is not None and time.monotonic() - _kiosk_cache[0] < _KIOSK_CACHE_SECONDS:
+        return _kiosk_cache[1]
+    problems = [
+        {"container": m.container, "docs": m.docs,
+         "code": "no_answer" if m.state == DOWN else (m.warning_note or {}).get("code")}
+        for m in module_statuses()
+        if m.optional and (m.state == DOWN or m.warning_note)
+        # One scan that failed is no broken connection: the next one may work.
+        and (m.warning_note or {}).get("code") != "scan_failed"
+    ]
+    _kiosk_cache = (time.monotonic(), problems)
+    return problems

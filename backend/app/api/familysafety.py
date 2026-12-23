@@ -4,7 +4,7 @@ kids-tada-familysafety module, like app/api/steam.py for Steam.
 Admin only: the kiosk never calls these, so a child can't change their own limits. (Like
 the rest of Admin, they rely on the home network, ADR-0043 -- there is no login.)
 
-404 when the module isn't configured (FAMILYSAFETY_PROVIDER_URL empty), 502 when it can't
+404 when the module isn't switched on (COMPOSE_PROFILES), 502 when it can't
 be reached; the module's own 422/502 are passed through with their message.
 """
 
@@ -28,9 +28,7 @@ TIMEOUT_SECONDS = 25.0  # a save is several calls to Microsoft, read back until 
 def _call(method: str, path: str, json: Any = None) -> Any:
     url = settings.familysafety_provider_url
     if not url:
-        raise HTTPException(
-            status_code=404, detail="Family Safety module is not configured (FAMILYSAFETY_PROVIDER_URL)"
-        )
+        raise HTTPException(status_code=404, detail="The Family Safety module is not switched on")
     try:
         response = httpx.request(method, f"{url.rstrip('/')}{path}", json=json, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError as exc:

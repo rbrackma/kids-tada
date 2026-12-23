@@ -69,7 +69,7 @@ def grant_reward(
 
     child = settings.child(child_id)
     if child is None:
-        raise UnknownChildError(f"No FAMILYLINK_CHILD_N_* block configured for kiosk child {child_id!r}")
+        raise UnknownChildError(f"Kiosk child {child_id!r} is not linked to a Family Link account (Admin)")
 
     if app_label or app_package:
         if not app_package:

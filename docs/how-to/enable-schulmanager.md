@@ -15,19 +15,20 @@ evaluating the product and has no data in it, so it is no use here.
 
 ## 1. Switch the module on
 
-Two lines in `.env`:
+One line in `.env`:
 
 ```bash
 COMPOSE_PROFILES=schulmanager          # add it to any profiles you already have, comma-separated
-SCHOOL_MODULE_URL=http://kids-tada-school-schulmanager:8006
 ```
 
-The first starts the `kids-tada-school-schulmanager` container. The second points the kiosk at it
-instead of Pronote. Then, on the NAS:
+Then, on the NAS:
 
 ```bash
-docker compose up -d
+sudo docker compose up -d
 ```
+
+Open Admin → **École** → **Devoirs**. Under **Quelle école affiche l'écran ?**, choose **Schulmanager**: Pronote runs
+too, and the kiosk reads one of them.
 
 ## 2. Connect each child in Admin
 

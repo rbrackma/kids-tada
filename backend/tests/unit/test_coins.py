@@ -73,7 +73,7 @@ class TestSharedCoinMode:
     @staticmethod
     def _child(child_id: str, coin_pool: bool):
         from app.core.config import ChildConfig
-        return ChildConfig(child_id, child_id, "", "#000000", "creds.json", "token.json", coin_pool=coin_pool)
+        return ChildConfig(child_id, child_id, "", "#000000", "token.json", coin_pool=coin_pool)
 
     def test_pooled_children_share_one_balance(self, db, monkeypatch):
         from app.core.config import settings
@@ -133,7 +133,7 @@ class TestTodaysEarned:
     @staticmethod
     def _child(child_id: str, coin_pool: bool):
         from app.core.config import ChildConfig
-        return ChildConfig(child_id, child_id, "", "#000000", "creds.json", "token.json", coin_pool=coin_pool)
+        return ChildConfig(child_id, child_id, "", "#000000", "token.json", coin_pool=coin_pool)
 
     def test_only_counts_todays_transactions(self, db, monkeypatch):
         from datetime import UTC, datetime, timedelta

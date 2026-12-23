@@ -17,7 +17,7 @@ flowchart TD
 %%   short-lived access tokens from it on its own. No password, no cookie.
 %%
 %%   Granting: a claim on the kiosk reaches the module's POST /grant (only if
-%%   STEAM_PROVIDER_URL is set). The module reads the child's limit for today,
+%%   the steam profile is on). The module reads the child's limit for today,
 %%   writes Steam's own one-day override of limit + minutes until midnight, and
 %%   reads it back. Steam enforces it on the child's PC and drops it at midnight.
 %%   Any failure leaves the reward in Admin's "à accorder" list.
@@ -46,7 +46,7 @@ flowchart TD
     CREDS[(4. Sign-in file\nrefresh token ~7 months, module volume only)]
     ACCESS[[5. Access token\n~1 day, in memory, renewed on its own]]
     GRANT{{6. POST /grant\nread today, write limit + N until midnight, read back}}
-    BACKEND{{7. Backend screen_time\nattempt_automatic_grant, only if STEAM_PROVIDER_URL}}
+    BACKEND{{7. Backend screen_time\nattempt_automatic_grant, only if the profile is on}}
     KIOSK([8. 🎮 card on the kiosk\nchild taps to claim])
     PANEL([9. Admin module panel\nwarns 14 days before expiry; À accorder on failure])
   end
@@ -80,7 +80,7 @@ flowchart TD
   click CREDS href "#steam-step4" "JSON file on the module's volume: refresh token + SteamID; never in .env, never in the backend"
   click ACCESS href "#steam-step5" "Only a MobileApp refresh token can mint access tokens over the Web API — why the sign-in is a QR code and not a browser cookie"
   click GRANT href "#steam-step6" "Keyed on reward_id; fails (502) if Steam doesn't show the new limit on read-back"
-  click BACKEND href "#steam-step7" "Never blocks or fails the claim; FAMILYLINK_PROVIDER_URL does not turn Steam on"
+  click BACKEND href "#steam-step7" "Never blocks or fails the claim; the familylink profile does not turn Steam on"
   click KIOSK href "#steam-step8" "'Tu as gagné 30 min de jeu Steam' — the minutes count for the whole account"
   click PANEL href "#steam-step9" "Temps de jeu (Steam): warns ahead of expiry, and when the sign-in stops working"
   click AUTH href "#steam-step10" "BeginAuthSessionViaQR, PollAuthSessionStatus, GenerateAccessTokenForApp — protobuf over HTTPS"

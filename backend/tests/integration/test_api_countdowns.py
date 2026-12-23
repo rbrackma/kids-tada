@@ -46,8 +46,8 @@ def _make_fixture(pool: bool):
         app.dependency_overrides[get_db] = override_get_db
 
         monkeypatch.setitem(settings.__pydantic_private__, "_children", [
-            ChildConfig("child1", "Child 1", "", "#f6bf26", "creds.json", "token1.json", coin_pool=pool),
-            ChildConfig("child2", "Child 2", "", "#4285f4", "creds.json", "token2.json", coin_pool=pool),
+            ChildConfig("child1", "Child 1", "", "#f6bf26", "token1.json", coin_pool=pool),
+            ChildConfig("child2", "Child 2", "", "#4285f4", "token2.json", coin_pool=pool),
         ])
 
         yield CountdownTestChildren(TestSession)

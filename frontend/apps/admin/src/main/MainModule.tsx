@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { CoinBalances, GiveCoins, POOL_TARGET, RewardUnitManager } from './coins'
+import { ChildrenPage } from './children'
+import { CoinValues, TimeZoneLine } from './values'
 import { GifKeptReview, GifPendingReview, GifStats, GiphyConnection, GiphyKeywords, GiphyKeywordsManager, fetchGifStats, fetchGiphyKeywords, resetGiphyKeywords, saveGiphyKeywords } from './gifs'
 import { Countdown, NewMission, SuperHeroesPage, SuperStopOption, fetchCountdowns, fetchSuperStopOptions, isRunning } from './heroes'
 import { Bonus, BonusList, COMMON_BUCKET_ID, Reward, RewardsManager, createReward, deleteRewardRequest, fetchBonuses, fetchRewards, moveRewardRequest, redeemRewardRequest, undoRedeemRewardRequest, updateReward } from './incentives'
@@ -25,15 +27,16 @@ import { API, ChildSummary, SuperHeroImages, sendDelete } from '../shared'
 // In the order a parent needs them; the tiles show all eight at once (ADR-0067).
 export const FAMILY_SUBS = ['tasks', 'heroes', 'screen', 'incentives', 'coins', 'lists', 'stats', 'gifs'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
-export const MAIN_SYSTEM_SUBS = ['settings', 'offline', 'debug'] as const
+export const MAIN_SYSTEM_SUBS = ['children', 'settings', 'offline', 'debug'] as const
 export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]
 
 export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
   tasks: '✅', heroes: '🦸', screen: '📱', incentives: '🎁', coins: '🪙', lists: '📋', stats: '📊', gifs: '🎞️',
-  settings: '🌐', offline: '🧳', debug: '🐞',
+  children: '👧', settings: '🌐', offline: '🧳', debug: '🐞',
 }
 
-export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, onOpen }: {
+export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen }: {
+  onChildrenChanged: () => void
   children: ChildSummary[]
   onRewardUnitSaved: (unit: string) => void
   onLanguageSaved: (language: Language) => void
@@ -367,6 +370,8 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
             onDelete={id => sendDelete(`/bonuses/${id}`).catch(() => {}).finally(refreshBonuses)}
           />
 
+          <CoinValues />
+
           {/* Reward-unit icon — coin/star/heart/poop or custom emoji, shown throughout the kiosk and Admin (ADR-0036) */}
           <RewardUnitManager onSaved={onRewardUnitSaved} />
         </>
@@ -496,6 +501,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
   ]
 
   const system: { id: MainSystemSub; node: React.ReactNode }[] = [
+    { id: 'children', node: <ChildrenPage onChanged={onChildrenChanged} /> },
     {
       id: 'settings',
       node: (
@@ -503,6 +509,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
           {/* Household language for the kiosk and Admin (ADR-0051) */}
           <LanguageSection onSaved={onLanguageSaved} />
           <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+          <TimeZoneLine />
         </>
       ),
     },

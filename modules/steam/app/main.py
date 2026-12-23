@@ -22,8 +22,9 @@ from app.api.admin import sign_in_days_left
 from app.api.deps import get_client, read_pin
 from app.api.grants import router as grants_router
 from app.api.playtime import router as playtime_router
-from app.core.config import ENV_FILE, settings
-from app.db.session import init_db
+from app.core.config import settings
+from app.db.session import SessionLocal, init_db
+from app.services import child_links
 from app.services.secret_file import encrypt_existing
 from app.services.steam_client import SteamAuthError, SteamClient, SteamError
 
@@ -107,14 +108,13 @@ def _token_health_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    with SessionLocal() as db:
+        child_links.load(db)
     encrypt_existing(Path(settings.steam_module_credentials_file), Path(settings.steam_module_pin_file))
-    if not settings.children:
-        logger.warning(
-            "No Steam children configured. Populate %s with STEAM_CHILD_1_ID and STEAM_CHILD_1_STEAMID.",
-            ENV_FILE,
-        )
+    if settings.children:
+        logger.info("Steam module: %d child(ren) linked", len(settings.children))
     else:
-        logger.info("Steam module configured for %d child(ren)", len(settings.children))
+        logger.warning("No child is linked to a Steam account yet: Admin → Family → Screen time.")
     scheduler.add_job(
         _token_health_job,
         IntervalTrigger(seconds=settings.steam_health_check_seconds),

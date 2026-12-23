@@ -1,26 +1,54 @@
-# How-To: Add an Extra Child (Task List + Screen Column)
+# How-To: Add, Change or Remove a Child
 
-Adding a new child: add a `CHILD_N_*` block to `.env` (step 2), restart the backend, and give
-the child their task lists. No code changes needed.
+Everything about a child is in **Admin → Système → 👧 Enfants**. No file to edit, nothing to restart.
 
-> **With Kids-TaDa lists (no Google):** the `.env` block needs only `CHILD_N_ID`, `CHILD_N_NAME`
-> and `CHILD_N_COLOR`. After the restart, create the child's lists in Admin → Famille →
-> 📋 Listes, and skip step 1 and the Google sections below
-> ([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)).
->
-> **With Google Tasks as the source:** follow every step below.
+## Add a child
 
----
+1. Open **Admin → Système → 👧 Enfants** and touch **Ajouter un enfant**.
+2. Give a **first name** and a **colour** for their column.
+3. Tick **Pièces dans la cagnotte familiale** if their coins go into a pot shared with the other ticked children
+   ([ADR-0013](../adr/0013-configurable-coin-pooling.md)). Unticked, the coins are their own.
+4. Touch **Ajouter**.
 
-## Step 1 — Create child task lists (Google Tasks only)
+**Check it worked:** the child's column is on the kiosk within a minute.
 
-1. Open [Google Tasks](https://tasks.google.com) with an OAuth-authorized Google account.
-2. Choose a dedicated prefix, for example `Charlie - `.
-3. Create one or more task lists whose titles begin with that prefix, such as `Charlie - Chores`.
+## Then, their tasks and accounts
 
-Name each list following the convention below (recommended — see "Naming your task lists" for the full rules and what happens if you skip it).
+Under each child, a few lines show what is linked and what isn't. Touch one to go to the right place:
 
-### Naming your task lists (ADR-0019)
+| Line | Where it goes |
+|---|---|
+| Tasks | Famille → 📋 Listes: make their lists |
+| School | École → Devoirs → **Connexion**: their login ([Pronote](enable-homework.md), [Schulmanager](enable-schulmanager.md)) |
+| Steam, Family Safety, Family Link | Famille → 📱 Écrans, **Quel compte pour quel enfant ?** ([Steam](enable-steam.md), [Family Safety](enable-familysafety.md), [Family Link](enable-familylink.md)) |
+
+A line that says **module non activé** leads to the steps that switch the module on.
+
+## Change a child
+
+Touch their name. Name, colour and pot can change at any time; coins and history stay.
+
+> **With scans or OneDrive:** the child's folder on the NAS carries their name. After a new name, rename that folder
+> too, and `CHILD_1_NAME` in `.env` if you use [OneDrive](enable-storage.md).
+
+## Remove a child
+
+Touch their name, then **Retirer**. They leave the kiosk, but nothing is lost: **Enfants retirés**, at the bottom of
+the page, brings them back with their coins and history (**Remettre**).
+
+## With Google Tasks (optional)
+
+Only if the lists come from the Google Tasks app
+([ADR-0063](../adr/0063-lists-managed-in-kids-tada-google-tasks-optional.md)). In the child's form, open
+**Google Tasks**:
+
+1. **Connexion Google**: choose the account that holds the child's lists. None yet? Make its file first
+   ([Test locally, section 3](test-locally.md#3-first-time-oauth-token)), then **Ajouter une connexion Google** and
+   pick that `token.json`. Kids-TaDa checks and encrypts it. Children on the same Google account share one connection.
+2. **Début du nom de ses listes Google**: usually their first name. Empty means the first name.
+3. **Enregistrer**, then name the lists as below.
+
+## Naming your task lists (ADR-0019)
 
 A list's title tells kids-tada three things: which child it belongs to, which
 days of the week it's active, and the label shown as its section header on
@@ -53,8 +81,8 @@ Some examples:
 | `MTWTF-- - Charlie - Cartable` | Same days, written in English |
 | `-----SD - Charlie - Grasse matinée` | Active weekends only |
 
-**`Childname`** is matched the same way as the plain prefix above (trimmed,
-case-insensitive). **`Label`** is free text shown as the section header — it
+**`Childname`** is the start of the list names set for the child in Admin (their first
+name if you left it empty), in capitals or not. **`Label`** is free text shown as the section header — it
 can itself contain " - ", e.g. `Devoirs - Maths`.
 
 There is no time-of-day segment. Google Tasks has no per-task time field, so
@@ -70,125 +98,7 @@ child ("Demande à un parent de vérifier tes tâches") and the Admin app shows
 an explicit banner at the top of the page naming exactly which list to
 rename and what to rename it to.
 
-## Alternative: task lists on a separate Google account
+## Coming from an older set-up
 
-If the new child's calendar lives on a **different Google account** (one that cannot be shared to your main OAuth account), use per-child credentials files instead of the sharing approach above.
-
-### 2b-1. Create separate credentials for the second account
-
-Follow steps 1–4 of [test-locally.md](test-locally.md#1-google-tasks-api-credentials) using the second Google account. You can reuse the same GCP project — just download a new OAuth client and save it under a different name, e.g. `google-api-credentials-account2.json`.
-
-### 2b-2. Generate a token for the second account
-
-```bash
-cd backend
-source .venv/bin/activate
-python3 -c "
-from google_auth_oauthlib.flow import InstalledAppFlow
-flow = InstalledAppFlow.from_client_secrets_file(
-    '../google-api-credentials-account2.json',
-    ['https://www.googleapis.com/auth/tasks']
-)
-creds = flow.run_local_server(port=0)
-import json; open('../google-api-token-account2.json','w').write(creds.to_json())
-print('google-api-token-account2.json written')
-"
-```
-
-Log in with the **second** Google account when the browser opens.
-
-### 2b-3. Point the child at its own credentials
-
-Add `CHILD_N_CREDENTIALS_FILE` and `CHILD_N_TOKEN_FILE` to the child's block in `.env`:
-
-```dotenv
-CHILD_3_ID=child3
-CHILD_3_NAME=Charlie
-CHILD_3_TASK_LIST_PREFIX=Charlie - 
-CHILD_3_COLOR=#34a853
-CHILD_3_CREDENTIALS_FILE=google-api-credentials-account2.json
-CHILD_3_TOKEN_FILE=google-api-token-account2.json
-```
-
-These two vars are **required for every child**, not just this alternative path — there's
-no shared/global default to fall back to. If this child shares an account with an
-existing one instead, just point `CHILD_N_CREDENTIALS_FILE`/`CHILD_N_TOKEN_FILE` at that
-same existing filename rather than generating a new pair.
-
-> Place all credentials and token files in the **repo root** (same directory as `.env`). They are listed in `.gitignore` and must never be committed.
-
----
-
-## Step 2 — Add a `CHILD_N_*` block to `.env`
-
-Open your `.env` file and add the next numbered block. If you already have two children (`CHILD_1_*` and `CHILD_2_*`), add:
-
-```dotenv
-CHILD_3_ID=child3
-CHILD_3_NAME=Charlie
-CHILD_3_TASK_LIST_PREFIX=Charlie - 
-CHILD_3_COLOR=#34a853
-CHILD_3_CREDENTIALS_FILE=google-api-credentials.json
-CHILD_3_TOKEN_FILE=google-api-token.json
-```
-
-`CHILD_3_CREDENTIALS_FILE`/`CHILD_3_TOKEN_FILE` above assume Charlie shares the same
-Google account (and so the same credentials/token files) as an existing child — point
-them at whatever filenames that child already uses. Using a **separate** Google account
-instead? See "Alternative: task lists on a separate Google account" above first, then
-use the filenames from that section here.
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `CHILD_N_ID` | Yes | URL-safe slug. Used in API paths (`/children/{id}/tasks/…`) and stored in the database. Use lowercase letters and digits only (e.g. `child3`). |
-| `CHILD_N_NAME` | Yes | Display name shown in the UI (stays in `.env` only — never tracked in git). |
-| `CHILD_N_TASK_LIST_PREFIX` | Yes | Non-empty prefix used to match a not-yet-renamed list (the plain-prefix fallback), for example `Charlie - `. Lists following the recommended `DAYCODE - Childname - Label` convention (see "Naming your task lists" above) are matched by the child-name segment instead — this prefix still needs to be set, but doesn't need to appear verbatim in every list title once you've renamed them. |
-| `CHILD_N_COLOR` | Yes | Hex colour for the child's column background. Pick any distinct colour. |
-| `CHILD_N_CREDENTIALS_FILE` | Yes | Path to this child's Google OAuth credentials file — no shared/global default. |
-| `CHILD_N_TOKEN_FILE` | Yes | Path to this child's Google OAuth token file — no shared/global default. |
-
-> **ID stability:** Once set, do not change `CHILD_N_ID`. The `child_id` value is stored in the SQLite database for every task occurrence and coin transaction. Changing it would orphan all historical records.
-
----
-
-## Step 3 — Restart the backend
-
-The backend reads `.env` at startup only.
-
-**Docker / Podman Compose (production):**
-```bash
-docker compose restart kids-tada-backend
-# or: podman compose restart kids-tada-backend
-```
-
-**Direct (dev):**
-```bash
-# Stop the running uvicorn process, then:
-cd backend
-source .venv/bin/activate
-uvicorn app.main:app --reload --port 8000
-```
-
-Verify the new child appears:
-```bash
-curl http://localhost:8000/config
-# → {"children": [..., {"id": "child3", "name": "Charlie", "color": "#34a853"}]}
-```
-
----
-
-## Step 4 — Reload the frontend
-
-The Screen and Admin apps fetch `GET /config` on every page load. Simply **reload the browser tab** (or restart the kiosk browser) — no frontend rebuild needed.
-
-The new child's column will appear automatically on the Screen app.
-
----
-
-## Removing a child
-
-1. Delete the `CHILD_N_*` block from `.env`.
-2. Renumber any higher-numbered blocks so the sequence is unbroken (e.g. if you remove `CHILD_2_*`, rename `CHILD_3_*` → `CHILD_2_*`).
-3. Restart the backend.
-
-> Historical task occurrences and coin transactions for the removed child remain in the database for audit purposes. They are simply no longer visible in the UI.
+`CHILD_N_*` lines in `.env` are copied into Admin once, at the first start of this version. After that, only Admin
+counts: changing those lines does nothing ([ADR-0078](../adr/0078-settings-in-admin-not-in-env.md)).

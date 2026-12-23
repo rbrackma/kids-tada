@@ -90,7 +90,7 @@ def grant_reward(
 
         child = settings.child(child_id)
         if child is None:
-            raise UnknownChildError(f"No STEAM_CHILD_N_* block configured for kiosk child {child_id!r}")
+            raise UnknownChildError(f"Kiosk child {child_id!r} is not linked to a Steam account (Admin)")
 
         method = settings.steam_grant_method
         now = now or datetime.now(UTC)

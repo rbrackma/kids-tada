@@ -15,7 +15,7 @@ flowchart TD
 %%   address holds a one-use code; the module turns it into a sign-in, checks that it is
 %%   a parent of the configured children, and keeps it on its own volume.
 %%
-%%   Granting: a claim reaches POST /grant (only if FAMILYSAFETY_PROVIDER_URL is set).
+%%   Granting: a claim reaches POST /grant (only if the familysafety profile is on).
 %%   `daily` raises today's Windows limit and a job puts it back after midnight;
 %%   `window` opens Windows from now for the minutes. A PC locked by a parent, or a day
 %%   with no hours left, waits for a parent. Any failure leaves the reward in Admin's
@@ -47,7 +47,7 @@ flowchart TD
     GRANT{{5. POST /grant\nraise today's limit, or open Windows now}}
     RAISED[(6. Raised days\nwhat to put back)]
     RESTORE[[7. Restore job\nputs the limit back after midnight]]
-    BACKEND{{8. Backend screen_time\nonly if FAMILYSAFETY_PROVIDER_URL}}
+    BACKEND{{8. Backend screen_time\nonly if the profile is on}}
     KIOSK([9. 💻 card on the kiosk\nchild taps to claim])
     ADMIN([10. Admin\nÀ accorder, decisions, Windows limits])
   end

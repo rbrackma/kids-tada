@@ -222,8 +222,8 @@
       its German sibling (nodes 28-34,
       <a href="../docs/adr/0055-schulmanager-online-school-module.md">ADR-0055</a>).
       They serve the same endpoints and the same Admin surface, and
-      <strong>only one runs at a time</strong>: compose's <code>SCHOOL_MODULE_URL</code>
-      fills the backend's single <code>HOMEWORK_PROVIDER_URL</code>, Pronote by default.
+      <strong>the kiosk reads one at a time</strong>: a choice in Admin (École → Devoirs) when
+      both run, Pronote by default.
       Supporting another country means another container and no change anywhere else.
       The same module also serves a second,
       read-only data type — the class <strong>timetable</strong> (<em>emploi du

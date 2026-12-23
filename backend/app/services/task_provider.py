@@ -13,7 +13,7 @@ Three implementations (ADR-0063 for the first two):
 
 The household's source setting picks between the first two on every call; DEMO_MODE installs
 the third. `ChildConfig` still carries the Google fields (`task_list_prefix`,
-`credentials_file`, `token_file`), now optional, which the built-in provider ignores.
+`token_file`), now optional, which the built-in provider ignores.
 """
 from __future__ import annotations
 
@@ -478,6 +478,15 @@ def get_task_provider() -> TaskProvider:
     if _provider is not None:
         return _provider
     return provider_for_source(current_source())
+
+
+def show_demo(on: bool) -> None:
+    """The sample child's tasks while it is the only one (ADR-0056); gone with the first real child."""
+    global _provider
+    if on:
+        _provider = DemoTaskProvider()
+    elif isinstance(_provider, DemoTaskProvider):
+        _provider = None
 
 
 def set_task_provider(provider: TaskProvider) -> None:

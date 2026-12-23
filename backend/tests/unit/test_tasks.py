@@ -105,8 +105,8 @@ class TestCompleteTask:
         — here, because the task simply isn't among *that* child's own."""
         from app.services.tasks import TaskNotFoundError, complete_task
 
-        child1 = ChildConfig("child1", "Child 1", "p", "#fff", "c.json", "t.json")
-        child2 = ChildConfig("child2", "Child 2", "p", "#000", "c.json", "t.json")
+        child1 = ChildConfig("child1", "Child 1", "p", "#fff", "t.json")
+        child2 = ChildConfig("child2", "Child 2", "p", "#000", "t.json")
         monkeypatch.setitem(settings.__pydantic_private__, "_children", [child1, child2])
         fake_provider.add_task("child1", "evt_a", "Ranger sa chambre")
 
