@@ -4,6 +4,7 @@ import { Choice, Field, Note, Section } from '../ui'
 import { useT } from '../i18n'
 import type { fr } from '../i18n/fr'
 import { BONUS_TIME_OPTIONS } from './incentives'
+import { tell } from '../dialog'
 
 // Coins: balances, direct adjustments, and the reward icon (coin, star, heart, poop or any custom emoji).
 
@@ -217,9 +218,9 @@ export function RewardUnitManager({ onSaved }: { onSaved: (unit: string) => void
         load(updated)
         onSaved(updated)
       } else if (res.status === 422) {
-        window.alert(t('coins.unit.oneEmoji'))
+        tell(t('coins.unit.oneEmoji'))
       } else {
-        window.alert(t('common.failed'))
+        tell(t('common.failed'))
       }
     } finally {
       setSaving(false)

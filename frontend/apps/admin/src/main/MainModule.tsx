@@ -19,6 +19,7 @@ import type { Language } from '@kids-tada/i18n'
 import { useT } from '../i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, sendDelete } from '../shared'
+import { ask } from '../dialog'
 
 // The main module (kids-tada-backend), as the sections it gives the Admin: « Aujourd'hui », the
 // household under « Famille », and the settings that concern all of Kids Tada under « Système ».
@@ -298,8 +299,8 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
     updateReward(id, title, coinCost).then(refreshRewards).catch(() => {})
   }
 
-  const handleDeleteReward = (id: number) => {
-    if (!confirm(t('rewards.confirmDelete'))) return
+  const handleDeleteReward = async (id: number) => {
+    if (!await ask(t('rewards.confirmDelete'), { yes: t('common.delete'), danger: true })) return
     deleteRewardRequest(id).then(refreshRewards).catch(() => {})
   }
 
@@ -336,13 +337,13 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
   }
 
   // Debug-only resets (app/api/debug.py) — never used in normal day-to-day use.
-  const handleResetTasks = () => {
-    if (!confirm(t('debug.confirmTasks'))) return
+  const handleResetTasks = async () => {
+    if (!await ask(t('debug.confirmTasks'), { yes: t('debug.reset'), danger: true })) return
     fetch(`${API}/debug/reset-tasks`, { method: 'POST' }).then(refreshTasksAndCoins).catch(() => {})
   }
 
-  const handleResetCoins = () => {
-    if (!confirm(t('debug.confirmCoins'))) return
+  const handleResetCoins = async () => {
+    if (!await ask(t('debug.confirmCoins'), { yes: t('debug.reset'), danger: true })) return
     fetch(`${API}/debug/reset-coins`, { method: 'POST' }).then(refreshTasksAndCoins).catch(() => {})
   }
 

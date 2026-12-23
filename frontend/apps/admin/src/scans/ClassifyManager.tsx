@@ -3,6 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { Check, Field, FoldedList, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
+import { ask, tell } from '../dialog'
 
 // Classement des scans (ADR-0034).
 //
@@ -660,7 +661,7 @@ function RecentDocuments({
                 {d.state === 'pending' && (
                   <button
                     disabled={busy} className="btn btn-softbad" title={t('scans.docs.trashHelp')}
-                    onClick={() => { if (window.confirm(t('scans.docs.confirmTrash'))) onTrash(d.id) }}
+                    onClick={async () => { if (await ask(t('scans.docs.confirmTrash'), { yes: t('common.delete'), danger: true })) onTrash(d.id) }}
                   >
                     🗑 {t('common.delete')}
                   </button>
@@ -669,7 +670,7 @@ function RecentDocuments({
                   <>
                     <button
                       disabled={busy} className="btn btn-softbad"
-                      onClick={() => { if (window.confirm(t('scans.docs.confirmTrashFiled'))) onTrash(d.id) }}
+                      onClick={async () => { if (await ask(t('scans.docs.confirmTrashFiled'), { yes: t('common.delete'), danger: true })) onTrash(d.id) }}
                     >
                       🗑 {t('scans.docs.trashFiled')}
                     </button>
@@ -762,11 +763,11 @@ function ClassifySchemaSection() {
   useEffect(() => { reload() }, [reload])
 
   const apply = async () => {
-    if (!window.confirm(t('scans.database.confirm'))) return
+    if (!await ask(t('scans.database.confirm'), { yes: t('scans.database.update') })) return
     setApplying(true)
     try {
       const res = await fetch(`${CLASSIFY_API}/admin/schema/upgrade`, { method: 'POST' })
-      if (!res.ok) window.alert(t('scans.database.failed'))
+      if (!res.ok) tell(t('scans.database.failed'))
       reload()
     } finally {
       setApplying(false)
@@ -957,8 +958,8 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
           courses={courses} colors={colors} busy={busy}
           onToggle={(childId, subject, folder) =>
             applyCourses(() => sendCourses(t, 'PUT', toggleFolder(courses, childId, subject, folder)))}
-          onReset={() => {
-            if (window.confirm(t('scans.confirmResetFolders'))) {
+          onReset={async () => {
+            if (await ask(t('scans.confirmResetFolders'), { yes: t('scans.folders.reset') })) {
               applyCourses(() => sendCourses(t, 'DELETE'))
             }
           }}
@@ -970,8 +971,8 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
       {rules.customised && (
         <button
           disabled={busy}
-          onClick={() => {
-            if (window.confirm(t('scans.confirmResetAll'))) {
+          onClick={async () => {
+            if (await ask(t('scans.confirmResetAll'), { yes: t('scans.resetAll'), danger: true })) {
               apply(() => sendRules(t, 'DELETE'))
             }
           }}

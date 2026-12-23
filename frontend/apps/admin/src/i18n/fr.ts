@@ -504,6 +504,7 @@ export const fr = {
     less: 'Replier',
   },
   common: {
+    understood: 'Compris',
     save: 'Enregistrer',
     saving: 'Enregistrement…',
     cancel: 'Annuler',
@@ -1033,7 +1034,8 @@ export const fr = {
     colourOf: 'Couleur {subject}',
     displayName: 'Nom affiché (optionnel)',
     noSubject: 'Aucune matière encore : elles arrivent avec les premiers devoirs.',
-    syncHelp: 'Va chercher tout de suite les nouveaux devoirs, notes et cours de : {names}. Sinon, Kids-TaDa le fait tout seul, plusieurs fois par jour.',
+    syncTitle: 'Devoirs, notes et cours de : {names}',
+    syncHelp: 'Kids-TaDa les relit tout seul, plusieurs fois par jour. Ce bouton le fait tout de suite.',
   },
   grades: {
     title: 'Notes',
@@ -1202,8 +1204,8 @@ export const fr = {
     tasksHelp: 'Remet toutes les tâches de tous les enfants à « non complétée ». Les pièces déjà gagnées ne sont pas touchées.',
     coins: 'Réinitialiser le compteur de pièces',
     coinsHelp: "Remet le solde de pièces de tous les enfants à zéro. L'état des tâches n'est pas touché.",
-    confirmTasks: 'Réinitialiser TOUTES les tâches de TOUS les enfants ? (debug)\n\nElles redeviendront « non complétées ». Les pièces déjà gagnées ne seront pas retirées.',
-    confirmCoins: 'Réinitialiser le compteur de pièces de TOUS les enfants à zéro ? (debug)\n\nCette action est irréversible.',
+    confirmTasks: 'Réinitialiser TOUTES les tâches de TOUS les enfants ?\n\nElles redeviendront « non complétées ». Les pièces déjà gagnées ne seront pas retirées.',
+    confirmCoins: 'Réinitialiser le compteur de pièces de TOUS les enfants à zéro ?\n\nCette action est irréversible.',
   },
   modulePanel: {
     state: {

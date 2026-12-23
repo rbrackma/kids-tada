@@ -3,6 +3,7 @@ import { API, ChildSummary } from '../shared'
 import { Field, Note, Rich, RowFold, Section, Switch } from '../ui'
 import { SecretHelp } from '../SecretHelp'
 import { useT } from '../i18n'
+import { ask } from '../dialog'
 
 // Celebration GIFs: the Giphy search words and the parent's keep-or-discard review.
 
@@ -228,7 +229,7 @@ export function GiphyConnection({ state, onChanged }: { state: GiphyState; onCha
                 {guide}
                 <button
                   type="button" className="btn btn-softbad"
-                  onClick={() => { if (confirm(t('gifs.connect.confirmErase'))) change('/gifs/giphy-key', { method: 'DELETE' }) }}
+                  onClick={async () => { if (await ask(t('gifs.connect.confirmErase'), { yes: t('gifs.connect.erase'), danger: true })) change('/gifs/giphy-key', { method: 'DELETE' }) }}
                 >🗑 {t('gifs.connect.erase')}</button>
               </div>
             </RowFold>
@@ -278,7 +279,10 @@ export function GifPendingReview({ children, connected, pendingCount, dailyDownl
     try {
       const all = await fetchPendingGifs()
       if (loaded) setGifs(all)
-      if (all.length > 0 && confirm(t(decision === 'keep' ? 'gifs.confirmKeepAll' : 'gifs.confirmDiscardAll', { count: all.length }))) {
+      if (all.length > 0 && await ask(
+        t(decision === 'keep' ? 'gifs.confirmKeepAll' : 'gifs.confirmDiscardAll', { count: all.length }),
+        { yes: t(decision === 'keep' ? 'gifs.keepAll' : 'gifs.discardAll'), danger: decision === 'discard' },
+      )) {
         await decidePendingGifs(all.map(g => g.id), decision)
         setGifs([])
       }

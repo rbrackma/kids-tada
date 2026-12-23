@@ -1,5 +1,6 @@
 import { Fragment, ReactNode, RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { useT } from './i18n'
+import { ask } from './dialog'
 
 // ─── Country flags for the school providers ─────────────────────────────────────
 //
@@ -570,8 +571,8 @@ export function DeleteButton({ onDelete, question }: { onDelete: () => void | Pr
 export function DeleteAllButton({ onDelete, question }: { onDelete: () => Promise<unknown>; question?: string }) {
   const t = useT()
   const [busy, setBusy] = useState(false)
-  const run = () => {
-    if (!confirm(question ?? t('history.confirmAll'))) return
+  const run = async () => {
+    if (!await ask(question ?? t('history.confirmAll'), { yes: t('history.deleteAll'), danger: true })) return
     setBusy(true)
     onDelete().finally(() => setBusy(false))
   }

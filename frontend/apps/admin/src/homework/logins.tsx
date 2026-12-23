@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Field, Note } from '../ui'
 import { useT } from '../i18n'
 import { SecretHelp } from '../SecretHelp'
+import { ask } from '../dialog'
 
 // Each child's login at the school (ADR-0071). It goes straight to the school module, which tries
 // it, keeps it encrypted, and never gives it back: this page only learns whether it works.
@@ -76,8 +77,8 @@ export function SchoolLoginForm({ api, german, childId, login, defaultUrl, onCha
     }
   }
 
-  const disconnect = () => {
-    if (!confirm(t('homework.login.confirmDisconnect'))) return
+  const disconnect = async () => {
+    if (!await ask(t('homework.login.confirmDisconnect'), { yes: t('homework.login.disconnect'), danger: true })) return
     fetch(address, { method: 'DELETE' })
       .then(res => { if (!res.ok) throw new Error(`login ${res.status}`); onChanged(); onClose() })
       .catch(() => setFailure('failed'))

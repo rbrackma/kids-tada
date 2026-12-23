@@ -5,6 +5,7 @@ import { DeleteButton, Field, HistoryList, historyPage, type HistoryPage, Note, 
 import { useT, type T } from '../i18n'
 import { HomeworkWindow } from '../main/values'
 import { fetchLogins, SchoolLogin, SchoolLoginForm } from './logins'
+import { tell } from '../dialog'
 
 // Homework: the school module's own admin surface (Pronote or Schulmanager), and the grade rules the main module hosts for it.
 
@@ -307,9 +308,7 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
       if (!res.ok) {
         // 503 = module down, so the upstream tick could not be cleared. Saying
         // so is better than a silent no-op that looks like it worked.
-        window.alert(res.status === 503
-          ? t('homework.undoDown')
-          : t('homework.undoFailed'))
+        tell(t(res.status === 503 ? 'homework.undoDown' : 'homework.undoFailed'))
       }
       reload()
       setHistoryKey(k => k + 1)
@@ -425,15 +424,17 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
               )
             })}
           </div>
-          {synced.length > 0 && (
-            <div className="border-t border-gray-200 pt-3 flex flex-col gap-2">
-              <button disabled={syncing} onClick={runSync} className="btn btn-main">
-                {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
-              </button>
-              <p className="text-xs text-gray-600">{t('homework.syncHelp', { names: synced.join(', ') })}</p>
-            </div>
-          )}
         </div>
+        {/* For every connected child at once: a card of its own, or it looks like the last child's. */}
+        {synced.length > 0 && (
+          <div className="card mt-3 flex flex-col gap-2">
+            <p className="text-base font-bold">{t('homework.syncTitle', { names: synced.join(', ') })}</p>
+            <p className="text-sm text-gray-700">{t('homework.syncHelp')}</p>
+            <button disabled={syncing} onClick={runSync} className="btn btn-soft">
+              {syncing ? t('homework.syncing') : `🔄 ${t('homework.sync')}`}
+            </button>
+          </div>
+        )}
       </Section>
 
       <HomeworkCompletionsCard

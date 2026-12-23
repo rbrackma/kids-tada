@@ -18,6 +18,7 @@ import { SchoolChoice } from './main/values'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
 import ClassifyManager from './scans/ClassifyManager'
 import StorageManager from './storage/StorageManager'
+import { DialogHost } from './dialog'
 
 // Admin is made for a phone first (ADR-0067). Five main tabs, each with its own colour, in a bar
 // under the thumb. « Aujourd'hui » opens first: what waits for a parent, and the day at a glance.
@@ -254,6 +255,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
 
   return (
     <div className="min-h-screen font-sans" style={themeStyle(THEMES[route.tab])}>
+      <DialogHost />
       {/* Always in place, and always says where you are. A tap on it goes back up to the tiles. */}
       <header
         className="lg:hidden sticky top-0 z-30 bg-[#0d1424]/95 backdrop-blur border-b-4 border-[rgb(var(--accent))]"

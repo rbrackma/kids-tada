@@ -8,11 +8,12 @@
 //
 //   - words between tags:                 <p>Aucune tâche</p>
 //   - words in a prop a person reads:     title="Retirer", placeholder={`${n} pièces`}
-//   - words in a dialog or a message:  confirm('Delete?'), setError('Wrong'), { label: 'New' }
+//   - words in a dialog or a message:  ask('Delete?', …), setError('Wrong'), { label: 'New' }
 //   - a string with French letters or quotes anywhere else: setError('Échec')
 //
 // Commands and code (<code>…</code>), names that are the same in every language (NAMES below) and
-// thrown errors nobody sees are fine. For the rare line that is right as it is — a value stored in
+// thrown errors nobody sees are fine. It also refuses the browser's own pop-ups: confirm(), alert(), prompt()
+// (.claude/skills/homemade-popups). For the rare line that is right as it is — a value stored in
 // French by a module — end it with `// i18n-ok: why`.
 
 import fs from 'node:fs'
@@ -28,8 +29,11 @@ const APPS = ['apps/admin/src', 'apps/screen/src']
 const READ_PROPS = new Set(['title', 'placeholder', 'alt', 'label', 'hint', 'aria-label', 'aria-description', 'buttonLabel', 'ownerLabel'])
 
 // Object fields and calls that carry a text to one of those places.
-const READ_FIELDS = new Set(['title', 'label', 'text', 'hint', 'placeholder'])
-const READ_CALLS = new Set(['alert', 'confirm', 'window.alert', 'window.confirm', 'setError', 'setMessage', 'setStatus'])
+const READ_FIELDS = new Set(['yes', 'title', 'label', 'text', 'hint', 'placeholder'])
+const READ_CALLS = new Set(['ask', 'tell', 'setError', 'setMessage', 'setStatus'])
+
+// The browser's own pop-ups: `ask` and `tell` (Admin's dialog.tsx) instead.
+const BROWSER_POPUPS = /^((window|globalThis|self)\.)?(alert|confirm|prompt)$/
 
 // The same in French, English and German.
 const NAMES = new Set([
@@ -59,10 +63,16 @@ function check(file) {
   const lines = text.split(/\r?\n/)
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const found = []
+  const popups = []
 
   const report = (node, value) => {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))
     if (!lines[line].includes('i18n-ok')) found.push({ line: line + 1, text: value.replace(/\s+/g, ' ').trim() })
+  }
+
+  const popup = node => {
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))
+    popups.push(`${line + 1}: ${node.expression.getText(source)}()`)
   }
 
   // The literal pieces of a string or template, without what is computed inside it.
@@ -113,6 +123,7 @@ function check(file) {
     if (ts.isCallExpression(node) && READ_CALLS.has(node.expression.getText(source))) {
       node.arguments.forEach(argument => reportShown(argument, true))
     }
+    if (ts.isCallExpression(node) && BROWSER_POPUPS.test(node.expression.getText(source))) popup(node)
     const value = literal(node)
     if (value !== null && FRENCH.test(value)) report(node, value)
 
@@ -122,21 +133,32 @@ function check(file) {
 
   // One text can match two rules; say it once.
   const seen = new Set()
-  return found.filter(f => !seen.has(`${f.line}|${f.text}`) && seen.add(`${f.line}|${f.text}`))
+  return { popups, texts: found.filter(f => !seen.has(`${f.line}|${f.text}`) && seen.add(`${f.line}|${f.text}`)) }
 }
 
 let count = 0
+let popupCount = 0
 for (const app of APPS) {
   for (const file of sources(path.join(FRONTEND, app))) {
-    for (const { line, text } of check(file)) {
+    const name = path.relative(FRONTEND, file).replaceAll('\\', '/')
+    const { popups, texts } = check(file)
+    for (const { line, text } of texts) {
       count += 1
-      console.error(`${path.relative(FRONTEND, file).replaceAll('\\', '/')}:${line}: ${text}`)
+      console.error(`${name}:${line}: ${text}`)
+    }
+    for (const popup of popups) {
+      popupCount += 1
+      console.error(`${name}:${popup}`)
     }
   }
 }
 if (count > 0) {
   console.error(`\n${count} text(s) outside the catalogs: move them to src/i18n/{fr,en,de}.ts and use t('…').`)
   console.error('How: .claude/skills/translated-texts/SKILL.md')
-  process.exit(1)
 }
-console.log('Every text is in the translation catalogs.')
+if (popupCount > 0) {
+  console.error(`\n${popupCount} pop-up(s) of the browser: use Kids-TaDa's own.`)
+  console.error('How: .claude/skills/homemade-popups/SKILL.md')
+}
+if (count + popupCount > 0) process.exit(1)
+console.log("Every text is in the translation catalogs, and no pop-up is the browser's.")

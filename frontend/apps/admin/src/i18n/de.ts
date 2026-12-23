@@ -500,6 +500,7 @@ export const de: Same<typeof fr> = {
     less: 'Einklappen',
   },
   common: {
+    understood: 'Verstanden',
     save: 'Speichern',
     saving: 'Wird gespeichert…',
     cancel: 'Abbrechen',
@@ -1029,7 +1030,8 @@ export const de: Same<typeof fr> = {
     colourOf: 'Farbe von {subject}',
     displayName: 'Angezeigter Name (optional)',
     noSubject: 'Noch kein Fach: Sie kommen mit den ersten Hausaufgaben.',
-    syncHelp: 'Holt sofort neue Hausaufgaben, Noten und Stunden für: {names}. Sonst macht Kids-TaDa das von selbst, mehrmals am Tag.',
+    syncTitle: 'Hausaufgaben, Noten und Stunden von: {names}',
+    syncHelp: 'Kids-TaDa liest sie mehrmals am Tag von selbst neu ein. Dieser Knopf tut es sofort.',
   },
   grades: {
     title: 'Noten',
@@ -1198,8 +1200,8 @@ export const de: Same<typeof fr> = {
     tasksHelp: 'Setzt alle Aufgaben aller Kinder auf „nicht erledigt“ zurück. Schon verdiente Münzen bleiben unberührt.',
     coins: 'Münzzähler zurücksetzen',
     coinsHelp: 'Setzt den Münzstand aller Kinder auf null. Der Zustand der Aufgaben bleibt unberührt.',
-    confirmTasks: 'ALLE Aufgaben ALLER Kinder zurücksetzen? (Debug)\n\nSie sind dann wieder „nicht erledigt“. Schon verdiente Münzen werden nicht abgezogen.',
-    confirmCoins: 'Den Münzzähler ALLER Kinder auf null setzen? (Debug)\n\nDas lässt sich nicht rückgängig machen.',
+    confirmTasks: 'ALLE Aufgaben ALLER Kinder zurücksetzen?\n\nSie sind dann wieder „nicht erledigt“. Schon verdiente Münzen werden nicht abgezogen.',
+    confirmCoins: 'Den Münzzähler ALLER Kinder auf null setzen?\n\nDas lässt sich nicht rückgängig machen.',
   },
   modulePanel: {
     state: {

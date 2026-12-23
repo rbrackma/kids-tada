@@ -500,6 +500,7 @@ export const en: Same<typeof fr> = {
     less: 'Fold',
   },
   common: {
+    understood: 'Got it',
     save: 'Save',
     saving: 'Saving…',
     cancel: 'Cancel',
@@ -1029,7 +1030,8 @@ export const en: Same<typeof fr> = {
     colourOf: 'Colour of {subject}',
     displayName: 'Display name (optional)',
     noSubject: 'No subject yet: they come with the first homework.',
-    syncHelp: 'Fetches the new homework, grades and lessons right away for: {names}. Otherwise Kids-TaDa does it by itself, several times a day.',
+    syncTitle: 'Homework, grades and lessons of: {names}',
+    syncHelp: 'Kids-TaDa reads them again by itself, several times a day. This button does it right away.',
   },
   grades: {
     title: 'Grades',
@@ -1198,8 +1200,8 @@ export const en: Same<typeof fr> = {
     tasksHelp: 'Sets every task of every child back to "not done". Coins already earned are not touched.',
     coins: 'Reset the coin counter',
     coinsHelp: "Sets every child's coin balance to zero. Task states are not touched.",
-    confirmTasks: 'Reset ALL tasks of ALL children? (debug)\n\nThey will be "not done" again. Coins already earned are not taken back.',
-    confirmCoins: "Reset ALL children's coin counters to zero? (debug)\n\nThis can't be undone.",
+    confirmTasks: 'Reset ALL tasks of ALL children?\n\nThey will be "not done" again. Coins already earned are not taken back.',
+    confirmCoins: "Reset ALL children's coin counters to zero?\n\nThis can't be undone.",
   },
   modulePanel: {
     state: {
