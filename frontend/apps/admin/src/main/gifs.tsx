@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
-import { Field, Note, Rich, RowFold, Section } from '../ui'
+import { Field, Note, Rich, RowFold, Section, Switch } from '../ui'
 import { SecretHelp } from '../SecretHelp'
 import { useT } from '../i18n'
 
@@ -215,18 +215,10 @@ export function GiphyConnection({ state, onChanged }: { state: GiphyState; onCha
     return (
       <Section anchor="gifs.connect" icon="🔌" title={t('gifs.connect.title')} help={t('gifs.connect.help')}>
         <div className={`card border-l-8 ${on ? 'border-green-500' : 'border-gray-300'}`}>
-          <button
-            type="button" role="switch" aria-checked={on} className="w-full min-h-[3.5rem] flex items-center gap-3 text-left"
+          <Switch
+            on={on} title={t(on ? 'gifs.connect.on' : 'gifs.connect.off')} text={t(on ? 'gifs.connect.onText' : 'gifs.connect.offText')}
             onClick={() => change('/gifs/giphy-paused', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paused: on }) })}
-          >
-            <span className="flex-1 min-w-0">
-              <span className="block text-base font-bold">{t(on ? 'gifs.connect.on' : 'gifs.connect.off')}</span>
-              <span className="block text-sm text-gray-700">{t(on ? 'gifs.connect.onText' : 'gifs.connect.offText')}</span>
-            </span>
-            <span aria-hidden="true" className={`shrink-0 w-14 h-8 rounded-full p-1 transition-colors ${on ? 'bg-green-600' : 'bg-gray-300'}`}>
-              <span className={`block w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : ''}`} />
-            </span>
-          </button>
+          />
           {failed && <Note>{t('common.failed')}</Note>}
           <div className="mt-2 border-t border-gray-200">
             <RowFold title={<>🔑 {t('gifs.connect.keyTitle')}</>}>

@@ -368,6 +368,15 @@ def list_active_countdowns_for_child(db: Session, child_id: str) -> list[Countdo
     return sorted((c for c in rows if _should_show(c)), key=lambda c: (c.started_at, c.id))
 
 
+def call_off_unseen_countdowns(db: Session, child_id: str, hidden: set[str]) -> None:
+    """`child_id` just left the main kiosk: their running countdowns end without penalty. One for the
+    family pot goes on while another child of the pot is still there to see it."""
+    pot_seen = any(cid not in hidden for cid in pooled_child_ids())
+    for countdown in list_active_countdowns_for_child(db, child_id):
+        if _is_unresolved(countdown) and not (countdown.pool and pot_seen):
+            cancel_countdown(db, countdown.id)
+
+
 def _should_show(countdown: Countdown) -> bool:
     if _is_unresolved(countdown):
         return True

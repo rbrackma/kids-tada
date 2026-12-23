@@ -31,6 +31,12 @@ Touch their name. Name, colour and pot can change at any time; coins and history
 > **With scans or OneDrive:** the child's folder on the NAS carries their name. After a new name, rename that folder
 > too, and `CHILD_1_NAME` in `.env` if you use [OneDrive](enable-storage.md).
 
+## Hide a child from the main screen
+
+Under each child, switch off **Sur l'écran principal**. Their column leaves the kiosk within a minute, and the others get
+the room. Tasks, coins and history stay, and you still see the child everywhere in Admin. A super-hero mission running for
+them is called off, without penalty. Switch it on again to bring them back.
+
 ## Remove a child
 
 Touch the 🗑 beside their name and **type the name** to confirm. They leave the kiosk, but nothing is lost: **Enfants retirés**, at the bottom of

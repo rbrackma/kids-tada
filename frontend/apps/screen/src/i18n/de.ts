@@ -274,6 +274,10 @@ export const de: Same<typeof fr> = {
     startOver: 'Neu beginnen',
   },
   kiosk: {
+    nobodyHere: {
+      title: 'Niemand auf diesem Bildschirm',
+      text: 'Ein Elternteil kann ein Kind in Admin wieder anzeigen: System, dann Kinder.',
+    },
     common: {
       today: 'heute',
       close: 'Schließen',

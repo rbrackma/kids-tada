@@ -2471,6 +2471,8 @@ export default function App() {
     () => (loadCache<ChildConfig[]>('config') ? 'ok' : 'loading')
   )
   const [demo, setDemo] = useState(false)
+  // There are children, but none on this screen: not the same as a first start.
+  const [allHidden, setAllHidden] = useState(() => loadCache<boolean>('allHidden')?.data === true)
   const [helpOpen, setHelpOpen] = useState(false)
   const helpPointer = useHelpPointer()
   const [familyCoins, setFamilyCoins] = useState(0)
@@ -2494,9 +2496,15 @@ export default function App() {
       fetch(`${API}/config`)
         .then(r => r.json())
         .then(data => {
-          const loaded: ChildConfig[] = (data.children ?? []).map((c: {
+          // A parent can take a child off this screen (Admin → Système → Enfants).
+          const everybody: { on_main_screen?: boolean }[] = data.children ?? []
+          const shown = everybody.filter(c => c.on_main_screen !== false)
+          const nobodyHere = everybody.length > 0 && shown.length === 0
+          setAllHidden(nobodyHere)
+          saveCache('allHidden', nobodyHere)
+          const loaded: ChildConfig[] = (shown as any[]).map((c: {
             id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
-            super_hero_images?: { stop?: string; listen?: string }
+            super_hero_images?: { stop?: string; listen?: string }; on_main_screen?: boolean
           }) => ({
             id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
             superHeroEnabled: c.super_hero_enabled ?? true,
@@ -2608,7 +2616,7 @@ export default function App() {
   const loadCountdownsRef = useRef<() => void>(() => {})
   const onSuperHeroStarted = useCallback(() => loadCountdownsRef.current(), [])
   useEffect(() => {
-    if (children.length === 0) return
+    if (children.length === 0) { setCountdownsById({}); return }
     const load = () => {
       Promise.all(children.map(c => fetchCountdownsForChild(API, c.id).catch(() => [] as Countdown[]))).then(results => {
         setCountdownsById(Object.fromEntries(results.flat().map(c => [c.id, c])))
@@ -2748,7 +2756,14 @@ export default function App() {
         <HelpOverlay api={API} demoName={demo ? children[0]?.name ?? null : null} onClose={() => setHelpOpen(false)} />
       )}
       {/* No child configured: the Welcome screen and its checklist instead of empty columns. */}
-      {children.length === 0 && configState !== 'loading' && <WelcomeScreen api={API} demoName={null} />}
+      {children.length === 0 && allHidden && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8 text-center text-white">
+          <span aria-hidden="true" className="text-7xl">🌙</span>
+          <p className="text-3xl font-bold">{t('kiosk.nobodyHere.title')}</p>
+          <p className="text-xl text-white/85">{t('kiosk.nobodyHere.text')}</p>
+        </div>
+      )}
+      {children.length === 0 && !allHidden && configState !== 'loading' && <WelcomeScreen api={API} demoName={null} />}
       <div className={children.length === 0 ? 'hidden' : 'flex flex-1 min-h-0'}>
         {children.map((child, i) => (
           <React.Fragment key={child.id}>

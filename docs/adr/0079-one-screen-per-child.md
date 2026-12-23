@@ -1,7 +1,7 @@
 # ADR-0079: One Screen per Child, by Address
 
 **Date:** 2026-12-23
-**Status:** **Proposed.** Not built. One test on a real child's tablet decides the last detail (see « Test first »).
+**Status:** **Proposed.** Not built, except the switch « Sur l'écran principal » (part 4). One test on a real child's tablet decides the last detail (see « Test first »).
 
 **See also:** [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (what a child can reach) ·
 [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (home network) ·
@@ -106,6 +106,13 @@ Today's kiosk already answers any path, so this needs no new version. On a child
 | The page opens but stays empty | The filter blocks the data: part 2 repairs it, since page and data then share one address |
 
 The same three steps in Edge give the missing Family Safety column.
+
+### 4. Which screens show a child
+
+Each child in Admin → Système → 👧 Enfants has a switch, « Sur l'écran principal », on at the start. **Already built**, on its
+own: `/` leaves out the children who are switched off, and nothing else about them changes. The child's own screen
+comes as a second line beside it, with its address, so a child can be on the wall, on their own tablet, on both or on neither.
+Until that second line exists, a hidden child's super-hero missions are refused in Admin: nobody would see them.
 
 ## Order of work
 

@@ -92,6 +92,7 @@ export type ChildSummary = {
   id: string; name: string; coins: number
   coinsGainedToday: number; coinsLostToday: number
   color: string; coinPool: boolean
+  onMainScreen: boolean // false: a parent took them off the main kiosk
   superHeroEnabled: boolean // offered on the kiosk's « Appeler un super-héros » picker
   superHeroImages: SuperHeroImages // picture per superhero, or 'none' = text only on the kiosk
 }

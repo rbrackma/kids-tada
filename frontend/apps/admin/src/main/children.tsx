@@ -1,6 +1,6 @@
 import { type FormEvent, ReactNode, useCallback, useEffect, useState } from 'react'
 import { API } from '../shared'
-import { Check, Field, Note, RowFold, Section } from '../ui'
+import { Check, Field, Note, RowFold, Section, Switch } from '../ui'
 import { useT, type T } from '../i18n'
 import { LinkChild, SERVICES, fetchLinks, useLinksChanged, type LinkProvider, type Links } from './child_links'
 import { SecretHelp } from '../SecretHelp'
@@ -13,7 +13,7 @@ const GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-s
 const COLOURS = ['#f6bf26', '#e11d74', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#dc2626']
 
 type Child = { id: string; name: string; color: string; coin_pool: boolean; task_list_prefix: string; google_file: string }
-type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean }
+type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean; hidden_from_main_screen?: string[] }
 type Draft = Omit<Child, 'id'>
 
 const ACCOUNTS: { provider: LinkProvider; icon: string; href: string }[] = [
@@ -89,6 +89,13 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
               {removing === c.id && (
                 <RemoveChild child={c} onlyOnNas={!!data.deletion_only_on_nas} onRemoved={() => { setRemoving(null); changed() }} onCancel={() => setRemoving(null)} />
               )}
+              <div className="border-t border-gray-200 py-2">
+                <Switch
+                  on={!data.hidden_from_main_screen?.includes(c.id)} title={`📺 ${t('children.mainScreen')}`}
+                  text={t(data.hidden_from_main_screen?.includes(c.id) ? 'children.mainScreenOff' : 'children.mainScreenOn')}
+                  onClick={() => run(send(`/children/${c.id}/main-screen`, 'PUT', { shown: !!data.hidden_from_main_screen?.includes(c.id) }))}
+                />
+              </div>
               <Accounts child={c} siblings={data.children} links={links} onRetry={loadLinks} />
             </div>
           ))}

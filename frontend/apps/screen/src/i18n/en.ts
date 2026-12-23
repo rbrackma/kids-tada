@@ -274,6 +274,10 @@ export const en: Same<typeof fr> = {
     startOver: 'Start over',
   },
   kiosk: {
+    nobodyHere: {
+      title: 'Nobody on this screen',
+      text: 'A parent can put a child back in Admin: System, then Children.',
+    },
     common: {
       today: 'today',
       close: 'Close',

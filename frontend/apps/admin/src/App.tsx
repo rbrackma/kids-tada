@@ -128,9 +128,10 @@ export default function App() {
       .then(data => {
         const loaded: ChildSummary[] = (data.children ?? []).map((c: {
           id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
-          super_hero_images?: Partial<SuperHeroImages>
+          super_hero_images?: Partial<SuperHeroImages>; on_main_screen?: boolean
         }) => ({
           id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
+          onMainScreen: c.on_main_screen ?? true,
           superHeroEnabled: c.super_hero_enabled ?? true,
           superHeroImages: { ...DEFAULT_SUPER_HERO_IMAGES, ...c.super_hero_images },
           coins: 0, coinsGainedToday: 0, coinsLostToday: 0,

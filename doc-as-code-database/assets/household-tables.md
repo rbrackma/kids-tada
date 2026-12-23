@@ -15,6 +15,14 @@ The children, added and edited in Admin (Système → Enfants). Every other tabl
 | `position` | Order on the screen | number |  |
 | `removed_at` | Set when a parent removed the child; everything about them stays | date and time | can be empty |
 
+### hidden_from_main_screen
+
+The children a parent took off the main kiosk (Système → Enfants). Only the display: their tasks, coins and history go on.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child; no row means shown | text | identifies the row |
+
 ### household_settings
 
 The coins, the homework window and the school module, changed in Admin. One row.

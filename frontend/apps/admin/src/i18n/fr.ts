@@ -216,6 +216,9 @@ export const fr = {
     debug: 'Des outils pour chercher un problème. Au quotidien, rien à faire ici.',
   },
   children: {
+    mainScreen: 'Sur l’écran principal',
+    mainScreenOn: 'Visible sur l’écran de la maison.',
+    mainScreenOff: 'Caché. Ses tâches, ses pièces et son historique restent.',
     title: 'Les enfants',
     help: 'Un enfant ajouté ici apparaît sur l’écran en moins d’une minute. Touche son nom pour le modifier, et une ligne en dessous pour relier un compte.',
     first: 'Ajoute ton premier enfant',
@@ -633,6 +636,8 @@ export const fr = {
     claimed: 'réclamé',
   },
   superHeroes: {
+    unseen: 'Cet enfant n’est pas sur l’écran principal : personne ne verrait la mission.',
+    unseenLink: 'Le remettre',
     help: 'Les super-héros se lancent surtout depuis le kiosque (le 🦸 à côté du nom de chaque enfant). Ici tu peux ajuster ceux en cours, les annuler, forcer la pénalité, ou appliquer la pénalité de triche (×2) si l’enfant a dit « oui, j’ai arrêté » sans vraiment arrêter. Plusieurs peuvent tourner en même temps.',
     storyTitle: 'D’où vient l’idée ?',
     story: 'Les super-héros sont entrés dans Kids Tada grâce aux conseils du Centre médico-psychologique (CMP), en France, qui aide les enfants neurodivergents en difficulté. Une consigne y devient une mission : un héros, un temps qu’on voit passer, et une fin claire.',

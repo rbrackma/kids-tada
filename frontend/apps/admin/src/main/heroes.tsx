@@ -369,6 +369,8 @@ function StartMission({ children, tasks, stopOptions, onStart }: {
   const [started, setStarted] = useState(false)
 
   const targetChildIds = target === POOL_TARGET ? pooled.map(c => c.id) : [target]
+  // A mission nobody sees would only end by taking coins.
+  const unseen = !!target && !children.some(c => targetChildIds.includes(c.id) && c.onMainScreen)
   const suggestions = [...new Set(stopOptions.filter(o => targetChildIds.includes(o.childId)).map(o => o.label))]
   const pending = tasks.filter(task => targetChildIds.includes(task.childId) && !task.completed)
 
@@ -478,9 +480,15 @@ function StartMission({ children, tasks, stopOptions, onStart }: {
             </select>
           </Field>
         </div>
+        {unseen && (
+          <Note>
+            {t('superHeroes.unseen')}{' '}
+            <a href="#system/children" className="font-semibold underline">{t('superHeroes.unseenLink')} ›</a>
+          </Note>
+        )}
         {error && <Note>{error}</Note>}
         {started && <Note ok>{t('superHeroes.started')}</Note>}
-        <button onClick={submit} disabled={sending} className="btn btn-main">▶ {t('superHeroes.start')}</button>
+        <button onClick={submit} disabled={sending || unseen} className="btn btn-main">▶ {t('superHeroes.start')}</button>
       </div>
     </Section>
   )

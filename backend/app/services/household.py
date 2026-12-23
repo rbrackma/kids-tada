@@ -16,7 +16,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
-from app.models import HouseholdChild, HouseholdSettings
+from app.models import HiddenFromMainScreen, HouseholdChild, HouseholdSettings
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -177,6 +177,25 @@ def remove_child(db: Session, child: HouseholdChild) -> None:
 
 def restore_child(db: Session, child: HouseholdChild) -> None:
     update_child(db, child, removed_at=None, position=_next_position(db))
+
+
+def hidden_from_main_screen(db: Session) -> set[str]:
+    return {row.child_id for row in db.query(HiddenFromMainScreen)}
+
+
+def set_on_main_screen(db: Session, child_id: str, shown: bool) -> None:
+    """Everything the child has stays. Only a mission nobody can see any more is called off:
+    left running, it would end by taking coins."""
+    from app.services.countdowns import call_off_unseen_countdowns
+
+    row = db.get(HiddenFromMainScreen, child_id)
+    if shown and row is not None:
+        db.delete(row)
+    elif not shown and row is None:
+        db.add(HiddenFromMainScreen(child_id=child_id))
+    db.commit()
+    if not shown:
+        call_off_unseen_countdowns(db, child_id, hidden_from_main_screen(db))
 
 
 # --- Coins, homework, school ---------------------------------------------------------------

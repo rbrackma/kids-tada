@@ -213,6 +213,9 @@ export const en: Same<typeof fr> = {
     debug: 'Tools for tracking down a problem. Nothing to do here day to day.',
   },
   children: {
+    mainScreen: 'On the main screen',
+    mainScreenOn: 'Shown on the screen at home.',
+    mainScreenOff: 'Hidden. Tasks, coins and history stay.',
     title: 'The children',
     help: 'A child added here is on the kiosk in under a minute. Tap their name to change something, or a line below it to link an account.',
     first: 'Add your first child',
@@ -629,6 +632,8 @@ export const en: Same<typeof fr> = {
     claimed: 'claimed',
   },
   superHeroes: {
+    unseen: 'This child is not on the main screen: nobody would see the mission.',
+    unseenLink: 'Put them back',
     help: 'Superheroes are mostly started from the kiosk (the 🦸 next to each child\'s name). Here you can adjust the running ones, cancel them, force the penalty, or apply the cheating penalty (×2) if the child said "yes, I stopped" without really stopping. Several can run at once.',
     storyTitle: 'Where does the idea come from?',
     story: 'The superheroes came to Kids Tada thanks to the input of the Centre Médico-Psychologique (CMP) in France, which helps neurodivergent children with difficulties. An instruction becomes a mission: a hero, time you can see passing, and a clear end.',

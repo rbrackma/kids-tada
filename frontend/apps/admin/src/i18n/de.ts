@@ -213,6 +213,9 @@ export const de: Same<typeof fr> = {
     debug: 'Werkzeuge für die Fehlersuche. Im Alltag gibt es hier nichts zu tun.',
   },
   children: {
+    mainScreen: 'Auf dem Hauptbildschirm',
+    mainScreenOn: 'Auf dem Bildschirm zu Hause zu sehen.',
+    mainScreenOff: 'Ausgeblendet. Aufgaben, Münzen und Verlauf bleiben.',
     title: 'Die Kinder',
     help: 'Ein Kind, das du hier hinzufügst, ist in weniger als einer Minute auf dem Kiosk. Tippe auf den Namen, um etwas zu ändern, oder auf eine Zeile darunter, um ein Konto zu verknüpfen.',
     first: 'Füge dein erstes Kind hinzu',
@@ -629,6 +632,8 @@ export const de: Same<typeof fr> = {
     claimed: 'abgeholt',
   },
   superHeroes: {
+    unseen: 'Dieses Kind ist nicht auf dem Hauptbildschirm: Niemand würde die Mission sehen.',
+    unseenLink: 'Wieder anzeigen',
     help: 'Superhelden werden meist am Kiosk gestartet (das 🦸 neben dem Namen jedes Kindes). Hier kannst du laufende anpassen, abbrechen, die Strafe erzwingen oder die Schummelstrafe (×2) anwenden, wenn das Kind „ja, ich habe aufgehört“ gesagt hat, ohne wirklich aufzuhören. Mehrere können gleichzeitig laufen.',
     storyTitle: 'Woher kommt die Idee?',
     story: 'Die Superhelden kamen dank der Anregungen des Centre Médico-Psychologique (CMP) in Frankreich zu Kids Tada, das neurodivergenten Kindern mit Schwierigkeiten hilft. Aus einer Anweisung wird eine Mission: ein Held, sichtbar ablaufende Zeit und ein klares Ende.',

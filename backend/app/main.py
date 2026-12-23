@@ -293,17 +293,21 @@ def get_version() -> dict:
 def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
     from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
+    from app.services.household import hidden_from_main_screen
     from app.services.language import get_language
     from app.services.reward_unit import get_reward_unit
 
     hero_off = super_hero_disabled_child_ids(db)
     hero_images = super_hero_images(db)
+    hidden = hidden_from_main_screen(db)
     return {
         "children": [
             {
                 "id": c.id, "name": c.name, "color": c.color, "coin_pool": c.coin_pool,
                 "super_hero_enabled": c.id not in hero_off,
                 "super_hero_images": hero_images[c.id],
+                # All children, always: the kiosk leaves these out, Admin still needs them.
+                "on_main_screen": c.id not in hidden,
             }
             for c in settings.children
         ],

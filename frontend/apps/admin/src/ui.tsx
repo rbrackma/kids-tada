@@ -515,6 +515,21 @@ export function Check({ checked, onChange, disabled, children }: {
   )
 }
 
+// On or off, said in words and drawn: the whole row is the button.
+export function Switch({ on, title, text, onClick, disabled }: { on: boolean; title: string; text?: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onClick} className="w-full min-h-[3.5rem] flex items-center gap-3 text-left">
+      <span className="flex-1 min-w-0">
+        <span className="block text-base font-bold">{title}</span>
+        {text && <span className="block text-sm text-gray-700">{text}</span>}
+      </span>
+      <span aria-hidden="true" className={`shrink-0 w-14 h-8 rounded-full p-1 transition-colors ${on ? 'bg-green-600' : 'bg-gray-300'}`}>
+        <span className={`block w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : ''}`} />
+      </span>
+    </button>
+  )
+}
+
 // The line that says whether a service answers, with its links, on the dark canvas.
 export function StatusLine({ children }: { children: ReactNode }) {
   return <div className="mb-3 rounded-xl bg-white/10 px-3 py-2 text-sm text-white/90 flex flex-wrap items-center gap-x-4 gap-y-1">{children}</div>

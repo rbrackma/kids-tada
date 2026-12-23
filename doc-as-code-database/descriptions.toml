@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "household_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
 
 [[group]]
 id = "pronote"
@@ -353,6 +353,10 @@ coin_pool = "Whether their coins go to the family pot"
 task_list_prefix = "How the names of their Google lists start"
 google_file = "Which file in `secrets/` opens their Google Tasks; the name only"
 removed_at = "Set when a parent removed the child; everything about them stays"
+
+[table.backend.hidden_from_main_screen]
+_about = "The children a parent took off the main kiosk (Système → Enfants). Only the display: their tasks, coins and history go on."
+child_id = "Which child; no row means shown"
 
 [table.backend.household_settings]
 _about = "The coins, the homework window and the school module, changed in Admin. One row."

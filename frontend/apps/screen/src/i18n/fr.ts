@@ -278,6 +278,10 @@ export const fr = {
     startOver: 'Recommencer',
   },
   kiosk: {
+    nobodyHere: {
+      title: 'Personne sur cet écran',
+      text: 'Un parent peut remettre un enfant dans Admin : Système, puis Enfants.',
+    },
     common: {
       today: 'aujourd\'hui',
       close: 'Fermer',

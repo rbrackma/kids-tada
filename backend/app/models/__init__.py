@@ -770,6 +770,16 @@ class HouseholdChild(Base):
     removed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class HiddenFromMainScreen(Base):
+    """A child who is not on the main kiosk, chosen in Admin (Système → Enfants, ADR-0079). No row
+    means shown. Only the kiosk leaves them out: tasks, coins and history go on as before.
+    """
+
+    __tablename__ = "hidden_from_main_screen"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class HouseholdSettings(Base):
     """The household's coins, homework window and school module (ADR-0078). A single row, filled
     from .env at the first start and changed in Admin from then on.

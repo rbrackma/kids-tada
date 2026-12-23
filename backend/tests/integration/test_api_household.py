@@ -230,3 +230,49 @@ def test_a_locked_household_removes_a_child_only_on_the_nas(db, api, monkeypatch
 def test_the_lock_is_a_line_in_env():
     assert Settings(_env_file=None, demo_mode=False).child_deletion_only_on_nas is False
     assert Settings(_env_file=None, demo_mode=False, child_deletion_only_on_nas="true").child_deletion_only_on_nas is True
+
+
+def on_main_screen(api):
+    return {c["name"]: c["on_main_screen"] for c in api.get("/config").json()["children"]}
+
+
+def show(api, child_id, shown):
+    return api.put(f"/admin/household/children/{child_id}/main-screen", json={"shown": shown})
+
+
+def test_a_child_can_leave_the_main_screen_and_come_back(api):
+    api.post("/admin/household/children", json=LINA)
+    api.post("/admin/household/children", json={**LINA, "name": "Hugo"})
+    assert on_main_screen(api) == {"Lina": True, "Hugo": True}
+
+    assert show(api, "child1", False).status_code == 204
+    assert show(api, "child1", False).status_code == 204  # twice changes nothing
+    assert on_main_screen(api) == {"Lina": False, "Hugo": True}
+    # Saving the child's name or colour doesn't bring them back.
+    api.put("/admin/household/children/child1", json={**LINA, "color": "#2563eb"})
+    assert api.get("/admin/household/children").json()["hidden_from_main_screen"] == ["child1"]
+
+    show(api, "child1", True)
+    assert on_main_screen(api) == {"Lina": True, "Hugo": True}
+    assert show(api, "child9", False).status_code == 404
+
+
+def test_a_mission_nobody_can_see_ends_without_penalty(api):
+    for name in ("Lina", "Hugo"):
+        api.post("/admin/household/children", json={**LINA, "name": name, "coin_pool": True})
+
+    def start(**target):
+        body = {"label": "tablette", "duration_seconds": 600, "penalty_coins": 3, "mode": "stop", **target}
+        return api.post("/countdowns", json=body).json()["id"]
+
+    lina, hugo, both = start(child_id="child1"), start(child_id="child2"), start(pool=True)
+
+    def running():
+        return {c["id"] for c in api.get("/countdowns").json() if not c["cancelled"]}
+
+    show(api, "child1", False)
+    assert running() == {hugo, both}  # Hugo still sees the one for both
+    show(api, "child2", False)
+    assert running() == set()
+    assert lina not in running()
+    assert not any(c["penalty_applied"] for c in api.get("/countdowns").json())

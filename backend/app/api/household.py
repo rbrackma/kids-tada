@@ -52,6 +52,10 @@ class ChildOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class MainScreenIn(BaseModel):
+    shown: bool
+
+
 class RemoveIn(BaseModel):
     name: str = Field(max_length=100)
 
@@ -61,6 +65,7 @@ class ChildrenOut(BaseModel):
     removed: list[ChildOut]
     google_tokens: list[str]
     deletion_only_on_nas: bool
+    hidden_from_main_screen: list[str]
 
 
 class TokenIn(BaseModel):
@@ -87,6 +92,7 @@ def list_children(db: Session = DB):
         "children": household.children(db), "removed": household.removed_children(db),
         "deletion_only_on_nas": settings.child_deletion_only_on_nas,
         "google_tokens": household.google_tokens(),
+        "hidden_from_main_screen": sorted(household.hidden_from_main_screen(db)),
     }
 
 
@@ -112,6 +118,13 @@ def remove_child(child_id: str, body: RemoveIn, db: Session = DB) -> None:
     if not household.same_name(body.name, child.name):
         raise HTTPException(status_code=422, detail="wrong_name")
     household.remove_child(db, child)
+
+
+@router.put("/children/{child_id}/main-screen", status_code=204)
+def put_on_main_screen(child_id: str, body: MainScreenIn, db: Session = DB) -> None:
+    """Whether the kiosk everybody shares shows this child. Nothing of theirs is lost."""
+    _child(db, child_id)
+    household.set_on_main_screen(db, child_id, body.shown)
 
 
 @router.post("/children/{child_id}/restore", response_model=ChildOut)
