@@ -606,16 +606,16 @@ function RewardBanner({ rewards, balance }: { rewards: Reward[]; balance: number
 
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-black/25">
-      <span className="text-xs font-bold text-white shrink-0">
+      <span className="text-xs font-bold text-white">
         {remaining === 0
           ? t('kiosk.rewards.unlocked', { title: next.title })
           : t('kiosk.rewards.until', { count: remaining, icon, title: next.title })}
       </span>
-      <div className="flex gap-1 flex-wrap">
+      <div className="flex min-w-0 gap-1 flex-wrap">
         {active.map(r => (
           <span
             key={r.id}
-            className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap transition-colors ${
+            className={`max-w-full truncate text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
               r.affordable ? 'bg-green-500 text-white' : 'bg-white/20 text-white/70'
             }`}
           >
@@ -1812,7 +1812,7 @@ type ChildPanelCache = {
   setup?: TaskSetup | null
 }
 
-function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted, onGoogleConnection, confirmSeconds }: {
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted, onGoogleConnection, confirmSeconds, crowded }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean
   onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
@@ -1822,6 +1822,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   onSuperHeroStarted: () => void
   // What this child's last poll said about Google Tasks (ADR-0063), for the household pop-up.
   onGoogleConnection: (childId: string, connection: GoogleConnection | null) => void
+  crowded: boolean // three children or more side by side: narrow columns
   confirmSeconds: number // strict mode (ADR-0010); 0: a tap counts at once
 }) {
   const icon = useRewardUnitIcon()
@@ -2228,8 +2229,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
     sectionRefs.current.get(focusKey)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [focusKey])
 
+  const title = (
+    <h1 className={`truncate text-2xl lg:text-3xl font-extrabold text-white ${crowded ? 'w-full' : 'min-w-0'}`} title={name}>{name}</h1>
+  )
   return (
-    <div className="relative flex flex-col h-full p-3 md:p-5 gap-3" style={{ background: bg }}>
+    <div className={`relative flex flex-col h-full gap-3 ${crowded ? 'p-2 lg:p-4' : 'p-3 md:p-5'}`} style={{ background: bg }}>
       {/* Failed completion/claim, even after the retry — tells the child to tap again
           instead of leaving them wondering why it silently reverted. */}
       {actionError && (
@@ -2239,10 +2243,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         </div>
       )}
       {/* Narrow columns (two children on a 10" portrait screen, ADR-0060): the buttons and the
-          coins keep their size and never wrap; only the name gives way, with "…". */}
-      <div className="flex items-center justify-between gap-2 bg-black/30 rounded-2xl px-3 lg:px-4 py-2">
+          coins keep their size and never wrap; only the name gives way, with "…". From three
+          children on there is no room left for it, so it gets a line of its own. */}
+      <div className={`flex items-center justify-between gap-2 bg-black/30 rounded-2xl px-3 lg:px-4 py-2 ${crowded ? 'flex-wrap' : ''}`}>
+        {crowded && title}
         <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-          <h1 className="min-w-0 truncate text-2xl lg:text-3xl font-extrabold text-white" title={name}>{name}</h1>
+          {!crowded && title}
           {/* 48 px round buttons (40 px below 768 px): easy to hit with a child's finger. */}
           {/* Today's play time and what's left to earn, on tap (Steam, Windows, Family Link). */}
           <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
@@ -2776,6 +2782,7 @@ export default function App() {
                 onSuperHeroStarted={onSuperHeroStarted}
                 onGoogleConnection={handleGoogleConnection}
                 confirmSeconds={confirmSeconds}
+                crowded={children.length > 2}
               />
             </div>
           </React.Fragment>
