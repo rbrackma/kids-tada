@@ -16,6 +16,12 @@ x-build-args: &build-args
   VERSION: ${KIDS_TADA_BUILD_VERSION:-local}
   GIT_SHA: ${KIDS_TADA_BUILD_SHA:-unknown}
 
+# Marks an image built here, on this machine, so Watchtower leaves it alone. Without it, any
+# `docker compose up -d` that starts Watchtower again swaps the build for the last published
+# release within 5 minutes. CI doesn't build with this file, so published images never carry it.
+x-local-build: &local-build
+  com.centurylinklabs.watchtower.enable: "false"
+
 services:
   kids-tada-backend:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-backend:latest
@@ -23,6 +29,7 @@ services:
     build:
       context: ./backend
       args: *build-args
+      labels: *local-build
     ports:
       - "8000:8000"
     volumes:
@@ -80,6 +87,7 @@ services:
     build:
       context: ./modules/pronote
       args: *build-args
+      labels: *local-build
     ports:
       - "8001:8001"
     volumes:
@@ -109,6 +117,7 @@ services:
     build:
       context: ./modules/schulmanager
       args: *build-args
+      labels: *local-build
     ports:
       - "8006:8006"
     volumes:
@@ -140,6 +149,7 @@ services:
     build:
       context: ./modules/scan
       args: *build-args
+      labels: *local-build
     # `privileged` rather than a narrower `devices:` entry, on purpose: the iX500 powers
     # off when its cover closes and gets a NEW /dev/bus/usb node each time it is powered
     # on, and a static device mapping only contains the nodes that existed at start-up.
@@ -191,6 +201,7 @@ services:
     build:
       context: ./modules/classify
       args: *build-args
+      labels: *local-build
     ports:
       - "8002:8002"
     volumes:
@@ -225,6 +236,7 @@ services:
     build:
       context: ./modules/storage
       args: *build-args
+      labels: *local-build
     ports:
       - "8003:8003"
     volumes:
@@ -259,6 +271,7 @@ services:
     build:
       context: ./modules/familylink
       args: *build-args
+      labels: *local-build
     ports:
       - "8004:8004"
     volumes:
@@ -287,6 +300,7 @@ services:
     build:
       context: ./modules/steam
       args: *build-args
+      labels: *local-build
     ports:
       - "8005:8005"
     volumes:
@@ -313,6 +327,8 @@ services:
     profiles: ["familysafety"]
     build:
       context: ./modules/familysafety
+      args: *build-args
+      labels: *local-build
     ports:
       - "8008:8008"
     volumes:
@@ -336,6 +352,7 @@ services:
       context: ./frontend
       dockerfile: apps/screen/Dockerfile
       args: *build-args
+      labels: *local-build
     ports:
       - "12345:80"
     restart: unless-stopped
@@ -347,6 +364,7 @@ services:
       context: .
       dockerfile: frontend/apps/admin/Dockerfile
       args: *build-args
+      labels: *local-build
     ports:
       - "9999:80"
     restart: unless-stopped

@@ -481,7 +481,8 @@ export function GiphyKeywordsManager({ children, keywordsByChild, stats, onSave,
             onReset={onReset}
           />
         ))}
-        <GifsPerDownload stats={stats} onSaved={onStatsChanged} />
+        {/* Missing from a backend older than this page, as after a half-done update. */}
+        {stats.perDownloadMax !== undefined && <GifsPerDownload stats={stats} onSaved={onStatsChanged} />}
       </div>
     </Section>
   )

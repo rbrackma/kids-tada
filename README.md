@@ -607,7 +607,8 @@ sudo sh scripts/build-from-source.sh          # build from local source instead
 
 Build from source with the script, not a bare `--build`: it stamps the branch and commit, so
 Admin shows « build de main (51ed66c) » instead of a release number, and it stops Watchtower,
-which would otherwise swap the build back for GHCR's image within 5 minutes
+which would otherwise swap the build back for GHCR's image within 5 minutes. A build made here is also marked, so
+Watchtower skips it even when `docker compose up -d` starts it again
 ([Running `main` before it is released](docs/how-to/deploy-on-synology-nas.md#running-main-before-it-is-released)).
 
 **Watchtower only updates containers that already exist** — the command above (a

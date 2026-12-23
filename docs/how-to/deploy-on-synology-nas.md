@@ -581,9 +581,10 @@ look like it changed nothing:
   container did restart).
 - **A bare `--build` stamps no version.** The images say `build local`: you can tell it
   is not a release, but not which commit it is.
-- **Watchtower undoes a local build.** Within 5 minutes it sees that the running image is
-  not GHCR's `latest` and puts the release back. The script stops Watchtower and prints how
-  to turn it back on:
+- **Watchtower used to undo a local build.** Within 5 minutes it saw that the running image was
+  not GHCR's `latest` and put the last release back, even an older one. Images built with this
+  `compose.yml` are now marked (`com.centurylinklabs.watchtower.enable=false`), and it skips them. So a
+  later `docker compose up -d` is safe. They stay until you build again, or go back to releases:
 
   ```bash
   sudo docker compose pull && sudo docker compose up -d    # back to releases, Watchtower on

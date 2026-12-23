@@ -12,7 +12,9 @@
 #     This script stamps the branch (« build de main ») and the commit, or the release number
 #     when HEAD sits exactly on a release tag (v1.138.0).
 #   - Watchtower replaces any image that differs from GHCR's `latest` within 5 minutes, which
-#     would undo this build. The script stops it, and says how to turn it back on.
+#     would undo this build. Images built here are marked so that it skips them (compose.yml,
+#     x-local-build), even if a later `docker compose up -d` starts it again. The script also stops
+#     it, because the images running until now may not carry that mark.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -42,6 +44,6 @@ KIDS_TADA_BUILD_VERSION=$version KIDS_TADA_BUILD_SHA=$sha \
 docker compose "$@" stop kids-tada-watchtower
 echo
 echo "Done. Admin and the kiosk now show '$version' ($sha)."
-echo "Watchtower is stopped, so it does not swap this build back for the GHCR image."
+echo "It stays until you build again: Watchtower leaves images built here alone."
 echo "To go back to automatic updates from GHCR:"
 echo "  sudo docker compose pull && sudo docker compose up -d"

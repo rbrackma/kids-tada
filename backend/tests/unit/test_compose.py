@@ -42,6 +42,12 @@ def test_each_module_gets_only_its_own_key_folder(services):
         assert (COMPOSE.parent / "secrets" / folder / ".gitkeep").is_file(), folder
 
 
+def test_watchtower_leaves_an_image_built_on_the_nas_alone(services):
+    """Else it puts the last published release back over a newer local build."""
+    for name, service in app_services(services).items():
+        assert service["build"]["labels"] == {"com.centurylinklabs.watchtower.enable": "false"}, name
+
+
 def test_every_container_is_named_kids_tada_something(services):
     for name, service in services.items():
         assert service["container_name"].startswith("kids-tada-"), name

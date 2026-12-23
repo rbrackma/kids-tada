@@ -435,7 +435,7 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
       node: (
         <>
           {/* Giphy is optional: its steps come first until it is connected, then what to look for does */}
-          {gifStats.giphy !== 'ok' && <GiphyConnection state={gifStats.giphy} onChanged={refreshGifStats} />}
+          {gifStats.giphy && gifStats.giphy !== 'ok' && <GiphyConnection state={gifStats.giphy} onChanged={refreshGifStats} />}
           <GiphyKeywordsManager
             children={childrenWithCoins}
             keywordsByChild={giphyKeywords}
