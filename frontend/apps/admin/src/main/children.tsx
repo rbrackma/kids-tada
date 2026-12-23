@@ -34,7 +34,11 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
   return res
 }
 
-export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
+export function ChildrenPage({ onChanged, noHero, onHero }: {
+  onChanged: () => void
+  noHero: string[] // children without the 🦸 button on the kiosk
+  onHero: (childId: string, on: boolean) => Promise<unknown>
+}) {
   const t = useT()
   const [data, setData] = useState<Household | null>(null)
   const [failed, setFailed] = useState(false)
@@ -96,6 +100,14 @@ export function ChildrenPage({ onChanged }: { onChanged: () => void }) {
                   text={t(data.hidden_from_main_screen?.includes(c.id) ? 'children.mainScreenOff' : 'children.mainScreenOn')}
                   onClick={() => run(send(`/children/${c.id}/main-screen`, 'PUT', { shown: !!data.hidden_from_main_screen?.includes(c.id) }))}
                 />
+                {/* The button is in the child's column: no column, nothing to switch. */}
+                {!data.hidden_from_main_screen?.includes(c.id) && (
+                  <Switch
+                    on={!noHero.includes(c.id)} title={`🦸 ${t('subs.heroes')}`}
+                    text={t(noHero.includes(c.id) ? 'children.heroOff' : 'children.heroOn')}
+                    onClick={() => run(onHero(c.id, noHero.includes(c.id)))}
+                  />
+                )}
               </div>
               <Accounts child={c} siblings={data.children} links={links} onRetry={loadLinks} />
             </div>

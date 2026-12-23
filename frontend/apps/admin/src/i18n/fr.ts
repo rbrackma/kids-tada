@@ -217,6 +217,8 @@ export const fr = {
     mainScreen: 'Sur l’écran principal',
     mainScreenOn: 'Visible sur l’écran de la maison.',
     mainScreenOff: 'Caché. Ses tâches, ses pièces et son historique restent.',
+    heroOn: 'Son bouton 🦸 est à côté de son prénom sur l’écran.',
+    heroOff: 'Pas de bouton 🦸 sur l’écran. Tu peux toujours lancer une mission ici, dans Admin.',
     title: 'Les enfants',
     help: 'Un enfant ajouté ici apparaît sur l’écran en moins d’une minute. Touche son nom pour le modifier, et une ligne en dessous pour relier un compte.',
     first: 'Ajoute ton premier enfant',

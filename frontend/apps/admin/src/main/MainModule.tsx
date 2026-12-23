@@ -248,14 +248,16 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
   // The kiosk's superhero picker per child — local overrides on top of
   // /config so a toggle shows at once (App only reads /config on load).
   const [superHeroOverrides, setSuperHeroOverrides] = useState<Record<string, boolean>>({})
+  const superHeroOn = (c: ChildSummary) => superHeroOverrides[c.id] ?? c.superHeroEnabled
+  // Two pages have this switch: Super-héros and Système → Enfants. Rejects when it wasn't saved.
   const handleToggleSuperHero = (childId: string, enabled: boolean) => {
     setSuperHeroOverrides(o => ({ ...o, [childId]: enabled }))
-    fetch(`${API}/children/${childId}/super-hero`, {
+    return fetch(`${API}/children/${childId}/super-hero`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled }),
     }).then(r => { if (!r.ok) throw new Error(String(r.status)) })
-      .catch(() => setSuperHeroOverrides(o => ({ ...o, [childId]: !enabled })))
+      .catch(e => { setSuperHeroOverrides(o => ({ ...o, [childId]: !enabled })); throw e })
   }
 
   // Picture per child and superhero ('none' = text only) — same local-override
@@ -419,7 +421,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
           <SuperHeroesPage
             children={childrenWithCoins.map(c => ({
               ...c,
-              superHeroEnabled: superHeroOverrides[c.id] ?? c.superHeroEnabled,
+              superHeroEnabled: superHeroOn(c),
               superHeroImages: { ...c.superHeroImages, ...superHeroImageOverrides[c.id] },
             }))}
             tasks={tasks}
@@ -432,7 +434,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
             onDelete={id => sendDelete(`/countdowns/${id}`).catch(() => {}).finally(refreshCountdowns)}
             onAddOption={handleAddStopOption}
             onDeleteOption={handleDeleteStopOption}
-            onToggleSuperHero={handleToggleSuperHero}
+            onToggleSuperHero={(id, on) => { handleToggleSuperHero(id, on).catch(() => {}) }}
             onSetSuperHeroImage={handleSetSuperHeroImage}
           />
         </>
@@ -499,7 +501,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
   ]
 
   const system: { id: MainSystemSub; node: React.ReactNode }[] = [
-    { id: 'children', node: <ChildrenPage onChanged={onChildrenChanged} /> },
+    { id: 'children', node: <ChildrenPage onChanged={onChildrenChanged} noHero={children.filter(c => !superHeroOn(c)).map(c => c.id)} onHero={handleToggleSuperHero} /> },
     {
       id: 'settings',
       node: (

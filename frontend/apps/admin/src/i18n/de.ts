@@ -214,6 +214,8 @@ export const de: Same<typeof fr> = {
     mainScreen: 'Auf dem Hauptbildschirm',
     mainScreenOn: 'Auf dem Bildschirm zu Hause zu sehen.',
     mainScreenOff: 'Ausgeblendet. Aufgaben, Münzen und Verlauf bleiben.',
+    heroOn: 'Der 🦸-Knopf ist neben dem Namen auf dem Bildschirm.',
+    heroOff: 'Kein 🦸-Knopf auf dem Bildschirm. Hier in Admin kannst du weiterhin eine Mission starten.',
     title: 'Die Kinder',
     help: 'Ein Kind, das du hier hinzufügst, ist in weniger als einer Minute auf dem Kiosk. Tippe auf den Namen, um etwas zu ändern, oder auf eine Zeile darunter, um ein Konto zu verknüpfen.',
     first: 'Füge dein erstes Kind hinzu',

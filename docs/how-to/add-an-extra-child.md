@@ -37,6 +37,9 @@ Under each child, switch off **Sur l'écran principal**. Their column leaves the
 the room. Tasks, coins and history stay, and you still see the child everywhere in Admin. A super-hero mission running for
 them is called off, without penalty. Switch it on again to bring them back.
 
+Below it, **Super-héros** decides whether the child has the 🦸 button beside their name on the kiosk. Without it, you can
+still start a mission for them in Admin. It is the same switch as in Famille → Super-héros.
+
 ## Remove a child
 
 Touch the 🗑 beside their name and **type the name** to confirm. They leave the kiosk, but nothing is lost: **Enfants retirés**, at the bottom of

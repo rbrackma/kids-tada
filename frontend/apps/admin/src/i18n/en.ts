@@ -214,6 +214,8 @@ export const en: Same<typeof fr> = {
     mainScreen: 'On the main screen',
     mainScreenOn: 'Shown on the screen at home.',
     mainScreenOff: 'Hidden. Tasks, coins and history stay.',
+    heroOn: 'Their 🦸 button is next to their name on the screen.',
+    heroOff: 'No 🦸 button on the screen. You can still start a mission here in Admin.',
     title: 'The children',
     help: 'A child added here is on the kiosk in under a minute. Tap their name to change something, or a line below it to link an account.',
     first: 'Add your first child',
