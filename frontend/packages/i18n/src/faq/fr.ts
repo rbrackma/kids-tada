@@ -9,7 +9,7 @@ const fr = {
     items: {
       where: {
         q: 'Où sont gardés mes mots de passe ?',
-        a: 'Sur ton NAS, chez toi, et nulle part ailleurs. La clé Giphy et les identifiants de l’école sont dans la base de données, chiffrés. Tu les tapes une fois dans Admin ; Kids-TaDa les essaie, puis les garde.',
+        a: 'Sur ton NAS, chez toi, et nulle part ailleurs. La clé Giphy et les identifiants de l’école sont chiffrés, comme les connexions à Google, Steam et Microsoft. Tu les tapes une fois dans Admin ; Kids-TaDa les essaie, puis les garde.',
       },
       stolen: {
         q: 'Et si on vole le fichier de la base de données ?',
@@ -20,8 +20,8 @@ const fr = {
         a: 'Alors tout peut être lu : Kids-TaDa redémarre seul après une coupure de courant, donc la clé est forcément sur le NAS.\n\nUn volume chiffré protège si on ne vole que les disques. Sur Synology, ça se choisit à la création du volume. Contre le vol du NAS entier, il faut en plus garder la clé du volume sur un deuxième NAS.',
       },
       plain: {
-        q: 'Qu’est-ce qui n’est pas encore chiffré ?',
-        a: 'Les connexions à Google, Family Link, Steam, Family Safety et OneDrive. Ce sont des fichiers sur le NAS. Tes mots de passe Steam et Microsoft n’y sont pas, seulement un jeton de connexion. Celle de Family Link ouvre le compte Google du parent.',
+        q: 'Qu’est-ce qui n’est pas chiffré ?',
+        a: 'La connexion à OneDrive : le programme qui la garde ne sait pas lire un fichier chiffré. Elle ouvre le OneDrive de l’enfant, rien d’autre.\n\nEt tout ce qui n’est pas un mot de passe : tâches, pièces, devoirs, notes. Les connexions à Google, Family Link, Steam et Family Safety sont chiffrées.',
       },
       see: {
         q: 'Puis-je revoir un mot de passe que j’ai tapé ?',

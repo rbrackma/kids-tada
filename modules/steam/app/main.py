@@ -24,6 +24,7 @@ from app.api.grants import router as grants_router
 from app.api.playtime import router as playtime_router
 from app.core.config import ENV_FILE, settings
 from app.db.session import init_db
+from app.services.secret_file import encrypt_existing
 from app.services.steam_client import SteamAuthError, SteamClient, SteamError
 
 logger = logging.getLogger("uvicorn.error")
@@ -106,6 +107,7 @@ def _token_health_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    encrypt_existing(Path(settings.steam_module_credentials_file), Path(settings.steam_module_pin_file))
     if not settings.children:
         logger.warning(
             "No Steam children configured. Populate %s with STEAM_CHILD_1_ID and STEAM_CHILD_1_STEAMID.",

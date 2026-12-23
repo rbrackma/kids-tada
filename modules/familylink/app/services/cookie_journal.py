@@ -27,7 +27,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.models import CookieEvent, CookieSession
-from app.services.familylink_client import load_cookies
+from app.services.familylink_client import FamilyLinkAuthError, load_cookies
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -43,7 +43,7 @@ def _now() -> datetime:
 def cookie_names(cookie_file: Path) -> str:
     try:
         return ",".join(sorted(load_cookies(cookie_file)))
-    except OSError:
+    except (OSError, FamilyLinkAuthError):
         return ""
 
 

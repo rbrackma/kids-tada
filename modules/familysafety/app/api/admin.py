@@ -24,6 +24,7 @@ from app.services.familysafety_client import (
     authorize_url,
     code_from_address,
 )
+from app.services.secret_file import KEY_PROBLEM, SecretStorageError, ensure_key
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -66,6 +67,10 @@ def login(payload: LoginIn, client: FamilySafetyClient = Depends(get_client)) ->
         code = code_from_address(payload.address)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        ensure_key()  # first: the pasted address works only once
+    except SecretStorageError as exc:
+        raise HTTPException(status_code=503, detail=KEY_PROBLEM) from exc
     try:
         creds = client.exchange_code(code)
         candidate = new_client(creds)

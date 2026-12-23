@@ -853,7 +853,6 @@ export const fr = {
       secret: 'Essayé tout de suite auprès de l’école, puis gardé chiffré sur le NAS. Il ne s’affiche plus jamais.',
       disconnect: 'Déconnecter',
       confirmDisconnect: 'Effacer cet identifiant ? Les devoirs, l’emploi du temps et les notes ne seront plus mis à jour pour cet enfant.',
-      leftInEnv: '🔒 Les mots de passe sont maintenant gardés ici, chiffrés. Ils sont encore écrits dans .env : efface les lignes {lines}.',
     },
     status: {
       ok: 'OK',

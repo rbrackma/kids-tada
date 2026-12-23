@@ -12,7 +12,7 @@ def test_validate_google_tasks_access_logs_success(caplog):
     service = Mock()
     service.tasklists.return_value.list.return_value.execute.return_value = {"items": []}
 
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file") as credentials, patch(
+    with patch("app.services.gtasks_sync._credentials") as credentials, patch(
         "app.services.gtasks_sync.build", return_value=service
     ), patch(
         "app.services.gtasks_sync.resolve_secret_file", return_value=Path("google-api-token-account1.json")
@@ -20,7 +20,7 @@ def test_validate_google_tasks_access_logs_success(caplog):
         validate_google_tasks_access("google-api-token-account1.json")
 
     assert "Google Tasks API access verified" in caplog.text
-    assert credentials.call_args.args[1] == ["https://www.googleapis.com/auth/tasks"]
+    credentials.assert_called_once_with(Path("google-api-token-account1.json"))
     service.tasklists.return_value.list.assert_called_once_with(maxResults=1)
 
 
@@ -160,7 +160,7 @@ def test_fetch_tasks_for_token_uses_one_tasks_service_for_an_account():
         ChildConfig("child1", "Child 1", "Child 1 - ", "#f6bf26", "credentials.json", "shared.json")
     ]
 
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file") as credentials, patch(
+    with patch("app.services.gtasks_sync._credentials") as credentials, patch(
         "app.services.gtasks_sync.build", return_value=service
     ), patch(
         "app.services.gtasks_sync.fetch_tasks_for_children", return_value={"child1": []}
@@ -185,7 +185,7 @@ def test_fetch_task_lists_for_token_returns_only_matching_list_metadata():
         ChildConfig("child1", "Lina", "Lina - ", "#f6bf26", "credentials.json", "token.json")
     ]
 
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+    with patch("app.services.gtasks_sync._credentials"), patch(
         "app.services.gtasks_sync.build", return_value=service
     ):
         result = fetch_task_lists_for_token("token.json", children)
@@ -234,7 +234,7 @@ def test_build_service_for_token_builds_from_the_stored_oauth_token():
     from app.services.gtasks_sync import build_service_for_token
 
     service = Mock()
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file") as credentials, patch(
+    with patch("app.services.gtasks_sync._credentials") as credentials, patch(
         "app.services.gtasks_sync.build", return_value=service
     ) as build_fn:
         assert build_service_for_token("token.json") is service
@@ -251,7 +251,7 @@ def test_the_tasks_client_is_reused_until_the_token_file_changes(tmp_path):
     token = tmp_path / "token.json"
     token.write_text("{}", encoding="utf-8")
     first, second = MagicMock(), MagicMock()
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+    with patch("app.services.gtasks_sync._credentials"), patch(
         "app.services.gtasks_sync.build", side_effect=[first, second]
     ) as build:
         assert build_service_for_token(str(token)) is first
@@ -274,7 +274,7 @@ def test_each_thread_gets_its_own_tasks_client(tmp_path):
     token.write_text("{}", encoding="utf-8")
     services = [MagicMock(), MagicMock()]
     seen = []
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+    with patch("app.services.gtasks_sync._credentials"), patch(
         "app.services.gtasks_sync.build", side_effect=services
     ):
         seen.append(build_service_for_token(str(token)))

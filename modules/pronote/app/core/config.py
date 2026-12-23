@@ -53,7 +53,6 @@ class Settings(BaseSettings):
     pronote_lookahead_days: int = 30
 
     _children: list[PronoteChildConfig] = PrivateAttr(default_factory=list)
-    _passwords_in_env: set[str] = PrivateAttr(default_factory=set)
 
     def model_post_init(self, context: Any, /) -> None:
         extra = self.model_extra or {}
@@ -63,8 +62,6 @@ class Settings(BaseSettings):
             username = extra.get(f"pronote_child_{i}_educonnect_username")
             password = extra.get(f"pronote_child_{i}_educonnect_password")
             i += 1
-            if password:
-                self._passwords_in_env.add(str(child_id))
             if not (url and username and password):
                 continue  # a block a parent has emptied, once Admin had the login
             self._children.append(
@@ -86,11 +83,6 @@ class Settings(BaseSettings):
     @property
     def children(self) -> list[PronoteChildConfig]:
         return self._children
-
-    @property
-    def passwords_in_env(self) -> set[str]:
-        """Children whose password is still written in .env, moved or not."""
-        return self._passwords_in_env
 
 
 settings = Settings()

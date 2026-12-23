@@ -21,6 +21,7 @@ from app.db.session import get_db
 from app.services import cookie_journal
 from app.services.cookie_keeper import mark_pasted
 from app.services.familylink_client import FamilyLinkAuthError, FamilyLinkClient, FamilyLinkError
+from app.services.secret_file import KEY_PROBLEM, SecretStorageError, write_secret
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -46,8 +47,10 @@ def paste_cookie(payload: CookiePaste, db: Session = Depends(get_db)) -> dict:  
     """Overwrites the module's cookie file. Takes effect on the very next
     call -- FamilyLinkClient re-reads the file every time, never caches it."""
     path = _cookie_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(payload.cookie, encoding="utf-8")
+    try:
+        write_secret(path, payload.cookie)
+    except SecretStorageError as exc:
+        raise HTTPException(status_code=503, detail=KEY_PROBLEM) from exc
     # Remembered so the log can say how long this cookie lived (ADR-0052).
     mark_pasted(path)
     # And a new entry in the session journal: its life is followed from here.

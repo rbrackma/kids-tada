@@ -17,10 +17,15 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
 from app.core.config import ChildConfig, resolve_secret_file, settings
+from app.services.google_token import load_token
 from app.utils import parse_list_title
 
 logger = logging.getLogger("uvicorn.error")
 GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
+
+
+def _credentials(path: Path) -> Credentials:
+    return Credentials.from_authorized_user_info(load_token(path), [GOOGLE_TASKS_SCOPE])
 
 
 def validate_google_tasks_access(token_file: str) -> None:
@@ -33,7 +38,7 @@ def validate_google_tasks_access(token_file: str) -> None:
         return
 
     try:
-        credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
+        credentials = _credentials(path)
         service = build("tasks", "v1", credentials=credentials, cache_discovery=False)
         service.tasklists().list(maxResults=1).execute()
     except Exception:
@@ -175,7 +180,7 @@ def _build_service(token_file: str):
         cached = _clients.get(key)
     if cached is not None and cached[0] == changed:
         return cached[1]
-    credentials = Credentials.from_authorized_user_file(path, [GOOGLE_TASKS_SCOPE])
+    credentials = _credentials(path)
     service = build("tasks", "v1", credentials=credentials, cache_discovery=False)
     with _clients_lock:
         _clients[key] = (changed, service)

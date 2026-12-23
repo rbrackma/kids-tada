@@ -29,11 +29,11 @@ whole Google account, could be there too: an exception to
 - **No folder, no storing.** With an older `compose.yml` the folder isn't mounted. A key made inside the
   container would vanish with the next update, so the module refuses, and keeps reading `.env` meanwhile.
 - **`.env` is read once more, to move.** At start, a login found there is stored encrypted. From then on Admin
-  has the last word: a login disconnected there doesn't come back from `.env`. Admin asks to delete the lines.
+  has the last word: a login disconnected there doesn't come back from `.env`. The lines can then be
+  deleted ([how](../security.md#moving-away-from-an-older-set-up)). Admin first reminded of it; removed as noise.
 - **Schulmanager asks what it needs to know.** When a login covers several children or schools, Admin shows them to
   choose from; no more ids to look up. A new password counts for every child on the same login.
 - **`FAMILYLINK_INITIAL_COOKIE` is gone.** The cookie is pasted to the module only. A cookie already stored stays.
-  The module warns in its log while the line is still in `.env`.
 
 What stays in `.env` is settings: names, ids, addresses, which modules run.
 

@@ -14,6 +14,8 @@ os.environ["STEAM_MODULE_CREDENTIALS_FILE"] = str(_tmp / "credentials.json")
 os.environ["STEAM_MODULE_PIN_FILE"] = str(_tmp / "pin.txt")
 (_tmp / ".env").write_text("", encoding="utf-8")
 os.environ["KIDS_TADA_ENV_FILE"] = str(_tmp / ".env")
+# The key to the sign-in goes beside that .env, never in the household's secrets folder.
+(_tmp / "secrets" / "steam").mkdir(parents=True)
 
 import pytest
 

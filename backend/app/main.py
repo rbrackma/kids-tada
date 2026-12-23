@@ -43,6 +43,7 @@ from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import get_db, init_db
 from app.services.countdowns import sweep_expired_countdowns
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
+from app.services.google_token import encrypt_tokens_in_secrets
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -151,6 +152,7 @@ def log_google_tasks_startup_status(children: list[ChildConfig]) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    encrypt_tokens_in_secrets()
     log_google_tasks_startup_status(settings.children)
     if settings.demo_active:
         from app.services.task_provider import DemoTaskProvider, set_task_provider

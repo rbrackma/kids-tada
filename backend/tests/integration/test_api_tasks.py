@@ -101,7 +101,7 @@ def mocked_children(monkeypatch):
     service.tasks.return_value.list.side_effect = tasks_list
     service.tasks.return_value.patch.side_effect = tasks_patch
 
-    with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+    with patch("app.services.gtasks_sync._credentials"), patch(
         "app.services.gtasks_sync.build", return_value=service
     ):
         yield MockedChildren(service, TestSession)

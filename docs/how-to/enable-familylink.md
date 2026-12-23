@@ -149,7 +149,7 @@ expected, not an error.
 
 ## 3. Give it a cookie
 
-Send it to the module, which keeps it on its own volume:
+Send it to the module, which keeps it encrypted on its own volume:
 
 ```bash
 python3 -c "

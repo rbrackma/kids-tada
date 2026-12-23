@@ -26,8 +26,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import tempfile
 import threading
 import time
 import urllib.error
@@ -37,6 +35,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+from app.services.secret_file import read_secret, write_secret
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -92,7 +92,7 @@ class Credentials:
     @classmethod
     def load(cls, path: Path) -> Credentials:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(read_secret(path))
             return cls(**{k: str(v) for k, v in data.items() if k in cls.__dataclass_fields__})
         except FileNotFoundError as exc:
             raise FamilySafetyAuthError("Not signed in to Microsoft yet.") from exc
@@ -100,16 +100,9 @@ class Credentials:
             raise FamilySafetyAuthError("The saved Microsoft sign-in can't be read.") from exc
 
     def save(self, path: Path) -> None:
-        """All or nothing: a half-written file would lose the only valid token."""
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".signin-")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(asdict(self), f)
-            os.replace(tmp, path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        """Microsoft gives a new token at each use, and the old one stops working: a renewal is
+        always kept, a first sign-in only when it can be encrypted."""
+        write_secret(path, json.dumps(asdict(self)), renewal=True)
 
     def usable(self, now: datetime) -> bool:
         if not self.access_token or not self.expires_at:

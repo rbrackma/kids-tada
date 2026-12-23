@@ -98,6 +98,11 @@ class Settings(BaseSettings):
             self._children.append(SteamChildConfig(id=child_id, steamid=steamid))
 
     @property
+    def secrets_dir(self) -> Path:
+        """Beside .env, so in the deployment folder: /app/secrets/steam in the container."""
+        return ENV_FILE.parent / "secrets" / "steam"
+
+    @property
     def children(self) -> list[SteamChildConfig]:
         return self._children
 

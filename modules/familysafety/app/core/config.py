@@ -84,6 +84,11 @@ class Settings(BaseSettings):
             self._children.append(FamilySafetyChildConfig(id=child_id, member_id=member_id))
 
     @property
+    def secrets_dir(self) -> Path:
+        """Beside .env, so in the deployment folder: /app/secrets/familysafety in the container."""
+        return ENV_FILE.parent / "secrets" / "familysafety"
+
+    @property
     def children(self) -> list[FamilySafetyChildConfig]:
         return self._children
 

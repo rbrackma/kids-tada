@@ -213,8 +213,9 @@ encrypted, and never shown again. None of them belongs in `.env`.
 |---|---|---|
 | Giphy key | The backend's database | **Encrypted**; the key is `secrets/database.key` |
 | School logins (Pronote, Schulmanager) | The school module's own database | **Encrypted**; the key is `secrets/pronote/` or `secrets/schulmanager/database.key` |
-| Google Tasks files | `secrets/` | Plain text |
-| Family Link, Steam, Family Safety and OneDrive sign-ins | A file on each module's own volume | Plain text |
+| Google Tasks token | `secrets/` | **Encrypted**; the key is on the backend's volume |
+| Family Link, Steam and Family Safety sign-ins | A file on each module's own volume | **Encrypted**; the key is `signin.key` in `secrets/<module>/` |
+| OneDrive sign-in | A file on its own volume | Plain text: the sync program can't open an encrypted one ([why](docs/adr/0076-sign-ins-in-files-are-encrypted.md)) |
 
 - **Stolen database file, or a backup of it:** the encrypted passwords can't be read without the key file, which is in
   another folder. Back the two up separately.

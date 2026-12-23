@@ -383,8 +383,8 @@
       <li><strong>A lost key file costs little:</strong> enter the password again. Tasks and coins are untouched.</li>
     </ul>
     <p>
-      The Google, Family Link, Steam, Family Safety and OneDrive sign-ins don't follow this flow yet: they are
-      files on the NAS, in plain text. The full list is in <a href="../docs/security.md">Security</a>, and the
+      The Google, Family Link, Steam, Family Safety and OneDrive sign-ins don't follow this flow: they are files
+      on the NAS, encrypted as well, except OneDrive's. The full list is in <a href="../docs/security.md">Security</a>, and the
       picture of where each file is in the
       <a href="../doc-as-code-architecture/#passwords-and-keys">architecture page</a>.
     </p>
@@ -399,6 +399,9 @@
 
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+  // Before anything is awaited: otherwise Mermaid may first draw the "Loading…" texts, as errors.
+  mermaid.initialize({ startOnLoad: false });
 
   // ELK lays subgraphs out top-to-bottom instead of dagre's tendency to place
   // sibling subgraphs side by side — falls back to the default layout if the

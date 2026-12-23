@@ -24,6 +24,7 @@ from app.api.playtime import router as playtime_router
 from app.core.config import ENV_FILE, settings
 from app.db.session import init_db
 from app.services.familysafety_client import FamilySafetyClient
+from app.services.secret_file import encrypt_existing
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -76,6 +77,7 @@ def _sign_in_job() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    encrypt_existing(Path(settings.familysafety_module_credentials_file))
     if not settings.children:
         logger.warning(
             "No Family Safety children configured. Populate %s with FAMILYSAFETY_CHILD_1_ID and "

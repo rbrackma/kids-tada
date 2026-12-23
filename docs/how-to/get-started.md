@@ -81,6 +81,8 @@ secrets/google-api-credentials-account1.json
 secrets/google-api-token-account1.json
 ```
 
+Kids-TaDa encrypts the token in that folder the first time it uses it. Keep the original on your computer.
+
 **Check it worked:** the checklist's step 2 turns ✅ within a minute.
 
 **If it didn't:**

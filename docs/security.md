@@ -11,7 +11,8 @@ Microsoft. This page says, for each password, where it is on the NAS, who can re
   opens them is a separate file, in another folder.
 - **Somebody who has your whole NAS can.** Kids-TaDa starts by itself after a power cut, so everything it
   needs is on the NAS.
-- **Google, Steam, Microsoft and OneDrive sign-ins are not encrypted yet.** They are files on the NAS.
+- **The Google, Family Link, Steam and Family Safety sign-ins are encrypted too.** Only OneDrive's is not: the program
+  that uses it can't open an encrypted one.
 - **No password belongs in `.env`.**
 
 ## Where everything is
@@ -26,10 +27,13 @@ folder Docker looks after, usually under `/volume1/@docker/volumes/`.
 | Schulmanager logins | Volume `kids-tada-school-schulmanager-data`, in `schulmanager.db` | **Encrypted**, email and password |
 | The key for Giphy | `secrets/database.key` in the project folder | A file only the NAS administrator can read |
 | The key for each school | `secrets/pronote/database.key`, `secrets/schulmanager/database.key` | Same; each module sees only its own |
-| Google Tasks files | `secrets/google-api-…json` | Plain text |
-| Family Link session | Volume `kids-tada-familylink-data`, `familylink-cookie.txt` | Plain text. It opens the parent's Google account |
-| Steam and Family Safety sign-ins | Volumes `kids-tada-steam-data`, `kids-tada-familysafety-data` | Plain text. Only a sign-in token: you type your password on Steam's or Microsoft's own page |
-| OneDrive sign-in | Volume `kids-tada-storage-onedrive-…-data` | Plain text, a sign-in token as well |
+| Google Tasks token | `secrets/google-api-token-….json` | **Encrypted** |
+| The key for Google | Volume `kids-tada-backend-data`, `google.key` | On purpose not in `secrets/`, beside the token |
+| Google app file | `secrets/google-api-credentials-….json` | Plain text. Opens no account by itself, and the NAS doesn't need it: you can delete it there |
+| Family Link session | Volume `kids-tada-familylink-data`, `familylink-cookie.txt` | **Encrypted**. It opens the parent's Google account |
+| Steam and Family Safety sign-ins | Volumes `kids-tada-steam-data`, `kids-tada-familysafety-data` | **Encrypted**. Only a sign-in token: you type your password on Steam's or Microsoft's own page |
+| The keys for these three | `secrets/familylink/`, `secrets/steam/`, `secrets/familysafety/`, `signin.key` in each | Each module sees only its own |
+| OneDrive sign-in | Volume `kids-tada-storage-onedrive-…-data` | **Plain text**, a sign-in token as well. It opens that child's OneDrive |
 | Tasks, coins, homework, grades, screen time | The databases above | Readable: not passwords, but private |
 | `.env` | The project folder | Plain text: names, ids and settings, **no password** |
 
@@ -53,7 +57,8 @@ fingerprint. Kids-TaDa has to *use* it at the school's door, so it must be able 
 
 | Somebody has | Can they read your passwords? |
 |---|---|
-| One database file, or a backup of the volumes | The Giphy key and school logins: **no**. In a backup of the Family Link, Steam, Family Safety and OneDrive volumes, those sign-ins: **yes** |
+| One database file, or a backup of the volumes | **No**, except OneDrive's sign-in, in a backup of its volume. Backups made before this version still hold the others |
+| The `secrets/` folder alone | **No**: the Google token in it is encrypted, with a key kept elsewhere |
 | A `database.key` alone | No, there is nothing in it to open |
 | The whole NAS, or an administrator account on it | **Yes** |
 | Your Wi-Fi, for example a child on a tablet | They can't read them. But **Admin has no password of its own yet**: anyone on the Wi-Fi can open it, and replace or erase a login ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)) |
@@ -76,17 +81,19 @@ fingerprint. Kids-TaDa has to *use* it at the school's door, so it must be able 
 ## Moving away from an older set-up
 
 School passwords used to be in `.env`. At the first start after the update, Kids-TaDa moves them into the encrypted
-database by itself. Admin → École → « Connexion » then reminds you to delete them from `.env`:
+database by itself. Nothing reads the old lines
+any more, but they still hold the passwords in plain text, so delete them:
 
-1. Check that each child shows **OK** there.
+1. In Admin → École → « Connexion », check that each child shows **OK**.
 2. Delete the lines that start with `PRONOTE_CHILD_` or `SCHULMANAGER_CHILD_`, and `FAMILYLINK_INITIAL_COOKIE` if you
    have it. An old copy of `.env` in a backup still holds them.
-3. Run `sudo docker compose up -d`. The reminder goes away.
+3. Run `sudo docker compose up -d`.
 
 ## If something goes wrong
 
 | What happens | What to do |
 |---|---|
+| `signin.key` or `google.key` is lost | Sign in to that service again. For Google, copy the token from your computer to `secrets/` again |
 | `database.key` is lost, or a database is restored without it | Admin says « À reconnecter ». Enter that password again; nothing else is lost |
 | You think somebody has read a password | Change it at the service first, then in Admin |
 | Admin says the key's folder is missing | `compose.yml` is an older one. `git pull`, then start Kids-TaDa again |
@@ -98,7 +105,8 @@ database by itself. Admin → École → « Connexion » then reminds you to del
   accepting one. A test in the backend and in each school module fails on such a column in plain text.
 - An endpoint never returns a password, a username or a key. It returns a state: `ok`, `broken`, `disconnected`.
 - Code: `backend/app/db/secret_store.py`, `modules/pronote/app/db/secret_store.py`,
-  `modules/schulmanager/app/db/secret_store.py`.
+  `modules/schulmanager/app/db/secret_store.py`. For sign-ins in files: `app/services/secret_file.py` in the Steam,
+  Family Safety and Family Link modules, `backend/app/services/google_token.py`.
 - Pictures: [what happens to a password](../doc-as-code-specifications/#functional-flows) (Flow 11) and
   [where each one is](../doc-as-code-architecture/#passwords-and-keys).
 - Every table, and which columns are encrypted: [the database page](../doc-as-code-database/).
@@ -106,4 +114,5 @@ database by itself. Admin → École → « Connexion » then reminds you to del
   checklist. The short answers for parents are in the FAQ, `frontend/packages/i18n/src/faq/`
   ([ADR-0074](adr/0074-frequently-asked-questions.md)).
 - Decisions: [ADR-0069](adr/0069-passwords-in-the-database-are-encrypted.md) (encryption),
-  [ADR-0071](adr/0071-school-logins-entered-in-admin.md) (school logins).
+  [ADR-0071](adr/0071-school-logins-entered-in-admin.md) (school logins),
+  [ADR-0076](adr/0076-sign-ins-in-files-are-encrypted.md) (sign-ins in files).

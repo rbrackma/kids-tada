@@ -20,7 +20,6 @@ Cookie values are never logged -- only names, and outcomes.
 from __future__ import annotations
 
 import logging
-import os
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -28,7 +27,8 @@ from datetime import UTC, datetime
 from http.cookies import SimpleCookie
 from pathlib import Path
 
-from app.services.familylink_client import USER_AGENT, load_cookies
+from app.services.familylink_client import USER_AGENT, FamilyLinkAuthError, load_cookies
+from app.services.secret_file import write_secret
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -65,15 +65,17 @@ def parse_set_cookies(headers: list[str]) -> dict[str, str]:
 def write_cookie_header(path: Path, cookies: dict[str, str]) -> None:
     """Rewrites the cookie file as one ``name=value; ...`` line (a format load_cookies
     reads), atomically: a crash mid-write never leaves half a session behind."""
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text("; ".join(f"{k}={v}" for k, v in cookies.items()), encoding="utf-8")
-    os.replace(tmp, path)
+    write_secret(path, "; ".join(f"{k}={v}" for k, v in cookies.items()), renewal=True)
 
 
 def rotate(cookie_file: Path, opener=urllib.request.urlopen) -> Rotation:
     if not cookie_file.exists():
         return Rotation("no-cookie", [])
-    cookies = load_cookies(cookie_file)
+    try:
+        cookies = load_cookies(cookie_file)
+    except FamilyLinkAuthError as err:  # its key is gone: only a new cookie helps
+        logger.warning("Cookie rotation: %s", err)
+        return Rotation("failed", [])
     request = urllib.request.Request(
         ROTATE_URL,
         data=ROTATE_BODY,

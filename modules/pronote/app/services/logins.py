@@ -29,10 +29,7 @@ def import_from_env(db: Session) -> None:
             continue
         try:
             save(db, child)
-            logger.info(
-                "Moved the login of %s from .env, encrypted. Delete its password from .env now.",
-                child.id,
-            )
+            logger.info("Moved the login of %s from .env, encrypted", child.id)
         except SecretStorageError as exc:
             # An older compose.yml: .env keeps working until `git pull`.
             logger.warning("%s: the login of %s is still read from .env", exc, child.id)
@@ -84,8 +81,6 @@ def describe(db: Session) -> list[dict]:
             {
                 "child_id": child_id,
                 "state": state,
-                # Its password is still written in .env, where nothing reads it any more.
-                "left_in_env": row is not None and child_id in settings.passwords_in_env,
                 "url": config.url if config else row.url or "",
                 "type_user": config.type_user if config else row.type_user or "eleve",
             }

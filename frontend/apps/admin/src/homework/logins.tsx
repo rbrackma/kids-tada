@@ -6,7 +6,7 @@ import { useT } from '../i18n'
 // it, keeps it encrypted, and never gives it back: this page only learns whether it works.
 
 export type SchoolLogin = {
-  childId: string; state: 'ok' | 'broken' | 'disconnected'; leftInEnv: boolean
+  childId: string; state: 'ok' | 'broken' | 'disconnected'
   // Pronote: the school's address and whose account it is. Schulmanager: how it grades.
   url: string; typeUser: string; gradeScale: string
 }
@@ -20,7 +20,7 @@ export async function fetchLogins(api: string): Promise<SchoolLogin[] | null> {
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`logins ${res.status}`)
   return (await res.json()).map((l: Record<string, never>) => ({
-    childId: l['child_id'], state: l['state'], leftInEnv: l['left_in_env'],
+    childId: l['child_id'], state: l['state'],
     url: l['url'] ?? '', typeUser: l['type_user'] ?? 'eleve', gradeScale: l['grade_scale'] ?? 'noten',
   }))
 }

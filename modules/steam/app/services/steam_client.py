@@ -44,6 +44,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from app.services import protobuf_lite as pb
+from app.services.secret_file import read_secret, write_secret
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -98,7 +99,7 @@ def jwt_expiry(token: str) -> datetime:
 
 @dataclass(frozen=True)
 class Credentials:
-    """What the QR sign-in leaves behind; stored as JSON on the module's volume."""
+    """What the QR sign-in leaves behind; stored as JSON, encrypted, on the module's volume."""
 
     refresh_token: str
     steamid: str
@@ -109,17 +110,14 @@ class Credentials:
         return jwt_expiry(self.refresh_token)
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(asdict(self)), encoding="utf-8")
-        tmp.replace(path)
+        write_secret(path, json.dumps(asdict(self)))
 
     @classmethod
     def load(cls, path: Path) -> Credentials:
         if not path.exists():
             raise SteamAuthError("Not signed in to Steam yet -- open the module's /admin/login page.")
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(read_secret(path))
             return cls(refresh_token=data["refresh_token"], steamid=str(data["steamid"]),
                        account_name=data.get("account_name", ""))
         except (ValueError, KeyError) as exc:

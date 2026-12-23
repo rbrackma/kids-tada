@@ -112,7 +112,7 @@ MODULES = {
                            "last_run_at": iso(minutes=12), "last_success_at": iso(minutes=12), "pending_sync": p}
                           for c, n, k, s, d, p in [("child1", "Lina", "4e B", "ok", "", 0),
                                                    ("child2", "Hugo", "CM2", "error", "ConnectionError: timed out", 2)]],
-        "/admin/logins": [{"child_id": c, "state": "ok", "left_in_env": c == "child1", "type_user": "eleve",
+        "/admin/logins": [{"child_id": c, "state": "ok", "type_user": "eleve",
                            "url": "https://demo.index-education.net/pronote/eleve.html"} for c in ("child1", "child2")],
         "/admin/subjects": [{"id": i, "school_year_id": 1, "name": n.upper(), "display_name": n, "color": c,
                              "homework_count": 9 - i} for i, (n, c) in enumerate(SUBJECTS)],
@@ -179,7 +179,7 @@ def school_login(method: str, path: str, sent: bytes) -> tuple[int, dict]:
     for key in ("/admin/logins", "/admin/status"):
         school[key] = [row for row in school[key] if row["child_id"] != child]
     if method == "PUT":
-        school["/admin/logins"].append({"child_id": child, "state": "ok", "left_in_env": False, "type_user": "eleve", "url": ""})
+        school["/admin/logins"].append({"child_id": child, "state": "ok", "type_user": "eleve", "url": ""})
         school["/admin/status"].append({"child_id": child, "name": child, "school_class": "4e B", "status": "ok", "detail": "",
                                         "homework_total": 12, "last_run_at": iso(), "last_success_at": iso(), "pending_sync": 0})
     return 200, {}

@@ -7,7 +7,7 @@ const en: Same<typeof fr> = {
     items: {
       where: {
         q: 'Where are my passwords kept?',
-        a: 'On your NAS, at home, and nowhere else. The Giphy key and the school logins are in the database, encrypted. You type them once in Admin; Kids-TaDa tries them, then keeps them.',
+        a: 'On your NAS, at home, and nowhere else. The Giphy key and the school logins are encrypted, like the sign-ins to Google, Steam and Microsoft. You type them once in Admin; Kids-TaDa tries them, then keeps them.',
       },
       stolen: {
         q: 'What if somebody steals the database file?',
@@ -18,8 +18,8 @@ const en: Same<typeof fr> = {
         a: 'Then everything can be read: Kids-TaDa starts by itself after a power cut, so the key has to be on the NAS.\n\nAn encrypted volume protects you if only the disks are stolen. On Synology you choose this when you create the volume. Against theft of the whole NAS, the volume’s key also has to be kept on a second NAS.',
       },
       plain: {
-        q: 'What isn’t encrypted yet?',
-        a: 'The sign-ins to Google, Family Link, Steam, Family Safety and OneDrive. They are files on the NAS. Your Steam and Microsoft passwords aren’t in them, only a sign-in token. The Family Link one opens the parent’s Google account.',
+        q: 'What isn’t encrypted?',
+        a: 'The OneDrive sign-in: the program that keeps it can’t read an encrypted file. It opens the child’s OneDrive, nothing else.\n\nAnd everything that isn’t a password: tasks, coins, homework, grades. The sign-ins to Google, Family Link, Steam and Family Safety are encrypted.',
       },
       see: {
         q: 'Can I see a password I typed again?',

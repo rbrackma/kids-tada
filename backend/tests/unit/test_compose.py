@@ -31,6 +31,17 @@ def app_services(services: dict) -> dict:
     return {k: v for k, v in services.items() if v["image"].startswith("ghcr.io/")}
 
 
+def test_each_module_gets_only_its_own_key_folder(services):
+    """ADR-0071, ADR-0076. The folder must also exist after `git pull`: Docker on a Synology doesn't make it."""
+    for service, folder in {
+        "kids-tada-school-pronote": "pronote", "kids-tada-school-schulmanager": "schulmanager",
+        "kids-tada-steam": "steam", "kids-tada-familysafety": "familysafety", "kids-tada-familylink": "familylink",
+    }.items():
+        mounts = [v for v in services[service]["volumes"] if "secrets" in v]
+        assert mounts == [f"./secrets/{folder}:/app/secrets/{folder}"], service
+        assert (COMPOSE.parent / "secrets" / folder / ".gitkeep").is_file(), folder
+
+
 def test_every_container_is_named_kids_tada_something(services):
     for name, service in services.items():
         assert service["container_name"].startswith("kids-tada-"), name

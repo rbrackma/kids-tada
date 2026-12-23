@@ -19,8 +19,9 @@ Ask first, and answer in the pull request, even if the answer is "none":
   key. Copy the pattern from `modules/pronote/app/db/secret_store.py`.
 - **A key of its own.** A new module gets `secrets/<module>/`, mounted for it alone in `compose.yml`, never on the
   volume that holds its database.
-- **A file instead of a column** (a session, a cookie jar) is not covered by the tests: encrypt it the same way, or
-  write in `docs/security.md` that it is plain text and what it opens.
+- **A file instead of a column** (a session, a cookie jar): copy `modules/steam/app/services/secret_file.py` and its test
+  (ADR-0076). The file and its key are never in the same place. No test finds a forgotten one, so look for
+  `write_text`. If somebody else's program needs it plain, say so in `docs/security.md`, with what it opens.
 - **Never given back.** No endpoint returns it, not even shortened: only `ok`, `broken` or `disconnected`. Never in a log, an error
   message, a URL, a QR code, the browser's `localStorage`, or a screenshot.
 - **Outside the house: HTTPS only,** with the certificate checked.

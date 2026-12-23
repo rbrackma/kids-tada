@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from app.api.deps import get_client, read_pin
 from app.core.config import settings
+from app.services.secret_file import KEY_PROBLEM, SecretStorageError, ensure_key, write_secret
 from app.services.steam_client import (
     QRChallenge,
     QRLoginExpired,
@@ -91,6 +92,10 @@ def _credentials_path() -> Path:
 @router.post("/login/start", response_model=LoginStart)
 def login_start(client: SteamClient = Depends(get_client)) -> LoginStart:  # noqa: B008 - FastAPI DI idiom
     try:
+        ensure_key()  # before the parent takes their phone out, not after
+    except SecretStorageError as exc:
+        raise HTTPException(status_code=503, detail=KEY_PROBLEM) from exc
+    try:
         challenge = client.begin_qr_login("Kids-TaDa")
     except SteamError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -140,8 +145,10 @@ def set_pin(payload: PinIn) -> dict:
     if not payload.pin.strip():
         path.unlink(missing_ok=True)
         return {"status": "removed"}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(payload.pin.strip(), encoding="utf-8")
+    try:
+        write_secret(path, payload.pin.strip())
+    except SecretStorageError as exc:
+        raise HTTPException(status_code=503, detail=KEY_PROBLEM) from exc
     return {"status": "saved"}
 
 

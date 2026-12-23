@@ -67,7 +67,6 @@ class Settings(BaseSettings):
     schulmanager_lookahead_days: int = 30
 
     _children: list[SchulmanagerChildConfig] = PrivateAttr(default_factory=list)
-    _passwords_in_env: set[str] = PrivateAttr(default_factory=set)
 
     def model_post_init(self, context: Any, /) -> None:
         extra = self.model_extra or {}
@@ -75,8 +74,6 @@ class Settings(BaseSettings):
         while child_id := extra.get(f"schulmanager_child_{i}_id"):
             email = extra.get(f"schulmanager_child_{i}_email")
             password = extra.get(f"schulmanager_child_{i}_password")
-            if password:
-                self._passwords_in_env.add(str(child_id))
             if not (email and password):
                 i += 1
                 continue  # a block a parent has emptied, once Admin had the login
@@ -108,11 +105,6 @@ class Settings(BaseSettings):
     @property
     def children(self) -> list[SchulmanagerChildConfig]:
         return self._children
-
-    @property
-    def passwords_in_env(self) -> set[str]:
-        """Children whose password is still written in .env, moved or not."""
-        return self._passwords_in_env
 
 
 settings = Settings()

@@ -849,7 +849,6 @@ export const en: Same<typeof fr> = {
       secret: 'Tried with the school right away, then kept encrypted on the NAS. It is never shown again.',
       disconnect: 'Disconnect',
       confirmDisconnect: 'Erase this login? Homework, timetable and grades will no longer be updated for this child.',
-      leftInEnv: '🔒 The passwords are now kept here, encrypted. They are still written in .env: delete the {lines} lines.',
     },
     status: {
       ok: 'OK',

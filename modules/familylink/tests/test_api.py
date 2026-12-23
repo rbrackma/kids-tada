@@ -10,6 +10,7 @@ from app.api.deps import get_client
 from app.core.config import FamilyLinkChildConfig, Settings
 from app.db.session import get_db
 from app.services import grants as grants_module
+from app.services.secret_file import read_secret
 
 
 class FakeClient:
@@ -182,7 +183,7 @@ def test_admin_cookie_paste_writes_the_file(api, tmp_path, monkeypatch):
     response = api.post("/admin/cookie", json={"cookie": "SID=abc; SAPISID=def"})
 
     assert response.status_code == 200
-    assert cookie_file.read_text(encoding="utf-8") == "SID=abc; SAPISID=def"
+    assert read_secret(cookie_file) == "SID=abc; SAPISID=def"
 
 
 def test_admin_status_before_any_cookie_is_pasted(api, monkeypatch):

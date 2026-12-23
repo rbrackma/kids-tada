@@ -77,7 +77,7 @@ The page says *Connecté* and shows how long the sign-in lasts (about 200 days).
   appears as "Kids-TaDa", a mobile device, in your account's authorized devices). Only that type
   of sign-in can be renewed without a browser, which is why there's no cookie export, unlike
   Family Link.
-- **It's stored only on the module's volume,** never in `.env` and never in the backend.
+- **It's stored only on the module's volume, encrypted,** never in `.env` and never in the backend.
 - **To cut it off:** Steam → Account details → *Manage Steam Guard* → *Sign out of all other
   devices*, or change the password.
 

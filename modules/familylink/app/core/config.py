@@ -8,7 +8,7 @@ child id is resolved to the Family Link person id Google's API needs.
 The Google session cookie never comes from .env: it lives only in a file on this
 module's own volume, written by a parent pasting a fresh export (ADR-0046). The
 first set-up could once take it from ``FAMILYLINK_INITIAL_COOKIE``; that is gone
-(ADR-0071), and the module only warns when the line is still there.
+(ADR-0071).
 """
 
 import os
@@ -115,8 +115,9 @@ class Settings(BaseSettings):
             )
 
     @property
-    def cookie_left_in_env(self) -> bool:
-        return bool((self.model_extra or {}).get("familylink_initial_cookie"))
+    def secrets_dir(self) -> Path:
+        """Beside .env, so in the deployment folder: /app/secrets/familylink in the container."""
+        return ENV_FILE.parent / "secrets" / "familylink"
 
     @property
     def children(self) -> list[FamilyLinkChildConfig]:

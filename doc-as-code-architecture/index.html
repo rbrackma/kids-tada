@@ -484,14 +484,20 @@
 
       <h3>What is still plain text?</h3>
       <p>
-        The Google files in <code>secrets/</code>, and the Family Link, Steam, Family Safety and OneDrive
-        sign-ins on their modules' volumes. A backup of those volumes gives them away.
+        Only OneDrive's sign-in, on its own volume: the sync program is somebody else's and can't open an
+        encrypted file. A backup of that volume gives it away, and with it that child's OneDrive.
       </p>
 
-      <h3>Why three keys?</h3>
+      <h3>Why is Google's key on the backend's volume?</h3>
+      <p>
+        Its token is a file in <code>secrets/</code>, where the other keys are. A key in the same folder as
+        what it opens protects nothing, so this one is on the other side.
+      </p>
+
+      <h3>Why so many keys?</h3>
       <p>
         Each part of Kids-TaDa opens only its own passwords. A bug in the Pronote module can't reveal the
-        Giphy key or the Google files, because its container never sees them.
+        Giphy key or the Google token, because its container never sees them.
       </p>
 
       <h3>Adding a password to the database</h3>
@@ -574,6 +580,9 @@
 
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+  // Before anything is awaited: otherwise Mermaid may first draw the "Loading…" texts, as errors.
+  mermaid.initialize({ startOnLoad: false });
 
   // ELK lays subgraphs out top-to-bottom instead of dagre's tendency to place
   // sibling subgraphs side by side — falls back to the default layout if the

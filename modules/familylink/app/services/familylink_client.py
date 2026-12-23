@@ -32,6 +32,8 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from app.services.secret_file import SecretUnreadable, read_secret
+
 logger = logging.getLogger("uvicorn.error")
 
 BASE_URL = "https://kidsmanagement-pa.clients6.google.com/kidsmanagement/v1"
@@ -63,7 +65,10 @@ def load_cookies(path: Path) -> dict[str, str]:
     cookies.txt file. Identical logic to scripts/familylink_list.py --
     ported rather than imported, since this module has no dependency on the
     repo-root scripts/ directory."""
-    text = path.read_text(encoding="utf-8-sig").replace("\r", "").strip()
+    try:
+        text = read_secret(path).replace("\r", "").strip()
+    except SecretUnreadable as exc:
+        raise FamilyLinkAuthError(str(exc)) from exc
     if text.lower().startswith("cookie:"):
         text = text[len("cookie:"):].strip()
     cookies: dict[str, str] = {}

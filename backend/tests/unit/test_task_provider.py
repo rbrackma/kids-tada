@@ -65,7 +65,7 @@ class TestListTasks:
             "items": [{"id": "task-1", "title": "Ranger sa chambre"}]
         }
 
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
             tasks = GoogleTasksProvider().list_tasks(CHILD, date(2026, 9, 7))
@@ -91,7 +91,7 @@ class TestComplete:
         from app.services.task_provider import GoogleTasksProvider, ProviderTask
 
         service = Mock()
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
             GoogleTasksProvider().complete(
@@ -126,7 +126,7 @@ class TestReopen:
             "items": [{"id": "task-1", "title": "Ranger sa chambre"}]
         }
 
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
             GoogleTasksProvider().reopen(CHILD, "task-1")
@@ -143,7 +143,7 @@ class TestReopen:
         service = Mock()
         service.tasklists.return_value.list.return_value.execute.return_value = {"items": []}
 
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ), caplog.at_level(logging.WARNING):
             GoogleTasksProvider().reopen(CHILD, "task-1")  # must not raise
@@ -175,7 +175,7 @@ class TestReopen:
         }
         service.tasks.return_value.patch.side_effect = RuntimeError("boom")
 
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
             GoogleTasksProvider().reopen(CHILD, "task-1")  # must not raise
@@ -190,7 +190,7 @@ class TestDiagnostics:
             "items": [{"id": "list-1", "title": "Lina - Home"}]
         }
 
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
             issues = GoogleTasksProvider().diagnostics(CHILD)
@@ -207,7 +207,7 @@ class TestDiagnostics:
             "items": [{"id": "list-1", "title": "LMMJVSD - Lina - Home"}]
         }
 
-        with patch("app.services.gtasks_sync.Credentials.from_authorized_user_file"), patch(
+        with patch("app.services.gtasks_sync._credentials"), patch(
             "app.services.gtasks_sync.build", return_value=service
         ):
             assert GoogleTasksProvider().diagnostics(CHILD) == []

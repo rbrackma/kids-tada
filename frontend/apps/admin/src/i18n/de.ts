@@ -849,7 +849,6 @@ export const de: Same<typeof fr> = {
       secret: 'Wird sofort bei der Schule geprüft und dann verschlüsselt auf dem NAS gespeichert. Es wird nie wieder angezeigt.',
       disconnect: 'Trennen',
       confirmDisconnect: 'Diese Zugangsdaten löschen? Hausaufgaben, Stundenplan und Noten werden für dieses Kind nicht mehr aktualisiert.',
-      leftInEnv: '🔒 Die Passwörter sind jetzt hier gespeichert, verschlüsselt. Sie stehen noch in .env: Lösche die Zeilen {lines}.',
     },
     status: {
       ok: 'OK',

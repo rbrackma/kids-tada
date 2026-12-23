@@ -15,6 +15,7 @@ from app.services.familysafety_client import (
     parse_schedule,
     parse_time,
 )
+from app.services.secret_file import read_secret
 from tests.conftest import CHILD, PARENT
 from tests.fakes import FakeMicrosoft
 
@@ -43,7 +44,7 @@ def test_any_other_address_is_refused(text):
 def test_an_expired_token_is_refreshed_and_the_new_one_saved(tmp_path):
     ms, path = FakeMicrosoft(), tmp_path / "creds.json"
     ms.client(path, expired=True).get_members()
-    saved = json.loads(path.read_text())
+    saved = json.loads(read_secret(path))
     assert saved["refresh_token"] == ms.refresh == "refresh-1"
     # The next client starts from the file, so the chain goes on.
     ms.client(expired=True)

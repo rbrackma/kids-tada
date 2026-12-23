@@ -40,7 +40,7 @@ done, it also opens from Admin → Famille → 📱 Écrans → 💻 Temps d'ord
 
 - **Kids-TaDa never sees your password.** The address holds a code that works once.
 - **It opens Family Safety only**, not your mail or files.
-- **It is stored only on the module's volume**, never in `.env`.
+- **It is stored only on the module's volume, encrypted**, never in `.env`.
 - **When it stops working**, the kiosk's ⚙️ turns orange with 💻⚠️ and shows these steps, with a QR code to
   this page. Do them again; nothing else to change.
 - **To cut it off:** change the Microsoft password, or delete the module's volume.

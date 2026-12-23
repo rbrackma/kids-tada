@@ -343,7 +343,7 @@ flowchart TD
   click PW_STATE href "#flow-step74" "No endpoint returns a password, a username or a key"
   click PW_LOST href "#flow-step75" "Only the password is lost, nothing else"
   click PW_ERASE href "#flow-step76" "It does not come back from .env either"
-  click PW_ENV href "#flow-step77" "Admin reminds the parent until the lines are gone"
+  click PW_ENV href "#flow-step77" "Read once, to move them; then the parent can delete the lines"
   click ST_RULE href "#flow-step57" "Admin → Famille → 📱 Écrans → 📱 Temps d'écran. The provider comes first: Google Family Link, Steam or Microsoft Family Safety (ADR-0046, ADR-0048, ADR-0066); a rule can be linked to others, so one list gives time in several. Lists and apps are checkboxes fetched live from Family Link's own catalog when it's reachable, else free text"
   click ST_RULE_ROW href "#flow-step58" "Keyed by the primary list's own Google id; any extra lists are stored alongside it, so renaming a list does not break the rule"
   click ST_LAST_TICK href "#flow-step59" "Finished = every targeted list that has at least one task today has every one of them ticked today — a list with nothing scheduled today never blocks it (a rule whose every list is inactive today never earns)"

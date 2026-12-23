@@ -7,7 +7,7 @@ const de: Same<typeof fr> = {
     items: {
       where: {
         q: 'Wo liegen meine Passwörter?',
-        a: 'Auf deinem NAS, bei dir zu Hause, und nirgendwo sonst. Der Giphy-Schlüssel und die Schul-Zugänge liegen verschlüsselt in der Datenbank. Du gibst sie einmal in Admin ein; Kids-TaDa probiert sie aus und behält sie dann.',
+        a: 'Auf deinem NAS, bei dir zu Hause, und nirgendwo sonst. Der Giphy-Schlüssel und die Schul-Zugänge sind verschlüsselt, wie die Anmeldungen bei Google, Steam und Microsoft. Du gibst sie einmal in Admin ein; Kids-TaDa probiert sie aus und behält sie dann.',
       },
       stolen: {
         q: 'Und wenn jemand die Datenbank-Datei stiehlt?',
@@ -18,8 +18,8 @@ const de: Same<typeof fr> = {
         a: 'Dann lässt sich alles lesen: Kids-TaDa startet nach einem Stromausfall von selbst, also muss der Schlüssel auf dem NAS liegen.\n\nEin verschlüsseltes Volume schützt, wenn nur die Festplatten gestohlen werden. Bei Synology wählst du das beim Anlegen des Volumes. Gegen den Diebstahl des ganzen NAS muss der Schlüssel des Volumes zusätzlich auf einem zweiten NAS liegen.',
       },
       plain: {
-        q: 'Was ist noch nicht verschlüsselt?',
-        a: 'Die Anmeldungen bei Google, Family Link, Steam, Family Safety und OneDrive. Das sind Dateien auf dem NAS. Deine Steam- und Microsoft-Passwörter stehen nicht darin, nur ein Anmelde-Token. Die von Family Link öffnet das Google-Konto des Elternteils.',
+        q: 'Was ist nicht verschlüsselt?',
+        a: 'Die Anmeldung bei OneDrive: Das Programm dafür kann keine verschlüsselte Datei lesen. Sie öffnet das OneDrive des Kindes, sonst nichts.\n\nUnd alles, was kein Passwort ist: Aufgaben, Münzen, Hausaufgaben, Noten. Die Anmeldungen bei Google, Family Link, Steam und Family Safety sind verschlüsselt.',
       },
       see: {
         q: 'Kann ich ein eingegebenes Passwort wieder ansehen?',

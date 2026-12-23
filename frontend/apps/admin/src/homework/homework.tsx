@@ -374,9 +374,6 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
       {/* Each child's login at the school, and how its last sync went */}
       <Section icon="🔌" title={t('homework.connection')} help={t('homework.help')}>
         <div className="card flex flex-col gap-3">
-          {logins?.some(l => l.leftInEnv) && (
-            <Note><Rich text={t('homework.login.leftInEnv')} nodes={{ lines: <code className="font-mono whitespace-nowrap">{german ? 'SCHULMANAGER_CHILD' : 'PRONOTE_CHILD'}</code> }} /></Note>
-          )}
           {rows.length === 0 && <p className="text-sm">{t('homework.noChild')}</p>}
           <div className="divide-y divide-gray-200">
             {rows.map(({ id, name }) => {

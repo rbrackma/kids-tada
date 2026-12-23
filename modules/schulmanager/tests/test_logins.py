@@ -60,8 +60,6 @@ def _use_env(monkeypatch, tmp_path, text: str) -> None:
     old = Settings(_env_file=env)
     children = old.children
     monkeypatch.setattr(type(settings), "children", property(lambda _: children))
-    passwords = old.passwords_in_env
-    monkeypatch.setattr(type(settings), "passwords_in_env", property(lambda _: passwords))
 
 
 def test_a_login_is_kept_encrypted_and_never_answered(client, db, key_file):
@@ -122,7 +120,7 @@ def test_a_login_in_env_moves_once_and_admin_then_decides(client, db, monkeypatc
 
     logins.import_from_env(db)
     [login] = client.get("/admin/logins").json()
-    assert (login["state"], login["left_in_env"]) == ("ok", True)
+    assert login["state"] == "ok"
     assert logins.child(db, "child1").name == "Lina"
 
     client.delete("/admin/logins/child1")

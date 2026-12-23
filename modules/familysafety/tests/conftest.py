@@ -9,6 +9,8 @@ os.environ["FAMILYSAFETY_DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_pos
 os.environ["FAMILYSAFETY_MODULE_CREDENTIALS_FILE"] = str(_tmp / "credentials.json")
 (_tmp / ".env").write_text("", encoding="utf-8")
 os.environ["KIDS_TADA_ENV_FILE"] = str(_tmp / ".env")
+# The key to the sign-in goes beside that .env, never in the household's secrets folder.
+(_tmp / "secrets" / "familysafety").mkdir(parents=True)
 
 import pytest
 

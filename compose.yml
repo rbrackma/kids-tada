@@ -266,6 +266,8 @@ services:
       # Same reason as Pronote: pydantic-settings only reads the dynamic
       # FAMILYLINK_CHILD_N_* fields from a real file on disk.
       - ./.env:/app/.env:ro
+      # Only this module's key to its encrypted sign-in (ADR-0076), not the whole folder.
+      - ./secrets/familylink:/app/secrets/familylink
     env_file: .env
     restart: unless-stopped
     healthcheck:
@@ -291,6 +293,8 @@ services:
       - kids-tada-steam-data:/app/data
       # pydantic-settings only reads the dynamic STEAM_CHILD_N_* fields from a real file.
       - ./.env:/app/.env:ro
+      # Only this module's key to its encrypted sign-in (ADR-0076), not the whole folder.
+      - ./secrets/steam:/app/secrets/steam
     env_file: .env
     restart: unless-stopped
     healthcheck:
@@ -315,6 +319,8 @@ services:
       - kids-tada-familysafety-data:/app/data
       # pydantic-settings only reads the dynamic FAMILYSAFETY_CHILD_N_* fields from a real file.
       - ./.env:/app/.env:ro
+      # Only this module's key to its encrypted sign-in (ADR-0076), not the whole folder.
+      - ./secrets/familysafety:/app/secrets/familysafety
     env_file: .env
     restart: unless-stopped
     healthcheck:
