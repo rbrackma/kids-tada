@@ -295,6 +295,7 @@ export const de: Same<typeof fr> = {
   today: {
     waiting: 'Wartet auf dich',
     nothing: 'Nichts wartet.',
+    look: 'Ansehen',
     gifs: { one: '{count} GIF zu prüfen', other: '{count} GIFs zu prüfen' },
     children: 'Die Kinder',
     tasksDone: '{done} von {total} Aufgaben',
@@ -683,6 +684,10 @@ export const de: Same<typeof fr> = {
     nonePending: 'Kein GIF wartet auf Freigabe.',
     keep: 'Behalten',
     discard: 'Verwerfen',
+    keepAll: 'Alle behalten',
+    discardAll: 'Alle löschen',
+    confirmKeepAll: { one: '{count} GIF behalten? Es kann dann auf dem Bildschirm der Kinder erscheinen.', other: 'Alle {count} GIFs behalten? Jedes kann dann auf dem Bildschirm der Kinder erscheinen, auch die, die du nicht angesehen hast.' },
+    confirmDiscardAll: { one: '{count} GIF löschen? Es wird nicht mehr vorgeschlagen.', other: 'Alle {count} GIFs löschen? Sie werden nicht mehr vorgeschlagen.' },
     keptTitle: 'GIFs auf dem Kiosk',
     keptHelp: 'Entferne ein GIF vom Kiosk, um Platz zu schaffen — nützlich, wenn das Limit auf der Festplatte erreicht ist.',
     limit: 'So viele GIFs höchstens behalten',

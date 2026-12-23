@@ -11,11 +11,12 @@ import type { FamilySub } from './MainModule'
 // waits for them, with the button that settles it (at the bottom when nothing does); then each
 // child's day at a glance; then the four things a parent does most, one tap away.
 
-export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, toGrant, banner, onOpen }: {
+export function TodayPage({ children, tasks, countdowns, gifsPending, waitingCount, loaded, toGrant, banner, onOpen }: {
   children: ChildSummary[]
   tasks: Task[]
   countdowns: Countdown[]
   gifsPending: number
+  waitingCount: number // the same number as on the tab, so that one explains the other
   // Coins and tasks have been read: before that, « no task » and « 0 » would be wrong.
   loaded: boolean
   // The screen time to grant, with its own buttons (screen_time.tsx). Null: nothing to grant.
@@ -28,7 +29,7 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, to
   const icon = useRewardUnitIcon()
   const running = countdowns.filter(isRunning)
   const pooled = children.filter(c => c.coinPool)
-  const nothing = !toGrant && gifsPending === 0 && running.length === 0
+  const nothing = waitingCount === 0
 
   const quick: { sub: FamilySub; icon: string; label: string }[] = [
     { sub: 'incentives', icon: '🎁', label: t('today.quick.spend') },
@@ -39,19 +40,19 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, to
 
   // Usually empty: then it closes the page instead of opening it.
   const waiting = (
-    <Section icon="🔔" title={t('today.waiting')}>
+    <Section icon="🔔" title={t('today.waiting')} count={waitingCount}>
       {nothing && <p className="card text-sm">✓ {t('today.nothing')}</p>}
       <div className="flex flex-col gap-2">
         {toGrant}
         {running.map(c => (
-          <OpenRow key={c.id} icon={c.mode === 'listen' ? '👂' : '✋'} onClick={() => onOpen('heroes')}>
+          <OpenRow key={c.id} icon={c.mode === 'listen' ? '👂' : '✋'} action={t('today.look')} onClick={() => onOpen('heroes')}>
             <span className="font-bold">{c.pool ? t('common.familyPot') : children.find(x => x.id === c.childId)?.name}</span>
             {' · '}{c.mode === 'listen' ? t('superHeroes.listen') : c.label}
             <span className="block text-xs text-gray-600">{t('superHeroes.status.running')}</span>
           </OpenRow>
         ))}
         {gifsPending > 0 && (
-          <OpenRow icon="🎞️" onClick={() => onOpen('gifs')}>{t('today.gifs', { count: gifsPending })}</OpenRow>
+          <OpenRow icon="🎞️" action={t('today.look')} onClick={() => { window.location.hash = '#family/gifs/gifs.pending' }}>{t('today.gifs', { count: gifsPending })}</OpenRow>
         )}
       </div>
     </Section>
@@ -123,12 +124,13 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, loaded, to
   )
 }
 
-function OpenRow({ icon, onClick, children }: { icon: string; onClick: () => void; children: ReactNode }) {
+// In the yellow of the number on the tab, with a button to read: the whole row is the button.
+function OpenRow({ icon, action, onClick, children }: { icon: string; action: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button onClick={onClick} className="card w-full flex items-center gap-3 text-left text-sm">
+    <button onClick={onClick} className="card w-full flex items-center gap-3 text-left text-sm font-semibold ring-2 ring-amber-400 hover:bg-amber-50">
       <span aria-hidden="true" className="text-2xl">{icon}</span>
       <span className="flex-1 min-w-0">{children}</span>
-      <span aria-hidden="true" className="text-xl text-gray-500">›</span>
+      <span className="shrink-0 rounded-xl bg-amber-400 text-amber-950 px-3 py-2 font-bold">{action} ›</span>
     </button>
   )
 }

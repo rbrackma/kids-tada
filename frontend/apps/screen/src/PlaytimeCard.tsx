@@ -178,7 +178,7 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
                 {p.playable !== false && (
                   <>
                     <div>{p.limit_minutes == null ? t('playtime.noLimit') : t('playtime.dayTime', { time: mins(p.limit_minutes) })}</div>
-                    {p.played_minutes != null && <div>{t('playtime.playedAbout', { time: mins(p.played_minutes) })}</div>}
+                    {p.played_minutes != null && <div>{t(p.provider === 'steam' ? 'playtime.playedAbout' : 'playtime.usedAbout', { time: mins(p.played_minutes) })}</div>}
                     {p.remaining_minutes != null && <div className="font-semibold">{t('playtime.leftAbout', { time: mins(p.remaining_minutes) })}</div>}
                   </>
                 )}

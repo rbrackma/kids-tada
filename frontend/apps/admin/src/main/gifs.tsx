@@ -68,6 +68,14 @@ export function decideGif(id: number, decision: 'keep' | 'discard'): Promise<Res
   })
 }
 
+function decidePendingGifs(ids: number[], decision: 'keep' | 'discard'): Promise<void> {
+  return fetch(`${API}/gifs/pending/decide`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, ids }),
+  }).then(res => { if (!res.ok) throw new Error(`POST gifs/pending/decide failed: ${res.status}`) })
+}
+
 // POST /children/{id}/gifs/download response shape (see backend/app/schemas/__init__.py) —
 // the same number as a night brings, so a parent can test the
 // pipeline right after setting a child's keywords, instead of waiting for the nightly job.
@@ -246,7 +254,36 @@ export function GifPendingReview({ children, connected, pendingCount, dailyDownl
   const [loaded, setLoaded] = useState(false)
   const [gifs, setGifs] = useState<GifCandidate[]>([])
 
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
   const load = () => { fetchPendingGifs().then(g => { setGifs(g); setLoaded(true) }).catch(() => {}) }
+
+  // The list is read first, opened or not: the question names the number, and only those are decided.
+  const decideAll = async (decision: 'keep' | 'discard') => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const all = await fetchPendingGifs()
+      if (loaded) setGifs(all)
+      if (all.length > 0 && confirm(t(decision === 'keep' ? 'gifs.confirmKeepAll' : 'gifs.confirmDiscardAll', { count: all.length }))) {
+        await decidePendingGifs(all.map(g => g.id), decision)
+        setGifs([])
+      }
+    } catch {
+      setFailed(true)
+      if (loaded) load()
+    } finally {
+      setBusy(false)
+      onDecided()
+    }
+  }
+  const forAll = pendingCount > 0 && (
+    <>
+      <button type="button" onClick={() => decideAll('keep')} disabled={busy} className="btn btn-good !px-3 whitespace-nowrap">✓ {t('gifs.keepAll')}</button>
+      <button type="button" onClick={() => decideAll('discard')} disabled={busy} className="btn btn-softbad !px-3 whitespace-nowrap">✗ {t('gifs.discardAll')}</button>
+    </>
+  )
 
   const decide = (id: number, decision: 'keep' | 'discard') => {
     decideGif(id, decision)
@@ -263,9 +300,12 @@ export function GifPendingReview({ children, connected, pendingCount, dailyDownl
 
   return (
     <Section
-      icon="🎬" title={t('gifs.pendingTitle')} count={pendingCount}
+      anchor="gifs.pending" icon="🎬" title={t('gifs.pendingTitle')} count={pendingCount}
       help={t('gifs.pendingHelp', { time: `${String(dailyDownloadHour).padStart(2, '0')}:00`, timezone })}
+      aside={forAll && <span className="hidden sm:flex gap-2">{forAll}</span>}
     >
+      {forAll && <div className="sm:hidden grid grid-cols-2 gap-2 mb-2">{forAll}</div>}
+      {failed && <Note>{t('common.failed')}</Note>}
       {pendingCount === 0 && <p className="card text-sm">✓ {t('gifs.nonePending')}</p>}
       {pendingCount > 0 && !loaded && <button onClick={load} className="btn btn-main w-full">👀 {t('gifs.loadPending')}</button>}
       {loaded && gifs.length > 0 && (

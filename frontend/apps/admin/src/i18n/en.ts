@@ -295,6 +295,7 @@ export const en: Same<typeof fr> = {
   today: {
     waiting: 'Needs you',
     nothing: 'Nothing is waiting.',
+    look: 'Look',
     gifs: { one: '{count} GIF to review', other: '{count} GIFs to review' },
     children: 'The children',
     tasksDone: '{done} of {total} tasks',
@@ -683,6 +684,10 @@ export const en: Same<typeof fr> = {
     nonePending: 'No GIF to approve.',
     keep: 'Keep',
     discard: 'Discard',
+    keepAll: 'Keep all',
+    discardAll: 'Delete all',
+    confirmKeepAll: { one: 'Keep {count} GIF? It may show on the children’s screen.', other: 'Keep all {count} GIFs? Any of them may show on the children’s screen, even those you haven’t looked at.' },
+    confirmDiscardAll: { one: 'Delete {count} GIF? It won’t be offered again.', other: 'Delete all {count} GIFs? They won’t be offered again.' },
     keptTitle: 'GIFs used on the kiosk',
     keptHelp: 'Remove a GIF from the kiosk to free up space — useful when the limit on disk is reached.',
     limit: 'GIFs to keep, at most',

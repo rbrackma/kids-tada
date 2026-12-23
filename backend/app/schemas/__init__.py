@@ -245,6 +245,11 @@ class DecideGifRequest(BaseModel):
     decision: Literal["keep", "discard"]
 
 
+class DecideGifsRequest(DecideGifRequest):
+    # The ones the parent was told about: a GIF downloaded meanwhile still waits for its own answer.
+    ids: list[int] = Field(max_length=10_000)
+
+
 class GiphyKeywordsOut(BaseModel):
     child_id: str
     keywords: list[str]

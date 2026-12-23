@@ -394,3 +394,17 @@ def decide_gif(db: Session, candidate_id: int, decision: str) -> GifCandidate:
     row.decided_at = datetime.now(UTC)
     db.commit()
     return row
+
+
+def decide_pending_gifs(db: Session, ids: list[int], decision: str) -> int:
+    """The same answer for many waiting GIFs at once. Returns how many got it. One decided
+    meanwhile is left as it is, and one whose file is gone is discarded: nothing to keep."""
+    wanted = set(ids)
+    done = 0
+    for row in db.query(GifCandidate).filter_by(status="pending").all():
+        if row.id not in wanted:
+            continue
+        missing = not pending_path(row.child_id, row.giphy_id).exists()
+        decide_gif(db, row.id, "discard" if missing else decision)
+        done += 1
+    return done

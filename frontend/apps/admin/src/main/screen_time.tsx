@@ -197,7 +197,7 @@ export function ToGrant({ children, rewards }: { children: ChildSummary[]; rewar
         const away = handedBack(rewards.providers, r.provider)
         const held = r.status === 'on_hold' && !away
         return (
-          <div key={r.id} className={`card flex flex-col gap-2 ${held ? 'ring-4 ring-amber-400' : ''}`}>
+          <div key={r.id} className={`card flex flex-col gap-2 ring-amber-400 ${held ? 'ring-4' : 'ring-2'}`}>
             {held && <span className="chip self-start bg-amber-200 text-amber-950">{t('screenTime.decisionNeeded')}</span>}
             <p className="text-sm">
               <span className="font-bold" style={{ color: child?.color }}>{child?.name ?? r.childId}</span>

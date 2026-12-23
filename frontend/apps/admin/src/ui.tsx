@@ -316,8 +316,10 @@ export function useNavRoute<T extends string, S extends string>(
 // so the page shows what a parent can do and not a wall of help. With `fold`, the block opens and
 // closes, and remembers which: for what is set once and rarely looked at again.
 
-export function Section({ icon, title, help, count, fold, defaultOpen = false, aside, children }: {
+export function Section({ icon, title, help, count, fold, anchor, defaultOpen = false, aside, children }: {
   icon?: string; title: ReactNode; help?: ReactNode; count?: number
+  // The same kind of id for a block that never folds, so that a link can bring it into view.
+  anchor?: string
   // A short id: this block's open or closed state is kept in the browser under it.
   fold?: string
   defaultOpen?: boolean
@@ -335,17 +337,18 @@ export function Section({ icon, title, help, count, fold, defaultOpen = false, a
   // A link such as `#family/screen/steam` opens this block and brings it into view.
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (!fold) return
+    const id = fold ?? anchor
+    if (!id) return
     let timer = 0
     const reveal = () => {
-      if (window.location.hash.split('/')[2] !== fold) return
+      if (window.location.hash.split('/')[2] !== id) return
       setOpen(true)
       timer = window.setTimeout(() => box.current?.scrollIntoView({ block: 'start' }), 150)
     }
     reveal()
     window.addEventListener('hashchange', reveal)
     return () => { window.clearTimeout(timer); window.removeEventListener('hashchange', reveal) }
-  }, [fold])
+  }, [fold, anchor])
   const toggle = () => {
     if (key) localStorage.setItem(key, open ? '0' : '1')
     setOpen(!open)
@@ -358,7 +361,7 @@ export function Section({ icon, title, help, count, fold, defaultOpen = false, a
     </>
   )
   return (
-    <section ref={box} className={fold ? 'scroll-mt-20 mb-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3 py-1' : 'mb-7'}>
+    <section ref={box} className={fold ? 'scroll-mt-20 mb-3 rounded-2xl bg-white/[0.07] ring-1 ring-white/15 px-3 py-1' : 'scroll-mt-20 mb-7'}>
       <div className={`flex items-center gap-2 ${fold ? '' : 'mb-2'}`}>
         <h2 className="flex-1 min-w-0">
           {fold ? (

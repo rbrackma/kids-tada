@@ -298,6 +298,7 @@ export const fr = {
   today: {
     waiting: 'À décider',
     nothing: 'Rien n’attend.',
+    look: 'Voir',
     gifs: { one: '{count} GIF à valider', other: '{count} GIFs à valider' },
     children: 'Les enfants',
     tasksDone: '{done} sur {total} tâches',
@@ -687,6 +688,10 @@ export const fr = {
     nonePending: 'Aucun GIF à approuver.',
     keep: 'Garder',
     discard: 'Ignorer',
+    keepAll: 'Tout garder',
+    discardAll: 'Tout supprimer',
+    confirmKeepAll: { one: 'Garder {count} GIF ? Il pourra s’afficher sur l’écran des enfants.', other: 'Garder les {count} GIFs ? Ils pourront tous s’afficher sur l’écran des enfants, même ceux que tu n’as pas regardés.' },
+    confirmDiscardAll: { one: 'Supprimer {count} GIF ? Il ne sera plus proposé.', other: 'Supprimer les {count} GIFs ? Ils ne seront plus proposés.' },
     keptTitle: 'GIFs utilisés dans le kiosque',
     keptHelp: 'Retire un GIF du kiosque pour libérer de la place — utile si la limite sur disque est atteinte.',
     limit: 'Nombre de GIFs à garder, au maximum',

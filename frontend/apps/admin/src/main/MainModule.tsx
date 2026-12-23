@@ -520,18 +520,19 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
 
   const toGrant = screenTime.toGrant.length
   const running = countdowns.filter(isRunning).length
+  const waiting = toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0)
 
   return {
     family,
     system,
     today: (
       <TodayPage
-        children={childrenWithCoins} tasks={tasks} countdowns={countdowns} gifsPending={gifStats.pendingCount} loaded={loaded}
+        children={childrenWithCoins} tasks={tasks} countdowns={countdowns} gifsPending={gifStats.pendingCount} waitingCount={waiting} loaded={loaded}
         toGrant={toGrant > 0 ? <ToGrant children={children} rewards={screenTime} /> : null}
         banner={banner} onOpen={onOpen}
       />
     ),
-    waiting: toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0),
+    waiting,
     badges: { screen: toGrant, heroes: running, gifs: gifStats.pendingCount },
   }
 }

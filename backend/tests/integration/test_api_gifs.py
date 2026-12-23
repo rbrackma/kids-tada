@@ -105,6 +105,54 @@ class TestGetPendingFile:
         assert response.status_code == 404
 
 
+class TestDecideAll:
+    def _two(self, gif_db):
+        ids = []
+        for giphy_id in ("g1", "g2"):
+            ids.append(_add_candidate(gif_db, giphy_id=giphy_id, child_id="child1", status="pending"))
+            _write_pending_file("child1", giphy_id)
+        return ids
+
+    def test_keep_all(self, client, gif_db):
+        ids = self._two(gif_db)
+
+        response = client.post("/gifs/pending/decide", json={"decision": "keep", "ids": ids})
+
+        assert response.status_code == 200
+        assert (response.json()["pending_count"], response.json()["approved_count"]) == (0, 2)
+
+    def test_discard_all_deletes_the_files(self, client, gif_db):
+        import app.services.gifs as gifs_module
+
+        ids = self._two(gif_db)
+
+        response = client.post("/gifs/pending/decide", json={"decision": "discard", "ids": ids})
+
+        assert (response.json()["pending_count"], response.json()["approved_count"]) == (0, 0)
+        assert not gifs_module.pending_path("child1", "g1").exists()
+
+    def test_a_gif_that_was_not_named_still_waits(self, client, gif_db):
+        first, second = self._two(gif_db)
+
+        client.post("/gifs/pending/decide", json={"decision": "keep", "ids": [first]})
+
+        assert [row["id"] for row in client.get("/gifs/pending").json()] == [second]
+
+    def test_kept_gifs_are_never_touched(self, client, gif_db):
+        kept = _add_candidate(gif_db, giphy_id="g9", child_id="child1", status="approved")
+
+        response = client.post("/gifs/pending/decide", json={"decision": "discard", "ids": [kept, 999]})
+
+        assert response.json()["approved_count"] == 1
+
+    def test_a_missing_file_does_not_stop_the_others(self, client, gif_db):
+        ids = [_add_candidate(gif_db, giphy_id="gone", child_id="child1", status="pending"), *self._two(gif_db)]
+
+        response = client.post("/gifs/pending/decide", json={"decision": "keep", "ids": ids})
+
+        assert (response.json()["pending_count"], response.json()["approved_count"]) == (0, 2)
+
+
 class TestDecide:
     def test_keep_moves_to_approved(self, client, gif_db):
         candidate_id = _add_candidate(gif_db, giphy_id="g1", child_id="child1", status="pending")

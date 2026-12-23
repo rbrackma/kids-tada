@@ -181,7 +181,7 @@ renew it. This takes two pieces of ADR-0049, without its parent lock:
 
 ## Follow-up: the child's 🎮 card on the kiosk
 
-A small **🎮** next to each child's name opens *Mon temps de jeu aujourd'hui*. It shows
+A small **🎮** next to each child's name opens *Mon temps d'écran aujourd'hui*. It shows
 nothing until tapped, on purpose. For each provider the child is linked to, it gives the
 allowed hours, today's limit, the time already played and the time left. Then *Tu peux
 gagner* lists each active reward rule: *+N min … en finissant la liste X* (today's numbered

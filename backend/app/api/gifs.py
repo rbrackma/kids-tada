@@ -11,6 +11,7 @@ from app.models import GifCandidate
 from app.schemas import (
     ApprovedGifOut,
     DecideGifRequest,
+    DecideGifsRequest,
     GifCandidateOut,
     GifDownloadResultOut,
     GifStatsOut,
@@ -37,6 +38,7 @@ from app.services.gifs import (
     children_with_keywords,
     connect_giphy,
     decide_gif,
+    decide_pending_gifs,
     disconnect_giphy,
     get_max_kept,
     get_per_download,
@@ -158,6 +160,16 @@ def remove_giphy_key(db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B00
 def kiosk_giphy_status(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     """{state: not_set | ok | refused} -- for the kiosk's ⚙️. The key itself is pasted in Admin."""
     return {"state": giphy_state(db)}
+
+
+@router.post("/gifs/pending/decide", response_model=GifStatsOut)
+def decide_pending(body: DecideGifsRequest, db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - FastAPI DI idiom
+    """« Keep all » and « Delete all » in Admin."""
+    try:
+        decide_pending_gifs(db, body.ids, body.decision)
+    except OSError as exc:
+        raise HTTPException(status_code=507, detail=f"The GIFs can't be moved on the disk: {exc}")
+    return gif_stats(db)
 
 
 @router.post("/gifs/{candidate_id}/decide", response_model=GifCandidateOut)
