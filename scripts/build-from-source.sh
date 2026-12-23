@@ -15,6 +15,9 @@
 #     would undo this build. Images built here are marked so that it skips them (compose.yml,
 #     x-local-build), even if a later `docker compose up -d` starts it again. The script also stops
 #     it, because the images running until now may not carry that mark.
+#   - Compose sometimes no longer recognises a running container as its own, and `up` then stops on
+#     « The container name … is already in use ». The script removes the old containers itself, once
+#     the build has worked. No data is lost: it is in volumes and folders, never in a container.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -38,8 +41,23 @@ fi
 docker compose "$@" stop kids-tada-watchtower
 
 echo "Building version '$version' ($sha) from source..."
-KIDS_TADA_BUILD_VERSION=$version KIDS_TADA_BUILD_SHA=$sha \
-  docker compose "$@" up -d --build
+export KIDS_TADA_BUILD_VERSION="$version" KIDS_TADA_BUILD_SHA="$sha"
+docker compose "$@" build
+
+# Only now, so a failed build leaves everything running. Each service's container has the service's
+# name (a test checks it). OneDrive's sync containers are not built here: they keep running.
+# Never `rm -v` here: that is what could take data with it.
+echo "Replacing the old containers..."
+services=$(docker compose "$@" config --services)
+for name in $services; do
+  case "$name" in kids-tada-watchtower | kids-tada-storage-onedrive-*) continue ;; esac
+  if docker container inspect "$name" >/dev/null 2>&1; then
+    docker stop "$name" >/dev/null
+    docker rm "$name" >/dev/null
+  fi
+done
+
+docker compose "$@" up -d
 
 docker compose "$@" stop kids-tada-watchtower
 echo
