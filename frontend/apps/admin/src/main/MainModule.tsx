@@ -7,6 +7,7 @@ import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
 import { ScreenTimeManager, ToGrant, useScreenTimeRewards } from './screen_time'
 import { SteamPlaytimeManager } from './steam'
+import { systemControl } from './managed_by'
 import { FamilySafetyManager } from './family_safety'
 import { FamilyLinkScheduleManager } from './familylink'
 import { StatsSection } from './stats'
@@ -392,13 +393,13 @@ export function useMainModule({ children, onRewardUnitSaved, onLanguageSaved, on
           <ScreenTimeManager children={childrenWithCoins} tasks={tasks} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />
 
           {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
-          <SteamPlaytimeManager children={childrenWithCoins} />
+          <SteamPlaytimeManager children={childrenWithCoins} control={systemControl(screenTime, 'steam', 'Steam')} />
 
           {/* Windows limits, managed here instead of in Microsoft Family Safety (ADR-0066) */}
-          <FamilySafetyManager children={childrenWithCoins} />
+          <FamilySafetyManager children={childrenWithCoins} control={systemControl(screenTime, 'family_safety', 'Family Safety')} />
 
           {/* Family Link daily limits per weekday, managed here (ADR-0046 follow-up) */}
-          <FamilyLinkScheduleManager children={childrenWithCoins} />
+          <FamilyLinkScheduleManager children={childrenWithCoins} control={systemControl(screenTime, 'family_link', 'Family Link')} />
         </>
       ),
     },

@@ -3,6 +3,7 @@ import { ChildSummary } from '../shared'
 import { STATUS_LINK, Section, StatusLine } from '../ui'
 import { useT } from '../i18n'
 import { call, ChildPlaytime, HttpError, PlaytimeService } from './steam'
+import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Windows time, managed from Admin (ADR-0066): the limits of Microsoft Family Safety's
 // "Screen time" page for the child's PCs. Same editor as Steam's, another module behind it.
@@ -14,7 +15,7 @@ const FAMILY_SAFETY: PlaytimeService = { path: 'familysafety', name: 'Family Saf
 const LOGIN_URL = `${window.location.protocol}//${window.location.hostname}:8008/admin/login`
 const FAMILY_URL = 'https://family.microsoft.com'
 
-export function FamilySafetyManager({ children }: { children: ChildSummary[] }) {
+export function FamilySafetyManager({ children, control }: { children: ChildSummary[]; control: SystemControl }) {
   const t = useT()
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
@@ -31,7 +32,8 @@ export function FamilySafetyManager({ children }: { children: ChildSummary[] }) 
   const silent = state === 'ready' && status?.signed_in && status.sign_in_valid === null
 
   return (
-    <Section fold="family-safety" icon="💻" title={t('familySafety.title')} help={t('familySafety.intro')}>
+    <Section fold="family-safety" icon="💻" title={<>{t('familySafety.title')}<ManagedChip control={control} /></>} help={t('familySafety.intro')}>
+      <ManagedBy control={control} />
       <StatusLine>
         {state === 'loading' && <span>{t('familySafety.loading')}</span>}
         {state === 'down' && <span className="text-amber-300">{t('familySafety.moduleDown')}</span>}
@@ -44,7 +46,7 @@ export function FamilySafetyManager({ children }: { children: ChildSummary[] }) 
         <a className={STATUS_LINK} href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>
       </StatusLine>
 
-      {connected && linked.map(c => <ChildPlaytime key={c.id} child={c} service={FAMILY_SAFETY} />)}
+      {control.managed !== false && connected && linked.map(c => <ChildPlaytime key={c.id} child={c} service={FAMILY_SAFETY} />)}
       {connected && linked.length === 0 && <p className="text-sm text-white/80">{t('familySafety.noChild')}</p>}
     </Section>
   )

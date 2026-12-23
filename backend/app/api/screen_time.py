@@ -13,6 +13,7 @@ from app.models import ScreenTimeReward, ScreenTimeRule
 from app.schemas import (
     CreateScreenTimeRuleRequest,
     IncentiveProviderOut,
+    ProviderManagedRequest,
     ScreenTimeAppChoice,
     ScreenTimeExtraTarget,
     ScreenTimeRewardOut,
@@ -85,14 +86,27 @@ def _groups_for(child_id: str) -> list[TaskGroup]:
 
 
 @router.get("/screen-time/providers", response_model=list[IncentiveProviderOut])
-def list_providers() -> list[IncentiveProviderOut]:
+def list_providers(db: Session = Depends(get_db)) -> list[IncentiveProviderOut]:  # noqa: B008 - FastAPI DI idiom
+    away = screen_time.handed_back(db)
     return [
         IncentiveProviderOut(
             id=p.id, label=p.label, target_label=p.target_label, item_label=p.item_label,
-            automatic=p.automatic, catalog=p.catalog,
+            automatic=p.automatic, catalog=p.catalog, managed=p.id not in away,
         )
         for p in screen_time.INCENTIVE_PROVIDERS.values()
     ]
+
+
+@router.put("/screen-time/providers/{provider_id}/managed", response_model=list[IncentiveProviderOut])
+def set_provider_managed(
+    provider_id: str, body: ProviderManagedRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+) -> list[IncentiveProviderOut]:
+    """Who decides the limits: Kids-TaDa, or only the system's own app (ADR-0070)."""
+    try:
+        screen_time.set_managed(db, provider_id, body.managed)
+    except screen_time.UnknownProviderError:
+        raise HTTPException(status_code=404, detail="Unknown provider")
+    return list_providers(db)
 
 
 @router.get("/children/{child_id}/task-groups", response_model=list[TaskGroupOut])

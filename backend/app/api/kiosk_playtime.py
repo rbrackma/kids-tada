@@ -72,11 +72,10 @@ def earnable(rules: list, rewards: list) -> list[dict]:
 @router.get("/kiosk/children/{child_id}/playtime")
 def kiosk_playtime(child_id: str, db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     providers = [p for p in (_today(prov, child_id) for prov in PROVIDERS) if p is not None]
-    rules = [r for r in screen_time.list_rules(db) if r.child_id == child_id and r.active]
     return {
         "child": child_id,
         "providers": providers,
-        "earn": earnable(rules, screen_time.list_todays_rewards(db, child_id)),
+        "earn": earnable(screen_time.earning_rules(db, child_id), screen_time.list_todays_rewards(db, child_id)),
     }
 
 

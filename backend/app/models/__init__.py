@@ -471,6 +471,17 @@ class ScreenTimeRule(Base):
     )
 
 
+class HandedBackProvider(Base):
+    """A screen-time system a parent manages in its own app again (ADR-0070): Kids-TaDa reads it
+    but writes nothing there. One row per provider handed back; no row means Kids-TaDa manages
+    it, as before this existed.
+    """
+
+    __tablename__ = "handed_back_providers"
+
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class ScreenTimeReward(Base):
     """One screen-time reward earned on one day by one rule (ADR-0046, step 1).
 

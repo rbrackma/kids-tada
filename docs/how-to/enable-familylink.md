@@ -287,6 +287,11 @@ nothing. Only a change that shows in that re-read is reported as saved.
 **last schedule it synced, with its date**, read-only, and says why. It updates again once
 the cookie is renewed (step 3).
 
+**To stop managing Family Link here:** at the top of the same section, under *Qui décide des limites ?*, choose
+**Seulement Family Link**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
+kept for when you switch back. To check: the limits disappear from this section, and it says under its title
+**⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
+
 Family Link's weekly limit applies to the **child**, on all their supervised devices: there is
 no device to pick.
 

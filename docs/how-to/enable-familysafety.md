@@ -82,6 +82,11 @@ choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du t
 Admin → Famille → 📱 Écrans → **💻 Temps d'ordinateur** shows and changes the child's Windows limits, day
 by day, and adds time for today.
 
+**To stop managing Family Safety here:** at the top of the same section, under *Qui décide des limites ?*, choose
+**Seulement Family Safety**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
+kept for when you switch back. To check: the limits disappear from this section, and it says under its title
+**⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
+
 ## How the minutes are added
 
 `FAMILYSAFETY_GRANT_METHOD` picks one:

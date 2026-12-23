@@ -15,11 +15,14 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
+from app.api.provider_control import writes_allowed
 from app.core.config import settings
 
 router = APIRouter(tags=["steam"])
+
+MANAGED = [Depends(writes_allowed("steam"))]  # for every route that changes something there
 
 TIMEOUT_SECONDS = 15.0  # a write is read, write, read back -- three Steam calls
 
@@ -54,12 +57,12 @@ def get_schedule(child_id: str) -> dict:
     return _call("GET", f"/people/{child_id}/schedule")
 
 
-@router.put("/children/{child_id}/steam/schedule")
+@router.put("/children/{child_id}/steam/schedule", dependencies=MANAGED)
 def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/schedule", body)
 
 
-@router.put("/children/{child_id}/steam/today")
+@router.put("/children/{child_id}/steam/today", dependencies=MANAGED)
 def put_today(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/today", body)
 

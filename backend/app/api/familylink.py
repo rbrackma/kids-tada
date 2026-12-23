@@ -13,12 +13,15 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.api.provider_control import writes_allowed
 from app.core.config import settings
 
 router = APIRouter(tags=["familylink"])
+
+MANAGED = [Depends(writes_allowed("family_link"))]  # for every route that changes something there
 
 # A write is read, write per changed day, then re-reads 0 / 3 / 5 s later (Google applies
 # writes a moment late and answers 200 even for one that did nothing).
@@ -73,7 +76,7 @@ def get_schedule(child_id: str) -> dict:
     return _call("GET", f"/people/{child_id}/schedule")
 
 
-@router.put("/children/{child_id}/familylink/schedule")
+@router.put("/children/{child_id}/familylink/schedule", dependencies=MANAGED)
 def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/schedule", body)
 
@@ -88,7 +91,7 @@ class BonusIn(BaseModel):
     device_label: str = ""
 
 
-@router.post("/children/{child_id}/familylink/bonus")
+@router.post("/children/{child_id}/familylink/bonus", dependencies=MANAGED)
 def give_bonus(child_id: str, body: BonusIn) -> dict:
     """Family Link's bonus time, through the module's /grant — the same call a screen-time
     reward makes. Each press is its own grant (a fresh id), so pressing twice gives twice."""

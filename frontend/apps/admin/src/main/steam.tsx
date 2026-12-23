@@ -3,6 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames } from '../shared'
 import { useT, type T } from '../i18n'
 import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
+import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Steam playtime, managed from Admin (ADR-0048 follow-up): the same settings as the
 // "Playtime Limits" page of Steam's family management -- limits on/off, and for each
@@ -102,7 +103,7 @@ function hoursText(h: Hours, t: T): string {
 
 // ─── Manager ──────────────────────────────────────────────────────────────────
 
-export function SteamPlaytimeManager({ children }: { children: ChildSummary[] }) {
+export function SteamPlaytimeManager({ children, control }: { children: ChildSummary[]; control: SystemControl }) {
   const t = useT()
   const locale = useLocale()
   const [status, setStatus] = useState<Status | null>(null)
@@ -120,7 +121,8 @@ export function SteamPlaytimeManager({ children }: { children: ChildSummary[] })
   const expires = status?.expires_at ? new Date(status.expires_at).toLocaleDateString(locale) : null
 
   return (
-    <Section fold="steam" icon="🎮" title={t('steam.title')} help={t('steam.help')}>
+    <Section fold="steam" icon="🎮" title={<>{t('steam.title')}<ManagedChip control={control} /></>} help={t('steam.help')}>
+      <ManagedBy control={control} />
       <StatusLine>
         {state === 'loading' && <span>{t('common.loading')}</span>}
         {state === 'down' && <span className="text-amber-300">{t('steam.down')}</span>}
@@ -136,7 +138,7 @@ export function SteamPlaytimeManager({ children }: { children: ChildSummary[] })
         <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
       </StatusLine>
 
-      {state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
+      {control.managed !== false && state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
       {state === 'ready' && status?.sign_in_valid && steamChildren.length === 0 && (
         <p className="text-sm text-white/80">{t('steam.noChild')}</p>
       )}

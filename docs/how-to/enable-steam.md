@@ -162,6 +162,11 @@ the same settings as the **Playtime Limits** page of Steam's family management, 
 - A warning when today's hours are **None**: the child can't play at all that day, so a Steam
   reward earned today can't be used.
 
+**To stop managing Steam here:** at the top of the same section, under *Qui décide des limites ?*, choose
+**Seulement Steam**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
+kept for when you switch back. To check: the limits disappear from this section, and it says under its title
+**⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
+
 These controls exist in Admin only, never on the kiosk. Steam's own page keeps working: both edit
 the same settings, and **↻ Rafraîchir** shows what's in Steam right now.
 

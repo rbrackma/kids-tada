@@ -13,11 +13,14 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
+from app.api.provider_control import writes_allowed
 from app.core.config import settings
 
 router = APIRouter(tags=["family-safety"])
+
+MANAGED = [Depends(writes_allowed("family_safety"))]  # for every route that changes something there
 
 TIMEOUT_SECONDS = 25.0  # a save is several calls to Microsoft, read back until it shows
 
@@ -54,11 +57,11 @@ def get_schedule(child_id: str) -> dict:
     return _call("GET", f"/people/{child_id}/schedule")
 
 
-@router.put("/children/{child_id}/familysafety/schedule")
+@router.put("/children/{child_id}/familysafety/schedule", dependencies=MANAGED)
 def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/schedule", body)
 
 
-@router.put("/children/{child_id}/familysafety/today")
+@router.put("/children/{child_id}/familysafety/today", dependencies=MANAGED)
 def put_today(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/today", body)

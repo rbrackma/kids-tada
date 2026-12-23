@@ -330,6 +330,18 @@ export const en: Same<typeof fr> = {
     },
     school: { title: 'School', homework: 'homework ticked', ahead: 'of which ahead', grades: 'grades rewarded', scans: 'scans filed' },
   },
+  managedBy: {
+    question: 'Who decides the limits?',
+    kidsTada: 'Kids Tada',
+    notKidsTada: 'Without Kids Tada',
+    kidsTadaText: 'You set the limits here, and time earned with the lists is added by itself. Kids Tada writes to {name} only at those two moments, never on its own every day.',
+    only: 'Only {name}',
+    onlyText: 'Kids Tada changes nothing any more: everything is set in {name}. The lists no longer give time there. The kiosk still shows the time left.',
+    after: 'Your rules and limits are kept. Time already added today ends as usual tonight.',
+    failed: 'The choice wasn’t saved — try again.',
+    rulePaused: 'managed without Kids Tada',
+    byHand: 'Kids Tada no longer manages {provider}: give the time there, then tick “Granted”.',
+  },
   screenTimeAlso: {
     computer: "Computer",
     minutes: "Minutes",

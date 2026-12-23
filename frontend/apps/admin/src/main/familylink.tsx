@@ -5,6 +5,7 @@ import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { AddMinutes, SaveBar, minutesText } from './steam'
+import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
 // the daily limit for each weekday, plus the bedtime hours (shown only -- still changed
@@ -46,7 +47,7 @@ function syncedText(iso: string, locale: string): string {
   return new Date(iso).toLocaleString(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 }
 
-export function FamilyLinkScheduleManager({ children }: { children: ChildSummary[] }) {
+export function FamilyLinkScheduleManager({ children, control }: { children: ChildSummary[]; control: SystemControl }) {
   const t = useT()
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
@@ -68,7 +69,8 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
   const flChildren = children.filter(c => status?.configured_children.includes(c.id))
 
   return (
-    <Section fold="familylink" icon="📱" title={t('familyLink.title')} help={t('familyLink.help')}>
+    <Section fold="familylink" icon="📱" title={<>{t('familyLink.title')}<ManagedChip control={control} /></>} help={t('familyLink.help')}>
+      <ManagedBy control={control} />
       <StatusLine>
         {state === 'loading' && <span>{t('common.loading')}</span>}
         {state === 'down' && <span className="text-amber-300">{t('familyLink.down')}</span>}
@@ -79,7 +81,7 @@ export function FamilyLinkScheduleManager({ children }: { children: ChildSummary
         </button>
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
       </StatusLine>
-      {state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
+      {control.managed !== false && state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
       {state === 'ready' && <SessionJournal reloadKey={status} />}
     </Section>
   )

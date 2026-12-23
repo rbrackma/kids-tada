@@ -20,7 +20,10 @@ type TaskGroup = { id: string; label: string; title: string }
 // GET /screen-time/providers — the systems time can be granted in (INCENTIVE_PROVIDERS).
 // `catalog`: Admin can list the child's real devices/apps (Family Link only — a Steam
 // reward is account-wide, ADR-0048, so there is nothing to pick).
-type Provider = { id: string; label: string; target_label: string; item_label: string; automatic: boolean; catalog?: boolean }
+type Provider = { id: string; label: string; target_label: string; item_label: string; automatic: boolean; catalog?: boolean
+  // False: a parent manages it in its own app, so nothing is earned there (ADR-0070).
+  managed?: boolean
+}
 
 // GET /children/{id}/screen-time/familylink-catalog — this child's real devices/apps,
 // straight from Family Link, for the rule form's dropdowns (ADR-0046 follow-up).
@@ -157,12 +160,20 @@ export function useScreenTimeRewards(pollMs: number) {
     return () => clearInterval(id)
   }, [refresh, pollMs])
 
+  const setManaged = useCallback(async (id: string, managed: boolean) => {
+    await sendJson(`/screen-time/providers/${id}/managed`, 'PUT', { managed })
+    setProviders(prev => prev.map(p => (p.id === id ? { ...p, managed } : p)))
+    refresh()
+  }, [refresh])
+
   return {
-    rewards, providers, refresh,
+    rewards, providers, refresh, setManaged,
     toGrant: rewards.filter(isWaiting),
     providerLabel: (id: string) => providers.find(p => p.id === id)?.label ?? id,
   }
 }
+
+const handedBack = (providers: Provider[], id: string) => providers.find(p => p.id === id)?.managed === false
 
 const isWaiting = (r: Reward) => r.status === 'claimed' || r.status === 'on_hold'
 
@@ -182,7 +193,9 @@ export function ToGrant({ children, rewards }: { children: ChildSummary[]; rewar
       {rewards.toGrant.map(r => {
         const child = children.find(c => c.id === r.childId)
         const provider = rewards.providerLabel(r.provider)
-        const held = r.status === 'on_hold'
+        // Handed back to its own app: the time is given there, by hand, whatever the module said.
+        const away = handedBack(rewards.providers, r.provider)
+        const held = r.status === 'on_hold' && !away
         return (
           <div key={r.id} className={`card flex flex-col gap-2 ${held ? 'ring-4 ring-amber-400' : ''}`}>
             {held && <span className="chip self-start bg-amber-200 text-amber-950">{t('screenTime.decisionNeeded')}</span>}
@@ -191,6 +204,7 @@ export function ToGrant({ children, rewards }: { children: ChildSummary[]; rewar
               {' · '}<span className="font-semibold">+{whatText(r, t)}</span> {t('screenTime.inProvider', { provider })}
             </p>
             <p className="text-xs text-gray-600">{describeTaskLists(r.taskLists, r.taskListLabel, t)} · <RewardDate iso={r.rewardDate} /></p>
+            {away && <p className="text-sm text-amber-900">{t('managedBy.byHand', { provider })}</p>}
             {held && (
               <p className="text-sm text-amber-900">
                 {r.heldReason === 'locked_by_parent' ? t('screenTimeAlso.locked')
@@ -205,9 +219,12 @@ export function ToGrant({ children, rewards }: { children: ChildSummary[]; rewar
                 <button onClick={() => settle(r.id, 'decline')} className="btn btn-soft">✗ {t('screenTime.decline')}</button>
               </div>
             ) : (
-              <button onClick={() => settle(r.id, 'grant')} className="btn btn-good" title={t('screenTime.grantedHelp', { provider })}>
-                ✓ {t('screenTime.granted')}
-              </button>
+              <div className={`grid gap-2 ${away ? 'grid-cols-2' : ''}`}>
+                <button onClick={() => settle(r.id, 'grant')} className="btn btn-good" title={t('screenTime.grantedHelp', { provider })}>
+                  ✓ {t('screenTime.granted')}
+                </button>
+                {away && <button onClick={() => settle(r.id, 'decline')} className="btn btn-soft">✗ {t('screenTime.decline')}</button>}
+              </div>
             )}
           </div>
         )
@@ -284,7 +301,7 @@ export function ScreenTimeManager({ children, tasks, rewards, pollMs }: {
 
       <PlayTodayOverview
         children={children} tasks={tasks}
-        reloadKey={[...rules.map(r => `${r.id}:${r.minutes}:${r.active}`), ...rewards.rewards.map(r => `${r.id}:${r.status}`)].join(',')}
+        reloadKey={[...providers.map(p => `${p.id}:${p.managed}`), ...rules.map(r => `${r.id}:${r.minutes}:${r.active}`), ...rewards.rewards.map(r => `${r.id}:${r.status}`)].join(',')}
       />
 
       <Section icon="🎯" title={t('screenTime.title')} help={t('screenTime.help')}>
@@ -343,7 +360,7 @@ const extraDevice = (p: Provider | undefined) => (p?.id === 'family_safety' ? 'P
 // Where time can be given as well: every provider not used yet, except one with a catalog
 // (Family Link), whose devices and apps are picked in the main part of the form.
 function extraProviders(providers: Provider[], used: string[]): Provider[] {
-  return providers.filter(p => !p.catalog && !used.includes(p.id))
+  return providers.filter(p => !p.catalog && p.managed !== false && !used.includes(p.id))
 }
 
 function ExtraFields({ extra, label, onChange }: { extra: Extra; label: string; onChange: (e: Extra) => void }) {
@@ -438,7 +455,7 @@ function RuleForm({ children, providers, onCreated }: {
   }, [children, childId])
 
   useEffect(() => {
-    if (!providerId && providers.length > 0) setProviderId(providers[0].id)
+    if (!providerId && providers.length > 0) setProviderId((providers.find(p => p.managed !== false) ?? providers[0]).id)
   }, [providers, providerId])
   const provider = providers.find(p => p.id === providerId)
   const extraOptions = extraProviders(providers, [providerId])
@@ -534,7 +551,9 @@ function RuleForm({ children, providers, onCreated }: {
         <Field label={t('screenTime.provider')}>
           <select className="field" value={providerId} onChange={e => setProviderId(e.target.value)} disabled={providers.length === 0}>
             {providers.length === 0 && <option value="">{t('common.loading')}</option>}
-            {providers.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            {providers.map(p => (
+              <option key={p.id} value={p.id} disabled={p.managed === false}>{p.label}{p.managed === false && ` (${t('managedBy.rulePaused')})`}</option>
+            ))}
           </select>
         </Field>
       </div>
@@ -604,7 +623,10 @@ function RuleCard({ parts, child, providers, providerLabel, onChanged }: {
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
   const [first] = parts
-  const on = parts.some(p => p.active)
+  const active = parts.some(p => p.active)
+  // Switched on is not enough: nothing is earned in a system handed back to its own app.
+  const earns = (p: Rule) => p.active && !handedBack(providers, p.provider)
+  const on = parts.some(earns)
   const several = parts.length > 1
 
   const send = (requests: Promise<void>[]) => {
@@ -635,9 +657,9 @@ function RuleCard({ parts, child, providers, providerLabel, onChanged }: {
           })}
         </span>
         {parts.map(p => (
-          <span key={p.id} className={`text-sm font-semibold ${p.active ? '' : 'text-gray-600'}`}>
+          <span key={p.id} className={`text-sm font-semibold ${earns(p) ? '' : 'text-gray-600'}`}>
             → {t('screenTime.gives', { minutes: p.minutes })} · {placeIcon(p.provider)} {providerLabel(p.provider)}
-            {on && !p.active && ` (${t('screenTime.off')})`}
+            {handedBack(providers, p.provider) ? ` (${t('managedBy.rulePaused')})` : on && !p.active && ` (${t('screenTime.off')})`}
           </span>
         ))}
       </button>
@@ -671,8 +693,8 @@ function RuleCard({ parts, child, providers, providerLabel, onChanged }: {
           <ExtendRule parts={parts} providers={providers} onChanged={onChanged} />
           {failed && <Note>{t('screenTime.changeFailed')}</Note>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => send(parts.map(p => change(p, { active: !on })))} className={`btn flex-1 ${on ? 'btn-soft' : 'btn-good'}`}>
-              {on ? `⏸ ${t('screenTime.pause')}` : `▶ ${t('screenTime.resume')}`}
+            <button type="button" onClick={() => send(parts.map(p => change(p, { active: !active })))} className={`btn flex-1 ${active ? 'btn-soft' : 'btn-good'}`}>
+              {active ? `⏸ ${t('screenTime.pause')}` : `▶ ${t('screenTime.resume')}`}
             </button>
             <DeleteButton onDelete={() => send(parts.map(remove))} question={t('screenTime.confirmDeleteRule')} />
           </div>

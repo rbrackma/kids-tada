@@ -330,6 +330,18 @@ export const de: Same<typeof fr> = {
     },
     school: { title: 'Schule', homework: 'Hausaufgaben abgehakt', ahead: 'davon im Voraus', grades: 'belohnte Noten', scans: 'abgelegte Scans' },
   },
+  managedBy: {
+    question: 'Wer legt die Limits fest?',
+    kidsTada: 'Kids Tada',
+    notKidsTada: 'Ohne Kids Tada',
+    kidsTadaText: 'Du stellst die Limits hier ein, und mit Listen verdiente Zeit kommt von selbst dazu. Kids Tada schreibt nur in diesen beiden Fällen in {name}, nie von sich aus jeden Tag.',
+    only: 'Nur {name}',
+    onlyText: 'Kids Tada ändert nichts mehr: Alles wird in {name} eingestellt. Listen geben dort keine Zeit mehr. Der Kiosk zeigt weiterhin die restliche Zeit.',
+    after: 'Deine Regeln und Limits bleiben erhalten. Heute schon hinzugefügte Zeit endet wie gewohnt heute Nacht.',
+    failed: 'Die Auswahl wurde nicht gespeichert — bitte erneut versuchen.',
+    rulePaused: 'ohne Kids Tada verwaltet',
+    byHand: 'Kids Tada verwaltet {provider} nicht mehr: Gib die Zeit dort und klicke dann auf „Gewährt“.',
+  },
   screenTimeAlso: {
     computer: "Computer",
     minutes: "Minuten",

@@ -35,9 +35,10 @@ from datetime import UTC, date, datetime, timedelta
 import httpx
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.config import settings
-from app.models import ScreenTimeReward, ScreenTimeRule
+from app.models import HandedBackProvider, ScreenTimeReward, ScreenTimeRule
 from app.services import history
 from app.services.task_provider import ProviderTask, TaskGroup
 from app.utils import make_occurrence_id
@@ -148,6 +149,37 @@ class ScreenTimeProviderError(Exception):
 class InvalidScreenTimeChoiceError(Exception):
     """The claim named an app (or "whole device") that isn't one of the reward's own
     configured options."""
+
+
+# ─── Who manages each provider (ADR-0070) ─────────────────────────────────────
+
+
+def handed_back(db: Session) -> set[str]:
+    """The providers a parent manages in their own app again: nothing is written there."""
+    return {row.provider for row in db.query(HandedBackProvider)}
+
+
+def is_managed(db: Session, provider_id: str) -> bool:
+    return db.get(HandedBackProvider, provider_id) is None
+
+
+def set_managed(db: Session, provider_id: str, managed: bool) -> None:
+    """Hands a provider back to its own app, or takes it over again. The rules are kept as they
+    are: they only stop earning there, and start again when it is taken over. Time a child
+    already asked for stays in Admin's "to grant" list, for the parent to give by hand."""
+    if provider_id not in INCENTIVE_PROVIDERS:
+        raise UnknownProviderError(provider_id)
+    row = db.get(HandedBackProvider, provider_id)
+    if managed and row is not None:
+        db.delete(row)
+    elif not managed and row is None:
+        db.add(HandedBackProvider(provider=provider_id))
+        for rule in db.query(ScreenTimeRule).filter(ScreenTimeRule.provider == provider_id):
+            _withdraw_pending_today(db, rule.id)
+    try:
+        db.commit()
+    except (IntegrityError, StaleDataError):
+        db.rollback()  # two taps at once: the other one did it
 
 
 # ─── App choices (ADR-0046 follow-up: the child picks at claim time) ──────────
@@ -411,6 +443,12 @@ def has_active_rules(db: Session, child_id: str) -> bool:
     )
 
 
+def earning_rules(db: Session, child_id: str) -> list[ScreenTimeRule]:
+    """The rules that can give this child time today: switched on, in a provider Kids-TaDa manages."""
+    away = handed_back(db)
+    return [r for r in list_rules(db) if r.child_id == child_id and r.active and r.provider not in away]
+
+
 # ─── Earning ──────────────────────────────────────────────────────────────────
 
 
@@ -454,12 +492,9 @@ def sync_rewards(
       (a rule whose every targeted list is inactive today never earns).
     * A rule that is no longer earned has its unclaimed reward withdrawn.
     * A claimed reward is never touched: the child already asked for it.
+    * A rule in a provider handed back to its own app earns nothing (ADR-0070).
     """
-    rules = (
-        db.query(ScreenTimeRule)
-        .filter(ScreenTimeRule.child_id == child_id, ScreenTimeRule.active.is_(True))
-        .all()
-    )
+    rules = earning_rules(db, child_id)
     if not rules:
         return
 
@@ -712,7 +747,7 @@ def attempt_automatic_grant(db: Session, reward: ScreenTimeReward) -> bool:
     if provider is None or not provider.automatic or not provider.url_setting:
         return False
     url = getattr(settings, provider.url_setting, "")
-    if not url:
+    if not url or not is_managed(db, reward.provider):
         return False
 
     try:
@@ -844,6 +879,8 @@ def override_reward(db: Session, reward_id: int) -> ScreenTimeReward:
     url = getattr(settings, provider.url_setting, "") if provider and provider.url_setting else ""
     if not url:
         raise ScreenTimeProviderError("Le module du fournisseur n'est pas configuré.")
+    if not is_managed(db, reward.provider):
+        raise ScreenTimeProviderError(f"{provider.label} est géré dans sa propre application, pas dans Kids-TaDa.")
     try:
         response = _call_grant(reward, url, allow_outside_hours=True)
         response.raise_for_status()

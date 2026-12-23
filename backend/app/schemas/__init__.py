@@ -306,6 +306,12 @@ class IncentiveProviderOut(BaseModel):
     automatic: bool
     # Whether Admin's rule form can fetch a live catalog of devices/apps (Family Link only).
     catalog: bool = False
+    # False: a parent manages it in its own app, Kids-TaDa writes nothing there (ADR-0070).
+    managed: bool = True
+
+
+class ProviderManagedRequest(BaseModel):
+    managed: bool
 
 
 class ScreenTimeAppChoice(BaseModel):

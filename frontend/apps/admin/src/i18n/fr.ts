@@ -334,6 +334,18 @@ export const fr = {
     },
     school: { title: 'École', homework: 'devoirs cochés', ahead: "dont d'avance", grades: 'notes récompensées', scans: 'scans rangés' },
   },
+  managedBy: {
+    question: 'Qui décide des limites ?',
+    kidsTada: 'Kids Tada',
+    notKidsTada: 'Sans Kids Tada',
+    kidsTadaText: 'Tu règles les limites ici, et le temps gagné avec les listes est ajouté tout seul. Kids Tada n’écrit dans {name} qu’à ces deux moments, jamais de lui-même chaque jour.',
+    only: 'Seulement {name}',
+    onlyText: 'Kids Tada ne change plus rien : tout se règle dans {name}. Les listes n’y donnent plus de temps. Le kiosque montre toujours le temps qui reste.',
+    after: 'Tes règles et tes limites sont gardées. Du temps déjà ajouté aujourd’hui prend fin normalement cette nuit.',
+    failed: 'Le choix n’a pas été enregistré — réessaie.',
+    rulePaused: 'géré sans Kids Tada',
+    byHand: '{provider} n’est plus géré par Kids Tada : donne le temps là-bas, puis coche « Accordé ».',
+  },
   screenTimeAlso: {
     computer: "Ordinateur",
     minutes: "Minutes",

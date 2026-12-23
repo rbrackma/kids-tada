@@ -68,6 +68,7 @@
 | [0067](0067-admin-phone-first.md) | Admin for a phone first: a Today page, five main tabs, sections as tiles, no zooming; superheroes and screen time in their own places; every history can be deleted; grade scale from worst to best; typed superhero tasks cut at 100 characters | Proposed | 2026-12-22 |
 | [0068](0068-giphy-connected-from-admin.md) | Giphy connected from Admin: the key is pasted, tried and never shown again; `cute cats` until a parent chooses; nothing in `.env` | **Accepted** | 2026-12-23 |
 | [0069](0069-passwords-in-the-database-are-encrypted.md) | Passwords in the database are encrypted; the key is a file in `secrets/`, made by itself, never beside the database | **Accepted** | 2026-12-23 |
+| [0070](0070-hand-a-screen-time-system-back-to-its-own-app.md) | Family Link, Steam or Family Safety handed back to its own app: Kids-TaDa then writes nothing there, rules are kept | **Accepted** | 2026-12-23 |
 
 ## Format
 
