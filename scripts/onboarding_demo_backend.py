@@ -80,8 +80,6 @@ def main() -> None:
            f"SECRETS_DIR={(work / 'secrets').as_posix()}"]
     if with_child:
         (work / "secrets" / "google-api-token-account1.json").write_text("{}", encoding="utf-8")
-        env += ["CHILD_1_ID=child1", "CHILD_1_NAME=John", "CHILD_1_TASK_LIST_PREFIX=John", "CHILD_1_COLOR=#f6bf26",
-                "CHILD_1_TOKEN_FILE=google-api-token-account1.json"]
     (work / ".env").write_text("\n".join(env) + "\n", encoding="utf-8")
     os.environ["KIDS_TADA_ENV_FILE"] = str(work / ".env")
     # Out of the repository: the checklist looks for token files in the working directory too,
@@ -98,11 +96,16 @@ def main() -> None:
     import uvicorn
     from app.db.session import SessionLocal, init_db
     from app.main import app
+    from app.models import HouseholdChild
     from app.services.language import update_language
 
     init_db()
     with SessionLocal() as db:
         update_language(db, "en")
+        if with_child:
+            db.add(HouseholdChild(id="child1", name="John", color="#f6bf26", position=1, task_list_prefix="John",
+                                  google_file="google-api-token-account1.json"))
+            db.commit()
     print(f"Scenario '{scenario}', data in {work}")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 

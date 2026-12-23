@@ -1,14 +1,10 @@
 """Each child's Schulmanager login: entered in Admin, kept encrypted (ADR-0071)."""
 
-import logging
-
 from sqlalchemy.orm import Session
 
-from app.core.config import SchulmanagerChildConfig, settings
-from app.db.secret_store import SecretStorageError, ensure_key
+from app.core.config import SchulmanagerChildConfig
+from app.db.secret_store import ensure_key
 from app.models import SchoolLogin
-
-logger = logging.getLogger("uvicorn.error")
 
 
 def save(db: Session, child: SchulmanagerChildConfig) -> None:
@@ -26,26 +22,12 @@ def save(db: Session, child: SchulmanagerChildConfig) -> None:
     db.commit()
 
 
-def import_from_env(db: Session) -> None:
-    """At start: a login an older set-up left in .env moves here, once. After that .env is not read
-    for this child, so Admin always has the last word, "disconnected" included."""
-    for child in settings.children:
-        if db.get(SchoolLogin, child.id) is not None:
-            continue
-        try:
-            save(db, child)
-            logger.info("Moved the login of %s from .env, encrypted", child.id)
-        except SecretStorageError as exc:
-            # An older compose.yml: .env keeps working until `git pull`.
-            logger.warning("%s: the login of %s is still read from .env", exc, child.id)
-
-
 def _config(row: SchoolLogin) -> SchulmanagerChildConfig | None:
     if not row.connected or row.email is None or row.password is None:
         return None
     return SchulmanagerChildConfig(
         id=row.child_id,
-        name=next((c.name for c in settings.children if c.id == row.child_id), row.child_id),
+        name=row.child_id,
         email=row.email,
         password=row.password,
         student=row.student,
@@ -57,9 +39,7 @@ def _config(row: SchoolLogin) -> SchulmanagerChildConfig | None:
 def children(db: Session) -> list[SchulmanagerChildConfig]:
     """Every child with a login that can be used."""
     rows = db.query(SchoolLogin).order_by(SchoolLogin.child_id).all()
-    stored = [config for row in rows if (config := _config(row)) is not None]
-    known = {row.child_id for row in rows}
-    return stored + [c for c in settings.children if c.id not in known]
+    return [config for row in rows if (config := _config(row)) is not None]
 
 
 def child(db: Session, child_id: str) -> SchulmanagerChildConfig | None:
@@ -67,7 +47,7 @@ def child(db: Session, child_id: str) -> SchulmanagerChildConfig | None:
 
 
 def disconnect(db: Session, child_id: str) -> None:
-    # The row stays, empty: without it, a login still in .env would come back at the next start.
+    # The row stays, empty: Admin then says « disconnected ».
     row = db.get(SchoolLogin, child_id) or SchoolLogin(child_id=child_id)
     row.connected = False
     row.email = row.password = None

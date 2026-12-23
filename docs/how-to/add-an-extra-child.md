@@ -118,8 +118,3 @@ it should run on until you rename it. The kiosk shows a small nudge to that
 child ("Demande à un parent de vérifier tes tâches") and the Admin app shows
 an explicit banner at the top of the page naming exactly which list to
 rename and what to rename it to.
-
-## Coming from an older set-up
-
-`CHILD_N_*` lines in `.env` are copied into Admin once, at the first start of this version. After that, only Admin
-counts: changing those lines does nothing ([ADR-0078](../adr/0078-settings-in-admin-not-in-env.md)).

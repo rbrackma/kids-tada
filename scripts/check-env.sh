@@ -5,8 +5,8 @@
 #   sudo sh scripts/check-env.sh            # only looks: names, never values
 #   sudo sh scripts/check-env.sh --clean    # asks, keeps a copy, then takes out the lines that can go
 #
-# A line « can go » only when the running container says it has copied it into its database,
-# or when nothing reads it any more.
+# Kids-TaDa reads none of the old lines. One « can go » when the child or account it is about is
+# in the database, so nothing is lost with it.
 set -eu
 
 FILE=.env
@@ -20,40 +20,37 @@ esac
 [ -f "$FILE" ] || { echo "No .env here. Go to the Kids-TaDa folder first." >&2; exit 1; }
 docker info > /dev/null 2>&1 || { echo "Docker doesn't answer. Run it with sudo, on the NAS." >&2; exit 1; }
 
-# Asks a container whether every child .env still names is in its own database.
+# Asks a container whether every child the old lines are about is in its own database. Reads the
+# file itself. $1: container  $2: start of the lines  $3: what makes a block complete  $4: table
 copied() {
-  docker exec "$1" python -c "$2" > /dev/null 2>&1 && echo yes || echo no
+  docker exec "$1" python -c '
+import re, sys
+from dotenv import dotenv_values
+from app import models
+from app.core.config import ENV_FILE
+from app.db.session import SessionLocal
+start, needed, table = sys.argv[1:]
+env = dotenv_values(ENV_FILE)
+db = SessionLocal()
+for key, child in env.items():
+    if re.fullmatch(start + r"\d+_ID", key) and env.get(key[:-2] + needed):
+        assert db.get(getattr(models, table), child)
+' "$2" "$3" "$4" > /dev/null 2>&1 && echo yes || echo no
 }
-LINKS='
-from app.core.config import settings
-from app.db.session import SessionLocal
-from app.models import ChildLink
-db = SessionLocal()
-assert all(db.get(ChildLink, c.id) for c in settings.children_from_env())'
-LOGINS='
-from app.core.config import settings
-from app.db.session import SessionLocal
-from app.models import SchoolLogin
-db = SessionLocal()
-assert all(db.get(SchoolLogin, c.id) for c in settings.children)'
-HOUSEHOLD='
-from app.core.config import settings
-from app.db.session import SessionLocal
-from app.models import HouseholdChild, HouseholdSettings
-db = SessionLocal()
-assert db.get(HouseholdSettings, "global")
-assert all(db.get(HouseholdChild, c.id) for c in settings.children_from_env())'
 
 names=$(sed -n 's/^[[:space:]]*\([A-Za-z_][A-Za-z0-9_]*\)[[:space:]]*=.*/\1/p' "$FILE")
 has() { printf '%s\n' "$names" | grep -q "$1"; }
 
-household=$(copied kids-tada-backend "$HOUSEHOLD")
+onedrive=no
+if has '^STORAGE_CHILD' || grep -q '^[[:space:]]*COMPOSE_FILE[[:space:]]*=.*storage' "$FILE"; then onedrive=yes; fi
+
+household=$(copied kids-tada-backend CHILD_ ID HouseholdChild)
 pronote=yes; schulmanager=yes; steam=yes; familylink=yes; familysafety=yes
-if has '^PRONOTE_CHILD_'; then pronote=$(copied kids-tada-school-pronote "$LOGINS"); fi
-if has '^SCHULMANAGER_CHILD_'; then schulmanager=$(copied kids-tada-school-schulmanager "$LOGINS"); fi
-if has '^STEAM_CHILD_'; then steam=$(copied kids-tada-steam "$LINKS"); fi
-if has '^FAMILYLINK_CHILD_'; then familylink=$(copied kids-tada-familylink "$LINKS"); fi
-if has '^FAMILYSAFETY_CHILD_'; then familysafety=$(copied kids-tada-familysafety "$LINKS"); fi
+if has '^PRONOTE_CHILD_'; then pronote=$(copied kids-tada-school-pronote PRONOTE_CHILD_ EDUCONNECT_PASSWORD SchoolLogin); fi
+if has '^SCHULMANAGER_CHILD_'; then schulmanager=$(copied kids-tada-school-schulmanager SCHULMANAGER_CHILD_ PASSWORD SchoolLogin); fi
+if has '^STEAM_CHILD_'; then steam=$(copied kids-tada-steam STEAM_CHILD_ STEAMID ChildLink); fi
+if has '^FAMILYLINK_CHILD_'; then familylink=$(copied kids-tada-familylink FAMILYLINK_CHILD_ PERSON_ID ChildLink); fi
+if has '^FAMILYSAFETY_CHILD_'; then familysafety=$(copied kids-tada-familysafety FAMILYSAFETY_CHILD_ MEMBER_ID ChildLink); fi
 
 go=""; keep=""; wait=""; unknown=""
 sort_by() { # $1: copied or not   $2: the name
@@ -62,8 +59,8 @@ sort_by() { # $1: copied or not   $2: the name
 for name in $names; do
   case "$name" in
     CHILD_DELETION_ONLY_ON_NAS) keep="$keep $name" ;;
-    # OneDrive's folder is mounted by Docker under this name.
-    CHILD_1_NAME) if has '^STORAGE_CHILD1_REMOTE$'; then keep="$keep $name"; else sort_by "$household" "$name"; fi ;;
+    # OneDrive's folders are mounted by Docker under these names.
+    CHILD_[0-9]*_NAME) if [ "$onedrive" = yes ]; then keep="$keep $name"; else sort_by "$household" "$name"; fi ;;
     CHILD_[0-9]*_GIF_KEYWORDS|CHILD_[0-9]*_GIPHY_KEYWORDS|CHILD_[0-9]*_CREDENTIALS_FILE) go="$go $name" ;;
     CHILD_[0-9]*_*|COIN_MODE|DEFAULT_COIN_VALUE|HOMEWORK_COIN_VALUE|GRADE_COIN_VALUE|DOCUMENT_FILING_COINS) sort_by "$household" "$name" ;;
     HOMEWORK_BASE_HORIZON_DAYS|HOMEWORK_MAX_EXTRA_DAYS) sort_by "$household" "$name" ;;
@@ -89,9 +86,12 @@ show() { # $1: title   $2: names
   printf '\n%s\n' "$1"
   for n in $2; do echo "  $n"; done
 }
+if [ "$onedrive" = yes ] && ! has '^CHILD_1_NAME$'; then
+  show "MISSING: OneDrive needs it, the child's name exactly as in Admin. Add it to .env" "CHILD_1_NAME"
+fi
 show "KEEP: Docker or a module needs them" "$keep"
 show "CAN GO: in Admin now, or no longer used" "$go"
-show "NOT YET: not copied into Admin. Its container is stopped, older, or has a problem" "$wait"
+show "NOT YET: not found in Admin. Set it there first, or start its container" "$wait"
 show "NOT KNOWN to Kids-TaDa: yours to decide" "$unknown"
 echo
 

@@ -51,8 +51,8 @@ def grant_reward(
     `device_label` and `app_label` are the free text a parent typed into
     ScreenTimeRule.device / .app in Admin (step 1) -- e.g. "Tablette" and
     "Minecraft" -- normally resolved here to the actual Family Link device
-    id / app package name via this child's FAMILYLINK_CHILD_N_DEVICES /
-    _APPS. When the caller already knows the real id (the rule was created
+    id / app package name via the names kept with this
+    child's link. When the caller already knows the real id (the rule was created
     from the live catalog dropdown instead of hand-typed), pass `device_id`
     / `app_package` directly and that lookup is skipped entirely -- this is
     what makes the dropdown path immune to a label that doesn't match
@@ -76,7 +76,7 @@ def grant_reward(
             app_package = child.apps.get(app_label.strip().lower())
             if not app_package:
                 raise UnknownAppError(
-                    f"No app named {app_label!r} configured for child {child_id!r} (FAMILYLINK_CHILD_N_APPS)"
+                    f"No app named {app_label!r} configured for child {child_id!r}"
                 )
         original = client.get_app_usage_limit(child.person_id, app_package)
         original_minutes = (original or {}).get("dailyUsageLimitMins")
@@ -95,8 +95,7 @@ def grant_reward(
             device_id = child.devices.get(device_label.strip().lower())
             if not device_id:
                 raise UnknownDeviceError(
-                    f"No device named {device_label!r} configured for child {child_id!r} "
-                    f"(FAMILYLINK_CHILD_N_DEVICES)"
+                    f"No device named {device_label!r} configured for child {child_id!r}"
                 )
         client.grant_bonus_time(child.person_id, device_id, minutes)
         grant = Grant(

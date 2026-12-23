@@ -79,7 +79,7 @@ def _sign_in_job() -> None:
 async def lifespan(app: FastAPI):
     init_db()
     with SessionLocal() as db:
-        child_links.load(db)
+        child_links.apply(db)
     encrypt_existing(Path(settings.familysafety_module_credentials_file))
     if settings.children:
         logger.info("Family Safety module: %d child(ren) linked", len(settings.children))

@@ -36,7 +36,7 @@ services:
       - ${STORAGE_ENGINE_DIR:?set STORAGE_ENGINE_DIR in .env}/child1:/onedrive/data
       # ...and the child's real folder is mounted at the place the remote folder goes, so the
       # course folders end up directly inside <share>/<child folder>/ (verified in the spike).
-      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${CHILD_1_NAME:?set CHILD_1_NAME in .env}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
+      - ${STORAGE_SHARE_PATH:-${SCAN_SHARE_PATH:-/volume1/scans}}/${CHILD_1_NAME:?OneDrive needs CHILD_1_NAME in .env, the child's name exactly as in Admin}:/onedrive/data/${STORAGE_CHILD1_REMOTE:?set STORAGE_CHILD1_REMOTE in .env}
     environment:
       # Must not be root: the client refuses to run on a folder owned by root.
       ONEDRIVE_UID: ${STORAGE_UID:?set STORAGE_UID in .env (your DSM user id, not 0)}

@@ -189,8 +189,7 @@ def _overview(text: dict, tables: dict) -> str:
     groups = text["group"]
     home = {(g["app"], t): g["id"] for g in groups for t in g["tables"]}
     lines = ["flowchart LR",
-             "%% Written by scripts/database_docs.py: every database, and what links them.",
-             '  ENV[/".env<br/>the children and their ids"/]']
+             "%% Written by scripts/database_docs.py: every database, and what links them."]
     for app, database in text["database"].items():
         lines.append(f'  subgraph DB_{app.removeprefix("modules/")}["{database["file"]}"]')
         for g in (g for g in groups if g["app"] == app):
@@ -203,7 +202,7 @@ def _overview(text: dict, tables: dict) -> str:
             for _, other, target, words in _links(text["table"][g["app"]][t], g["app"]):
                 if home[other, target] != g["id"]:
                     edges.setdefault((g["id"], home[other, target]), words)
-    lines.append("  ENV -.->|child_id, in every database| G_tasks")
+    lines.append("  G_household -.->|child_id, in every database| G_tasks")
     lines += [f'  G_{a.replace("-", "_")} -.->|{words}| G_{b.replace("-", "_")}' for (a, b), words in edges.items()]
     lines += [f'  click G_{g["id"].replace("-", "_")} href "#group-{g["id"]}"' for g in groups]
     return "\n".join(lines) + "\n"

@@ -40,11 +40,6 @@ def api(db):
     app.dependency_overrides.clear()
 
 
-def old_env(monkeypatch, **lines):
-    children = Settings(_env_file=None, demo_mode=False, **lines).children
-    monkeypatch.setattr(Settings, "children_from_env", lambda self: children)
-
-
 def names(api):
     return [c["name"] for c in api.get("/config").json()["children"]]
 
@@ -53,19 +48,19 @@ def remove(api, child_id, name):
     return api.request("DELETE", f"/admin/household/children/{child_id}", json={"name": name})
 
 
-def test_an_old_env_is_taken_over_once(db, api, monkeypatch):
-    old_env(monkeypatch, child_1_id="child1", child_1_name="Lina", child_1_token_file="t.json",
-            child_2_id="child2", child_2_name="Hugo", coin_mode="shared")
-    monkeypatch.setattr(settings, "homework_coin_value", 3)
-    household.start(db)
-    assert [(c.id, c.name, c.token_file, c.coin_pool) for c in settings.children] == [
-        ("child1", "Lina", "t.json", True), ("child2", "Hugo", "", True)]
+def test_admin_decides_whatever_an_old_env_says(db, api, tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text("CHILD_1_ID=child1\nCHILD_1_NAME=Lina\nCOIN_MODE=shared\n", encoding="utf-8")
+    assert Settings(_env_file=env, demo_mode=False).children == []
 
-    api.put("/admin/household/children/child1", json={**LINA, "name": "Lili"})
-    assert remove(api, "child2", " hugo ").status_code == 204
+    monkeypatch.setattr(settings, "homework_coin_value", 9)  # as an old line would
+    household.start(db)
+    assert settings.homework_coin_value == 1
+    api.post("/admin/household/children", json=LINA)
     api.put("/admin/household/values", json={"homework_coin_value": 5})
-    household.start(db)  # the next start, with the same .env
-    assert names(api) == ["Lili"]
+    settings.set_children([])
+    household.start(db)  # the next start
+    assert names(api) == ["Lina"]
     assert settings.homework_coin_value == 5
 
 
@@ -146,7 +141,6 @@ def test_values_out_of_range_are_refused(db, api):
 class TestModules:
     def test_a_profile_is_the_only_switch(self, db, monkeypatch):
         monkeypatch.setenv("COMPOSE_PROFILES", "steam,classify")
-        monkeypatch.setattr(settings, "familylink_provider_url", "on")
         household.start(db)
         assert settings.steam_provider_url == "http://kids-tada-steam:8005"
         assert settings.documents_provider_url == "http://kids-tada-scanner-classifier:8002"
@@ -155,9 +149,8 @@ class TestModules:
     def test_outside_compose_an_address_stays(self, db, monkeypatch):
         monkeypatch.delenv("COMPOSE_PROFILES", raising=False)
         monkeypatch.setattr(settings, "steam_provider_url", "http://127.0.0.1:8005")
-        monkeypatch.setattr(settings, "familylink_provider_url", "on")
         household.start(db)
-        assert (settings.steam_provider_url, settings.familylink_provider_url) == ("http://127.0.0.1:8005", "")
+        assert settings.steam_provider_url == "http://127.0.0.1:8005"
 
     def test_the_school_is_chosen_in_admin(self, db, api, monkeypatch):
         monkeypatch.setattr(settings, "homework_provider_url", household.SCHOOLS["pronote"])

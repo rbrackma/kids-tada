@@ -44,8 +44,7 @@ class TestResetCoins:
         from app.core.config import ChildConfig, settings
         from app.services.coins import award_coin, get_balance
 
-        # Explicit, non-pooled children — independent of whatever COIN_MODE the
-        # real .env happens to have (ADR-0013), so this test is deterministic.
+        # Explicit, non-pooled children (ADR-0013).
         monkeypatch.setitem(settings.__pydantic_private__, "_children", [
             ChildConfig("child1", "child1", "", "#000000", "t.json", coin_pool=False),
             ChildConfig("child2", "child2", "", "#000000", "t.json", coin_pool=False),

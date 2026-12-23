@@ -25,7 +25,7 @@ class GrantRequest(BaseModel):
     device: str
     app: str | None = None
     minutes: int
-    # Bypass FAMILYLINK_CHILD_N_DEVICES/_APPS entirely when the caller already
+    # Bypass the names kept with the child's link when the caller already
     # has the real id -- the catalog dropdown's whole point. device/app above
     # stay required/sent regardless, for display and for a caller that only
     # ever has the label (unchanged, pre-dropdown behaviour).

@@ -45,7 +45,7 @@ def _today(provider: _Provider, child_id: str) -> dict | None:
         response = httpx.get(f"{url.rstrip('/')}/people/{child_id}/today", timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError:
         return {"provider": provider.id, "label": provider.label, "state": "offline"}
-    if response.status_code == 422:  # no STEAM_/FAMILYSAFETY_/FAMILYLINK_CHILD_N_* block for this child
+    if response.status_code == 422:  # this child has no account linked there
         return None
     if response.is_error:
         return {"provider": provider.id, "label": provider.label, "state": "offline"}

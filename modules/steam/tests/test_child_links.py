@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_client
-from app.core.config import Settings, settings
+from app.core.config import settings
 from app.main import app
 from app.models import DailyBaseline
 from app.services import child_links
@@ -38,11 +38,6 @@ def api(db):
     app.dependency_overrides.clear()
 
 
-def old_env(monkeypatch, **env):
-    children = Settings(_env_file=None, **env).children
-    monkeypatch.setattr(Settings, "children_from_env", lambda self: children)
-
-
 def test_the_family_is_offered_and_a_choice_works_at_once(api):
     assert api.get("/admin/links").json() == {"links": {}, "accounts": [
         {"id": A, "name": "", "child": True}, {"id": B, "name": "", "child": False},
@@ -65,18 +60,11 @@ def test_one_account_is_one_childs(api, account):
     assert settings.child("child2") is None
 
 
-def test_old_env_lines_are_taken_over_once(db, monkeypatch):
-    old_env(monkeypatch, steam_child_1_id="child1", steam_child_1_steamid=A)
-    child_links.load(db)
+def test_the_links_are_back_after_a_restart(db):
+    child_links.set_link(db, "child1", A)
+    settings.set_children([])
+    child_links.apply(db)
     assert settings.child("child1").steamid == A
-
-    child_links.set_link(db, "child1", B)
-    child_links.load(db)  # the next start
-    assert settings.child("child1").steamid == B
-
-    child_links.set_link(db, "child1", None)
-    child_links.load(db)
-    assert settings.children == []
 
 
 def test_another_account_starts_the_days_count_again(db):

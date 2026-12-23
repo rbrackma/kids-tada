@@ -109,7 +109,7 @@ def _token_health_job() -> None:
 async def lifespan(app: FastAPI):
     init_db()
     with SessionLocal() as db:
-        child_links.load(db)
+        child_links.apply(db)
     encrypt_existing(Path(settings.steam_module_credentials_file), Path(settings.steam_module_pin_file))
     if settings.children:
         logger.info("Steam module: %d child(ren) linked", len(settings.children))

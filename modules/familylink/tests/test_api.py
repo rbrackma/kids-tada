@@ -66,7 +66,7 @@ def api(db, fake_client, monkeypatch, tmp_path):
     # so patching it once here covers grants.py's and admin.py's own uses too.
     # `children` has no setter (it's a read-only property), so it's patched at
     # the class level rather than the instance.
-    monkeypatch.setattr(grants_module.settings, "child", lambda cid: CHILD if cid == "child1" else None)
+    monkeypatch.setattr(Settings, "child", lambda self, cid: CHILD if cid == "child1" else None)
     monkeypatch.setattr(Settings, "children", property(lambda self: [CHILD]))
     monkeypatch.setattr(grants_module.settings, "familylink_timezone", "Europe/Paris")
 

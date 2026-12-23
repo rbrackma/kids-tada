@@ -51,7 +51,7 @@ CHILD = FamilyLinkChildConfig(
 
 @pytest.fixture(autouse=True)
 def configured_child(monkeypatch):
-    monkeypatch.setattr(grants_module.settings, "child", lambda child_id: CHILD if child_id == "child1" else None)
+    monkeypatch.setattr(type(grants_module.settings), "child", lambda self, child_id: CHILD if child_id == "child1" else None)
     monkeypatch.setattr(grants_module.settings, "familylink_timezone", "Europe/Paris")
 
 
@@ -128,7 +128,7 @@ def test_unknown_app_label_is_reported_clearly(db):
 
 def test_an_explicit_app_package_skips_label_resolution_entirely(db):
     """The catalog-dropdown path: a real package name works even for an app
-    with no entry at all in FAMILYLINK_CHILD_N_APPS (and even a mismatched
+    with no entry at all among the names kept with the link (and even a mismatched
     label), because it's never looked up."""
     client = FakeClient(usage_limits={"com.other.app": {"dailyUsageLimitMins": 10, "enabled": True}})
 

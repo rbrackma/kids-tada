@@ -350,9 +350,6 @@ def main() -> None:
     work = Path(tempfile.mkdtemp(prefix="kids-tada-admin-demo-"))
     env = [f"DATABASE_URL=sqlite:///{(work / 'demo.db').as_posix()}", f"SECRETS_DIR={work.as_posix()}", "MEMORY_SAMPLE_SECONDS=0",
            "DEMO_MODE=true"]
-    if "--empty" not in args:
-        env += ["CHILD_1_ID=child1", "CHILD_1_NAME=Lina", "CHILD_1_COLOR=#e11d74",
-                "CHILD_2_ID=child2", "CHILD_2_NAME=Hugo", "CHILD_2_COLOR=#2563eb", "CHILD_2_COIN_POOL=shared"]
     if on:
         env += [f"{name}_PROVIDER_URL=http://127.0.0.1:8010/{path}" for name, path in
                 (("STEAM", "steam"), ("FAMILYLINK", "familylink"), ("FAMILYSAFETY", "familysafety"))]
@@ -401,7 +398,12 @@ def main() -> None:
 
     init_db()
     if "--empty" not in args:
+        from app.models import HouseholdChild
         with SessionLocal() as db:
+            db.add_all([
+                HouseholdChild(id="child1", name="Lina", color="#e11d74", position=1),
+                HouseholdChild(id="child2", name="Hugo", color="#2563eb", position=2, coin_pool=True),
+            ])
             seed(db, language)
     if on:
         for port in MODULES:

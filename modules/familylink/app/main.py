@@ -137,7 +137,7 @@ def _cookie_health_job() -> None:
 async def lifespan(app: FastAPI):
     init_db()
     with SessionLocal() as db:
-        child_links.load(db)
+        child_links.apply(db)
     cookie_file = Path(settings.familylink_module_cookie_file)
     encrypt_existing(cookie_file)
     # A cookie already there with no open session: follow its life from now on.

@@ -12,8 +12,8 @@ passwords in plain text. On the NAS, in the project folder:
 sudo sh scripts/check-env.sh
 ```
 
-It shows names only, never values, and changes nothing. **CAN GO** lists a line only when the running container has copied it,
-or when nothing reads it. Then:
+It shows names only, never values, and changes nothing. **CAN GO** lists a line only when what it is about is in
+Admin, or when nothing ever reads it. Then:
 
 ```bash
 sudo sh scripts/check-env.sh --clean
@@ -23,6 +23,9 @@ It asks first and keeps a copy, `.env.before-cleanup`. Restart (`sudo docker com
 copy: `sudo rm .env.before-cleanup`.
 
 **Never take out `DATABASE_URL`:** without it Kids-TaDa would start with an empty database.
+
+> **Still on a version whose children are in `.env`?** Those lines are no longer copied into Admin. Add the children and their
+> accounts there by hand, or start commit `343d50c` once first: it is the last one that copies them.
 
 ## Upgrading to the `secrets/` folder (ADR-0056)
 

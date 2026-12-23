@@ -1,8 +1,7 @@
 """Configuration for the Steam provider module (ADR-0048).
 
 Which account is which child's is chosen in Admin and kept in this module's database
-(ADR-0078, app/services/child_links.py), which fills ``settings.children``. The
-``STEAM_CHILD_N_*`` blocks of an older .env are only read to take them over once.
+(ADR-0078, app/services/child_links.py), which fills ``settings.children``.
 
 The Steam sign-in never touches .env: a parent signs in by scanning a QR
 code with the Steam mobile app (``/admin/login``), and the resulting refresh
@@ -11,9 +10,7 @@ PIN, if Steam asks for one (``POST /admin/pin``). Unlike Family Link there is
 deliberately no ``*_INITIAL_*`` seed from .env.
 """
 
-import logging
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,10 +19,6 @@ from pydantic import AliasChoices, Field
 from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-logger = logging.getLogger("uvicorn.error")
-
-# Same trick as the kiosk backend and the other modules: pydantic-settings
-# only captures the dynamic STEAM_CHILD_N_* keys from an actual .env FILE.
 ENV_FILE = Path(
     os.environ.get("KIDS_TADA_ENV_FILE") or Path(__file__).resolve().parents[4] / ".env"
 )
@@ -37,17 +30,16 @@ ENV_FILE = Path(
 #                ha-steam-parental does), restored at midnight by this module.
 # (ApprovePlaytime was tried and refused: it only answers a real request from the child.)
 GRANT_METHODS = ("temporary", "weekly")
-_STEAMID = re.compile(r"^7656\d{13}$")  # 64-bit SteamIDs of individual accounts start with 7656
 
 
 @dataclass
 class SteamChildConfig:
-    id: str  # matches the kiosk's CHILD_N_ID
+    id: str  # matches the child's id in the kiosk's database
     steamid: str  # the child's 64-bit SteamID (17 digits)
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # Deliberately NOT named DATABASE_URL -- the module shares the repo's single .env.
     steam_database_url: str = "sqlite:///./data/steam.db"
@@ -83,26 +75,6 @@ class Settings(BaseSettings):
                 f"STEAM_GRANT_METHOD must be one of {', '.join(GRANT_METHODS)} "
                 f"(got {self.steam_grant_method!r})."
             )
-        self._children = self.children_from_env()
-
-    def children_from_env(self) -> list[SteamChildConfig]:
-        """The STEAM_CHILD_N_* blocks of an .env written before Admin had this (ADR-0078). Gaps in
-        the numbers are fine. A block that isn't right is skipped: Admin is where it is set now,
-        and an old line must not keep the module from starting."""
-        extra = self.model_extra or {}
-        indices = sorted(
-            int(match.group(1)) for key in extra if (match := re.fullmatch(r"steam_child_(\d+)_id", key))
-        )
-        children = []
-        for i in indices:
-            child_id = str(extra[f"steam_child_{i}_id"])
-            account = str(extra.get(f"steam_child_{i}_steamid") or "").strip()
-            if not _STEAMID.match(account):
-                logger.warning("STEAM_CHILD_%d_STEAMID is not a Steam account id: skipped. "
-                               "Link the child in Admin instead.", i)
-                continue
-            children.append(SteamChildConfig(id=child_id, steamid=account))
-        return children
 
     def set_children(self, children: list[SteamChildConfig]) -> None:
         self._children = children

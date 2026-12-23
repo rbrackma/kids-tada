@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_client
-from app.core.config import Settings, settings
+from app.core.config import settings
 from app.main import app
-from app.models import Grant
+from app.models import ChildLink, Grant
 from app.services import child_links
 from app.services.familylink_client import FamilyLinkClient, FamilyLinkError
 
@@ -38,11 +38,6 @@ def api(db):
     app.dependency_overrides.clear()
 
 
-def old_env(monkeypatch, **env):
-    children = Settings(_env_file=None, **env).children
-    monkeypatch.setattr(Settings, "children_from_env", lambda self: children)
-
-
 def test_the_family_is_offered_and_a_choice_works_at_once(api):
     assert api.get("/admin/links").json() == {"links": {}, "accounts": [{"id": A, "name": "Lina", "child": True}]}
     assert api.put("/admin/links/child1", json={"account_id": A}).json() == {"child1": A}
@@ -63,18 +58,11 @@ def test_one_account_is_one_childs(api, account):
     assert settings.child("child2") is None
 
 
-def test_old_env_lines_are_taken_over_once(db, monkeypatch):
-    old_env(monkeypatch, familylink_child_1_id="child1", familylink_child_1_person_id=A)
-    child_links.load(db)
+def test_the_links_are_back_after_a_restart(db):
+    child_links.set_link(db, "child1", A)
+    settings.set_children([])
+    child_links.apply(db)
     assert settings.child("child1").person_id == A
-
-    child_links.set_link(db, "child1", B)
-    child_links.load(db)  # the next start
-    assert settings.child("child1").person_id == B
-
-    child_links.set_link(db, "child1", None)
-    child_links.load(db)
-    assert settings.children == []
 
 
 def test_no_change_while_an_app_limit_waits_to_be_put_back(api, db):
@@ -85,10 +73,9 @@ def test_no_change_while_an_app_limit_waits_to_be_put_back(api, db):
     assert settings.child("child1").person_id == A
 
 
-def test_the_names_given_in_env_are_kept(db, monkeypatch):
-    old_env(monkeypatch, familylink_child_1_id="child1", familylink_child_1_person_id=A,
-            familylink_child_1_devices="Tablette:dev-1")
-    child_links.load(db)
+def test_the_names_kept_with_a_link_survive_another_account(db):
+    db.add(ChildLink(child_id="child1", external_id=A, devices='{"tablette": "dev-1"}', apps="{}"))
+    db.commit()
     child_links.set_link(db, "child1", B)
     assert settings.child("child1").devices == {"tablette": "dev-1"}
 

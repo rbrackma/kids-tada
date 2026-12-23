@@ -1,17 +1,14 @@
 """Configuration for the Microsoft Family Safety provider module (ADR-0066).
 
 Which account is which child's is chosen in Admin and kept in this module's database
-(ADR-0078, app/services/child_links.py), which fills ``settings.children``. The
-``FAMILYSAFETY_CHILD_N_*`` blocks of an older .env are only read to take them over once.
+(ADR-0078, app/services/child_links.py), which fills ``settings.children``.
 
 The Microsoft sign-in never touches .env: a parent signs in on Microsoft's own
 page (``/admin/login``) and the resulting refresh token lives only in a file on
 this module's volume.
 """
 
-import logging
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,10 +17,6 @@ from pydantic import AliasChoices, Field
 from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-logger = logging.getLogger("uvicorn.error")
-
-# Same trick as the other modules: pydantic-settings only captures the dynamic
-# FAMILYSAFETY_CHILD_N_* keys from an actual .env FILE.
 ENV_FILE = Path(
     os.environ.get("KIDS_TADA_ENV_FILE") or Path(__file__).resolve().parents[4] / ".env"
 )
@@ -36,12 +29,12 @@ GRANT_METHODS = ("daily", "window")
 
 @dataclass
 class FamilySafetyChildConfig:
-    id: str  # matches the kiosk's CHILD_N_ID
+    id: str  # matches the child's id in the kiosk's database
     member_id: str  # the child's id in the Microsoft family
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # Deliberately NOT named DATABASE_URL -- the module shares the repo's single .env.
     familysafety_database_url: str = "sqlite:///./data/familysafety.db"
@@ -68,26 +61,6 @@ class Settings(BaseSettings):
                 f"FAMILYSAFETY_GRANT_METHOD must be one of {', '.join(GRANT_METHODS)} "
                 f"(got {self.familysafety_grant_method!r})."
             )
-        self._children = self.children_from_env()
-
-    def children_from_env(self) -> list[FamilySafetyChildConfig]:
-        """The FAMILYSAFETY_CHILD_N_* blocks of an .env written before Admin had this (ADR-0078). Gaps in
-        the numbers are fine. A block that isn't right is skipped: Admin is where it is set now,
-        and an old line must not keep the module from starting."""
-        extra = self.model_extra or {}
-        indices = sorted(
-            int(match.group(1)) for key in extra if (match := re.fullmatch(r"familysafety_child_(\d+)_id", key))
-        )
-        children = []
-        for i in indices:
-            child_id = str(extra[f"familysafety_child_{i}_id"])
-            account = str(extra.get(f"familysafety_child_{i}_member_id") or "").strip()
-            if not re.fullmatch(r"[A-Za-z0-9-]+", account):
-                logger.warning("FAMILYSAFETY_CHILD_%d_MEMBER_ID is not a Family Safety account id: skipped. "
-                               "Link the child in Admin instead.", i)
-                continue
-            children.append(FamilySafetyChildConfig(id=child_id, member_id=account))
-        return children
 
     def set_children(self, children: list[FamilySafetyChildConfig]) -> None:
         self._children = children

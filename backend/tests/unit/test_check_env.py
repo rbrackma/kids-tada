@@ -108,6 +108,18 @@ def test_the_name_onedrive_needs_stays(run):
     assert "CHILD_1_NAME" in part(run(containers=ALL).stdout, "KEEP")
 
 
+def test_every_childs_name_stays_while_onedrive_is_on(run):
+    run.file.write_text(ENV + "CHILD_2_NAME=Hugo\nCOMPOSE_FILE=compose.yml:compose.storage.yml\n", newline="\n")
+    out = run(containers=ALL).stdout
+    assert {"CHILD_1_NAME", "CHILD_2_NAME"} <= part(out, "KEEP")
+    assert "MISSING" not in out
+
+
+def test_a_missing_name_onedrive_needs_is_said(run):
+    run.file.write_text(ENV.replace("CHILD_1_NAME=Lina\n", "") + "STORAGE_CHILD1_REMOTE=school\n", newline="\n")
+    assert part(run(containers=ALL).stdout, "MISSING") == {"CHILD_1_NAME"}
+
+
 def test_every_line_of_the_example_is_known(run):
     example = SCRIPT.parents[1] / ".env.example"
     lines = [line.lstrip("#") for line in example.read_text(encoding="utf-8").splitlines() if "=" in line and line.lstrip("#")[:1].isupper()]

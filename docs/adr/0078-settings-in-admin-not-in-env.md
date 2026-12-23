@@ -33,8 +33,9 @@ agree. One wrong line, and the module was red in Admin without saying what to do
 **A profile is the only switch.** The backend finds a module by its container name, so the `*_PROVIDER_URL` lines and
 `SCHOOL_MODULE_URL` are gone. They still work outside Docker, for development.
 
-**An older `.env` keeps working.** Its values are copied into the databases once, at the first start. From then on
-Admin wins, and a child removed in Admin doesn't come back from an old line. Admin doesn't ask to clean the file.
+**Nothing is copied from an older `.env`.** Until 2026-12-23 its values were copied into the databases once, at the first start.
+The household had made that start, so the copying was taken out: two places for one setting is what this ADR is against.
+`scripts/check-env.sh` says which old lines can be deleted.
 
 **A problem leads to its repair.** The same check feeds two screens:
 

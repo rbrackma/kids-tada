@@ -64,8 +64,6 @@ def _connect_modules() -> None:
     for name, (profile, address) in _ADDRESSES.items():
         if on is not None:
             setattr(settings, name, address if profile in on else "")
-        elif not getattr(settings, name).startswith("http"):
-            setattr(settings, name, "")  # an old switch like `FAMILYLINK_PROVIDER_URL=on`
 
 
 def _uses_compose_school() -> bool:
@@ -74,29 +72,16 @@ def _uses_compose_school() -> bool:
 
 
 def _first_school() -> str:
-    if settings.homework_provider_url == SCHOOLS["schulmanager"]:
-        return "schulmanager"
-    # Its profile switched on without the old second switch: nobody starts it for nothing.
-    if "SCHOOL_MODULE_URL" not in os.environ and "schulmanager" in (profiles() or ()):
-        return "schulmanager"
-    return "pronote"
+    return "schulmanager" if "schulmanager" in (profiles() or ()) else "pronote"
 
 
 def start(db: Session) -> None:
     """Once, when the backend starts."""
     _connect_modules()
-    for child in settings.children_from_env():
-        if db.get(HouseholdChild, child.id) is None:
-            db.add(HouseholdChild(
-                id=child.id, name=child.name, color=child.color, coin_pool=child.coin_pool,
-                task_list_prefix=child.task_list_prefix, google_file=child.token_file,
-                position=_next_position(db),
-            ))
-            db.flush()
     if db.get(HouseholdSettings, _SETTINGS_ID) is None:
         db.add(HouseholdSettings(
             id=_SETTINGS_ID, school_module=_first_school(),
-            **{name: min(max(getattr(settings, name), low), high) for name, (low, high) in NUMBERS.items()},
+            **{name: type(settings).model_fields[name].default for name in NUMBERS},
         ))
     db.commit()
     apply(db)

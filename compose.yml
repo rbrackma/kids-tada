@@ -34,9 +34,7 @@ services:
       - "8000:8000"
     volumes:
       - kids-tada-backend-data:/app/data
-      # Bind-mounted (not just env_file: below) because pydantic-settings only reads
-      # an older .env's CHILD_N_* lines from an actual file on disk, not from the process
-      # environment alone — see KIDS_TADA_ENV_FILE in backend/Dockerfile.
+      # Read from this file: see KIDS_TADA_ENV_FILE in backend/Dockerfile.
       - ./.env:/app/.env:ro
       # Google OAuth credential and token files, one pair per Google account (see
       # docs/how-to/get-started.md, step 2). A folder, not one mount per file: a file mount
@@ -46,9 +44,8 @@ services:
     env_file: .env
     environment:
       # The school module's address. Which of the two is used is chosen in Admin → School
-      # (ADR-0078); an older .env's SCHOOL_MODULE_URL is only read at the first start. The other
-      # modules need no line: COMPOSE_PROFILES in .env starts them, and connects them too.
-      HOMEWORK_PROVIDER_URL: ${SCHOOL_MODULE_URL:-http://kids-tada-school-pronote:8001}
+      # (ADR-0078). The other modules need no line: COMPOSE_PROFILES in .env starts them, and connects them too.
+      HOMEWORK_PROVIDER_URL: http://kids-tada-school-pronote:8001
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped
@@ -258,8 +255,6 @@ services:
       - "8004:8004"
     volumes:
       - kids-tada-familylink-data:/app/data
-      # Same reason as Pronote: pydantic-settings only reads the dynamic
-      # FAMILYLINK_CHILD_N_* fields from a real file on disk.
       - ./.env:/app/.env:ro
       # Only this module's key to its encrypted sign-in (ADR-0076), not the whole folder.
       - ./secrets/familylink:/app/secrets/familylink
@@ -287,7 +282,6 @@ services:
       - "8005:8005"
     volumes:
       - kids-tada-steam-data:/app/data
-      # pydantic-settings only reads the dynamic STEAM_CHILD_N_* fields from a real file.
       - ./.env:/app/.env:ro
       # Only this module's key to its encrypted sign-in (ADR-0076), not the whole folder.
       - ./secrets/steam:/app/secrets/steam
@@ -315,7 +309,6 @@ services:
       - "8008:8008"
     volumes:
       - kids-tada-familysafety-data:/app/data
-      # pydantic-settings only reads the dynamic FAMILYSAFETY_CHILD_N_* fields from a real file.
       - ./.env:/app/.env:ro
       # Only this module's key to its encrypted sign-in (ADR-0076), not the whole folder.
       - ./secrets/familysafety:/app/secrets/familysafety

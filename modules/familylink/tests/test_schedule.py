@@ -110,7 +110,7 @@ def google():
 def api(db, google, monkeypatch):
     from app import main
 
-    monkeypatch.setattr(schedule_module.settings, "child", lambda cid: CHILD if cid == "child1" else None)
+    monkeypatch.setattr(Settings, "child", lambda self, cid: CHILD if cid == "child1" else None)
     monkeypatch.setattr(Settings, "children", property(lambda self: [CHILD]))
     monkeypatch.setattr(schedule_module, "READ_BACK_DELAYS", (0, 0, 0))
     main.app.dependency_overrides[get_db] = lambda: db

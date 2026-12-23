@@ -132,9 +132,6 @@ with `HOMEWORK_PROVIDER_URL=http://127.0.0.1:8001` in `.env`: only outside Docke
 The password is then kept encrypted and never shown again. To change it, use **Changer l’identifiant**; to erase it,
 **Déconnecter**. How it is protected: [Security](../security.md).
 
-> **Coming from an older set-up?** Logins in `PRONOTE_CHILD_N_*` lines of `.env` are moved here by themselves at the
-> first start. Admin then asks you to delete those lines.
-
 To check the module itself:
 
 ```bash

@@ -46,7 +46,7 @@ MAX_GIFS = 300
 
 
 class NoChildrenConfiguredError(Exception):
-    """Nothing to export — no CHILD_N_* is set up."""
+    """Nothing to export — no child in Admin."""
 
 
 class ProviderUnavailableError(Exception):

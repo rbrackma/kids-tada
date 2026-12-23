@@ -45,7 +45,6 @@ def _sync_job() -> None:
 async def lifespan(app: FastAPI):
     init_db()
     with SessionLocal() as db:
-        logins.import_from_env(db)
         count = len(logins.children(db))
     logger.info("Schulmanager module: %d child(ren) connected (Admin → École)", count)
 

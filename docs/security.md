@@ -101,9 +101,8 @@ It shows the real values on your screen. Close the window afterwards, and never 
 
 ## Moving away from an older set-up
 
-School passwords used to be in `.env`. At the first start after the update, Kids-TaDa moves them into the encrypted
-database by itself. Nothing reads the old lines
-any more, but they still hold the passwords in plain text, so delete them:
+School passwords used to be in `.env`. Nothing reads those lines any more, but they still hold the passwords in plain
+text, so [take them out](how-to/migrate-nas-deployment.md#tidy-an-older-env-adr-0078):
 
 1. In Admin → École → « Connexion », check that each child shows **OK**.
 2. Delete the lines that start with `PRONOTE_CHILD_` or `SCHULMANAGER_CHILD_`, and `FAMILYLINK_INITIAL_COOKIE` if you

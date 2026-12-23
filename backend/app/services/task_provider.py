@@ -149,8 +149,8 @@ class GoogleTasksProvider:
     def list_tasks(self, child: ChildConfig, today: date) -> list[ProviderTask]:
         try:
             if not child.token_file:
-                # No CHILD_N_TOKEN_FILE at all: a setup problem, not an outage.
-                raise FileNotFoundError("CHILD_N_TOKEN_FILE")
+                # No Google connection chosen: a setup problem, not an outage.
+                raise FileNotFoundError("no Google connection")
             tasks_by_child = fetch_tasks_for_token(child.token_file, [child], today)
         except (FileNotFoundError, RefreshError) as exc:
             # Both are about setup, never transient. Tasks then come from the local copy

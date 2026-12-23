@@ -82,9 +82,9 @@ def test_an_unknown_homework_is_a_404(client, seeded):
 
 
 def test_admin_status_reports_nothing_pending(client, seeded, monkeypatch, child):
-    from app.core import config
+    from app.services import logins
 
-    monkeypatch.setattr(type(config.settings), "children", property(lambda _self: [child]))
+    monkeypatch.setattr(logins, "children", lambda _db: [child])
     [status] = client.get("/admin/status").json()
     assert status["child_id"] == "child1"
     assert status["pending_sync"] == 0

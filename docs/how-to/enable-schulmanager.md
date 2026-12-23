@@ -44,9 +44,6 @@ the password for one, it changes for all of them.
 The password is kept encrypted and never shown again ([Security](../security.md)). **Two-factor login** is not supported;
 Admin says so if it is on.
 
-> **Coming from an older set-up?** Logins in `SCHULMANAGER_CHILD_N_*` lines of `.env` are moved here by themselves at the
-> first start. Admin then asks you to delete those lines.
-
 ## 3. Check it
 
 **Connexion** shows each child's last sync and class (e.g. `7b`), or the reason for an error.

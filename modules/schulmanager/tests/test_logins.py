@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings, settings
+from app.core.config import settings
 from app.db.secret_store import KEY_FILE, EncryptedString
 from app.db.session import Base, engine, get_db
 from app.models import SchoolLogin
@@ -15,11 +15,6 @@ from app.services.schulmanager_client import SchulmanagerClient, SchulmanagerLog
 from tests import samples
 
 BODY = {"email": "parent@example.test", "password": "a-made-up-password", "student": "4711"}
-ENV = """SCHULMANAGER_CHILD_1_ID=child1
-SCHULMANAGER_CHILD_1_NAME=Lina
-SCHULMANAGER_CHILD_1_EMAIL=parent@example.test
-SCHULMANAGER_CHILD_1_PASSWORD=from-env
-"""
 
 
 @pytest.fixture(autouse=True)
@@ -52,14 +47,6 @@ def client(db, monkeypatch):
     with TestClient(main.app) as c:
         yield c
     main.app.dependency_overrides.clear()
-
-
-def _use_env(monkeypatch, tmp_path, text: str) -> None:
-    env = tmp_path / ".env"
-    env.write_text(text, encoding="utf-8")
-    old = Settings(_env_file=env)
-    children = old.children
-    monkeypatch.setattr(type(settings), "children", property(lambda _: children))
 
 
 def test_a_login_is_kept_encrypted_and_never_answered(client, db, key_file):
@@ -113,36 +100,6 @@ def test_without_the_key_file_admin_asks_again(client, db, key_file):
     assert logins.children(db) == []
     assert client.get("/admin/logins").json()[0]["state"] == "broken"
     assert not key_file.exists()  # reading makes no new key
-
-
-def test_a_login_in_env_moves_once_and_admin_then_decides(client, db, monkeypatch, tmp_path):
-    _use_env(monkeypatch, tmp_path, ENV)
-
-    logins.import_from_env(db)
-    [login] = client.get("/admin/logins").json()
-    assert login["state"] == "ok"
-    assert logins.child(db, "child1").name == "Lina"
-
-    client.delete("/admin/logins/child1")
-    logins.import_from_env(db)  # the next start, with .env as it was
-    assert logins.children(db) == []
-    assert client.get("/admin/logins").json()[0]["state"] == "disconnected"
-
-
-def test_an_older_compose_file_keeps_reading_env(db, monkeypatch, tmp_path):
-    _use_env(monkeypatch, tmp_path, ENV)
-    monkeypatch.setattr(type(settings), "secrets_dir", tmp_path / "absent")
-
-    logins.import_from_env(db)
-
-    assert db.query(SchoolLogin).count() == 0
-    assert logins.child(db, "child1").password == "from-env"
-
-
-def test_an_emptied_env_block_does_not_stop_the_module(tmp_path):
-    env = tmp_path / ".env"
-    env.write_text("SCHULMANAGER_CHILD_1_ID=child1\nSCHULMANAGER_CHILD_1_NAME=Lina\n", encoding="utf-8")
-    assert Settings(_env_file=env).children == []
 
 
 def test_every_column_that_sounds_like_a_password_is_encrypted():

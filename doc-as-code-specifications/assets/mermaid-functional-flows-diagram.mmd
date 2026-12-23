@@ -254,7 +254,6 @@ flowchart TD
     PW_STATE([74. Admin shows the state only\nOK · refused · to reconnect])
     PW_LOST([75. Key file lost, or password changed\nAdmin asks for it again])
     PW_ERASE([76. Parent disconnects\nthe login is erased])
-    PW_ENV[/77. Older .env lines\nmoved once, then to be deleted/]
     PW_ENTER -->|K.1 sent once| PW_TRY
     PW_TRY -.->|K.2 refused or no answer| PW_REFUSED
     PW_TRY -->|K.3 works| PW_STORE
@@ -264,7 +263,6 @@ flowchart TD
     PW_USE -.->|K.7 refused one day| PW_LOST
     PW_LOST -.->|K.8 enter it again| PW_ENTER
     PW_ERASE -.->|K.9 erases| PW_STORE
-    PW_ENV -.->|K.10 at the first start| PW_STORE
   end
 
   subgraph L["L: Flow 12 — Settings and Repairs"]
@@ -296,7 +294,7 @@ flowchart TD
   ADMIN_HW ~~~ SCAN_BTN
   SCAN_TRASH ~~~ ST_RULE
   ST_TO_GRANT ~~~ PW_ENTER
-  PW_ENV ~~~ SET_ENV
+  PW_STORE ~~~ SET_ENV
 
   click PGMAIL href "#flow-step1" "One Google account can provide task lists for multiple children"
   click GTASKS_T href "#flow-step2" "Child 1 lists begin with the prefix set in Admin → Système → 👧 Enfants"
@@ -364,7 +362,6 @@ flowchart TD
   click PW_STATE href "#flow-step74" "No endpoint returns a password, a username or a key"
   click PW_LOST href "#flow-step75" "Only the password is lost, nothing else"
   click PW_ERASE href "#flow-step76" "It does not come back from .env either"
-  click PW_ENV href "#flow-step77" "Read once, to move them; then the parent can delete the lines"
   click SET_ENV href "#flow-step78" "COMPOSE_PROFILES is the only switch of an optional module"
   click SET_CHILD href "#flow-step79" "Admin → Système → 👧 Enfants: on the kiosk within a minute, nothing to restart"
   click SET_LINK href "#flow-step80" "Steam, Family Safety and Family Link each list their own children's accounts"

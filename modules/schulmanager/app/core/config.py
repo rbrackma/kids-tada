@@ -1,31 +1,19 @@
 """Configuration for the Schulmanager Online homework-provider module.
 
-Children are declared with indexed ``SCHULMANAGER_CHILD_N_*`` blocks, the same
-pattern as the Pronote module. ``SCHULMANAGER_CHILD_N_ID`` must match the
-kiosk's own ``CHILD_N_ID``, since that is the key the kiosk correlates homework
-with.
+The logins are entered in Admin and kept encrypted in this module's database (ADR-0071,
+``app/services/logins.py``). Nothing about a child is read from .env.
 
-A parent account in Schulmanager sees every child it is linked to, so several
-children usually share one login: give each block the same email and password
-and tell them apart with ``SCHULMANAGER_CHILD_N_STUDENT`` (the child's first
-name as Schulmanager spells it, or its numeric student id). The module logs in
-once per distinct account, not once per child.
-
-**Logins no longer belong in .env.** A parent enters them in Admin, and the module keeps them
-encrypted (ADR-0071). A block still found here is moved there once, at start, by
-``app/services/logins.py``.
+A parent account in Schulmanager sees every child it is linked to, so several children usually
+share one login, told apart by ``student`` (the child's first name as Schulmanager spells it, or
+its numeric student id). The module logs in once per distinct account, not once per child.
 """
 
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
-from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Same trick as the kiosk backend: pydantic-settings only captures undeclared
-# SCHULMANAGER_CHILD_N_* fields into model_extra when it reads an actual file.
 ENV_FILE = Path(
     os.environ.get("KIDS_TADA_ENV_FILE") or Path(__file__).resolve().parents[4] / ".env"
 )
@@ -51,7 +39,7 @@ class SchulmanagerChildConfig:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # Deliberately NOT named DATABASE_URL — see modules/pronote's config.py.
     schulmanager_database_url: str = "sqlite:///./data/schulmanager.db"
@@ -66,45 +54,10 @@ class Settings(BaseSettings):
     schulmanager_lookback_days: int = 7
     schulmanager_lookahead_days: int = 30
 
-    _children: list[SchulmanagerChildConfig] = PrivateAttr(default_factory=list)
-
-    def model_post_init(self, context: Any, /) -> None:
-        extra = self.model_extra or {}
-        i = 1
-        while child_id := extra.get(f"schulmanager_child_{i}_id"):
-            email = extra.get(f"schulmanager_child_{i}_email")
-            password = extra.get(f"schulmanager_child_{i}_password")
-            if not (email and password):
-                i += 1
-                continue  # a block a parent has emptied, once Admin had the login
-            scale = str(extra.get(f"schulmanager_child_{i}_grade_scale") or "noten").lower()
-            if scale not in GRADE_SCALES:
-                raise ValueError(
-                    f"SCHULMANAGER_CHILD_{i}_GRADE_SCALE must be one of {', '.join(GRADE_SCALES)} "
-                    f"(child '{child_id}')."
-                )
-            institution = extra.get(f"schulmanager_child_{i}_institution_id")
-            self._children.append(
-                SchulmanagerChildConfig(
-                    id=str(child_id),
-                    name=str(extra.get(f"schulmanager_child_{i}_name", child_id)),
-                    email=str(email),
-                    password=str(password),
-                    student=str(extra.get(f"schulmanager_child_{i}_student") or ""),
-                    institution_id=int(institution) if institution else None,
-                    grade_scale=scale,
-                )
-            )
-            i += 1
-
     @property
     def secrets_dir(self) -> Path:
         """Beside .env, so in the deployment folder: /app/secrets/schulmanager in the container."""
         return ENV_FILE.parent / "secrets" / "schulmanager"
-
-    @property
-    def children(self) -> list[SchulmanagerChildConfig]:
-        return self._children
 
 
 settings = Settings()

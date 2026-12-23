@@ -12,7 +12,7 @@ A reward's owner (`child_id`) is either a real configured child, or the
 reserved COMMON_BUCKET_ID — a reward the whole family works toward together,
 redeemed against the shared coin pool (ADR-0013) rather than one child's own
 balance. COMMON_BUCKET_ID can never collide with a real child id: those come
-from CHILD_N_ID in .env, which the household controls.
+from Admin, which the household controls.
 """
 from datetime import UTC, datetime
 
@@ -44,7 +44,7 @@ def _validate_owner(child_id: str) -> None:
         if not pooled_child_ids():
             raise ValueError(
                 "No shared coin pool is configured — the common bucket needs at least "
-                "one child with CHILD_N_COIN_POOL (or COIN_MODE=shared)"
+                "one child whose coins go to it (Admin, System, Children)"
             )
         return
     if not any(c.id == child_id for c in settings.children):

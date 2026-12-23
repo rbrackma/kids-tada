@@ -1,8 +1,7 @@
 """Which Family Safety account belongs to which kiosk child (ADR-0078).
 
 Chosen in Admin and kept in this module's database. `settings.children` stays the one place the
-rest of the module reads: it is filled from here at start and after each change. A
-`*_CHILD_N_*` block in .env, how it was done before, is taken over once.
+rest of the module reads: it is filled from here at start and after each change.
 """
 
 import re
@@ -32,18 +31,8 @@ def _raised_today(db: Session, child_id: str) -> bool:
     )
 
 
-def load(db: Session) -> None:
-    """At start: takes over what .env says about a child never seen here, then applies it all."""
-    for child in settings.children_from_env():
-        if db.get(ChildLink, child.id) is None:
-            db.add(ChildLink(
-                child_id=child.id, external_id=child.member_id,
-            ))
-    db.commit()
-    apply(db)
-
-
 def apply(db: Session) -> None:
+    """At start, and after each change."""
     rows = db.query(ChildLink).filter(ChildLink.external_id.isnot(None)).order_by(ChildLink.child_id)
     settings.set_children([
         FamilySafetyChildConfig(id=r.child_id, member_id=r.external_id) for r in rows

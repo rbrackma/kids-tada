@@ -1,14 +1,11 @@
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# pydantic-settings only captures undeclared CHILD_N_* fields into model_extra when it
-# reads an actual .env FILE — real process env vars alone (e.g. Docker Compose's
-# `env_file:` directive, which never puts a physical file on disk) are not enough.
 # Local dev: repo root, two levels above backend/. Containers: KIDS_TADA_ENV_FILE
 # is set explicitly (see backend/Dockerfile) to wherever the bind-mounted .env lands.
 ENV_FILE = Path(
@@ -38,19 +35,16 @@ DEMO_CHILD_NAME = "John"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow"
+        env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore"
     )
 
     # What stays in .env is what has to be known before the database is open, or by Docker
-    # (ADR-0078). The coins, the homework window and the children below are only the first values:
-    # app/services/household.py puts Admin's in their place at start and after each change.
+    # (ADR-0078). The children, the coins and the homework window are Admin's:
+    # app/services/household.py puts them here at start and after each change.
     database_url: str = "sqlite:///./kids-tasks.db"
     timezone: str = "Europe/Paris"
 
     default_coin_value: int = 1
-
-    # Only read to take over an older .env (ADR-0078): each child's own choice is in Admin.
-    coin_mode: Literal["individual", "shared"] = "individual"
 
     # Homework provider module (ADR-0022). Base URL of the container that
     # serves the provider contract — Pronote here, but the backend only ever
@@ -121,25 +115,7 @@ class Settings(BaseSettings):
     _children: list[ChildConfig] = PrivateAttr(default_factory=list)
 
     def model_post_init(self, context: Any, /) -> None:
-        self.set_children(self.children_from_env())
-
-    def children_from_env(self) -> list[ChildConfig]:
-        """The CHILD_N_* blocks of an .env written before Admin had the children (ADR-0078)."""
-        extra = self.model_extra or {}
-        children = []
-        i = 1
-        while child_id := extra.get(f"child_{i}_id"):
-            coin_pool = extra.get(f"child_{i}_coin_pool", self.coin_mode)
-            children.append(ChildConfig(
-                id=str(child_id),
-                name=str(extra.get(f"child_{i}_name", child_id)),
-                task_list_prefix=str(extra.get(f"child_{i}_task_list_prefix", "")),
-                color=str(extra.get(f"child_{i}_color", "#888888")),
-                token_file=str(extra.get(f"child_{i}_token_file") or ""),
-                coin_pool=str(coin_pool).strip().lower() == "shared",
-            ))
-            i += 1
-        return children
+        self.set_children([])  # until app/services/household.py has read the database
 
     def set_children(self, children: list[ChildConfig]) -> None:
         if not children and self.demo_mode:
@@ -167,8 +143,7 @@ def resolve_secret_file(name: str) -> Path | None:
 
     Looked for as written (relative to the working directory), then in its parent (a backend
     started from backend/ in local development), then by file name in SECRETS_DIR and its
-    parent's — the ./secrets folder compose mounts (ADR-0056). The last two are what keep an
-    older .env with a bare `google-api-token-account1.json` working once the files move there.
+    parent's — the ./secrets folder compose mounts (ADR-0056).
     """
     if not name:
         return None

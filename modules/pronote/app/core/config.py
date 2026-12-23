@@ -1,24 +1,15 @@
 """Configuration for the Pronote homework-provider module.
 
-Children are declared with indexed ``PRONOTE_CHILD_N_*`` blocks so the module
-can serve more than one child. ``PRONOTE_CHILD_N_ID`` must match the kiosk's
-own ``CHILD_N_ID``, since that is the key the kiosk correlates homework with.
-
-**Logins no longer belong in .env.** A parent enters them in Admin, and the module keeps them
-encrypted (ADR-0071). A block still found here is moved there once, at start, by
-``app/services/logins.py``.
+The logins are entered in Admin and kept encrypted in this module's database (ADR-0071,
+``app/services/logins.py``). Nothing about a child is read from .env.
 """
 
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
-from pydantic.fields import PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Same trick as the kiosk backend: pydantic-settings only captures undeclared
-# PRONOTE_CHILD_N_* fields into model_extra when it reads an actual file.
 ENV_FILE = Path(
     os.environ.get("KIDS_TADA_ENV_FILE") or Path(__file__).resolve().parents[4] / ".env"
 )
@@ -36,7 +27,7 @@ class PronoteChildConfig:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="allow")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
     # Deliberately NOT named DATABASE_URL: the module shares the repo's single
     # .env with the kiosk backend, and an unprefixed name would silently adopt
@@ -52,37 +43,10 @@ class Settings(BaseSettings):
     pronote_lookback_days: int = 7
     pronote_lookahead_days: int = 30
 
-    _children: list[PronoteChildConfig] = PrivateAttr(default_factory=list)
-
-    def model_post_init(self, context: Any, /) -> None:
-        extra = self.model_extra or {}
-        i = 1
-        while child_id := extra.get(f"pronote_child_{i}_id"):
-            url = extra.get(f"pronote_child_{i}_url")
-            username = extra.get(f"pronote_child_{i}_educonnect_username")
-            password = extra.get(f"pronote_child_{i}_educonnect_password")
-            i += 1
-            if not (url and username and password):
-                continue  # a block a parent has emptied, once Admin had the login
-            self._children.append(
-                PronoteChildConfig(
-                    id=str(child_id),
-                    name=str(extra.get(f"pronote_child_{i - 1}_name", child_id)),
-                    url=str(url),
-                    username=str(username),
-                    password=str(password),
-                    type_user=str(extra.get(f"pronote_child_{i - 1}_type_user", "eleve")),
-                )
-            )
-
     @property
     def secrets_dir(self) -> Path:
         """Beside .env, so in the deployment folder: /app/secrets/pronote in the container."""
         return ENV_FILE.parent / "secrets" / "pronote"
-
-    @property
-    def children(self) -> list[PronoteChildConfig]:
-        return self._children
 
 
 settings = Settings()

@@ -26,7 +26,7 @@ logger = logging.getLogger("uvicorn.error")
 
 
 class UnknownChildError(Exception):
-    """No CHILD_N_* config matches this child_id."""
+    """No child in Admin matches this child_id."""
 
 
 class TaskNotFoundError(Exception):

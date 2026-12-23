@@ -460,7 +460,7 @@ class ScreenTimeRule(Base):
     app: Mapped[str | None] = mapped_column(String, nullable=True)
     # The real Family Link id picked from the live catalog dropdown, when the
     # rule was created that way (ADR-0046 follow-up). Bypasses
-    # FAMILYLINK_CHILD_N_DEVICES/_APPS label lookup entirely when set; absent
+    # label lookup by name entirely when set; absent
     # (both None) for a hand-typed rule, which keeps resolving `device`/`app`
     # as a label exactly as before -- purely additive.
     family_link_device_id: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -792,8 +792,8 @@ class HiddenFromMainScreen(Base):
 
 
 class HouseholdSettings(Base):
-    """The household's coins, homework window and school module (ADR-0078). A single row, filled
-    from .env at the first start and changed in Admin from then on.
+    """The household's coins, homework window and school module (ADR-0078). A single row, made
+    at the first start and changed in Admin.
     """
 
     __tablename__ = "household_settings"

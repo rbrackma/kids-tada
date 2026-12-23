@@ -38,10 +38,10 @@ def make_jwt(aud=("web",), exp=None, sub=PARENT) -> str:
 def use_children(monkeypatch, *children):
     """`children` is a read-only property, so it's patched on the class (same as
     the Family Link tests)."""
-    from app.core.config import Settings, settings
+    from app.core.config import Settings
 
     monkeypatch.setattr(Settings, "children", property(lambda self: list(children)))
-    monkeypatch.setattr(settings, "child", lambda cid: next((c for c in children if c.id == cid), None))
+    monkeypatch.setattr(Settings, "child", lambda self, cid: next((c for c in children if c.id == cid), None))
 
 
 @pytest.fixture

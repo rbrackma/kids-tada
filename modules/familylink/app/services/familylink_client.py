@@ -210,7 +210,7 @@ class FamilyLinkClient:
     def get_catalog(self, child_id: str) -> dict:
         """Every device and app Family Link reports for this child right now --
         for an Admin dropdown to pick a real id from, instead of a parent
-        hand-typing a label that has to separately match FAMILYLINK_CHILD_N_*
+        hand-typing a label that has to separately match a name kept with the child's link
         in .env. Same call as get_app_usage_limit, unfiltered."""
         status, data = self._call("GET", f"people/{child_id}/appsandusage", params=APPSANDUSAGE_PARAMS)
         if status != 200 or not data:

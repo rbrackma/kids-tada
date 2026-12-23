@@ -66,11 +66,9 @@ class TestDemoMode:
         assert s.demo_active
 
     def test_steps_aside_for_a_real_child(self, tmp_path):
-        s = self._settings(tmp_path, (
-            "DEMO_MODE=true\nCHILD_1_ID=child1\nCHILD_1_NAME=Ann\n"
-            "CHILD_1_CREDENTIALS_FILE=c.json\nCHILD_1_TOKEN_FILE=t.json\n"
-        ))
-        assert [c.id for c in s.children] == ["child1"]
+        s = self._settings(tmp_path, "DEMO_MODE=true\n")
+        s.set_children([JOHN])
+        assert s.children == [JOHN]
         assert not s.demo_active
 
     def test_can_be_switched_off(self, tmp_path):
