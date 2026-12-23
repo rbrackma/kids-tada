@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
 
 [[group]]
 id = "pronote"
@@ -372,6 +372,12 @@ school_module = "`pronote` or `schulmanager`"
 _about = "The language of the kiosk and Admin."
 id = "Always `global`: one line for the household"
 language = "`fr`, `en` or `de`"
+
+[table.backend.confirm_delay_settings]
+_about = "Strict mode: the wait before a tapped task can be confirmed on the kiosk."
+id = "Always `global`: one line for the household"
+enabled = "Whether the kiosk asks"
+seconds = "The wait; kept while it is off"
 
 [table.backend.reward_unit_settings]
 _about = "The little picture for a coin."

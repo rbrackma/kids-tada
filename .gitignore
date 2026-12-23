@@ -8,6 +8,7 @@ dist/
 build/
 *.db
 .env
+.env.before-cleanup
 
 # Celebration GIFs downloaded daily from Giphy — never committed, must survive
 # a container reboot instead (backend/data/gifs/, see app/services/gifs.py)

@@ -38,6 +38,16 @@ The coins, the homework window and the school module, changed in Admin. One row.
 | `homework_max_extra_days` | How many more days a child may look ahead | number |  |
 | `school_module` | `pronote` or `schulmanager` | text |  |
 
+### confirm_delay_settings
+
+Strict mode: the wait before a tapped task can be confirmed on the kiosk.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | Always `global`: one line for the household | text | identifies the row |
+| `enabled` | Whether the kiosk asks | yes / no |  |
+| `seconds` | The wait; kept while it is off | number |  |
+
 ### language_settings
 
 The language of the kiosk and Admin.

@@ -381,6 +381,17 @@ class RewardUnitSettings(Base):
     unit: Mapped[str] = mapped_column(String, nullable=False, default="coin")
 
 
+class ConfirmDelaySettings(Base):
+    """Strict mode (ADR-0010): how many seconds before a tapped task can be confirmed on the kiosk.
+    One row; none means off."""
+
+    __tablename__ = "confirm_delay_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+
+
 class LanguageSettings(Base):
     """The one household-wide interface language (ADR-0051): fr, en or de.
     The kiosk and Admin read it from GET /config. Household data (task titles,

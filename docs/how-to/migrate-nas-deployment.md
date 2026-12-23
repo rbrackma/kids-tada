@@ -3,6 +3,27 @@
 How to move an existing running deployment to a new directory and/or a new Docker
 Compose project name (e.g. after renaming the project) **without losing data**.
 
+## Tidy an older `.env` (ADR-0078)
+
+Children, accounts, coins and school logins moved to Admin. Their old lines in `.env` do nothing any more, but may still hold
+passwords in plain text. On the NAS, in the project folder:
+
+```bash
+sudo sh scripts/check-env.sh
+```
+
+It shows names only, never values, and changes nothing. **CAN GO** lists a line only when the running container has copied it,
+or when nothing reads it. Then:
+
+```bash
+sudo sh scripts/check-env.sh --clean
+```
+
+It asks first and keeps a copy, `.env.before-cleanup`. Restart (`sudo docker compose up -d`), look at Admin, then delete that
+copy: `sudo rm .env.before-cleanup`.
+
+**Never take out `DATABASE_URL`:** without it Kids-TaDa would start with an empty database.
+
 ## Upgrading to the `secrets/` folder (ADR-0056)
 
 `compose.yml` no longer mounts `google-api-*.json` one by one from the repository folder: it

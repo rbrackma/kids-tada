@@ -1812,7 +1812,7 @@ type ChildPanelCache = {
   setup?: TaskSetup | null
 }
 
-function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted, onGoogleConnection }: {
+function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superHero, onSuperHeroStarted, onGoogleConnection, confirmSeconds }: {
   childId: string; name: string; bg: string; accent: string
   coinPool: boolean
   onCoinsChange: (childId: string, coins: number, coinsGainedToday: number, coinsLostToday: number) => void
@@ -1822,6 +1822,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   onSuperHeroStarted: () => void
   // What this child's last poll said about Google Tasks (ADR-0063), for the household pop-up.
   onGoogleConnection: (childId: string, connection: GoogleConnection | null) => void
+  confirmSeconds: number // strict mode (ADR-0010); 0: a tap counts at once
 }) {
   const icon = useRewardUnitIcon()
   const t = useT()
@@ -1946,24 +1947,15 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   }, [refresh])
 
   // ── Strict mode (ADR-0010) ──
-  const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
+  const strictMode = confirmSeconds > 0
   const [pendingTask, setPendingTask] = useState<Task | null>(null)
-  const [countdown, setCountdown] = useState(30)
+  const [countdown, setCountdown] = useState(confirmSeconds)
   const [confirmReady, setConfirmReady] = useState(false)
-
-  // Keep strict mode in sync when Admin toggles it in another tab/window
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === 'strict_mode') setStrictMode(e.newValue === 'true')
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
 
   // 30-second countdown — starts fresh each time a task is tapped
   useEffect(() => {
     if (!pendingTask) return
-    setCountdown(30)
+    setCountdown(confirmSeconds)
     setConfirmReady(false)
     const id = setInterval(() => {
       setCountdown(prev => {
@@ -1972,7 +1964,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       })
     }, 1000)
     return () => clearInterval(id)
-  }, [pendingTask])
+  }, [pendingTask, confirmSeconds])
 
   const [today, setToday] = useState(() => new Date().toDateString())
   useEffect(() => {
@@ -2178,7 +2170,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
     }
   }, [childId, screenTime, refresh, showActionError])
 
-  // In strict mode: tap shows the 30s overlay; otherwise complete immediately
+  // In strict mode: tap shows the waiting overlay; otherwise complete immediately
   const handlePress = useCallback((taskId: string) => {
     if (strictMode) {
       const task = tasks.find(t => t.id === taskId)
@@ -2471,6 +2463,7 @@ export default function App() {
     () => (loadCache<ChildConfig[]>('config') ? 'ok' : 'loading')
   )
   const [demo, setDemo] = useState(false)
+  const [confirmSeconds, setConfirmSeconds] = useState(() => loadCache<number>('confirmSeconds')?.data ?? 0)
   // There are children, but none on this screen: not the same as a first start.
   const [allHidden, setAllHidden] = useState(() => loadCache<boolean>('allHidden')?.data === true)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -2516,6 +2509,9 @@ export default function App() {
           const unit: string = data.reward_unit ?? 'coin'
           setRewardUnitIcon(unitIcon(unit))
           saveCache('rewardUnit', unit)
+          const wait: number = data.confirm_seconds ?? 0
+          setConfirmSeconds(wait)
+          saveCache('confirmSeconds', wait)
           const lang = toLanguage(data.language)
           setLanguage(lang)
           saveCache('language', lang)
@@ -2779,6 +2775,7 @@ export default function App() {
                 superHero={superHeroByChild.get(child.id)}
                 onSuperHeroStarted={onSuperHeroStarted}
                 onGoogleConnection={handleGoogleConnection}
+                confirmSeconds={confirmSeconds}
               />
             </div>
           </React.Fragment>

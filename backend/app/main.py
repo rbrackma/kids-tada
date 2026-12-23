@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.api.bonuses import router as bonuses_router
 from app.api.child_links import router as child_links_router
 from app.api.coins import router as coins_router
+from app.api.confirm_delay import router as confirm_delay_router
 from app.api.countdowns import router as countdowns_router
 from app.api.debug import router as debug_router
 from app.api.documents import router as documents_router
@@ -262,6 +263,7 @@ app.include_router(language_router)
 app.include_router(modules_router)
 app.include_router(memory_router)
 app.include_router(offline_export_router)
+app.include_router(confirm_delay_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
@@ -292,6 +294,7 @@ def get_version() -> dict:
 @app.get("/config")
 def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
+    from app.services.confirm_delay import get_confirm_delay
     from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
     from app.services.household import hidden_from_main_screen
     from app.services.language import get_language
@@ -300,6 +303,7 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
     hero_off = super_hero_disabled_child_ids(db)
     hero_images = super_hero_images(db)
     hidden = hidden_from_main_screen(db)
+    confirm, confirm_seconds = get_confirm_delay(db)
     return {
         "children": [
             {
@@ -311,6 +315,8 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
             }
             for c in settings.children
         ],
+        # Strict mode (ADR-0010): seconds before a tapped task can be confirmed. 0: no question.
+        "confirm_seconds": confirm_seconds if confirm else 0,
         "reward_unit": get_reward_unit(db),
         "language": get_language(db),
         # No child added yet: the only one is the sample child (ADR-0056): the kiosk says so.

@@ -60,7 +60,6 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
   const [coinsGainedToday, setCoinsGainedToday] = useState<Record<string, number>>({})
   const [coinsLostToday, setCoinsLostToday] = useState<Record<string, number>>({})
   const [listIssuesByChild, setListIssuesByChild] = useState<Record<string, ListIssue[]>>({})
-  const [strictMode, setStrictMode] = useState(() => localStorage.getItem('strict_mode') === 'true')
 
   // Real task + coin data, one fetch per child — same endpoint the kiosk screen uses.
   const refreshTasksAndCoins = useCallback(() => {
@@ -331,11 +330,6 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
     await refreshTasksAndCoins()
   }
 
-  const toggleStrictMode = (val: boolean) => {
-    setStrictMode(val)
-    localStorage.setItem('strict_mode', val ? 'true' : 'false')
-  }
-
   // Debug-only resets (app/api/debug.py) — never used in normal day-to-day use.
   const handleResetTasks = async () => {
     if (!await ask(t('debug.confirmTasks'), { yes: t('debug.reset'), danger: true })) return
@@ -512,7 +506,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
         <>
           {/* Household language for the kiosk and Admin (ADR-0051) */}
           <LanguageSection onSaved={onLanguageSaved} />
-          <SettingsSection strictMode={strictMode} onToggle={toggleStrictMode} />
+          <SettingsSection />
           <TimeZoneLine />
         </>
       ),

@@ -1190,7 +1190,9 @@ export const en: Same<typeof fr> = {
   settings: {
     title: 'Settings',
     strict: 'Strict mode',
-    strictHelp: 'Adds a 30-second wait before a task is confirmed on the kiosk.',
+    strictHelp: 'When a child taps a task, the kiosk asks them to confirm, after a wait. Against tasks ticked too fast.',
+    strictWait: 'Wait before confirming',
+    seconds: { one: '{count} second', other: '{count} seconds' },
   },
   debug: {
     title: 'Debug',

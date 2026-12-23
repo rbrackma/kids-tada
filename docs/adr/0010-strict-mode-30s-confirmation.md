@@ -41,3 +41,14 @@ Add a **Strict Mode** feature:
 - Race condition eliminated: a single task can only have one confirmation in-flight at a time (pendingTaskId lock).
 - Strict mode can be toggled mid-session without page reload (storage event listener).
 - Strict mode state is local to the browser — not persisted in DB (acceptable for an opt-in parent setting).
+
+## Addendum (2026-12-23): the household's setting, and its own number of seconds
+
+The switch never reached a real kiosk. `localStorage` belongs to one address, port included, so what Admin (`:9999`) wrote
+was invisible to the kiosk (`:12345`), whatever the device.
+
+- The setting is now in the database (`confirm_delay_settings`), changed in Admin → Système → Réglages and read by the
+  kiosk from `GET /config` (`confirm_seconds`, 0 when off), within a minute.
+- The wait is chosen: 5 seconds to 2 minutes in Admin, 3 to 300 in the API. It starts at 30.
+- It starts off, also for a browser where the old switch was on: that one never did anything.
+- Only tasks ask. Homework, bonuses and rewards don't.

@@ -1194,7 +1194,9 @@ export const fr = {
   settings: {
     title: 'Paramètres',
     strict: 'Mode strict',
-    strictHelp: "Impose un délai de 30 secondes avant confirmation d'une tâche sur le kiosque.",
+    strictHelp: 'Quand l’enfant touche une tâche, le kiosque lui demande de confirmer, après une attente. Contre les tâches cochées trop vite.',
+    strictWait: 'Attente avant de pouvoir confirmer',
+    seconds: { one: '{count} seconde', other: '{count} secondes' },
   },
   debug: {
     title: 'Debug',

@@ -1190,7 +1190,9 @@ export const de: Same<typeof fr> = {
   settings: {
     title: 'Einstellungen',
     strict: 'Strenger Modus',
-    strictHelp: 'Erzwingt 30 Sekunden Wartezeit, bevor eine Aufgabe am Kiosk bestätigt wird.',
+    strictHelp: 'Tippt das Kind auf eine Aufgabe, fragt der Kiosk nach einer Wartezeit noch einmal nach. Gegen zu schnell abgehakte Aufgaben.',
+    strictWait: 'Wartezeit vor dem Bestätigen',
+    seconds: { one: '{count} Sekunde', other: '{count} Sekunden' },
   },
   debug: {
     title: 'Debug',
