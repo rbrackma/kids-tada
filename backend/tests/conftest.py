@@ -44,6 +44,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+@pytest.fixture(autouse=True)
+def no_pause_left():
+    """No test gets an answer kept by the one before it (ADR-0081)."""
+    from app.services import pause as module
+
+    module.pause.__init__()
+
+
 @pytest.fixture(scope="module")
 def client() -> "TestClient":
     """FastAPI test client — shared across all tests in a module."""

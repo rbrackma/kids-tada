@@ -36,6 +36,7 @@ from app.services.gifs import (
     GiphyNotConnectedError,
     GiphySilentError,
     NoGiphyKeywordsError,
+    TooSoonError,
     children_with_keywords,
     connect_giphy,
     decide_gif,
@@ -51,6 +52,7 @@ from app.services.gifs import (
     set_max_kept,
     set_per_download,
 )
+from app.services.pause import pause
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -137,6 +139,8 @@ def update_gif_settings(
 @router.put("/gifs/giphy-key", response_model=GifStatsOut)
 def set_giphy_key(body: GiphyKeyRequest, db: Session = Depends(get_db)) -> GifStatsOut:  # noqa: B008 - FastAPI DI idiom
     """Checked with Giphy before it is kept (ADR-0068). It can be replaced or removed, never read back."""
+    if not pause.allow("giphy-key", 5):
+        raise HTTPException(status_code=425, detail="Too many keys tried in a minute")
     try:
         connect_giphy(db, body.api_key.strip())
     except GiphyKeyRefusedError:
@@ -212,6 +216,8 @@ def trigger_gif_download(child_id: str, db: Session = Depends(get_db)) -> GifDow
     child = _child_config_or_404(child_id)
     try:
         downloaded = run_manual_gif_download_for_child(db, child)
+    except TooSoonError:
+        raise HTTPException(status_code=425, detail="Asked less than a minute ago")
     except NoGiphyKeywordsError:
         raise HTTPException(status_code=400, detail="This child has no Giphy keywords configured")
     except GiphyLimitError:

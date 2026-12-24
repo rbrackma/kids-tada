@@ -18,10 +18,11 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client, read_pin
+from app.api.deps import get_client, get_reader, read_pin
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import child_links
+from app.services.pause import pause
 from app.services.secret_file import KEY_PROBLEM, SecretStorageError, ensure_key, write_secret
 from app.services.steam_client import (
     QRChallenge,
@@ -134,6 +135,7 @@ def login_poll(client: SteamClient = Depends(get_client)) -> LoginPoll:  # noqa:
         # scanning the kiosk's QR with their own Steam app lands here).
         return LoginPoll(status="refused", detail=refused)
     creds.save(_credentials_path())
+    pause.forget()
     return LoginPoll(status="done", account_name=creds.account_name, expires_at=creds.expires_at)
 
 
@@ -156,7 +158,7 @@ def set_pin(payload: PinIn) -> dict:
 
 
 @router.get("/status", response_model=AdminStatusOut)
-def status(client: SteamClient = Depends(get_client)) -> AdminStatusOut:  # noqa: B008 - FastAPI DI idiom
+def status(client: SteamClient = Depends(get_reader)) -> AdminStatusOut:  # noqa: B008 - FastAPI DI idiom
     out = AdminStatusOut(
         configured_children=[c.id for c in settings.children],
         signed_in=_credentials_path().exists(), sign_in_valid=None,
@@ -178,7 +180,7 @@ def status(client: SteamClient = Depends(get_client)) -> AdminStatusOut:  # noqa
 
 
 @router.get("/family", response_model=FamilyOut)
-def family(client: SteamClient = Depends(get_client)) -> FamilyOut:  # noqa: B008 - FastAPI DI idiom
+def family(client: SteamClient = Depends(get_reader)) -> FamilyOut:  # noqa: B008 - FastAPI DI idiom
     """Every member of the signed-in account's Steam Family -- where a parent
     could look up a child's SteamID by hand. Admin uses /links."""
     try:
@@ -229,7 +231,7 @@ def _links() -> dict[str, str]:
 
 
 @router.get("/links", response_model=LinksOut)
-def links(client: SteamClient = Depends(get_client)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
+def links(client: SteamClient = Depends(get_reader)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
     """Which account is which child's, and the family's accounts to choose from (ADR-0078)."""
     try:
         members = (client.get_family().get("family_group") or {}).get("members") or []

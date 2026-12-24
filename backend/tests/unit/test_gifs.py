@@ -199,6 +199,10 @@ class TestRunManualGifDownloadForChild:
 
         seen_terms.clear()
         clear_giphy_keywords_override(db, "child1")
+        with pytest.raises(gifs_module.TooSoonError):  # each search counts at Giphy (ADR-0081)
+            gifs_module.run_manual_gif_download_for_child(db, child)
+        assert seen_terms == []
+        gifs_module.pause.__init__()  # a minute later
         gifs_module.run_manual_gif_download_for_child(db, child)
         assert set(seen_terms) == {"cute cats"}
 

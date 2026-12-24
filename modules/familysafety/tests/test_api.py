@@ -9,6 +9,7 @@ from app.api import admin, deps
 from app.core.config import FamilySafetyChildConfig, settings
 from app.main import _sign_in_transition, app
 from app.services import grants as grants_module
+from app.services.pause import pause
 from tests.conftest import CHILD, PARENT, use_children
 from tests.fakes import FakeMicrosoft
 
@@ -98,8 +99,10 @@ def test_family_lists_the_ids_for_env(web):
 def test_health_tells_an_expired_sign_in_from_microsofts_trouble(web, ms):
     assert web.get("/health").json()["sign_in_valid"] is True
     ms.fail[("GET", "roster")] = [500, 500]
+    pause.forget()  # a minute later
     assert web.get("/health").json()["sign_in_valid"] is None
     ms.access, ms.refresh = "gone", "gone-9"
+    pause.forget()  # a minute later
     assert web.get("/health").json()["sign_in_valid"] is False
     assert web.get("/memory").status_code == 200
 
@@ -177,8 +180,10 @@ def test_the_kiosks_figures(web, ms):
     t = web.get("/people/child1/today").json()
     assert (t["limit_minutes"], t["played_minutes"], t["remaining_minutes"], t["playable"]) == (60, 20, 40, True)
     ms.fail[("GET", "Usage")] = [404]
+    pause.forget()  # a minute later
     assert web.get("/people/child1/today").json()["remaining_minutes"] is None
     ms.overrides = [{"overrideType": "BlockUntil"}]
+    pause.forget()  # a minute later
     t = web.get("/people/child1/today").json()
     assert (t["locked"], t["remaining_minutes"]) == (True, 0)
     assert web.get("/people/child9/today").status_code == 422

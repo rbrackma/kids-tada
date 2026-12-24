@@ -37,6 +37,7 @@ from app.core.config import ChildConfig, settings
 from app.db.secret_store import ensure_key
 from app.models import GifCandidate, GifDownloadSettings, GifSettings, GiphyConnection, GiphyPause
 from app.services.child_settings import DEFAULT_GIPHY_KEYWORDS, effective_giphy_keywords
+from app.services.pause import pause
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -75,6 +76,10 @@ GIF_APPROVED_ROOT.mkdir(parents=True, exist_ok=True)
 
 class GifNotFoundError(Exception):
     pass
+
+
+class TooSoonError(Exception):
+    """A second download for this child within a minute (ADR-0081): Giphy counts every search."""
 
 
 class NoGiphyKeywordsError(Exception):
@@ -375,6 +380,9 @@ def run_manual_gif_download_for_child(db: Session, child: ChildConfig) -> int:
     if approved_count >= get_max_kept(db):
         return 0
 
+    _giphy_key(db)  # no key that works: nothing was asked of Giphy, so the next try isn't too soon
+    if not pause.allow(("gifs", child.id), 1):
+        raise TooSoonError(child.id)
     return _download_for_child(db, child, keywords, get_per_download(db))
 
 

@@ -12,10 +12,14 @@ from app.core.config import SchulmanagerChildConfig, settings
 from app.db.secret_store import SecretStorageError, ensure_key
 from app.db.session import get_db
 from app.services import logins
+from app.services.pause import pause
 from app.services.schulmanager_client import SchulmanagerClient, SchulmanagerError
 from app.services.sync import forget_client
 
 logger = logging.getLogger("uvicorn.error")
+
+# Schools lock an account after several wrong passwords. For all children together: an id can be made up.
+TRIES_PER_MINUTE = 5
 
 router = APIRouter(prefix="/admin/logins", tags=["admin"])
 
@@ -46,6 +50,9 @@ def connect(
     except SecretStorageError as exc:
         logger.error("%s: the login of %s was not kept", exc, child_id)
         raise HTTPException(500, {"code": "storage", "message": str(exc)}) from exc
+    if not pause.allow("login", TRIES_PER_MINUTE):
+        logger.warning("Login of %s not tried: %d tries in the last minute", child_id, TRIES_PER_MINUTE)
+        raise HTTPException(429, {"code": "wait", "message": "Too many tries: wait a minute"})
     child = SchulmanagerChildConfig(id=child_id, name=child_id, **body.model_dump())
     client = SchulmanagerClient(
         child.email, child.password, child.institution_id, base_url=settings.schulmanager_base_url
@@ -64,9 +71,11 @@ def connect(
         message = f"{type(exc).__name__}: {exc}"
         raise HTTPException(502, {"code": "unreachable", "message": message}) from exc
     logins.save(db, child)
+    pause.forget()
     forget_client(child.email, child.institution_id)
 
 
 @router.delete("/{child_id}", status_code=204)
 def disconnect(child_id: str, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
     logins.disconnect(db, child_id)
+    pause.forget()

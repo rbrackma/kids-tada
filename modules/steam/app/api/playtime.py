@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client, read_pin
+from app.api.deps import get_client, get_reader, read_pin
 from app.core.config import settings
 from app.db.session import get_db
 from app.services.baselines import ensure_baseline, played_days
@@ -115,7 +115,7 @@ def _http_error(exc: SteamError) -> HTTPException:
 
 
 @router.get("/schedule", response_model=Schedule)
-def get_schedule(child: str, client: SteamClient = Depends(get_client)) -> Schedule:  # noqa: B008 - FastAPI DI idiom
+def get_schedule(child: str, client: SteamClient = Depends(get_reader)) -> Schedule:  # noqa: B008 - FastAPI DI idiom
     try:
         return _schedule(child, client)
     except SteamError as exc:
@@ -155,7 +155,7 @@ def put_schedule(
 def get_today(
     child: str,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
-    client: SteamClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+    client: SteamClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
 ) -> dict:
     """What the kiosk's 🎮 card shows for today: allowed hours, today's limit, and an
     estimate of the minutes played and left. Read-only; nothing here is a credential."""

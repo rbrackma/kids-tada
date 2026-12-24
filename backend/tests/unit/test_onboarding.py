@@ -6,6 +6,7 @@ import pytest
 from app.core.config import ChildConfig, Settings, settings
 from app.services import task_provider
 from app.services.gtasks_sync import diagnose_child_setup, diagnose_lists
+from app.services.pause import pause
 
 MONDAY = date(2026, 12, 14)
 JOHN = ChildConfig("child1", "John", "John", "#fff", "missing-token.json")
@@ -106,13 +107,12 @@ class TestEmptyColumn:
 
 
 def test_setup_status_with_no_child(client, monkeypatch, tmp_path):
-    from app.api import setup
 
     monkeypatch.setattr(settings, "secrets_dir", str(tmp_path / "nothing-here"))
     monkeypatch.chdir(tmp_path)
-    setup.clear_cache()
+    pause.forget()
     body = client.get("/setup/status").json()
-    setup.clear_cache()
+    pause.forget()
     assert body["children"] == 0
     # A fresh install starts on Kids-TaDa lists (ADR-0063): Google is optional, not "to do".
     assert body["task_source"] == "builtin"
@@ -126,7 +126,6 @@ class TestTheChecklistWithKidsTadaLists:
 
     @pytest.fixture
     def status(self, client, monkeypatch, tmp_path, _own_task_lists_database):
-        from app.api import setup
         from app.db.session import get_db
         from app.main import app
         from app.services import task_lists
@@ -146,11 +145,11 @@ class TestTheChecklistWithKidsTadaLists:
         app.dependency_overrides[get_db] = same_db
 
         def read():
-            setup.clear_cache()
+            pause.forget()
             return client.get("/setup/status").json()
 
         yield read
-        setup.clear_cache()
+        pause.forget()
         app.dependency_overrides.clear()
 
     def test_google_is_skipped_and_a_child_without_a_list_is_named(self, status):

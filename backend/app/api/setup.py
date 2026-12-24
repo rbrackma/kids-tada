@@ -10,8 +10,6 @@ anywhere, step 2 reads "skipped" and the kiosk shows it as optional, not as some
 """
 from __future__ import annotations
 
-import threading
-import time
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
@@ -20,21 +18,10 @@ from sqlalchemy.orm import Session
 from app.core.config import DEMO_CHILD_ID, settings
 from app.db.session import get_db
 from app.models import TaskOccurrence
+from app.services.pause import pause
 from app.services.tasks import _today_local
 
 router = APIRouter(tags=["setup"])
-
-# Google is asked at most once a minute, however many kiosks poll the checklist.
-_CACHE_SECONDS = 60
-_cache: tuple[float, dict] | None = None
-_cache_lock = threading.Lock()
-
-
-def clear_cache() -> None:
-    """Forget the cached answer (tests)."""
-    global _cache
-    with _cache_lock:
-        _cache = None
 
 
 def _token_files_on_disk() -> list[Path]:
@@ -115,11 +102,5 @@ def _compute(db: Session) -> dict:
 
 @router.get("/setup/status")
 def setup_status(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
-    global _cache
-    with _cache_lock:
-        if _cache is not None and time.monotonic() - _cache[0] < _CACHE_SECONDS:
-            return _cache[1]
-    result = _compute(db)
-    with _cache_lock:
-        _cache = (time.monotonic(), result)
-    return result
+    """Google is asked at most once a minute, however many kiosks poll the checklist (ADR-0081)."""
+    return pause.once("setup-status", lambda: _compute(db))

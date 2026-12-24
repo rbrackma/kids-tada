@@ -15,11 +15,11 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
-from app.api.deps import get_client
+from app.api.deps import get_reader
 from app.api.grants import router as grants_router
 from app.api.schedule import router as schedule_router
 from app.core.config import settings
@@ -31,6 +31,7 @@ from app.services.familylink_client import (
     FamilyLinkClient,
     FamilyLinkError,
 )
+from app.services.pause import pause
 from app.services.secret_file import encrypt_existing
 
 logger = logging.getLogger("uvicorn.error")
@@ -182,6 +183,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def fresh_after_a_change(request: Request, call_next):
+    """A grant, a sign-in or a saved limit: the next one who asks sees it (ADR-0081)."""
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        # A refused request (4xx) changed nothing: it must not end the pause.
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not 400 <= status < 500:
+            pause.forget()
+
+
 app.include_router(grants_router)
 app.include_router(admin_router)
 app.include_router(schedule_router)
@@ -206,7 +221,7 @@ def memory() -> dict:
 
 
 @app.get("/health")
-def health(client: FamilyLinkClient = Depends(get_client)) -> dict:  # noqa: B008 - FastAPI DI idiom
+def health(client: FamilyLinkClient = Depends(get_reader)) -> dict:  # noqa: B008 - FastAPI DI idiom
     """Reachability for the generic status probe (ADR-0043), plus
     `cookie_valid` for the richer "sign-in expired" message
     (backend/app/services/modules.py reads this key)."""

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client
+from app.api.deps import get_client, get_reader
 from app.db.session import get_db
 from app.services import grants
 from app.services.familysafety_client import (
@@ -167,7 +167,7 @@ def _schedule(child: str, db: Session, client: FamilySafetyClient) -> ScheduleOu
 def get_schedule(
     child: str,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
-    client: FamilySafetyClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+    client: FamilySafetyClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
 ) -> ScheduleOut:
     try:
         return _schedule(child, db, client)
@@ -249,7 +249,7 @@ def put_today(
 
 
 @router.get("/today")
-def get_today(child: str, client: FamilySafetyClient = Depends(get_client)) -> dict:  # noqa: B008 - FastAPI DI idiom
+def get_today(child: str, client: FamilySafetyClient = Depends(get_reader)) -> dict:  # noqa: B008 - FastAPI DI idiom
     """What the kiosk's 🎮 card shows for today. Read-only; nothing here is a credential."""
     member, now = _member(child), grants.local()
     try:

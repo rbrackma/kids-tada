@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models import HouseholdChild
 from app.services import household
+from app.services.pause import pause
 
 router = APIRouter(prefix="/admin/household", tags=["household"])
 
@@ -150,7 +151,7 @@ def check_google(file: str) -> dict[str, str]:
 
     if not file or not _known_file(file):
         raise HTTPException(status_code=404, detail="No such token file")
-    return {"state": connection_state(file)}
+    return {"state": pause.once(("google", file), lambda: connection_state(file))}
 
 
 @router.get("/values")

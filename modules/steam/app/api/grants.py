@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client, read_pin
+from app.api.deps import get_client, get_reader, read_pin
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import grants
@@ -84,7 +84,7 @@ def grant(
 @router.get("/people/{child}/playtime", response_model=PlaytimeResponse)
 def playtime(
     child: str,
-    client: SteamClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+    client: SteamClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
 ) -> PlaytimeResponse:
     cfg = settings.child(child)
     if cfg is None:

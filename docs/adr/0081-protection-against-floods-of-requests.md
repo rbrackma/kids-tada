@@ -1,8 +1,8 @@
 # ADR-0081: Protection Against Floods of Requests
 
 **Date:** 2026-12-23
-**Status:** **Proposed.** No limit is built yet; what had to come first is: the kiosk keeps what it last showed (2026-12-24).
-One measurement on the NAS decides a detail (see « Test first »).
+**Status:** **Partly built**, on 2026-12-24: the kiosk keeps what it last showed, and E, the pause on calls to outside services
+(see « The pause, as built »). B, C, D and F are still proposals. One measurement on the NAS decides a detail (see « Test first »).
 
 **See also:** [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (open ports, no login on Admin yet) ·
 [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (home network only) · [Security](../security.md)
@@ -40,7 +40,7 @@ router can cut that device off.
 In this order, each useful alone:
 
 1. **E first**: it is the only harm that lasts. At most one outside call of each kind per child and per minute, whoever asks; the
-   last answer is given meanwhile.
+   last answer is given meanwhile. **Built, 2026-12-24.**
 2. **B and C**: Kids-TaDa may become slow, the NAS may not. Memory limits and `cpu_shares` rather than `cpus`, which some
    Synology kernels are said not to support: to be checked on the NAS.
 3. **D**: about 20 requests a second per device, with short bursts allowed. The kiosk and Admin use far less. The numbers
@@ -54,6 +54,26 @@ In this order, each useful alone:
 - a kiosk that keeps what it last showed on 429 and 503. *Built 2026-12-24: homework, grades, timetable, documents, rewards,
   screen time and a running countdown stay when their request fails, whatever the reason, as the tasks already did. The column
   then says « Pas à jour depuis … », except for a countdown alone. Only a 404 empties a part: that is a backend too old to have it.*
+
+## The pause, as built
+
+`app/services/pause.py`, a small copy in the backend and in each module that calls outside. The pause is 55 seconds, not 60:
+the kiosk asks every 60, and would otherwise get some answers twice.
+
+| | What happens within the minute |
+|---|---|
+| **Reading** Steam, Family Link and Family Safety (limits, time played, members, state of the sign-in) | One call of each kind per child, for all screens together. The others get the same answer, an error included. Those who ask during the call wait for it |
+| **Reading** Google Tasks (tasks, lists, diagnosis, « Check ») | The same |
+| **Reading** the school (`POST /sync`) | One round for all children. The timed one is separate |
+| **A school login** typed in Admin | 5 tries a minute for all children together, then « wait a minute ». An old answer would be wrong for a new password |
+| **GIFs**: « Download now », and a new Giphy key | One download per child, 5 keys, then « wait a minute » |
+| **A reward, a saved limit, a sign-in** | Never paused, and the next reading is a fresh one |
+
+The price: a change made in Steam's or Google's own app shows up to a minute later on a second look, and a service that has
+come back is seen up to a minute later.
+
+**Not covered:** whatever is a change, not a reading. Somebody who sends thousands of rewards, sign-ins or ticks of a Google task
+to a port directly still reaches the service. That is for D and F.
 
 ## Test first
 
@@ -75,7 +95,7 @@ the whole house as one, and a flood would lock out the kiosk too. To be read in 
 ## Consequences
 
 - Nobody is identified: these limits are not a login. Who may do what stays ADR-0049's question.
-- A new endpoint that calls an outside service needs its pause; the skill `sensitive-data` would ask for it.
+- A new endpoint that calls an outside service needs its pause; the skill `sensitive-data` asks for it.
 
 ## Sources
 

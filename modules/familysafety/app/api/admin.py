@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import credentials_path, get_client
+from app.api.deps import credentials_path, get_client, get_reader
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import child_links
@@ -105,7 +105,7 @@ def sign_in_state(client: FamilySafetyClient) -> tuple[bool, bool | None, str]:
 
 
 @router.get("/status", response_model=StatusOut)
-def status(client: FamilySafetyClient = Depends(get_client)) -> StatusOut:  # noqa: B008 - FastAPI DI idiom
+def status(client: FamilySafetyClient = Depends(get_reader)) -> StatusOut:  # noqa: B008 - FastAPI DI idiom
     signed_in, valid, detail = sign_in_state(client)
     since = None
     if signed_in:
@@ -121,7 +121,7 @@ def status(client: FamilySafetyClient = Depends(get_client)) -> StatusOut:  # no
 
 
 @router.get("/family", response_model=list[Member])
-def family(client: FamilySafetyClient = Depends(get_client)) -> list[Member]:  # noqa: B008 - FastAPI DI idiom
+def family(client: FamilySafetyClient = Depends(get_reader)) -> list[Member]:  # noqa: B008 - FastAPI DI idiom
     try:
         members = client.get_members()
     except FamilySafetyError as exc:
@@ -151,7 +151,7 @@ def _links() -> dict[str, str]:
 
 
 @router.get("/links", response_model=LinksOut)
-def links(client: FamilySafetyClient = Depends(get_client)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
+def links(client: FamilySafetyClient = Depends(get_reader)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
     """Which account is which child's, and the family's accounts to choose from (ADR-0078)."""
     try:
         accounts = [AccountOut(id=m["id"], name=m["first_name"], child=m["supervised"]) for m in client.get_members()]

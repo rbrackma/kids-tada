@@ -28,6 +28,14 @@ def use_children(monkeypatch, *children):
     monkeypatch.setattr(Settings, "child", lambda self, cid: next((c for c in children if c.id == cid), None))
 
 
+@pytest.fixture(autouse=True)
+def no_pause_left():
+    """No test gets an answer kept by the one before it (ADR-0081)."""
+    from app.services import pause as module
+
+    module.pause.__init__()
+
+
 @pytest.fixture
 def db():
     from app import models  # noqa: F401 - registers the tables

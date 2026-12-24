@@ -82,7 +82,7 @@
 | [0078](0078-settings-in-admin-not-in-env.md) | Children, linked accounts and coins are set in Admin; `.env` only says what to start, and every problem leads to its repair | **Accepted** | 2026-12-23 |
 | [0079](0079-one-screen-per-child.md) | A child's own screen by address (`/emma`, `/emma-leo`), what Family Link and Family Safety can filter, and pairing as the real lock | **Proposed** | 2026-12-23 |
 | [0080](0080-secrets-are-read-back-only-on-the-nas.md) | Admin never gives a password, key or token back; to find out why one fails, it is read on the NAS with `scripts/show-secrets.sh` | Accepted | 2026-12-23 |
-| [0081](0081-protection-against-floods-of-requests.md) | What a flood of requests from the Wi-Fi would do, and a layered answer: pause calls to outside services, ceilings per container, a limit per device | **Proposed** | 2026-12-23 |
+| [0081](0081-protection-against-floods-of-requests.md) | What a flood of requests from the Wi-Fi would do, and a layered answer: pause calls to outside services, ceilings per container, a limit per device | **Partly built** (the pause on calls to outside services) | 2026-12-23 |
 
 ## Format
 

@@ -84,8 +84,8 @@ function decidePendingGifs(ids: number[], decision: 'keep' | 'discard'): Promise
 export type BackendGifDownloadResult = { child_id: string; downloaded: number }
 
 // What stopped the download, by the answer's code: each has its own sentence, with what to do.
-const PROBLEMS: Record<number, 'noKeywords' | 'connectFirst' | 'hourlyLimit' | 'giphySilent' | 'diskFull'> = {
-  400: 'noKeywords', 409: 'connectFirst', 429: 'hourlyLimit', 502: 'giphySilent', 507: 'diskFull',
+const PROBLEMS: Record<number, 'noKeywords' | 'connectFirst' | 'tooSoon' | 'hourlyLimit' | 'giphySilent' | 'diskFull'> = {
+  400: 'noKeywords', 409: 'connectFirst', 425: 'tooSoon', 429: 'hourlyLimit', 502: 'giphySilent', 507: 'diskFull',
 }
 class GifDownloadError extends Error {
   constructor(readonly status: number, readonly kind: string) { super(kind) }
@@ -135,7 +135,7 @@ export function GifDownloadButton({ child, onDownloaded }: {
       .catch(err => {
         // Not an answer at all: the backend is off or restarting.
         if (!(err instanceof GifDownloadError)) setMessage(`❌ ${t('gifs.backendSilent')}`)
-        else if (err.status in PROBLEMS) setMessage(`${err.status === 429 ? '⏳' : '❌'} ${t(`gifs.${PROBLEMS[err.status]}`)}`)
+        else if (err.status in PROBLEMS) setMessage(`${[425, 429].includes(err.status) ? '⏳' : '❌'} ${t(`gifs.${PROBLEMS[err.status]}`)}`)
         else setMessage(`❌ ${t('gifs.unexpected', { kind: err.kind })}`)
       })
       .finally(() => setBusy(false))
@@ -161,7 +161,7 @@ const GIPHY_GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to
 function GiphyKeyForm({ onChanged }: { onChanged: () => void }) {
   const t = useT()
   const [key, setKey] = useState('')
-  const [state, setState] = useState<'idle' | 'checking' | 'refused' | 'limit' | 'silent' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'checking' | 'refused' | 'tooSoon' | 'limit' | 'silent' | 'failed'>('idle')
 
   const connect = () => {
     if (!key.trim() || state === 'checking') return
@@ -170,7 +170,7 @@ function GiphyKeyForm({ onChanged }: { onChanged: () => void }) {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: key.trim() }),
     })
       .then(res => {
-        if (!res.ok) { setState(res.status === 422 ? 'refused' : res.status === 429 ? 'limit' : res.status === 502 ? 'silent' : 'failed'); return }
+        if (!res.ok) { setState(res.status === 422 ? 'refused' : res.status === 425 ? 'tooSoon' : res.status === 429 ? 'limit' : res.status === 502 ? 'silent' : 'failed'); return }
         setKey('')
         setState('idle')
         onChanged()
@@ -187,7 +187,7 @@ function GiphyKeyForm({ onChanged }: { onChanged: () => void }) {
         />
       </Field>
       {state !== 'idle' && state !== 'checking' && (
-        <Note>{state === 'limit' ? t('gifs.hourlyLimit') : state === 'failed' ? t('common.failed') : t(`gifs.connect.${state}`)}</Note>
+        <Note>{state === 'limit' ? t('gifs.hourlyLimit') : state === 'tooSoon' ? t('gifs.tooSoon') : state === 'failed' ? t('common.failed') : t(`gifs.connect.${state}`)}</Note>
       )}
       <button type="button" onClick={connect} disabled={!key.trim() || state === 'checking'} className="btn btn-main">
         {state === 'checking' ? `⏳ ${t('gifs.connect.checking')}` : `🔌 ${t('gifs.connect.connect')}`}

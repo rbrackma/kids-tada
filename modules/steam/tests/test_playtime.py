@@ -9,6 +9,7 @@ from app.api import playtime as playtime_module
 from app.api.deps import get_client
 from app.core.config import SteamChildConfig
 from app.main import app
+from app.services.pause import pause
 from app.services.steam_client import ALL_DAY_MASK, hours_from_mask, mask_from_hours
 from tests.conftest import CHILD, use_children
 from tests.fakes import OTHER_SETTING, FakeSteam
@@ -136,6 +137,7 @@ def test_today_estimates_played_minutes_from_the_first_total_of_the_day(api, ste
     assert first["played_minutes"] == 0 and first["limit_minutes"] == 120 and first["remaining_minutes"] == 120
     assert first["hours"] == {"mode": "all"} and first["played_is_estimate"] is True
     steam.totals = {CHILD: 10_000 + 25 * 60}
+    pause.forget()  # a minute later
     later = api.get("/people/child1/today").json()
     assert (later["played_minutes"], later["remaining_minutes"]) == (25, 95)
 

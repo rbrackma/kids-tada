@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client
+from app.api.deps import get_client, get_reader
 from app.core.config import settings
 from app.db.session import get_db
 from app.models import ScheduleSnapshot
@@ -83,7 +83,7 @@ def _error_text(exc: FamilyLinkError) -> str:
 def get_schedule(
     child: str,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
-    client: FamilyLinkClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+    client: FamilyLinkClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
 ) -> dict:
     """Live when Google answers (and stored); otherwise the last stored one, marked
     source="cache" with the reason. 502 only when there's nothing stored yet."""
@@ -117,7 +117,7 @@ def _todays_play_hours(db: Session, client: FamilyLinkClient, child: str, person
 def get_today(
     child: str,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
-    client: FamilyLinkClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+    client: FamilyLinkClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
 ) -> dict:
     """What the kiosk's 🎮 card shows: today's limit, minutes used and left (exact, from
     Google), whether the device is locked now, tonight's bedtime — and `hours`, when the

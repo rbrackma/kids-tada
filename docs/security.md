@@ -83,7 +83,7 @@ It shows the real values on your screen. Close the window afterwards, and never 
 | The whole NAS, or an administrator account on it | **Yes** |
 | Your Wi-Fi, for example a child on a tablet | They can't read them. But **Admin has no password of its own yet**: anyone on the Wi-Fi can open it, and replace or erase a login ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)) |
 | Your Wi-Fi, and the skill to record its traffic | They could see a password **while you type it**: between your phone and the NAS, Admin uses plain `http`. Afterwards it never crosses the Wi-Fi again. Accept it, or [use a tunnel](how-to/encrypt-home-traffic.md) ([ADR-0075](adr/0075-no-https-at-home-a-tunnel-instead.md)) |
-| A tool that floods Kids-TaDa with requests, on your Wi-Fi | No, but they can make it slow or freeze the kiosk. Nothing limits that yet; what is planned, and what to do meanwhile: [ADR-0081](adr/0081-protection-against-floods-of-requests.md) |
+| A tool that floods Kids-TaDa with requests, on your Wi-Fi | No, but they can make it slow or freeze the kiosk. Calls to the school, Google, Steam, Microsoft and Giphy are paused, so it can hardly use up a quota; the requests themselves have no limit yet. What is planned, and what to do meanwhile: [ADR-0081](adr/0081-protection-against-floods-of-requests.md) |
 
 ## What you can do
 

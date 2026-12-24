@@ -102,11 +102,11 @@ def apply(db: Session) -> None:
         if _uses_compose_school():
             settings.homework_provider_url = SCHOOLS[row.school_module]
 
-    from app.api.setup import clear_cache
     from app.services import task_provider
+    from app.services.pause import pause
 
     task_provider.show_demo(settings.demo_active)
-    clear_cache()
+    pause.forget()
 
 
 # --- Children -----------------------------------------------------------------------------

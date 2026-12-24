@@ -38,6 +38,7 @@ from app.services.gtasks_sync import (
     fetch_tasks_for_token,
     uncomplete_google_task,
 )
+from app.services.pause import pause
 from app.utils import diagnose_list_title, parse_list_title
 
 logger = logging.getLogger("uvicorn.error")
@@ -141,6 +142,12 @@ class TaskProvider(Protocol):
         ...
 
 
+def _once(kind: str, child: ChildConfig, today: date | None, call):
+    """Google is asked once a minute at most for each of these (ADR-0081). The rest of the key is
+    what decides the answer: changed in Admin, it is asked for again at once."""
+    return pause.once((kind, child.id, child.name, child.task_list_prefix, child.token_file, today), call)
+
+
 class GoogleTasksProvider:
     """The only implementation so far. A thin reshaping: every Google Tasks call still goes
     through `gtasks_sync.py`, unchanged.
@@ -151,12 +158,12 @@ class GoogleTasksProvider:
             if not child.token_file:
                 # No Google connection chosen: a setup problem, not an outage.
                 raise FileNotFoundError("no Google connection")
-            tasks_by_child = fetch_tasks_for_token(child.token_file, [child], today)
+            tasks_by_child = _once("tasks", child, today, lambda: self._fetch(child, today))
         except (FileNotFoundError, RefreshError) as exc:
             # Both are about setup, never transient. Tasks then come from the local copy
             # (ADR-0063) while a parent fixes it; with no copy yet, the column explains
             # itself (ADR-0056).
-            status = diagnose_child_setup(child, today)
+            status = self.setup_status(child, today)
             state = status.get("state")
             _connections.failed(child.token_file, state if state in _FAILURE_STATES else "token_invalid")
             copied = _from_copy(child, today)
@@ -174,8 +181,17 @@ class GoogleTasksProvider:
                 return copied
             raise
         _connections.ok(child.token_file)
-        self._update_copy(child, tasks_by_child.get(child.id, []))
         return self._to_provider_tasks(tasks_by_child, child.id)
+
+    def _fetch(self, child: ChildConfig, today: date) -> dict[str, list[dict]]:
+        tasks_by_child = fetch_tasks_for_token(child.token_file, [child], today)
+        self._update_copy(child, tasks_by_child.get(child.id, []))
+        return tasks_by_child
+
+    @staticmethod
+    def _matched_lists(child: ChildConfig) -> list[dict]:
+        found = _once("lists", child, None, lambda: fetch_task_lists_for_token(child.token_file, [child]))
+        return found.get(child.id, [])
 
     @staticmethod
     def _update_copy(child: ChildConfig, google_tasks: list[dict]) -> None:
@@ -191,7 +207,7 @@ class GoogleTasksProvider:
             logger.exception("Could not update the local copy of Google Tasks for %s", child.id)
 
     def setup_status(self, child: ChildConfig, today: date) -> dict:
-        return diagnose_child_setup(child, today)
+        return _once("setup", child, today, lambda: diagnose_child_setup(child, today))
 
     def complete(self, child: ChildConfig, task: ProviderTask) -> None:
         self._mirror(child, task, complete_google_task)
@@ -211,7 +227,7 @@ class GoogleTasksProvider:
     def diagnostics(self, child: ChildConfig) -> list[ListIssue]:
         if _connections.failing(child.token_file):
             return []  # tasks came from the copy; the kiosk's pop-up says why (ADR-0063)
-        matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
+        matched_lists = self._matched_lists(child)
         issues = []
         for task_list in matched_lists:
             issue = diagnose_list_title(task_list["title"], child.name)
@@ -226,7 +242,7 @@ class GoogleTasksProvider:
 
     def list_groups(self, child: ChildConfig) -> list[TaskGroup]:
         try:
-            matched_lists = fetch_task_lists_for_token(child.token_file, [child]).get(child.id, [])
+            matched_lists = self._matched_lists(child)
         except Exception:
             groups = _groups_from_copy(child)
             if groups:

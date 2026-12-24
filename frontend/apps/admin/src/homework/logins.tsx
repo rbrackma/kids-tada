@@ -13,7 +13,7 @@ export type SchoolLogin = {
   url: string; typeUser: string; gradeScale: string
 }
 
-type Failure = 'refused' | 'unreachable' | 'storage' | 'address' | 'two_factor' | 'no_student' | 'failed'
+type Failure = 'refused' | 'unreachable' | 'storage' | 'address' | 'two_factor' | 'no_student' | 'wait' | 'failed'
 type Choice = { field: 'institution_id' | 'student'; options: { id: string; label: string }[] }
 
 // null: a module older than this page, which has no logins to give.
@@ -68,7 +68,7 @@ export function SchoolLoginForm({ api, german, childId, login, defaultUrl, onCha
       const detail = (await res.json().catch(() => null))?.detail
       if (detail?.code === 'choose_school') setChoice({ field: 'institution_id', options: detail.options })
       else if (detail?.code === 'choose_student') setChoice({ field: 'student', options: detail.options })
-      else if (['refused', 'unreachable', 'storage', 'two_factor', 'no_student'].includes(detail?.code)) setFailure(detail.code)
+      else if (['refused', 'unreachable', 'storage', 'two_factor', 'no_student', 'wait'].includes(detail?.code)) setFailure(detail.code)
       else setFailure(res.status === 422 ? 'address' : 'failed')
     } catch {
       setFailure('failed')

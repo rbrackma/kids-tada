@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client
+from app.api.deps import get_client, get_reader
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import grants
@@ -82,7 +82,7 @@ def grant(
 @router.get("/people/{child}/catalog", response_model=CatalogResponse)
 def catalog(
     child: str,
-    client: FamilyLinkClient = Depends(get_client),  # noqa: B008 - FastAPI DI idiom
+    client: FamilyLinkClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
 ) -> CatalogResponse:
     cfg = settings.child(child)
     if cfg is None:

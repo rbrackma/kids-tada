@@ -16,6 +16,7 @@ from app.core.clock import now_utc
 from app.db.session import get_db
 from app.models import Homework, SchoolYear, Subject
 from app.services import logins
+from app.services.pause import pause
 from app.services.sync import sync_all
 
 router = APIRouter(tags=["provider"])
@@ -122,7 +123,8 @@ def set_completion(
 def trigger_sync(
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> dict:
-    results = sync_all(db)
+    """At most once a minute; asked again before that, it answers the same (ADR-0081)."""
+    results = pause.once("sync", lambda: sync_all(db))
     return {
         "synced": [
             {

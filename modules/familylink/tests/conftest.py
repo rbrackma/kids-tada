@@ -20,6 +20,14 @@ import pytest
 from app.db.session import Base, SessionLocal, engine
 
 
+@pytest.fixture(autouse=True)
+def no_pause_left():
+    """No test gets an answer kept by the one before it (ADR-0081)."""
+    from app.services import pause as module
+
+    module.pause.__init__()
+
+
 @pytest.fixture
 def db():
     Base.metadata.create_all(bind=engine)

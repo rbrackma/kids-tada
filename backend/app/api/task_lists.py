@@ -19,6 +19,7 @@ from app.services.gtasks_sync import (
     create_google_list,
     fetch_child_lists_with_tasks,
 )
+from app.services.pause import pause
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter(tags=["task-lists"])
@@ -100,7 +101,8 @@ def _google_state(child: ChildConfig) -> str:
 
 @router.post("/admin/task-source/check-google")
 def check_google(payload: ChildIn) -> dict:
-    state = _google_state(_real_child(payload.child_id))
+    child = _real_child(payload.child_id)
+    state = pause.once(("google", child.token_file), lambda: _google_state(child))
     return {"ok": state == "ok", "state": state}
 
 
@@ -133,6 +135,7 @@ def write_source(payload: SourceIn, db: Session = Depends(get_db)) -> dict:  # n
         db.rollback()
         raise HTTPException(status_code=502, detail={"code": "google_create_failed"}) from exc
     _refresh_copy(child)
+    pause.forget()  # the lists just made in Google show at once
     return result
 
 

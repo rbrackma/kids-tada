@@ -13,6 +13,7 @@ from app.services.familylink_client import (
     FamilyLinkAuthError,
     parse_time_limits,
 )
+from app.services.pause import pause
 
 CHILD = FamilyLinkChildConfig(id="child1", person_id="person-1")
 
@@ -128,6 +129,7 @@ def test_get_is_live_and_stored(api):
 def test_when_google_is_unreachable_the_last_known_schedule_is_shown(api, google):
     api.get("/people/child1/schedule")  # stores it
     google.down = True
+    pause.forget()  # a minute later
     body = api.get("/people/child1/schedule").json()
     assert body["source"] == "cache" and "expirée" in body["error"] and body["days"][0]["minutes"] == 20
     assert body["error_code"] == "sign_in_expired"

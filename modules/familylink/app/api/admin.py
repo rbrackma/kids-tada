@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_client
+from app.api.deps import get_reader
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import child_links, cookie_journal
@@ -84,7 +84,7 @@ def delete_session(session_id: int, db: Session = Depends(get_db)) -> dict[str, 
 
 
 @router.get("/status", response_model=AdminStatusOut)
-def status(client: FamilyLinkClient = Depends(get_client)) -> AdminStatusOut:  # noqa: B008 - FastAPI DI idiom
+def status(client: FamilyLinkClient = Depends(get_reader)) -> AdminStatusOut:  # noqa: B008 - FastAPI DI idiom
     present = _cookie_path().exists()
     if not present:
         return AdminStatusOut(
@@ -137,7 +137,7 @@ def _links() -> dict[str, str]:
 
 
 @router.get("/links", response_model=LinksOut)
-def links(client: FamilyLinkClient = Depends(get_client)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
+def links(client: FamilyLinkClient = Depends(get_reader)) -> LinksOut:  # noqa: B008 - FastAPI DI idiom
     """Which account is which child's, and the family's accounts to choose from (ADR-0078)."""
     try:
         accounts = [AccountOut(**m) for m in client.get_members()]

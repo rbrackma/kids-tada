@@ -43,6 +43,16 @@ travels. So:
   `docs/how-to/encrypt-home-traffic.md`.
 - Don't invent encryption in the page: the key would travel the same way.
 
+## Calls to an outside service
+
+A page that asks again and again must not use up a quota or get the account locked (ADR-0081). A request that calls outside goes
+through `app/services/pause.py`:
+
+- **It reads:** `pause.once(key, call)`, or `Depends(get_reader)` in the screen-time modules. The key holds the kind of call and
+  the child, never the time.
+- **It tries a password or a key:** `pause.allow(key, times)`, then « wait a minute » in the three languages.
+- **It changes something:** no pause, but `pause.forget()` afterwards.
+
 ## Private data
 
 - Keep only what a screen shows. Children by id (`child1`), never by name, in databases and logs.
@@ -57,5 +67,6 @@ travels. So:
       path differs
 - [ ] The FAQ still tells the truth: `frontend/packages/i18n/src/faq/{fr,en,de}.ts`
 - [ ] `app/show_secret.py` and its line in `scripts/show-secrets.sh`; `<SecretHelp>` under the form
+- [ ] A new call to an outside service has its pause, and a test that asks three times and counts one call
 - [ ] A test that reads the database **file** and doesn't find the secret in it, and one that no answer contains it
 - [ ] Made-up values in tests and examples; no real name, id or secret in the repository
