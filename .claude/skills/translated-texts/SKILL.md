@@ -45,13 +45,19 @@ catalogs. Examples: `Note` in `backend/app/services/modules.py` with `noteText` 
 text for a code the screen doesn't know: the kiosk, Admin and backend are not updated at the same
 second.
 
+**A failed request** whose reason a parent should read: keep the English `detail` and add
+`headers=coded("module_off")` (`backend/app/core/error_codes.py`; in a module,
+`headers={"X-Error-Code": "…"}`), plus a sentence under `failure.code` in Admin's three catalogs. In Admin
+use `call` and `errorText(e, t)` from `request.ts`, never `e.message`.
+
+**Pages outside the two apps** keep their three languages next to them: `login_page.py` in the Steam and
+Family Safety modules, `offline_readme.py` and `templates/offline_kiosk.html` in the backend.
+
 ## Migration status
 
 The kiosk and Admin are done. `node frontend/scripts/check-texts.mjs` (part of
 `python scripts/check.py frontend`, so also of CI) fails on a text written in a component. If it is
 wrong about a line — a value a module stores in French — end the line with `// i18n-ok: why`.
 
-Still text rather than codes: the error `detail` of failed requests, the Steam module's sign-in
-page, the read-me in the offline pack.
 
 Admin addresses (`#homework/school`) are ids, not texts: always English.

@@ -51,7 +51,7 @@ class PlaytimeResponse(BaseModel):
 
 def _steam_http_error(exc: SteamError) -> HTTPException:
     if isinstance(exc, SteamAuthError):
-        return HTTPException(status_code=502, detail=f"Steam sign-in expired: {exc}")
+        return HTTPException(status_code=502, detail=f"Steam sign-in expired: {exc}", headers={"X-Error-Code": "signed_out"})
     return HTTPException(status_code=502, detail=str(exc))
 
 
@@ -72,7 +72,7 @@ def grant(
         # 409 + a stable code: the backend puts the reward on hold for a parent to decide.
         raise HTTPException(status_code=409, detail={"code": "not_playable_today", "message": str(exc)}) from exc
     except UnknownChildError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc), headers={"X-Error-Code": "not_linked"}) from exc
     except SteamError as exc:
         raise _steam_http_error(exc) from exc
     return GrantResponse(
@@ -88,7 +88,10 @@ def playtime(
 ) -> PlaytimeResponse:
     cfg = settings.child(child)
     if cfg is None:
-        raise HTTPException(status_code=422, detail=f"Kiosk child {child!r} is not linked to a Steam account (Admin)")
+        raise HTTPException(
+            status_code=422, detail=f"Kiosk child {child!r} is not linked to a Steam account (Admin)",
+            headers={"X-Error-Code": "not_linked"},
+        )
     try:
         data = client.get_playtime(cfg.steamid)
     except SteamError as exc:

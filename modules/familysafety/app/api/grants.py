@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client
+from app.api.playtime import bad_gateway
 from app.db.session import get_db
 from app.services import grants
 from app.services.familysafety_client import FamilySafetyClient, FamilySafetyError
@@ -50,9 +51,9 @@ def grant(
         # 409 + a stable code: the backend puts the reward on hold for a parent to decide.
         raise HTTPException(status_code=409, detail={"code": exc.code, "message": str(exc)}) from exc
     except grants.UnknownChildError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc), headers={"X-Error-Code": "not_linked"}) from exc
     except FamilySafetyError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise bad_gateway(exc) from exc
     return GrantResponse(
         reward_id=payload.reward_id, granted=True, method=result.method,
         base_minutes=result.base_minutes, new_minutes=result.new_minutes,

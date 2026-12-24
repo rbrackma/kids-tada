@@ -15,6 +15,7 @@ class FakeResponse:
     def __init__(self, status, payload=None):
         self.status_code, self._payload = status, payload or {}
         self.is_error = status >= 400
+        self.headers = {}
 
     def json(self):
         return self._payload

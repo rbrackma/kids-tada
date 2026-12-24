@@ -44,7 +44,12 @@ _BAD_SUBJECT_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 class RulesError(ValueError):
-    """The rules file is unreadable or holds something this module would silently ignore."""
+    """The rules file is unreadable or holds something this module would silently ignore. `code`: why a name
+    typed in Admin is refused, for Admin to write in the language of the household (ADR-0051)."""
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -214,13 +219,13 @@ def _check_subject_name(name: str) -> None:
     """A new subject's name becomes a folder on the NAS, so it must be a safe one."""
     stripped = name.strip()
     if not stripped or stripped.strip(".") == "":
-        raise RulesError(f"subject name {name!r} is not usable as a folder name")
+        raise RulesError(f"subject name {name!r} is not usable as a folder name", "name_unusable")
     if _BAD_SUBJECT_NAME.search(name):
-        raise RulesError(f"subject name {name!r} contains a character not allowed in a folder name")
+        raise RulesError(f"subject name {name!r} contains a character not allowed in a folder name", "name_character")
     if normalize(name) == RESERVED_SUBJECT:
-        raise RulesError(f"subject name {name!r} is reserved for documents that fit nothing")
+        raise RulesError(f"subject name {name!r} is reserved for documents that fit nothing", "name_reserved")
     if len(stripped) > 60:
-        raise RulesError(f"subject name {name!r} is longer than 60 characters")
+        raise RulesError(f"subject name {name!r} is longer than 60 characters", "name_long")
 
 
 def _extend(existing: tuple[str, ...], extra: tuple[str, ...]) -> tuple[str, ...]:

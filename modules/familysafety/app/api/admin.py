@@ -8,14 +8,14 @@
 
 from __future__ import annotations
 
-import html
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api import login_page as login_page_texts
 from app.api.deps import credentials_path, get_client, get_reader
 from app.core.config import settings
 from app.db.session import get_db
@@ -87,8 +87,8 @@ def login(payload: LoginIn, client: FamilySafetyClient = Depends(get_client)) ->
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page() -> str:
-    return _LOGIN_PAGE.replace("%AUTHORIZE_URL%", html.escape(authorize_url(), quote=True))
+def login_page(lang: str | None = None, accept_language: str | None = Header(default=None)) -> str:
+    return login_page_texts.page(login_page_texts.page_language(lang, accept_language), authorize_url())
 
 
 def sign_in_state(client: FamilySafetyClient) -> tuple[bool, bool | None, str]:
@@ -167,47 +167,3 @@ def put_link(child_id: str, payload: LinkIn, db: Session = Depends(get_db)) -> d
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _links()
-
-
-_LOGIN_PAGE = """<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kids-TaDa · connexion Microsoft Family Safety</title>
-<style>
-  body{font-family:system-ui,sans-serif;background:#0b2a4a;color:#e8eef5;display:flex;justify-content:center;padding:2rem}
-  main{max-width:34rem} li{margin:.8rem 0;line-height:1.45}
-  a.go,button{display:inline-block;font-size:1rem;padding:.7rem 1.4rem;border-radius:10px;border:0;background:#4cc2ff;color:#0b2a4a;font-weight:600;cursor:pointer;text-decoration:none}
-  button:disabled{opacity:.5} input{width:100%;box-sizing:border-box;font-size:1rem;padding:.6rem;border-radius:8px;border:0;margin:.5rem 0}
-  .muted{color:#a9bfd4;font-size:.9rem} .ok{color:#8bd17c} .err{color:#ff9a8a}
-</style></head><body><main>
-<h1>Connexion Microsoft Family Safety</h1>
-<p>Kids-TaDa se connecte au compte Microsoft d'un <b>parent</b> pour ajouter du temps d'ordinateur aux
-enfants quand ils ont fini leurs listes. Le mot de passe se tape chez Microsoft, jamais ici.</p>
-<ol>
-<li><a class="go" href="%AUTHORIZE_URL%" target="_blank" rel="noreferrer">Ouvrir la page de Microsoft</a><br>
-Connecte-toi avec le compte du parent.</li>
-<li>Tu arrives sur une <b>page blanche</b> : c'est normal. Copie toute son adresse, en haut du navigateur.
-Elle commence par <code>https://login.live.com/oauth20_desktop.srf?code=</code></li>
-<li>Colle-la ici, sans attendre : elle ne sert qu'une fois.
-<form id="f"><input id="a" autocomplete="off" spellcheck="false" aria-label="Adresse de la page blanche" required>
-<button id="b">Connecter</button></form></li>
-</ol>
-<p id="msg" class="muted" role="status"></p>
-<p class="muted">Cette connexion n'ouvre que Family Safety : ni les e-mails, ni les fichiers. Pour la couper :
-account.microsoft.com → Confidentialité → applications et services, ou change le mot de passe.</p>
-</main><script>
-const f = document.getElementById('f'), a = document.getElementById('a'), b = document.getElementById('b'), msg = document.getElementById('msg');
-const say = (cls, text) => { msg.className = cls; msg.textContent = text; };
-f.onsubmit = async e => {
-  e.preventDefault(); b.disabled = true; say('muted', 'Vérification chez Microsoft…');
-  try {
-    const r = await fetch('login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({address: a.value})});
-    const d = await r.json().catch(() => ({}));
-    if (r.status === 422) say('err', "Cette adresse n'est pas la bonne : copie celle de la page blanche, juste après la connexion.");
-    else if (!r.ok) say('err', 'Ça n’a pas marché : ' + (d.detail || r.status) + ' Recommence à l’étape 1.');
-    else if (d.status === 'done') { a.value = ''; say('ok', 'Connecté ! Tu peux fermer cette page.'); }
-    else say('err', 'Refusé : seul un parent de la famille Microsoft des enfants peut connecter Kids-TaDa. Rien n’a changé.');
-  } catch (err) { say('err', 'Le module ne répond pas. Réessaie plus tard.'); }
-  b.disabled = false;
-};
-</script></body></html>
-"""

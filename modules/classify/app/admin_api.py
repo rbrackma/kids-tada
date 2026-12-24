@@ -220,7 +220,7 @@ def _to_data(body: RulesIn) -> dict:
     subjects = {}
     for name, entry in body.subjects.items():
         if max(len(entry.strong), len(entry.keywords), len(entry.remove)) > MAX_WORDS:
-            raise HTTPException(422, f"Too many words for {name!r}")
+            raise HTTPException(422, f"Too many words for {name!r}", headers={"X-Error-Code": "too_many_words"})
         item = {key: value for key, value in entry.model_dump().items() if value}
         if item:  # an untouched subject is not an override
             subjects[name] = item
@@ -241,7 +241,7 @@ def put_rules(body: RulesIn, request: Request) -> SavedRulesOut:
     try:
         report = _service(request).save_overrides(_to_data(body))
     except RulesError as exc:
-        raise HTTPException(422, str(exc)) from None
+        raise HTTPException(422, str(exc), headers={"X-Error-Code": exc.code} if exc.code else None) from None
     return SavedRulesOut(
         rules=_rules_out(request),
         reclassified=ReclassifyOut(checked=report.checked, changed=report.changed),
@@ -397,7 +397,7 @@ def trash_document(doc_id: str, request: Request) -> AdminDocumentOut:
     except svc.NotPending:
         raise HTTPException(409, "Only a waiting or a filed document can be deleted") from None
     except svc.FileMissing:
-        raise HTTPException(410, "The file is no longer where it should be") from None
+        raise HTTPException(410, "The file is no longer where it should be", headers={"X-Error-Code": "file_gone"}) from None
     return _document_out(row, ZoneInfo(request.app.state.settings.timezone), service)
 
 
@@ -412,7 +412,7 @@ def restore_document(doc_id: str, request: Request) -> AdminDocumentOut:
     except svc.NotTrashed:
         raise HTTPException(409, "That document is not in the trash") from None
     except svc.FileMissing:
-        raise HTTPException(410, "Nothing left in the trash for that document") from None
+        raise HTTPException(410, "Nothing left in the trash for that document", headers={"X-Error-Code": "file_gone"}) from None
     return _document_out(row, ZoneInfo(request.app.state.settings.timezone), service)
 
 

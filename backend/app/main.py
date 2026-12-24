@@ -44,6 +44,7 @@ from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
 from app.api.year_review_card import router as year_review_card_router
 from app.core.config import ChildConfig, settings
+from app.core.error_codes import HEADER, coded
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import SessionLocal, get_db, init_db
 from app.services import household
@@ -198,7 +199,7 @@ async def _unhandled_exception_response(request: Request, exc: Exception) -> JSO
     exactly that and say so, instead of a bare "internal server error."
     """
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    detail = "Internal server error."
+    detail, headers = "Internal server error.", None
     if isinstance(exc, OperationalError) and "no such column" in str(exc).lower():
         from app.services.schema import inspect_schema
 
@@ -207,13 +208,14 @@ async def _unhandled_exception_response(request: Request, exc: Exception) -> JSO
         except Exception:  # noqa: BLE001 - this is already inside error handling; never let the hint crash it
             addable = []
         if addable:
+            headers = coded("database_update")
             detail = (
                 "Internal server error: the database is missing a column this code "
                 "expects. Open Admin's \U0001F5C4 Base de données section and apply "
                 "the pending schema update, then try again."
             )
     # The kind of error only, never its text, which may quote the family's data. The log has it all.
-    return JSONResponse(status_code=500, content={"detail": detail, "error": type(exc).__name__})
+    return JSONResponse(status_code=500, content={"detail": detail, "error": type(exc).__name__}, headers=headers)
 
 
 @app.middleware("http")
@@ -241,7 +243,7 @@ app.add_middleware(
     allow_origin_regex=r"^https?://[^/]+:(12345|9999)$",
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Total-Count"],
+    expose_headers=["X-Total-Count", HEADER],
 )
 
 app.include_router(tasks_router)

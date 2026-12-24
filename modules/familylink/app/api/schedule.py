@@ -50,7 +50,10 @@ class ScheduleIn(BaseModel):
 def _person(child: str) -> str:
     cfg = settings.child(child)
     if cfg is None:
-        raise HTTPException(status_code=422, detail=f"Kiosk child {child!r} is not linked to a Family Link account (Admin)")
+        raise HTTPException(
+            status_code=422, detail=f"Kiosk child {child!r} is not linked to a Family Link account (Admin)",
+            headers={"X-Error-Code": "not_linked"},
+        )
     return cfg.person_id
 
 
@@ -73,6 +76,11 @@ def _out(child: str, schedule: dict, synced_at: datetime, source: str, exc: Fami
     }
 
 
+def _bad_gateway(exc: FamilyLinkError) -> HTTPException:
+    signed_out = {"X-Error-Code": "signed_out"} if isinstance(exc, FamilyLinkAuthError) else None
+    return HTTPException(status_code=502, detail=_error_text(exc), headers=signed_out)
+
+
 def _error_text(exc: FamilyLinkError) -> str:
     if isinstance(exc, FamilyLinkAuthError):
         return "Connexion Family Link expirée : renouvelle le cookie."
@@ -93,7 +101,7 @@ def get_schedule(
     except FamilyLinkError as exc:
         row = db.get(ScheduleSnapshot, child)
         if row is None:
-            raise HTTPException(status_code=502, detail=_error_text(exc)) from exc
+            raise _bad_gateway(exc) from exc
         return _out(child, json.loads(row.data), row.synced_at, "cache", exc)
     return _out(child, schedule, _save(db, child, schedule), "live")
 
@@ -127,7 +135,7 @@ def get_today(
     try:
         today = client.get_today(person)
     except FamilyLinkError as exc:
-        raise HTTPException(status_code=502, detail=_error_text(exc)) from exc
+        raise _bad_gateway(exc) from exc
     return {"child": child, **today, "hours": _todays_play_hours(db, client, child, person)}
 
 
@@ -181,7 +189,8 @@ def put_schedule(
             raise HTTPException(
                 status_code=502,
                 detail="Google a accepté la modification mais ne l'affiche pas : rien n'a changé dans Family Link.",
+                headers={"X-Error-Code": "not_shown"},
             )
     except FamilyLinkError as exc:
-        raise HTTPException(status_code=502, detail=_error_text(exc)) from exc
+        raise _bad_gateway(exc) from exc
     return _out(child, after, _save(db, child, after), "live")

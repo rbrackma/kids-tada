@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { Check, Field, FoldedList, Note, Rich, Section } from '../ui'
+import { errorText, httpError } from '../request'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { ask, tell } from '../dialog'
@@ -99,14 +100,7 @@ async function sendRules(t: T, method: 'PUT' | 'DELETE', body?: Overrides): Prom
       body: body ? JSON.stringify(body) : undefined,
     })
     if (!res.ok) {
-      // A 422 carries the reason in plain words ("subject name 'Autre' is reserved…").
-      let detail = t('scans.errorCode', { code: res.status })
-      try {
-        const data = await res.json()
-        if (typeof data.detail === 'string') detail = data.detail
-        else if (Array.isArray(data.detail)) detail = t('scans.invalidValue')
-      } catch { /* keep the status text */ }
-      return { ok: false, error: detail }
+      return { ok: false, error: errorText(await httpError(res), t) }
     }
     const data = await res.json()
     return { ok: true, rules: data.rules, reclassified: data.reclassified }
@@ -124,7 +118,7 @@ async function assignChild(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ child_id: childId }),
     })
-    if (!res.ok) return { ok: false, error: t('scans.errorCode', { code: res.status }) }
+    if (!res.ok) return { ok: false, error: errorText(await httpError(res), t) }
     return { ok: true }
   } catch {
     return { ok: false, error: t('scans.unreachable') }
@@ -142,12 +136,7 @@ async function postDocumentAction(
   try {
     const res = await fetch(`${CLASSIFY_API}/admin/documents/${docId}/${action}`, { method: 'POST' })
     if (!res.ok) {
-      let detail = t('scans.errorCode', { code: res.status })
-      try {
-        const data = await res.json()
-        if (typeof data.detail === 'string') detail = data.detail
-      } catch { /* keep the status text */ }
-      return { ok: false, error: detail }
+      return { ok: false, error: errorText(await httpError(res), t) }
     }
     return { ok: true }
   } catch {
@@ -177,12 +166,7 @@ async function sendCourses(t: T, method: 'PUT' | 'DELETE', children?: CourseEdit
       body: children ? JSON.stringify({ children }) : undefined,
     })
     if (!res.ok) {
-      let detail = t('scans.errorCode', { code: res.status })
-      try {
-        const data = await res.json()
-        if (typeof data.detail === 'string') detail = data.detail
-      } catch { /* keep the status text */ }
-      return { ok: false, error: detail }
+      return { ok: false, error: errorText(await httpError(res), t) }
     }
     const data = await res.json()
     return { ok: true, courses: data.courses, reclassified: data.reclassified }

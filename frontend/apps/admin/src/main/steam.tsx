@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocale } from '@kids-tada/i18n'
+import { useLanguage, useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames } from '../shared'
 import { SecretHelp } from '../SecretHelp'
+import { call, errorText, HttpError } from '../request'
 import { useT, type T } from '../i18n'
 import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { ChildLinks } from './child_links'
@@ -28,26 +29,12 @@ type Schedule = {
 type Status = {
   configured_children: string[]; signed_in: boolean; sign_in_valid: boolean | null
   account_name: string | null; expires_at: string | null; detail: string
+  problem?: 'never' | 'expired' | 'unreachable' | null
 }
 
 // The two modules with the same kind of weekly limits: Steam, and Windows (family_safety.tsx).
 export type PlaytimeService = { path: string; name: string }
 const STEAM: PlaytimeService = { path: 'steam', name: 'Steam' }
-
-export class HttpError extends Error { constructor(public status: number, message: string) { super(message) } }
-
-export async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const detail = await res.json().then(d => d.detail).catch(() => null)
-    throw new HttpError(res.status, typeof detail === 'string' ? detail : `${method} ${path}: ${res.status}`)
-  }
-  return res.json()
-}
 
 // ─── Wording ──────────────────────────────────────────────────────────────────
 
@@ -107,6 +94,7 @@ function hoursText(h: Hours, t: T): string {
 
 export function SteamPlaytimeManager({ children, control }: { children: ChildSummary[]; control: SystemControl }) {
   const t = useT()
+  const language = useLanguage()
   const locale = useLocale()
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
@@ -135,9 +123,9 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
           <span className="text-green-300">✓ {t('steam.connected')}{status.account_name ? ` (${status.account_name})` : ''}{expires ? ` · ${t('steam.until', { date: expires })}` : ''}</span>
         )}
         {state === 'ready' && !status?.sign_in_valid && (
-          <span className="text-amber-300">⚠️ {t('steam.notConnected')}{status?.detail ? ` (${status.detail})` : ''}</span>
+          <span className="text-amber-300">⚠️ {t(status?.problem === 'unreachable' ? 'steam.unreachable' : status?.problem === 'expired' ? 'steam.expired' : 'steam.notConnected')}</span>
         )}
-        <a className={STATUS_LINK} href={STEAM_LOGIN_URL} target="_blank" rel="noreferrer">
+        <a className={STATUS_LINK} href={`${STEAM_LOGIN_URL}?lang=${language}`} target="_blank" rel="noreferrer">
           {status?.sign_in_valid ? t('steam.reconnect') : t('steam.connect')}
         </a>
         <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
@@ -162,14 +150,14 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
   const load = useCallback(() => {
     call<Schedule>(`/children/${child.id}/${service.path}/schedule`)
       .then(s => { setSaved(s); setDraft(s) })
-      .catch(e => setMessage({ ok: false, text: e.message }))
-  }, [child.id, service.path])
+      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
+  }, [child.id, service.path, t])
   useEffect(load, [load])
 
   const run = (p: Promise<Schedule>, okText: string) => {
     setBusy(true); setMessage(null)
     p.then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: okText }) })
-      .catch(e => setMessage({ ok: false, text: e.message }))
+      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
       .finally(() => setBusy(false))
   }
 

@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-13
 **Status:** **Accepted** (2026-12-13), with the household's answers to the open questions
-recorded under [Decisions taken](#decisions-taken). **Built** for the kiosk
-and Admin; some backend messages are still French text (step 4, see [Progress](#progress)).
+recorded under [Decisions taken](#decisions-taken). **Built**, see
+[Progress](#progress).
 
 **See also:** [ADR-0036](0036-configurable-reward-unit-icon.md) (an Admin-chosen household setting,
 the same pattern) · [ADR-0050](0050-help-and-assistance-on-the-kiosk.md) (help texts) ·
@@ -110,8 +110,20 @@ languages, but never in a broken state: an untranslated screen stays in French.
 - **Step 4, part one (2026-12-21):** codes next to the French text for the modules panel
   (`detail_notes`, `warning_note`), the Google Tasks list warnings (`code`, `params`) and Family
   Link's schedule (`error_code`). Fields are added, none removed, so an older screen still works.
-  Still text: the error `detail` of failed requests, the Steam module's own sign-in page, and
+  Still text then: the error `detail` of failed requests, the Steam module's own sign-in page, and
   the read-me inside the offline pack.
+- **Step 4, part two (2026-12-24):**
+  - **Failed requests carry a code in a header, `X-Error-Code`** (`backend/app/core/error_codes.py`), next to
+    the unchanged English `detail`. The Steam, Family Link, Family Safety and scan modules send it too, and
+    the backend passes theirs on. A header, not a field, because `detail` had to keep its shape for older
+    screens. Admin turns it into a sentence in `frontend/apps/admin/src/request.ts`. Without a code it knows,
+    Admin shows a general sentence for that kind of refusal, then the server's words in brackets. A test fails
+    when a code has no sentence.
+  - **The sign-in pages of Steam and Family Safety** (the second was missing from this list) follow
+    `?lang=`, which Admin's link adds. Opened by hand, they follow the browser's language.
+  - **The whole offline pack**, not only its read-me: the page itself was French too. It keeps the language
+    chosen in Admin when it was made.
+  - Not translated on purpose: technical reasons in brackets, logs, and answers no screen shows.
 
 ## Consequences
 

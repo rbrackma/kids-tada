@@ -252,3 +252,10 @@ def test_today_falls_back_to_the_stored_schedule_for_the_hours(api, google):
     google.get_time_limits = lambda person: (_ for _ in ()).throw(FamilyLinkAuthError("expired"))
     assert api.get("/people/child1/today").json()["hours"]["mode"] == "range"
     google.get_time_limits = real
+
+
+def test_failures_carry_a_code_for_admin(api, google):
+    assert api.get("/people/nobody/schedule").headers["X-Error-Code"] == "not_linked"
+    google.get_time_limits = lambda person: (_ for _ in ()).throw(FamilyLinkAuthError("expired"))
+    r = api.get("/people/child1/schedule")
+    assert (r.status_code, r.headers["X-Error-Code"]) == (502, "signed_out")

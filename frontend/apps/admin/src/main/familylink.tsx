@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames, sendDelete } from '../shared'
 import { SecretHelp } from '../SecretHelp'
+import { call, errorText, HttpError } from '../request'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
@@ -23,21 +24,6 @@ type Schedule = {
   limits_on: boolean; resets_at: string | null; bedtime_on: boolean | null; days: Day[]
 }
 type Status = { configured_children: string[]; cookie_valid: boolean | null; detail: string }
-
-class HttpError extends Error { constructor(public status: number, message: string) { super(message) } }
-
-async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const detail = await res.json().then(d => d.detail).catch(() => null)
-    throw new HttpError(res.status, typeof detail === 'string' ? detail : `${method} ${path}: ${res.status}`)
-  }
-  return res.json()
-}
 
 const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 // Bedtime times, every 15 minutes (the current value is always kept in the list).
@@ -113,8 +99,8 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
   const load = useCallback(() => {
     call<Schedule>(`/children/${child.id}/familylink/schedule`)
       .then(s => { setSaved(s); setDraft(s) })
-      .catch(e => setMessage({ ok: false, text: e.message }))
-  }, [child.id])
+      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
+  }, [child.id, t])
   useEffect(load, [load])
 
   if (!draft || !saved) {
@@ -149,7 +135,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
       days: changes,
     })
       .then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: t('familyLink.saved') }) })
-      .catch(e => setMessage({ ok: false, text: e.message }))
+      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
       .finally(() => setBusy(false))
   }
 
@@ -241,7 +227,7 @@ export function TodayBonus({ child, live, onGiven }: { child: ChildSummary; live
     setBusy(true); setMessage(null)
     call('/children/' + child.id + '/familylink/bonus', 'POST', { minutes, device_id: chosen.id, device_label: chosen.label })
       .then(() => { setMessage({ ok: true, text: t('familyLink.bonusAdded', { time: minutesText(minutes, t), device: chosen.label }) }); onGiven?.() })
-      .catch(e => setMessage({ ok: false, text: e.message }))
+      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
       .finally(() => setBusy(false))
   }
 

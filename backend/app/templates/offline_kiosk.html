@@ -16,7 +16,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Kids Tada — hors ligne</title>
+<title>Kids Tada</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -94,7 +94,7 @@
 <body>
 
 <header class="app">
-  <h1>🏠 Kids Tada — hors ligne</h1>
+  <h1 id="title">🏠 Kids Tada</h1>
   <span class="window" id="window-label"></span>
 </header>
 
@@ -106,7 +106,7 @@
   <div class="bounce">🎉</div>
   <img id="overlay-gif" alt="" hidden>
   <div class="star" id="overlay-star" hidden>⭐️</div>
-  <p>Bravo !<span class="hint" id="overlay-total"></span></p>
+  <p><span id="overlay-bravo"></span><span class="hint" id="overlay-total"></span></p>
 </div>
 
 <!--
@@ -125,6 +125,36 @@
   var UNIT_ICONS = { coin: "🪙", star: "⭐", heart: "❤️", poop: "💩" };
   var STORAGE_PREFIX = "kids-tada-offline:";
 
+  // The household's language, as chosen in Admin when the pack was made (ADR-0051).
+  var TEXTS = {
+    fr: {
+      locale: "fr-FR", title: "Kids Tada — hors ligne", bravo: "Bravo !", total: "{total} au total", window: "du {start} au {end}",
+      outside: "Rien de prévu aujourd'hui — les vacances hors ligne vont du {start} au {end}.",
+      nothingYet: "Rien de prévu pour l'instant.", nothing: "Rien de prévu pour {name} aujourd'hui. 🎉",
+      note: "Cette page fonctionne seule, sans connexion. De retour à la maison, indique le total de pièces de chaque enfant à un parent pour qu'il l'ajoute dans Admin → Famille → Pièces.",
+      blank: "Ce fichier est un modèle vide — génère un export depuis Admin pour le remplir."
+    },
+    en: {
+      locale: "en-GB", title: "Kids Tada — offline", bravo: "Well done!", total: "{total} in total", window: "{start} to {end}",
+      outside: "Nothing planned today — this offline pack runs from {start} to {end}.",
+      nothingYet: "Nothing planned for now.", nothing: "Nothing planned for {name} today. 🎉",
+      note: "This page works on its own, without a connection. Back home, tell a parent each child's total of coins, to add in Admin → Family → Coins.",
+      blank: "This file is an empty template — make an export in Admin to fill it."
+    },
+    de: {
+      locale: "de-DE", title: "Kids Tada — offline", bravo: "Bravo!", total: "{total} insgesamt", window: "{start} bis {end}",
+      outside: "Heute ist nichts geplant — dieses Offline-Paket gilt vom {start} bis {end}.",
+      nothingYet: "Im Moment ist nichts geplant.", nothing: "Für {name} ist heute nichts geplant. 🎉",
+      note: "Diese Seite funktioniert allein, ohne Verbindung. Sag zu Hause einem Elternteil, wie viele Münzen jedes Kind insgesamt hat, damit sie in Admin → Familie → Münzen eingetragen werden.",
+      blank: "Diese Datei ist eine leere Vorlage — erstelle in Admin einen Export, um sie zu füllen."
+    }
+  };
+  var texts = TEXTS.fr;
+
+  function t(key, values) {
+    return texts[key].replace(/\{(\w+)\}/g, function (whole, name) { return values && name in values ? values[name] : whole; });
+  }
+
   function readData() {
     var raw = document.getElementById("kids-tada-offline-data").textContent.trim();
     try {
@@ -141,10 +171,10 @@
     return d.getFullYear() + "-" + mm + "-" + dd;
   }
 
-  function formatFrenchDate(isoDate) {
+  function formatDate(isoDate) {
     var d = new Date(isoDate + "T00:00:00");
     if (isNaN(d.getTime())) return isoDate;
-    return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    return d.toLocaleDateString(texts.locale, { weekday: "long", day: "numeric", month: "long" });
   }
 
   // Every completed task id for one child on one day, straight from localStorage — the
@@ -207,7 +237,7 @@
     var pick = gifs && gifs.length ? gifs[Math.floor(Math.random() * gifs.length)] : null;
     if (pick) { img.src = pick; img.hidden = false; star.hidden = true; }
     else { img.hidden = true; star.hidden = false; }
-    totalLabel.textContent = " " + icon + " " + total + " au total";
+    totalLabel.textContent = " " + t("total", { total: icon + " " + total });
     overlay.classList.add("visible");
     var hide = function () { overlay.classList.remove("visible"); overlay.removeEventListener("click", hide); };
     overlay.addEventListener("click", hide);
@@ -232,7 +262,7 @@
 
     var todayLabel = document.createElement("p");
     todayLabel.className = "today";
-    todayLabel.textContent = formatFrenchDate(todayIso);
+    todayLabel.textContent = formatDate(todayIso);
     column.appendChild(todayLabel);
 
     var tasksToday = child.tasks_by_date[todayIso];
@@ -240,9 +270,8 @@
       var empty = document.createElement("div");
       empty.className = "empty";
       empty.textContent = data.window
-        ? "Rien de prévu aujourd'hui — les vacances hors ligne vont du "
-          + formatFrenchDate(data.window.start) + " au " + formatFrenchDate(data.window.end) + "."
-        : "Rien de prévu pour l'instant.";
+        ? t("outside", { start: formatDate(data.window.start), end: formatDate(data.window.end) })
+        : t("nothingYet");
       column.appendChild(empty);
       return column;
     }
@@ -250,7 +279,7 @@
     if (tasksToday.length === 0) {
       var doneAll = document.createElement("div");
       doneAll.className = "empty";
-      doneAll.textContent = "Rien de prévu pour " + child.name + " aujourd'hui. 🎉";
+      doneAll.textContent = t("nothing", { name: child.name });
       column.appendChild(doneAll);
       return column;
     }
@@ -304,17 +333,21 @@
 
   function render() {
     var data = readData();
+    var language = TEXTS[data.language] ? data.language : "fr";
+    texts = TEXTS[language];
+    document.documentElement.lang = language;
+    document.title = t("title");
+    document.getElementById("title").textContent = "🏠 " + t("title");
+    document.getElementById("overlay-bravo").textContent = t("bravo");
     var todayIso = todayKey();
 
     var windowLabel = document.getElementById("window-label");
     windowLabel.textContent = data.window
-      ? "du " + data.window.start + " au " + data.window.end
+      ? t("window", { start: formatDate(data.window.start), end: formatDate(data.window.end) })
       : "";
 
     var note = document.getElementById("reconcile-note");
-    note.textContent = "Cette page fonctionne seule, sans connexion. De retour à la maison, "
-      + "indique le total de pièces de chaque enfant à un parent pour qu'il l'ajoute dans "
-      + "Admin → Famille → Pièces → Ajuster les pièces.";
+    note.textContent = t("note");
 
     var columns = document.getElementById("columns");
     columns.innerHTML = "";
@@ -322,7 +355,7 @@
       var placeholder = document.createElement("div");
       placeholder.className = "empty";
       placeholder.style.margin = "0 auto";
-      placeholder.textContent = "Ce fichier est un modèle vide — génère un export depuis Admin pour le remplir.";
+      placeholder.textContent = t("blank");
       columns.appendChild(placeholder);
       return;
     }

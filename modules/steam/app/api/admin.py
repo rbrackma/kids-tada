@@ -13,11 +13,12 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api import login_page as login_page_texts
 from app.api.deps import get_client, get_reader, read_pin
 from app.core.config import settings
 from app.db.session import get_db
@@ -68,6 +69,7 @@ class AdminStatusOut(BaseModel):
     pin_set: bool
     grant_method: str
     detail: str = ""
+    problem: str | None = None  # never | expired | unreachable: why not, for Admin to translate (ADR-0051)
 
 
 class FamilyMember(BaseModel):
@@ -140,8 +142,8 @@ def login_poll(client: SteamClient = Depends(get_client)) -> LoginPoll:  # noqa:
 
 
 @router.get("/login", response_class=HTMLResponse)
-def login_page() -> str:
-    return _LOGIN_PAGE
+def login_page(lang: str | None = None, accept_language: str | None = Header(default=None)) -> str:
+    return login_page_texts.page(login_page_texts.page_language(lang, accept_language))
 
 
 @router.post("/pin")
@@ -165,7 +167,7 @@ def status(client: SteamClient = Depends(get_reader)) -> AdminStatusOut:  # noqa
         pin_set=read_pin() is not None, grant_method=settings.steam_grant_method,
     )
     if not out.signed_in:
-        out.detail = "Not signed in yet -- open /admin/login."
+        out.detail, out.problem = "Not signed in yet -- open /admin/login.", "never"
         return out
     try:
         creds = client.credentials()
@@ -174,8 +176,9 @@ def status(client: SteamClient = Depends(get_reader)) -> AdminStatusOut:  # noqa
         out.sign_in_valid = True
     except SteamAuthError as exc:
         out.sign_in_valid, out.detail = False, f"Steam sign-in expired — sign in again ({exc})"
+        out.problem = "expired"
     except SteamError as exc:
-        out.sign_in_valid, out.detail = False, str(exc)
+        out.sign_in_valid, out.detail, out.problem = False, str(exc), "unreachable"
     return out
 
 
@@ -249,56 +252,3 @@ def put_link(child_id: str, payload: LinkIn, db: Session = Depends(get_db)) -> d
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _links()
-
-
-_LOGIN_PAGE = """<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kids-TaDa · connexion Steam</title>
-<style>
-  body{font-family:system-ui,sans-serif;background:#1b2838;color:#e8eef5;display:flex;justify-content:center;padding:2rem}
-  main{max-width:28rem;text-align:center}
-  img{background:#fff;border-radius:12px;width:16rem;height:16rem;margin:1rem auto;display:block} img[hidden]{display:none}
-  button{font-size:1rem;padding:.7rem 1.4rem;border-radius:10px;border:0;background:#66c0f4;color:#10202f;font-weight:600;cursor:pointer}
-  p{line-height:1.45} .muted{color:#9fb2c4;font-size:.9rem} .ok{color:#8bd17c} .err{color:#ff9a8a}
-</style></head><body><main>
-<h1>Connexion Steam</h1>
-<p>Kids-TaDa se connecte au compte <b>parent</b> Steam pour ajouter du temps de jeu aux enfants
-quand ils ont fini leurs listes. Aucun mot de passe : tu valides avec l'application Steam.</p>
-<button id="go">Afficher le QR code</button>
-<img id="qr" alt="QR code de connexion Steam" hidden>
-<p id="msg" class="muted"></p>
-<p class="muted">Dans l'application <b>Steam</b> du téléphone (compte parent) : onglet <b>Steam Guard</b>
-(le bouclier) → <b>scanner un QR code</b> → <b>Approuver</b>.</p>
-</main><script>
-const qr = document.getElementById('qr'), msg = document.getElementById('msg'), go = document.getElementById('go');
-let timer = null;
-async function post(path) {
-  const r = await fetch(path, {method: 'POST'});
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
-  return r.json();
-}
-go.onclick = async () => {
-  clearInterval(timer); msg.className = 'muted'; msg.textContent = 'Demande à Steam…';
-  try {
-    const s = await post('login/start');
-    qr.src = s.qr_svg; qr.hidden = false; msg.textContent = 'En attente de ta validation dans l’application Steam…';
-    timer = setInterval(async () => {
-      try {
-        const p = await post('login/poll');
-        if (p.qr_svg) qr.src = p.qr_svg;
-        if (p.status === 'done') {
-          clearInterval(timer); qr.hidden = true; msg.className = 'ok';
-          msg.textContent = `Connecté : ${p.account_name || 'compte parent'} — valable jusqu’au ${new Date(p.expires_at).toLocaleDateString('fr-FR')}.`;
-        } else if (p.status === 'refused') {
-          clearInterval(timer); qr.hidden = true; msg.className = 'err';
-          msg.textContent = 'Refusé : seul un compte parent de la famille Steam peut connecter Kids-TaDa.';
-        } else if (p.status === 'expired' || p.status === 'idle') {
-          clearInterval(timer); qr.hidden = true; msg.className = 'err';
-          msg.textContent = 'Le QR code a expiré. Clique à nouveau sur le bouton.';
-        }
-      } catch (e) { clearInterval(timer); msg.className = 'err'; msg.textContent = 'Erreur : ' + e.message; }
-    }, 3000);
-  } catch (e) { msg.className = 'err'; msg.textContent = 'Erreur : ' + e.message; }
-};
-</script></body></html>
-"""

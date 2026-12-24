@@ -23,12 +23,15 @@ import zipfile
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
 from app.models import GifCandidate
 from app.services.gifs import approved_path
+from app.services.language import get_language
+from app.services.offline_readme import DAY_FORMATS, OFFLINE_README
 from app.services.reward_unit import get_reward_unit
 from app.services.task_provider import get_task_provider
 from app.utils import extract_time_hint, split_evenly
@@ -72,8 +75,6 @@ def _today_local() -> date:
     """Same convention as services/tasks.py's own _today_local() — the household's
     configured timezone, not the process's. Kept as its own copy rather than a
     cross-module import of a private helper; see services/tasks.py for the original."""
-    from zoneinfo import ZoneInfo
-
     return datetime.now(ZoneInfo(settings.timezone)).date()
 
 
@@ -230,6 +231,7 @@ def build_offline_export(
         wanted = set(child_ids)
         children = [c for c in all_children if c.id in wanted]
 
+    language = get_language(db)
     start = _today_local()
     end = start + timedelta(days=days - 1)
     quotas = split_evenly(gif_count, len(children))
@@ -250,6 +252,7 @@ def build_offline_export(
         "window": {"start": start.isoformat(), "end": end.isoformat(), "days": days},
         "coin_value": settings.default_coin_value,
         "reward_unit": get_reward_unit(db),
+        "language": language,
         "children": payload_children,
     }
 
@@ -264,26 +267,16 @@ def build_offline_export(
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)  # same as-needed pattern as services/gifs.py
     path = EXPORT_DIR / filename
 
-    readme = (
-        "Kids Tada — pack hors ligne\n"
-        "============================\n\n"
-        f"Généré le {created_at.strftime('%d/%m/%Y à %H:%M')} pour la période du "
-        f"{start.strftime('%d/%m/%Y')} au {end.strftime('%d/%m/%Y')}.\n\n"
-        "Comment l'utiliser :\n"
-        "1. Décompresse ce fichier zip n'importe où (une clé USB, le bureau, peu importe).\n"
-        "2. Ouvre kids-tada-offline.html avec un navigateur (double-clic dessus suffit).\n"
-        "   Aucune connexion, aucune installation : la page fonctionne seule.\n"
-        "3. Chaque enfant peut cocher ses tâches du jour ; la page garde tout en mémoire\n"
-        "   même si tu la fermes et la rouvres.\n"
-        "4. De retour à la maison, note le nombre de pièces affiché pour chaque enfant\n"
-        "   et ajoute-le dans Admin -> Pièces -> Ajustement direct.\n\n"
-        "Cette page ne contient aucun mot de passe ni identifiant, et ne se connecte à\n"
-        "rien : elle ne peut ni voir ni modifier quoi que ce soit sur le NAS.\n"
+    local = created_at.astimezone(ZoneInfo(settings.timezone))
+    name, text = OFFLINE_README[language]
+    day = DAY_FORMATS[language]
+    readme = text.format(
+        date=local.strftime(day), time=local.strftime("%H:%M"), start=start.strftime(day), end=end.strftime(day)
     )
 
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("kids-tada-offline.html", html)
-        zf.writestr("LISEZ-MOI.txt", readme)
+        zf.writestr(name, readme)
 
     return ExportResult(
         filename=filename, path=path, size_bytes=path.stat().st_size, created_at=created_at,

@@ -19,6 +19,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 
 from app.api.provider_control import writes_allowed
 from app.core.config import settings
+from app.core.error_codes import coded, passed_on
 
 router = APIRouter(tags=["steam"])
 
@@ -30,17 +31,19 @@ TIMEOUT_SECONDS = 15.0  # a write is read, write, read back -- three Steam calls
 def _call(method: str, path: str, json: Any = None) -> Any:
     url = settings.steam_provider_url
     if not url:
-        raise HTTPException(status_code=404, detail="The Steam module is not switched on")
+        raise HTTPException(status_code=404, detail="The Steam module is not switched on", headers=coded("module_off"))
     try:
         response = httpx.request(method, f"{url.rstrip('/')}{path}", json=json, timeout=TIMEOUT_SECONDS)
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="Could not reach the Steam module") from exc
+        raise HTTPException(
+            status_code=502, detail="Could not reach the Steam module", headers=coded("module_silent"),
+        ) from exc
     if response.status_code in (404, 422, 502):
         try:
             detail = response.json().get("detail", response.text)
         except ValueError:
             detail = response.text
-        raise HTTPException(status_code=response.status_code, detail=detail)
+        raise HTTPException(status_code=response.status_code, detail=detail, headers=passed_on(response))
     if response.is_error:
         raise HTTPException(status_code=502, detail=f"Steam module answered HTTP {response.status_code}")
     return response.json()

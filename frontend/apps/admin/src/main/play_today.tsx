@@ -3,7 +3,8 @@ import { API, ChildSummary } from '../shared'
 import { Note, Section, useOnShown } from '../ui'
 import { useT, type T } from '../i18n'
 import { TodayBonus } from './familylink'
-import { AddMinutes, call } from './steam'
+import { call, errorText } from '../request'
+import { AddMinutes } from './steam'
 import type { Task } from './tasks'
 
 // What a child sees behind 🎮 on the kiosk, for every child at once (ADR-0067 §7): how much time
@@ -64,7 +65,7 @@ function ExtraTime({ child, place, onGiven }: { child: ChildSummary; place: Plac
         setMessage({ ok: true, text: t('steam.added', { time: mins(minutes) }) })
         onGiven()
       })
-      .catch(e => setMessage({ ok: false, text: e.message }))
+      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
       .finally(() => setBusy(false))
   }
 

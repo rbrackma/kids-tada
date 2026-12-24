@@ -2,6 +2,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, sendDelete } from '../shared'
 import { Check, Choice, DeleteButton, Field, Chevron, Fold, FoldedList, HistoryList, historyPage, type HistoryPage, IconButton, Note, Section } from '../ui'
+import { call, errorText } from '../request'
 import { useT, type T } from '../i18n'
 import { PlayTodayOverview, placeIcon } from './play_today'
 import type { Task } from './tasks'
@@ -107,17 +108,7 @@ async function getJson<T>(path: string): Promise<T> {
   return res.json()
 }
 
-async function sendJson(path: string, method: string, body?: unknown): Promise<void> {
-  const res = await fetch(`${API}${path}`, {
-    method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const detail = await res.json().then(d => d.detail).catch(() => null)
-    throw new Error(typeof detail === 'string' ? detail : `${method} ${path} failed: ${res.status}`)
-  }
-}
+const sendJson = (path: string, method: string, body?: unknown) => call<void>(path, method, body)
 
 export const SCREEN_TIME_MINUTE_OPTIONS = [10, 15, 20, 30, 45, 60, 90, 120]
 
@@ -185,7 +176,7 @@ export function ToGrant({ children, rewards }: { children: ChildSummary[]; rewar
   // today's hours too — or refuse.
   const settle = (id: number, action: 'grant' | 'override' | 'decline') => {
     setError('')
-    sendJson(`/screen-time/rewards/${id}/${action}`, 'POST').then(rewards.refresh).catch(e => setError(e.message))
+    sendJson(`/screen-time/rewards/${id}/${action}`, 'POST').then(rewards.refresh).catch(e => setError(errorText(e, t)))
   }
   return (
     <div className="flex flex-col gap-2">
@@ -400,7 +391,7 @@ function ExtendRule({ parts, providers, onChanged }: { parts: Rule[]; providers:
   const add = () => {
     sendJson(`/screen-time/rules/${parts[0].id}/also`, 'POST', { provider: providerId, device: extra.device.trim(), minutes: extra.minutes })
       .then(() => { setError(''); setProviderId(''); onChanged() })
-      .catch(e => setError(e.message))
+      .catch(e => setError(errorText(e, t)))
   }
 
   return (
@@ -525,7 +516,7 @@ function RuleForm({ children, providers, onCreated }: {
       also: chosenExtras.map(p => ({ provider: p.id, device: extras[p.id].device.trim(), minutes: extras[p.id].minutes })),
     })
       .then(() => { setError(''); setExtras({}); setApp(''); setSelectedApps(new Map()); setOfferWholeDevice(false); onCreated() })
-      .catch(e => setError(e.message))
+      .catch(e => setError(errorText(e, t)))
   }
 
   return (

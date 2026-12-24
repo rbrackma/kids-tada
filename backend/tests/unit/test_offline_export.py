@@ -24,6 +24,7 @@ from app.models import GifCandidate
 from app.services import gifs as gifs_module
 from app.services import offline_export
 from app.services import task_provider as task_provider_module
+from app.services.language import update_language
 from app.services.offline_export import (
     DATA_MARKER,
     ExportNotFoundError,
@@ -283,6 +284,22 @@ class TestBuildTasks:
 
         with zipfile.ZipFile(result.path) as zf:
             assert set(zf.namelist()) == {"kids-tada-offline.html", "LISEZ-MOI.txt"}
+
+    @pytest.mark.parametrize("language, name, words", [
+        ("fr", "LISEZ-MOI.txt", "Admin → Famille → Pièces"),
+        ("en", "README.txt", "Admin → Family → Coins"),
+        ("de", "LIESMICH.txt", "Admin → Familie → Münzen"),
+    ])
+    def test_the_pack_speaks_the_households_language(self, db, provider, export_dir, language, name, words):
+        update_language(db, language)
+        result = build_offline_export(db, days=2, gif_count=0)
+
+        with zipfile.ZipFile(result.path) as zf:
+            readme = zf.read(name).decode("utf-8")
+            page = zf.read("kids-tada-offline.html").decode("utf-8")
+        assert words in readme and "{" not in readme
+        assert _read_payload(result.path)["language"] == language
+        assert words in page  # the page says where the coins go too
 
     def test_each_childs_tasks_are_embedded_for_every_day_of_the_window(self, db, provider, export_dir):
         result = build_offline_export(db, days=2, gif_count=0)

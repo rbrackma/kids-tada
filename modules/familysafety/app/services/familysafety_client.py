@@ -74,6 +74,10 @@ class FamilySafetyAuthError(FamilySafetyError):
     """Not signed in, or Microsoft no longer accepts the sign-in."""
 
 
+class FamilySafetyNotShown(FamilySafetyError):
+    """Microsoft said yes to a change, but reading it back shows the old value."""
+
+
 class FamilySafetyRefused(FamilySafetyError):
     """The sign-in works, but this account may not manage this child."""
 
@@ -473,12 +477,12 @@ class FamilySafetyClient:
             return all((after.days[i].minutes, after.days[i].hours) == want for i, want in expected.items())
 
         if not self._read_back(lambda: self.get_schedule(member_id, now), applied):
-            raise FamilySafetyError("Microsoft accepted the new limit but doesn't show it.")
+            raise FamilySafetyNotShown("Microsoft accepted the new limit but doesn't show it.")
 
     def set_enabled(self, member_id: str, schedule: Schedule, enabled: bool, now: datetime | None = None) -> None:
         self._patch_schedule(member_id, schedule, {"enabled": enabled}, now)
         if not self._read_back(lambda: self.get_schedule(member_id, now), lambda s: s.enabled == enabled):
-            raise FamilySafetyError("Microsoft accepted the change but doesn't show it.")
+            raise FamilySafetyNotShown("Microsoft accepted the change but doesn't show it.")
 
     def get_override(self, member_id: str, now: datetime | None = None) -> Override:
         answer = self._request("GET", f"/v4/devicelimits/{member_id}/overrides", platform="ALL")
@@ -515,7 +519,7 @@ class FamilySafetyClient:
         except FamilySafetyError:
             pass
         if not self._read_back(lambda: self.get_override(member_id, now), applied):
-            raise FamilySafetyError("Microsoft accepted the extra time but doesn't show it.")
+            raise FamilySafetyNotShown("Microsoft accepted the extra time but doesn't show it.")
 
     def get_used_minutes(self, member_id: str, start: datetime, end: datetime) -> int:
         """Minutes used on the child's Windows devices between two local moments."""

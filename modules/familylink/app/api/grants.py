@@ -71,8 +71,10 @@ def grant(
             app_package=payload.app_package,
         )
     except FamilyLinkAuthError as exc:
-        raise HTTPException(status_code=502, detail=f"Family Link sign-in expired: {exc}") from exc
-    except (UnknownChildError, UnknownDeviceError, UnknownAppError) as exc:
+        raise HTTPException(status_code=502, detail=f"Family Link sign-in expired: {exc}", headers={"X-Error-Code": "signed_out"}) from exc
+    except UnknownChildError as exc:
+        raise HTTPException(status_code=422, detail=str(exc), headers={"X-Error-Code": "not_linked"}) from exc
+    except (UnknownDeviceError, UnknownAppError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FamilyLinkError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -92,7 +94,7 @@ def catalog(
     try:
         data = client.get_catalog(cfg.person_id)
     except FamilyLinkAuthError as exc:
-        raise HTTPException(status_code=502, detail=f"Family Link sign-in expired: {exc}") from exc
+        raise HTTPException(status_code=502, detail=f"Family Link sign-in expired: {exc}", headers={"X-Error-Code": "signed_out"}) from exc
     except FamilyLinkError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return CatalogResponse(**data)

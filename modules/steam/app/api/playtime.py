@@ -26,6 +26,7 @@ from app.services.grants import _grant_lock
 from app.services.steam_client import (
     UNLIMITED_MINUTES,
     PlaytimeDay,
+    SteamAuthError,
     SteamClient,
     SteamError,
     hours_from_mask,
@@ -80,7 +81,10 @@ class TodayIn(BaseModel):
 def _steamid(child: str) -> str:
     cfg = settings.child(child)
     if cfg is None:
-        raise HTTPException(status_code=422, detail=f"Kiosk child {child!r} is not linked to a Steam account (Admin)")
+        raise HTTPException(
+            status_code=422, detail=f"Kiosk child {child!r} is not linked to a Steam account (Admin)",
+            headers={"X-Error-Code": "not_linked"},
+        )
     return cfg.steamid
 
 
@@ -111,7 +115,8 @@ def _schedule(child: str, client: SteamClient) -> Schedule:
 
 
 def _http_error(exc: SteamError) -> HTTPException:
-    return HTTPException(status_code=502, detail=str(exc))
+    signed_out = {"X-Error-Code": "signed_out"} if isinstance(exc, SteamAuthError) else None
+    return HTTPException(status_code=502, detail=str(exc), headers=signed_out)
 
 
 @router.get("/schedule", response_model=Schedule)
@@ -147,7 +152,10 @@ def put_schedule(
         except SteamError as exc:
             raise _http_error(exc) from exc
         if after.apply != payload.limits_on or list(after.days) != days:
-            raise HTTPException(status_code=502, detail="Steam accepted the change but doesn't show it.")
+            raise HTTPException(
+                status_code=502, detail="Steam accepted the change but doesn't show it.",
+                headers={"X-Error-Code": "not_shown"},
+            )
     return _schedule(child, client)
 
 
@@ -212,7 +220,10 @@ def put_today(
             raise _http_error(exc) from exc
         expected = None if payload.minutes is not None and payload.minutes >= UNLIMITED_MINUTES else payload.minutes
         if payload.minutes is None and after.temporary or payload.minutes is not None and after.minutes != expected:
-            raise HTTPException(status_code=502, detail="Steam accepted the change but doesn't show it.")
+            raise HTTPException(
+                status_code=502, detail="Steam accepted the change but doesn't show it.",
+                headers={"X-Error-Code": "not_shown"},
+            )
     return _schedule(child, client)
 
 

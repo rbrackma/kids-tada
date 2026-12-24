@@ -21,8 +21,11 @@ from app.db.session import get_db
 from app.services import grants
 from app.services.familysafety_client import (
     DAY_MINUTES,
+    FamilySafetyAuthError,
     FamilySafetyClient,
     FamilySafetyError,
+    FamilySafetyNotShown,
+    FamilySafetyRefused,
     Override,
 )
 
@@ -117,11 +120,17 @@ def _member(child: str) -> str:
     try:
         return grants.member_id(child)
     except grants.UnknownChildError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc), headers={"X-Error-Code": "not_linked"}) from exc
 
 
-def _bad_gateway(exc: FamilySafetyError) -> HTTPException:
-    return HTTPException(status_code=502, detail=str(exc))
+def bad_gateway(exc: FamilySafetyError) -> HTTPException:
+    """The reason in English, and as a code Admin writes in the household's language (ADR-0051)."""
+    code = (
+        "signed_out" if isinstance(exc, FamilySafetyAuthError)
+        else "refused" if isinstance(exc, FamilySafetyRefused)
+        else "not_shown" if isinstance(exc, FamilySafetyNotShown) else None
+    )
+    return HTTPException(status_code=502, detail=str(exc), headers={"X-Error-Code": code} if code else None)
 
 
 def _no_limit(minutes: int) -> int | None:
@@ -172,7 +181,7 @@ def get_schedule(
     try:
         return _schedule(child, db, client)
     except FamilySafetyError as exc:
-        raise _bad_gateway(exc) from exc
+        raise bad_gateway(exc) from exc
 
 
 @router.put("/schedule", response_model=ScheduleOut)
@@ -216,7 +225,7 @@ def put_schedule(
             db.commit()
         except FamilySafetyError as exc:
             db.rollback()
-            raise _bad_gateway(exc) from exc
+            raise bad_gateway(exc) from exc
     return get_schedule(child, db, client)
 
 
@@ -244,7 +253,7 @@ def put_today(
                 if override.allowed_until is not None and not override.locked:
                     client.cancel_override(member, override.target, now)
         except FamilySafetyError as exc:
-            raise _bad_gateway(exc) from exc
+            raise bad_gateway(exc) from exc
     return get_schedule(child, db, client)
 
 
@@ -255,7 +264,7 @@ def get_today(child: str, client: FamilySafetyClient = Depends(get_reader)) -> d
     try:
         schedule = client.get_schedule(member, now)
     except FamilySafetyError as exc:
-        raise _bad_gateway(exc) from exc
+        raise bad_gateway(exc) from exc
     today = schedule.days[grants.weekday(now.date())]
     midnight = datetime.combine(now.date(), time(), now.tzinfo)
     try:

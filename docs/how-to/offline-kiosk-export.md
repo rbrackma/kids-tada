@@ -48,8 +48,8 @@ nothing here ages them out on its own.
 2. Open `kids-tada-offline.html` in a browser. That is the whole setup.
 3. Each child taps their own tasks as they do them; a coin count and a celebration GIF play the
    same way the kiosk's own do. The page remembers everything even if it is closed and reopened.
-4. `LISEZ-MOI.txt`, next to the HTML file in the zip, repeats these steps in French for whoever is
-   actually running it.
+4. The page and the read-me next to it in the zip (`LISEZ-MOI.txt`, `README.txt` or `LIESMICH.txt`)
+   are in the language chosen in Admin when you made the pack. The read-me repeats these steps.
 
 ## When you're back
 

@@ -1,14 +1,22 @@
 """The module's web addresses: grant contract, sign-in, and the limits Admin edits."""
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api import admin, deps
+from app.api import admin, deps, login_page
+from app.api.playtime import bad_gateway
 from app.core.config import FamilySafetyChildConfig, settings
 from app.main import _sign_in_transition, app
 from app.services import grants as grants_module
+from app.services.familysafety_client import (
+    FamilySafetyAuthError,
+    FamilySafetyError,
+    FamilySafetyNotShown,
+    FamilySafetyRefused,
+)
 from app.services.pause import pause
 from tests.conftest import CHILD, PARENT, use_children
 from tests.fakes import FakeMicrosoft
@@ -199,3 +207,29 @@ def test_the_log_only_speaks_when_something_changes():
     assert _sign_in_transition(True, True) is None
     assert "stopped working" in _sign_in_transition(True, False)
     assert "valid" in _sign_in_transition(None, True)
+
+
+@pytest.mark.parametrize("query, header, words", [
+    ("?lang=de", "", "Anmeldung bei Microsoft"),
+    ("", "en-GB", "Family Safety sign-in"),
+    ("", "", "Connexion Microsoft"),
+])
+def test_the_sign_in_page_speaks_the_households_language(web, query, header, words):
+    page = web.get(f"/admin/login{query}", headers={"Accept-Language": header}).text
+    assert words in page and "oauth20_authorize.srf?" in page
+    assert re.findall(r"%[A-Za-z_]+%", page) == []
+
+
+def test_the_page_has_every_text_in_every_language():
+    fr, *others = login_page.TEXTS.values()
+    assert all(texts.keys() == fr.keys() for texts in others)
+
+
+def test_failures_carry_a_code_for_admin(web, creds):
+    assert _grant(web, child="child9").headers["X-Error-Code"] == "not_linked"
+    for error, code in (
+        (FamilySafetyAuthError("x"), "signed_out"), (FamilySafetyRefused("x"), "refused"),
+        (FamilySafetyNotShown("x"), "not_shown"),
+    ):
+        assert bad_gateway(error).headers == {"X-Error-Code": code}
+    assert bad_gateway(FamilySafetyError("x")).headers is None

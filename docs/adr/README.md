@@ -52,7 +52,7 @@
 | [0048](0048-steam-playtime-rewards.md) | Steam as a second screen-time provider — account-wide playtime, QR sign-in, its own module | Accepted (verified on a real family) | 2026-12-12 |
 | [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Proposed** (future improvement) | 2026-12-12 |
 | [0050](0050-help-and-assistance-on-the-kiosk.md) | Help and assistance on the kiosk — modules, documentation, "ask an AI" from a phone | **Accepted** (built) | 2026-12-13 |
-| [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** (built; some backend messages left) | 2026-12-13 |
+| [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** (built) | 2026-12-13 |
 | [0052](0052-familylink-session-kept-alive.md) | Keeping the Family Link session alive, and renewing it from a phone | **Accepted** (part 1) | 2026-12-13 |
 | [0053](0053-admin-history-lists-paged.md) | History lists in Admin — today open, the rest folded, 10 then 100 at a time | **Accepted** | 2026-12-13 |
 | [0054](0054-memory-measured-before-alerts.md) | Memory — measured first (Admin), alerts on the kiosk's ⚙️ later | **Accepted** (step 1) | 2026-12-13 |

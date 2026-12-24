@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.config import settings
+from app.core.error_codes import HEADER
 from app.models import HandedBackProvider, ScreenTimeReward, ScreenTimeRule
 from app.services import history
 from app.services.task_provider import ProviderTask, TaskGroup
@@ -143,7 +144,11 @@ class ScreenTimeRewardUnavailableError(Exception):
 
 
 class ScreenTimeProviderError(Exception):
-    """A parent's override could not be granted by the provider's module."""
+    """A parent's override could not be granted by the provider's module. `code`: see core/error_codes.py."""
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class InvalidScreenTimeChoiceError(Exception):
@@ -886,14 +891,18 @@ def override_reward(db: Session, reward_id: int) -> ScreenTimeReward:
     provider = INCENTIVE_PROVIDERS.get(reward.provider)
     url = getattr(settings, provider.url_setting, "") if provider and provider.url_setting else ""
     if not url:
-        raise ScreenTimeProviderError("Le module du fournisseur n'est pas configuré.")
+        raise ScreenTimeProviderError("Le module du fournisseur n'est pas configuré.", "module_off")
     if not is_managed(db, reward.provider):
-        raise ScreenTimeProviderError(f"{provider.label} est géré dans sa propre application, pas dans Kids-TaDa.")
+        raise ScreenTimeProviderError(
+            f"{provider.label} est géré dans sa propre application, pas dans Kids-TaDa.", "managed_elsewhere"
+        )
     try:
         response = _call_grant(reward, url, allow_outside_hours=True)
         response.raise_for_status()
     except httpx.HTTPError as exc:
-        raise ScreenTimeProviderError(f"Le module n'a pas pu l'accorder : {exc}") from exc
+        answer = exc.response if isinstance(exc, httpx.HTTPStatusError) else None
+        code = "module_silent" if answer is None else answer.headers.get(HEADER)
+        raise ScreenTimeProviderError(f"Le module n'a pas pu l'accorder : {exc}", code) from exc
     return grant_reward(db, reward_id)
 
 

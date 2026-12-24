@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.provider_control import writes_allowed
 from app.core.config import settings
+from app.core.error_codes import coded, passed_on
 from app.db.session import get_db
 from app.services import screen_time
 
@@ -48,7 +49,7 @@ def give_extra_time(
     provider = screen_time.INCENTIVE_PROVIDERS[provider_id]
     url = getattr(settings, provider.url_setting, "")
     if not url:
-        raise HTTPException(status_code=404, detail=f"{provider.label} module is not configured")
+        raise HTTPException(status_code=404, detail=f"{provider.label} module is not configured", headers=coded("module_off"))
     writes_allowed(provider_id)(db)
     try:
         response = httpx.post(
@@ -62,7 +63,9 @@ def give_extra_time(
             timeout=TIMEOUT_SECONDS,
         )
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Could not reach the {provider.label} module") from exc
+        raise HTTPException(
+            status_code=502, detail=f"Could not reach the {provider.label} module", headers=coded("module_silent"),
+        ) from exc
     reason = screen_time.hold_code(response)
     if reason:
         return ExtraTimeOut(given=False, reason=reason)
@@ -74,5 +77,6 @@ def give_extra_time(
         raise HTTPException(
             status_code=422 if response.status_code == 422 else 502,
             detail=detail or f"{provider.label} module answered HTTP {response.status_code}",
+            headers=passed_on(response),
         )
     return ExtraTimeOut(given=True)

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLanguage } from '@kids-tada/i18n'
 import { ChildSummary } from '../shared'
 import { STATUS_LINK, Section, StatusLine } from '../ui'
 import { SecretHelp } from '../SecretHelp'
 import { useT } from '../i18n'
-import { call, ChildPlaytime, HttpError, PlaytimeService } from './steam'
+import { call, HttpError } from '../request'
+import { ChildPlaytime, PlaytimeService } from './steam'
 import { ChildLinks } from './child_links'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
@@ -19,6 +21,7 @@ const FAMILY_URL = 'https://family.microsoft.com'
 
 export function FamilySafetyManager({ children, control }: { children: ChildSummary[]; control: SystemControl }) {
   const t = useT()
+  const language = useLanguage()
   const [status, setStatus] = useState<Status | null>(null)
   const [state, setState] = useState<'loading' | 'off' | 'down' | 'ready'>('loading')
 
@@ -45,7 +48,7 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
         {connected && <span className="text-green-300">✓ {t('familySafety.connected')}</span>}
         {silent && <span className="text-amber-300">⚠️ {t('familySafety.microsoftSilent')}</span>}
         {state === 'ready' && !connected && !silent && <span className="text-amber-300">⚠️ {t('familySafety.notConnected')}</span>}
-        <a className={STATUS_LINK} href={LOGIN_URL} target="_blank" rel="noreferrer">
+        <a className={STATUS_LINK} href={`${LOGIN_URL}?lang=${language}`} target="_blank" rel="noreferrer">
           {t(connected ? 'familySafety.signInAgain' : 'familySafety.signIn')}
         </a>
         <a className={STATUS_LINK} href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>

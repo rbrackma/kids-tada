@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.error_codes import coded
 from app.db.session import get_db
 from app.services.history import TOTAL_HEADER
 from app.services.offline_export import (
@@ -99,13 +100,14 @@ def create_offline_export(
     try:
         result = build_offline_export(db, body.days, body.gif_count, body.child_ids)
     except NoChildrenConfiguredError:
-        raise HTTPException(status_code=409, detail="No children are configured") from None
+        raise HTTPException(status_code=409, detail="No children are configured", headers=coded("no_children")) from None
     except InvalidExportRequestError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except ProviderUnavailableError as exc:
         raise HTTPException(
             status_code=503,
             detail=f"Could not read tasks for child '{exc.child_id}' — the task provider is unavailable",
+            headers=coded("lists_unreadable"),
         ) from None
     return ExportOut(
         filename=result.filename, size_bytes=result.size_bytes,

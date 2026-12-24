@@ -428,3 +428,9 @@ class TestSchemaApi:
         upgraded = client.post("/admin/schema/upgrade").json()
         assert upgraded["up_to_date"] is True
         assert client.get("/admin/schema").json()["up_to_date"] is True
+
+
+def test_a_refused_name_carries_a_code_for_admin(client):
+    response = client.put("/admin/rules", json={"subjects": {"Autre": {"strong": ["x"]}}}, headers={"Origin": "http://nas:9999"})
+    assert response.headers["X-Error-Code"] == "name_reserved"
+    assert "X-Error-Code" in response.headers["access-control-expose-headers"]  # or the browser hides it

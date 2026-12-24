@@ -1,5 +1,6 @@
 """HTTP contract: POST /grant, GET /health, and the admin endpoints."""
 
+import re
 import urllib.parse
 from datetime import UTC, datetime, timedelta
 
@@ -7,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import admin as admin_module
+from app.api import login_page
 from app.api.deps import get_client
 from app.core.config import SteamChildConfig
 from app.db.session import get_db
@@ -172,3 +174,29 @@ def test_memory_is_cheap_and_reports_its_own_figure(client):
     body = client.get("/memory").json()
     assert set(body) == {"memory_mib"}
     assert body["memory_mib"] is None or body["memory_mib"] > 0
+
+
+@pytest.mark.parametrize("query, header, words", [
+    ("?lang=de", "", "Steam-Anmeldung"),  # Admin's link
+    ("?lang=xx", "en-GB,en;q=0.9", "Steam sign-in"),
+    ("", "it, de-DE;q=0.8", "Steam-Anmeldung"),  # opened by hand: the browser's first known language
+    ("", "", "Connexion Steam"),
+])
+def test_the_sign_in_page_speaks_the_households_language(client, query, header, words):
+    page = client.get(f"/admin/login{query}", headers={"Accept-Language": header}).text
+    assert f"<h1>{words}</h1>" in page
+    assert re.findall(r"%\w+%", page) == []
+
+
+def test_the_page_has_every_text_in_every_language():
+    fr, *others = login_page.TEXTS.values()
+    assert all(texts.keys() == fr.keys() for texts in others)
+
+
+def test_failures_carry_a_code_for_admin(client, fake, tmp_path):
+    assert client.get("/people/nobody/playtime").headers["X-Error-Code"] == "not_linked"
+    fake.healthy = False
+    assert client.get("/people/child1/playtime").headers["X-Error-Code"] == "signed_out"
+    assert client.get("/admin/status").json()["problem"] == "never"
+    (tmp_path / "credentials.json").write_text("{}")
+    assert client.get("/admin/status").json()["problem"] == "expired"

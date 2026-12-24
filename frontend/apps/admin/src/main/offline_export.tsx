@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, formatBytes, sendDelete } from '../shared'
+import { errorText, httpError } from '../request'
 import { useT } from '../i18n'
 import { DeleteButton, Field, HistoryList, historyPage, Note, Rich, Section, type HistoryPage } from '../ui'
 
@@ -135,15 +136,12 @@ export default function OfflineExportSection({ children }: { children: ChildSumm
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ days, gif_count: gifCount, child_ids: selectedIds }),
       })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body.detail || `${t('offline.failed')} (${res.status})`)
-      }
+      if (!res.ok) throw await httpError(res)
       const created: ExportEntry = await res.json()
       setJustCreated(created)
       refreshExports()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('offline.failed'))
+      setError(errorText(e, t))
     } finally {
       setGenerating(false)
     }

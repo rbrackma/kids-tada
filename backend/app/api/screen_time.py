@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.error_codes import coded
 from app.db.session import get_db
 from app.models import ScreenTimeReward, ScreenTimeRule
 from app.schemas import (
@@ -82,7 +83,7 @@ def _groups_for(child_id: str) -> list[TaskGroup]:
     try:
         return get_task_provider(child).list_groups(child)
     except Exception:  # noqa: BLE001 - any provider failure means the lists can't be read
-        raise HTTPException(status_code=502, detail="Could not read the task lists")
+        raise HTTPException(status_code=502, detail="Could not read the task lists", headers=coded("lists_unreadable"))
 
 
 @router.get("/screen-time/providers", response_model=list[IncentiveProviderOut])
@@ -177,7 +178,7 @@ def admin_extend_rule(
     except screen_time.UnknownProviderError:
         raise HTTPException(status_code=400, detail="Unknown provider")
     except screen_time.DuplicateProviderError:
-        raise HTTPException(status_code=409, detail="This reward already gives time there")
+        raise HTTPException(status_code=409, detail="This reward already gives time there", headers=coded("already_there"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return _rule_out(rule)
@@ -262,7 +263,7 @@ def admin_override_reward(reward_id: int, db: Session = Depends(get_db)) -> Scre
     except screen_time.ScreenTimeRewardUnavailableError:
         raise HTTPException(status_code=409, detail="This reward isn't waiting for a decision")
     except screen_time.ScreenTimeProviderError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=str(exc), headers=coded(exc.code) if exc.code else None)
     return _reward_out(reward)
 
 
