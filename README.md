@@ -5,7 +5,7 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 ## Getting started
 
 **See it first:** the [online demo](https://kidstada.fr) shows the wall screen and Admin with a
-made-up family, in your browser, no install, with 15 short walkthroughs ([how it works](docs/how-to/publish-the-demo.md)).
+made-up family, in your browser, no install, with 17 short walkthroughs ([how it works](docs/how-to/publish-the-demo.md)).
 
 ![The demo's two sides: Leo's tasks on the wall screen, and the ice cream he earned in Admin on a phone](docs/how-to/assets/readme/demo-both-sides.webp)
 

@@ -32,14 +32,15 @@ def private_client():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_memory_report(private_client):
+def test_memory_report(private_client, monkeypatch):
+    monkeypatch.setattr("app.api.memory.nas_total_mib", lambda: 3780)
     client, session = private_client
     db = session()
     take_sample(db, {BACKEND: 180}, now=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1))
     db.close()
 
     body = client.get("/memory").json()
-    assert body["keep_days"] == 90 and body["summary_days"] == 7
+    assert body["keep_days"] == 90 and body["summary_days"] == 7 and body["total_mib"] == 3780
     (backend,) = body["containers"]
     assert backend["container"] == BACKEND and backend["latest_mib"] == 180
 

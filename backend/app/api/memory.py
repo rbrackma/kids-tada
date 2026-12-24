@@ -39,6 +39,8 @@ class MemoryReportOut(BaseModel):
     sample_seconds: int
     summary_days: int
     keep_days: int
+    # All the memory the NAS has; None where it can't be read (off Linux).
+    total_mib: int | None
     containers: list[MemoryOut]
 
 
@@ -46,6 +48,7 @@ class MemoryReportOut(BaseModel):
 def memory_report(db: Session = Depends(get_db)) -> MemoryReportOut:  # noqa: B008 - FastAPI DI idiom
     return MemoryReportOut(
         sample_seconds=settings.memory_sample_seconds, summary_days=SUMMARY_DAYS, keep_days=get_keep_days(db),
+        total_mib=nas_total_mib(),
         containers=[MemoryOut(**asdict(s)) for s in summarise(db)],
     )
 

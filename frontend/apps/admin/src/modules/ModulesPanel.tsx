@@ -93,7 +93,7 @@ type BackendMemory = {
   highest_mib: number | null; lowest_mib: number | null
 }
 
-type MemoryReport = { summaryDays: number; byContainer: Map<string, MemoryInfo> }
+type MemoryReport = { summaryDays: number; totalMib?: number | null; byContainer: Map<string, MemoryInfo> }
 
 const MEMORY_REFRESH_MS = 60_000
 
@@ -102,9 +102,9 @@ export function useMemory(): MemoryReport | null {
   useEffect(() => {
     const load = () => fetch(`${API}/memory`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { summary_days: number; containers: BackendMemory[] }) => {
+      .then((data: { summary_days: number; total_mib?: number | null; containers: BackendMemory[] }) => {
         setReport({
-          summaryDays: data.summary_days,
+          summaryDays: data.summary_days, totalMib: data.total_mib,
           byContainer: new Map(data.containers.map(m => [m.container, {
             container: m.container, latestMib: m.latest_mib, typicalMib: m.typical_mib,
             highestMib: m.highest_mib, lowestMib: m.lowest_mib,
@@ -423,11 +423,13 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
         </>
       )}
 
-      {nas && (
+      {nas?.latestMib != null && memory?.totalMib && (
         <div className="mb-3 rounded-xl bg-white/10 text-white text-sm px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>
-            🧠 {t('modulePanel.nasMemory')} <span className="font-semibold">{mib(nas.latestMib, t, locale)}</span>
-            <span className="text-white/80"> · {t('modulePanel.nasLowest', { days: memory!.summaryDays, lowest: mib(nas.lowestMib, t, locale) })}</span>
+            🧠 {t('modulePanel.nasMemory', {
+              used: mib(memory.totalMib - nas.latestMib, t, locale), total: mib(memory.totalMib, t, locale),
+              ours: mib([...memory.byContainer.values()].reduce((sum, m) => sum + (m.container === NAS_AVAILABLE ? 0 : m.latestMib ?? 0), 0), t, locale),
+            })}
           </span>
           <a href={MEMORY_PAGE} className="inline-flex items-center min-h-[2.75rem] font-semibold underline">{t('modulePanel.memoryCharts')} →</a>
         </div>

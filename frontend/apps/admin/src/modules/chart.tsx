@@ -10,7 +10,8 @@ import { useT, type T } from '../i18n'
 /** Start of the step (seconds since 1970), lowest, average, highest: in MiB. */
 export type Point = [at: number, lowest: number, average: number, highest: number]
 
-const LINE = '#2a78d6'
+export const LINE = '#2a78d6'
+export const PART = '#eb6834'
 const DAY = 86_400
 
 export function memorySize(mib: number, t: T, locale: string): string {
@@ -60,7 +61,10 @@ function momentText(at: number, step: number, locale: string, span: number): str
   return `${dateText(at, locale, span)}, ${timeText(at, locale)}${step > 600 ? ` – ${timeText(at + step, locale)}` : ''}`
 }
 
-export function MemoryChart({ title, points, start, end, step, top, height }: {
+export function MemoryChart({ title, points, start, end, step, top, height, part, ceiling }: {
+  // A share of the line, filled from 0 up. Both names are then said beside the figures being read.
+  part?: { name: string; whole: string; points: Point[] }
+  ceiling?: string // what `top` is, written on its own line
   title: string; points: Point[]; start: number; end: number; step: number; top: number; height: number
 }) {
   const t = useT()
@@ -85,17 +89,21 @@ export function MemoryChart({ title, points, start, end, step, top, height }: {
   const y = (mib: number) => above + h - (Math.min(mib, top) / top) * h
 
   // Nothing measured for a while (switched off, or the NAS was): the line stops and starts again.
-  const runs: Point[][] = []
-  for (const p of points) {
-    const run = runs[runs.length - 1]
-    if (run && p[0] - run[run.length - 1][0] <= step * 3) run.push(p)
-    else runs.push([p])
+  const inRuns = (all: Point[]) => {
+    const runs: Point[][] = []
+    for (const p of all) {
+      const run = runs[runs.length - 1]
+      if (run && p[0] - run[run.length - 1][0] <= step * 3) run.push(p)
+      else runs.push([p])
+    }
+    return runs
   }
   const path = (run: Point[], value: 1 | 2 | 3) => run.map(p => `${x(middle(p[0])).toFixed(1)},${y(p[value]).toFixed(1)}`)
 
   const chosen = read === null ? undefined : points.find(p => p[0] === read)
   const last = points[points.length - 1]
   const marked = chosen ?? last
+  const partAt = marked && part?.points.find(p => p[0] === marked[0])
 
   const point = (e: PointerEvent<SVGSVGElement>) => {
     if (!points.length) return
@@ -144,7 +152,22 @@ export function MemoryChart({ title, points, start, end, step, top, height }: {
               </text>
             </g>
           ))}
-          {runs.map(run => (
+          {ceiling && (
+            <g>
+              <line x1={left} x2={left + w} y1={y(top)} y2={y(top)} stroke="#374151" strokeWidth="2" />
+              <text x={left + 4} y={y(top) + 15} fontSize="12" fontWeight="700" fill="#374151">{ceiling}</text>
+            </g>
+          )}
+          {inRuns(part?.points ?? []).map(run => (
+            <g key={run[0][0]}>
+              <polygon
+                points={[...path(run, 2), `${x(middle(run[run.length - 1][0])).toFixed(1)},${y(0)}`, `${x(middle(run[0][0])).toFixed(1)},${y(0)}`].join(' ')}
+                fill={PART} fillOpacity="0.25"
+              />
+              <polyline points={path(run, 2).join(' ')} fill="none" stroke={PART} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            </g>
+          ))}
+          {inRuns(points).map(run => (
             <g key={run[0][0]}>
               <polygon points={[...path(run, 3), ...path(run, 1).reverse()].join(' ')} fill={LINE} fillOpacity="0.18" />
               {run.length > 1
@@ -154,6 +177,7 @@ export function MemoryChart({ title, points, start, end, step, top, height }: {
           ))}
           {chosen && <line x1={x(middle(chosen[0]))} x2={x(middle(chosen[0]))} y1={above} y2={above + h} stroke="#6b7280" />}
           {marked && <circle cx={x(middle(marked[0]))} cy={y(marked[2])} r="4" fill={LINE} stroke="#fff" strokeWidth="2" />}
+          {partAt && <circle cx={x(middle(partAt[0]))} cy={y(partAt[2])} r="4" fill={PART} stroke="#fff" strokeWidth="2" />}
         </svg>
       )}
       {chosen && said && (
@@ -162,11 +186,12 @@ export function MemoryChart({ title, points, start, end, step, top, height }: {
           style={onRight ? { right: width - x(middle(chosen[0])) + 10 } : { left: x(middle(chosen[0])) + 10 }}
         >
           <div className="text-white/80">{said.when}</div>
-          <div className="text-sm font-bold">{said.average}</div>
-          {chosen[1] !== chosen[3] && <div className="text-white/80">{t('memory.between', said)}</div>}
+          <div className="text-sm font-bold">{said.average}{part && <span className="font-normal"> {part.whole}</span>}</div>
+          {part && partAt && <div className="text-sm font-bold">{size(partAt[2])} <span className="font-normal">{part.name}</span></div>}
+          {!part && chosen[1] !== chosen[3] && <div className="text-white/80">{t('memory.between', said)}</div>}
         </div>
       )}
-      <span className="sr-only" aria-live="polite">{said && t(chosen![1] === chosen![3] ? 'memory.readOne' : 'memory.read', said)}</span>
+      <span className="sr-only" aria-live="polite">{said && t(chosen![1] === chosen![3] ? 'memory.readOne' : 'memory.read', said)}{said && part && partAt && `, ${part.name} ${size(partAt[2])}`}</span>
     </div>
   )
 }

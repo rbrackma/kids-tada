@@ -177,6 +177,9 @@ export const TIMETABLE_NEXT: DemoLesson[] = [
 
 export type DemoHomework = { id: string; subject: Subject; text: Text; dueInDays: number; doneAtStart?: boolean; links?: string[] }
 
+/** La Fontaine's fable sung for children (« Le Monde de Mino » on YouTube): what a teacher's link looks like. */
+export const FABLE_SONG = 'https://www.youtube.com/watch?v=ESTXYthsSlw'
+
 export const HOMEWORK: DemoHomework[] = [
   {
     id: 'hw-history', subject: S.history, dueInDays: 0, doneAtStart: true,
@@ -188,8 +191,8 @@ export const HOMEWORK: DemoHomework[] = [
   },
   {
     id: 'hw-french', subject: S.french, dueInDays: 1,
-    text: { fr: 'Apprendre les deux premières strophes du poème', en: 'Learn the first two verses of the poem', de: 'Die ersten zwei Strophen des Gedichts lernen' },
-    links: ['https://en.wikipedia.org/wiki/Jean_de_La_Fontaine'],
+    text: { fr: 'Apprendre « Le Corbeau et le Renard », en chanson', en: 'Learn “Le Corbeau et le Renard”, as a song', de: '„Le Corbeau et le Renard“ lernen, als Lied' },
+    links: [FABLE_SONG],
   },
   {
     id: 'hw-science', subject: S.science, dueInDays: 3,

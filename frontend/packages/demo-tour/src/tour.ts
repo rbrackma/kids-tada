@@ -1,12 +1,13 @@
 // What stands around the two public demos: the bar with the two big buttons, the numbered list of things to try, and the
 // walkthrough. Plain DOM beside the app, so the wall screen and Admin get exactly the same one, and the app stays untouched.
 import { read, resetFamily, write, type Lang, type Side } from './shared'
-import { tripsFor, type Step, type Trip, type Words } from './trips'
+import { startedBy, tripsFor, type Step, type Trip, type Words } from './trips'
 
 const GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-started.md'
 const REPO = 'https://github.com/rbrackma/kids-tada'
 const NOW = 'kids_tada_tour_now'
 const SEEN = 'kids_tada_tour_seen'
+const LAST_SIDE = 'kids_tada_tour_last_side'
 const WELCOMED = 'kids_tada_tour_welcomed'
 const LANGS: Lang[] = ['fr', 'en', 'de']
 
@@ -18,6 +19,7 @@ const TEXTS = {
     any: 'Tu passes de l’un à l’autre quand tu veux, avec ces deux grands boutons.', show: 'Montre-moi quoi essayer', alone: 'Je regarde seul',
     list: 'Choisis une histoire : je te guide pas à pas. Tu ne sais pas où commencer ? Prends la première.', first: 'Commence ici', seen: '{n} sur {all} déjà vues', bravo: 'Bravo, c’est vu !',
     behind: 'En coulisses', go: 'Continuer', next: 'Et ensuite ?', skip: 'Passer', stop: 'Arrêter la visite', close: 'Fermer', step: 'Étape {n} sur {all}',
+    here: 'Tu es ici', now: 'Te voilà sur', child: 'L’enfant commence', childText: 'sur l’écran du salon', parent: 'Le parent commence', parentText: 'dans Admin, ou devant l’écran du salon', tours: 'Pour commencer : fais le tour',
     toAdmin: 'Passer sur ton téléphone', toKiosk: 'Retourner à l’écran du salon', over: 'La suite se passe de l’autre côté.',
   },
   en: {
@@ -27,6 +29,7 @@ const TEXTS = {
     any: 'Switch from one to the other whenever you like, with these two big buttons.', show: 'Show me what to try', alone: 'I’ll look around myself',
     list: 'Pick a story and I’ll guide you step by step. Not sure where to start? Take the first one.', first: 'Start here', seen: '{n} of {all} seen', bravo: 'Well done, that’s one more!',
     behind: 'Behind the scenes', go: 'Continue', next: 'What’s next?', skip: 'Skip', stop: 'Stop the tour', close: 'Close', step: 'Step {n} of {all}',
+    here: 'You are here', now: 'You are now on', child: 'The child starts', childText: 'on the living room screen', parent: 'The parent starts', parentText: 'in Admin, or at the living room screen', tours: 'To begin with: take the tour',
     toAdmin: 'Switch to your phone', toKiosk: 'Back to the living room', over: 'The story goes on over there.',
   },
   de: {
@@ -36,6 +39,7 @@ const TEXTS = {
     any: 'Mit diesen zwei großen Knöpfen wechselst du jederzeit hin und her.', show: 'Zeig mir, was ich ausprobieren kann', alone: 'Ich schaue mich allein um',
     list: 'Such dir eine Geschichte aus, ich führe dich Schritt für Schritt. Du weißt nicht, wo anfangen? Nimm die erste.', first: 'Fang hier an', seen: '{n} von {all} gesehen', bravo: 'Super, wieder eine geschafft!',
     behind: 'Hinter den Kulissen', go: 'Weiter', next: 'Und jetzt?', skip: 'Überspringen', stop: 'Rundgang beenden', close: 'Schließen', step: 'Schritt {n} von {all}',
+    here: 'Du bist hier', now: 'Du bist jetzt hier:', child: 'Das Kind fängt an', childText: 'am Bildschirm im Wohnzimmer', parent: 'Die Eltern fangen an', parentText: 'in Admin oder am Bildschirm im Wohnzimmer', tours: 'Zum Einstieg: einmal rundherum',
     toAdmin: 'Zu deinem Handy wechseln', toKiosk: 'Zurück ins Wohnzimmer', over: 'Dort geht es weiter.',
   },
 } satisfies Record<Lang, Record<string, string>>
@@ -45,13 +49,14 @@ const CSS = `
 [data-demo]{font:500 16px/1.4 system-ui,sans-serif;color:#fff}
 [data-demo] button,[data-demo] a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-decoration:none}
 [data-demo] :focus-visible{outline:3px solid #fcd34d;outline-offset:2px}
-.dt-bar{zoom:var(--z,1);position:sticky;top:0;z-index:40;flex:none;background:#1e1b4b;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px}
+.dt-bar{zoom:var(--z,1);position:sticky;top:0;z-index:40;flex:none;background:#1e1b4b;padding:8px 10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px}
 .dt-home{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px!important;border:2px solid rgba(255,255,255,.55)!important;border-radius:99px;font-size:15px!important;font-weight:700!important;white-space:nowrap}
 .dt-home:hover{background:rgba(255,255,255,.18)!important}
 .dt-sides{display:flex;gap:8px;flex:1 1 420px;max-width:620px}
-.dt-sides a{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:14px;background:rgba(255,255,255,.12)!important;line-height:1.2}
+.dt-sides a{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:14px;background:rgba(255,255,255,.12)!important;line-height:1.2}
 .dt-sides a:hover{background:rgba(255,255,255,.22)!important}
-.dt-sides a[aria-current]{background:#fff!important;color:#1e1b4b!important}
+.dt-sides a[aria-current]{background:#fff!important;color:#1e1b4b!important;outline:4px solid #fbbf24;outline-offset:2px}
+.dt-sides em{position:absolute;right:12px;bottom:-12px;font-style:normal;font-size:12.5px;line-height:1;font-weight:800;white-space:nowrap;background:#fbbf24;color:#451a03;border-radius:99px;padding:4px 10px}
 .dt-sides b{display:block;font-size:17px;font-weight:800}.dt-sides small{font-size:13px;display:block}.dt-sides i{font-style:normal;font-size:26px}
 .dt-more span{white-space:nowrap}.dt-more{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;font-size:14px}
 .dt-more button,.dt-more a{min-height:34px;padding:4px 10px!important;border-radius:99px}
@@ -60,7 +65,10 @@ const CSS = `
 [data-demo] .dt-sun{background:#fbbf24!important;color:#451a03!important;font-weight:800!important;padding:8px 16px!important;border-radius:99px;min-height:40px}
 [data-demo] .dt-sun:hover{background:#fcd34d!important}
 .dt-card{position:fixed;z-index:10001;left:50%;transform:translateX(-50%);zoom:var(--z,1);width:min(560px,calc(100vw / var(--z,1) - 20px));background:#1e1b4b;border:3px solid #fbbf24;border-radius:20px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
-.dt-card p{margin:0 0 8px}.dt-say{font-size:18px;font-weight:700}.dt-why{font-size:14.5px;color:#c7d2fe}.dt-why b{color:#e0e7ff}
+.dt-card p{margin:0 0 8px}.dt-card .dt-where{display:inline-block;margin:0 0 8px;font-size:13.5px;font-weight:800;background:#fbbf24;color:#451a03;border-radius:99px;padding:2px 12px}
+.dt-card a{display:inline-block;margin:0 0 10px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.dt-now{position:fixed;z-index:10003;pointer-events:none;zoom:var(--z,1);left:50%;top:32%;transform:translate(-50%,-50%);width:max-content;max-width:92vw;text-align:center;background:#fbbf24;color:#451a03!important;border:4px solid #fff;border-radius:24px;padding:14px 26px;box-shadow:0 12px 50px rgba(0,0,0,.6);transition:opacity .4s}
+.dt-now b{display:block;font-size:28px;line-height:1.2;font-weight:800}.dt-say{font-size:18px;font-weight:700}.dt-why{font-size:14.5px;color:#c7d2fe}.dt-why b{color:#e0e7ff}
 .dt-next{font-weight:700;color:#fde68a}
 .dt-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dt-row span{flex:1;white-space:nowrap;font-size:13px;color:#c7d2fe}
 .dt-row button:not(.dt-sun){padding:8px 10px;font-size:14px;color:#c7d2fe;text-decoration:underline;text-underline-offset:3px}
@@ -69,14 +77,15 @@ const CSS = `
 @keyframes dt-pulse{to{box-shadow:0 0 0 9px rgba(251,191,36,.4)}}
 @media (prefers-reduced-motion:reduce){.dt-ring{animation:none}}
 .dt-back{position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:10px}
-.dt-list{background:#fff;color:#1e1b4b;border-radius:24px;zoom:var(--z,1);width:min(720px,100%);max-height:calc(94vh / var(--z,1));overflow:auto;padding:18px}
+.dt-list{background:#fff;color:#1e1b4b;border-radius:24px;zoom:var(--z,1);width:min(860px,100%);max-height:calc(94vh / var(--z,1));overflow:auto;padding:18px}
 .dt-list h2{font-size:23px;font-weight:800;margin:0;flex:1}.dt-list>p{margin:6px 0 12px}
-.dt-list ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:6px}
+.dt-list ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dt-list ol.two,.dt-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:6px 14px;align-items:start}
+.dt-list h3{font-size:18px;font-weight:800;margin:16px 0 6px}.dt-list h3 small{display:block;font-size:13.5px;font-weight:500;color:#4b5563}
 .dt-list li button{width:100%;min-height:52px;display:flex;align-items:center;gap:9px;text-align:left;padding:7px 10px;border-radius:14px;background:#eef2ff}
 .dt-list li button:hover{background:#e0e7ff}.dt-list li button.seen{background:#ecfdf5}
-.dt-list li b{width:24px;text-align:right;font-weight:800}.dt-list li span{flex:1;line-height:1.25}.dt-list li small{font-size:13px;white-space:nowrap}
+.dt-list li b{width:24px;text-align:right;font-weight:800}.dt-list li span{flex:1;line-height:1.25}.dt-list li small{display:block;font-size:12.5px;color:#4338ca}.dt-list ol.two button{background:#fef3c7}.dt-list ol.two button:hover{background:#fde68a}.dt-list ol.two button.seen{background:#ecfdf5}
 .dt-list li em{display:inline-block;font-style:normal;font-size:12px;font-weight:800;background:#fbbf24;color:#451a03;border-radius:99px;padding:1px 8px}
-.dt-phone .dt-bar{gap:7px}.dt-phone .dt-home{margin-right:auto;min-height:32px;padding:3px 12px!important;font-size:14px!important}.dt-phone .dt-sides{flex-basis:100%}.dt-phone .dt-sides a{padding:6px 9px;gap:7px}.dt-phone .dt-sides b{font-size:14.5px}.dt-phone .dt-sides small{font-size:12px}.dt-phone .dt-sides i{font-size:21px}.dt-phone .dt-wide{display:none!important}.dt-phone .dt-more{flex-wrap:nowrap;gap:2px}.dt-phone .dt-more button{padding:4px 7px!important;min-width:32px}.dt-phone [data-demo] .dt-sun,.dt-phone[data-demo] .dt-sun{padding:7px 12px!important;font-size:14px}
+.dt-phone .dt-bar{gap:7px}.dt-phone .dt-sides{margin-bottom:9px}.dt-phone .dt-sides em{bottom:-13px}.dt-phone .dt-home{margin-right:auto;min-height:32px;padding:3px 12px!important;font-size:14px!important}.dt-phone .dt-sides{flex-basis:100%}.dt-phone .dt-sides a{padding:6px 9px;gap:7px}.dt-phone .dt-sides b{font-size:14.5px}.dt-phone .dt-sides small{font-size:12px}.dt-phone .dt-sides em{font-size:11.5px;right:8px}.dt-phone .dt-sides i{font-size:21px}.dt-phone .dt-wide{display:none!important}.dt-phone .dt-more{flex-wrap:nowrap;gap:2px}.dt-phone .dt-more button{padding:4px 7px!important;min-width:32px}.dt-phone [data-demo] .dt-sun,.dt-phone[data-demo] .dt-sun{padding:7px 12px!important;font-size:14px}
 `
 const LAYOUT: Record<Side, string> = {
   // The wall screen fills what the bar leaves; Admin scrolls under it, and its own header stops below it.
@@ -101,7 +110,8 @@ const fill = (text: string, n: number, all: number) => text.replace('{n}', Strin
 export function startTour(side: Side, words: Words): void {
   const lang = demoLang()
   const t = TEXTS[lang]
-  const trips = tripsFor(words)
+  const trips = tripsFor(words, lang)
+  const NAMES: Record<Side, string> = { kiosk: '📺 Kids-TaDa Kiosk', admin: '📱 Kids-TaDa Admin' }
   const other: Side = side === 'kiosk' ? 'admin' : 'kiosk'
   const address = (where: Side) => `../${where === 'kiosk' ? 'demo' : 'admin'}/?lang=${lang}`
   const seen = () => read<string[]>(SEEN, local) ?? []
@@ -127,7 +137,7 @@ export function startTour(side: Side, words: Words): void {
   // ── the bar ──
   const bar = add('div', 'dt-bar')
   const sideButton = (where: Side, icon: string, name: string, text: string) =>
-    `<a href="${address(where)}" data-side="${where}" ${where === side ? 'aria-current="page"' : ''}><i aria-hidden="true">${icon}</i><span><b>Kids-TaDa ${name}</b><small>${text}</small></span></a>`
+    `<a href="${address(where)}" data-side="${where}" ${where === side ? 'aria-current="page"' : ''}><i aria-hidden="true">${icon}</i><span><b>Kids-TaDa ${name}</b><small>${text}</small></span>${where === side ? `<em>📍 ${t.here}</em>` : ''}</a>`
   bar.innerHTML = `<a class="dt-home" href="../?lang=${lang}"><span aria-hidden="true">←</span> ${t.home}</a><nav class="dt-sides">${sideButton('kiosk', '📺', 'Kiosk', t.kiosk)}${sideButton('admin', '📱', 'Admin', t.admin)}</nav>
     <div class="dt-more"><button class="dt-sun" data-do="list">🎯 ${t.what}</button>
     <span role="group" aria-label="${t.language}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === lang}">${l.toUpperCase()}</button>`).join('')}</span>
@@ -147,6 +157,17 @@ export function startTour(side: Side, words: Words): void {
   const glow = add('div', 'dt-ring look')
   const rings = [ring, glow]
   document.body.append(card, ...rings)
+
+  // Just come over from the other one: said large, for a moment.
+  if ((read<Side>(LAST_SIDE) ?? side) !== side) {
+    const said = add('div', 'dt-now')
+    said.setAttribute('role', 'status')
+    said.innerHTML = `${t.now}<b>${NAMES[side]}</b>${t[side]}`
+    document.body.append(said)
+    window.setTimeout(() => { said.style.opacity = '0' }, 1800)
+    window.setTimeout(() => said.remove(), 2300)
+  }
+  write(LAST_SIDE, side)
 
   // ── where the visitor is ──
   let now = read<Now>(NOW)
@@ -183,6 +204,8 @@ export function startTour(side: Side, words: Words): void {
   }
 
   // ── the list ──
+  /** Where a story happens, from where it starts: « 📺 Kiosk → 📱 Admin ». */
+  const route = (of: Trip) => of.steps.map(x => x.side).filter((x, i, all) => x !== all[i - 1]).map(x => NAMES[x].replace('Kids-TaDa ', '')).join(' → ')
   function closeList(): void { list?.remove(); list = null }
   function openList(title = t.what): void {
     closeList()
@@ -191,12 +214,14 @@ export function startTour(side: Side, words: Words): void {
     const done = seen()
     list = add('div', 'dt-back')
     const suggested = trips.find(x => !done.includes(x.id))?.id
+    const rows = (who: ReturnType<typeof startedBy>) => trips.map((x, i) => (startedBy(x) !== who ? '' : `<li><button data-trip="${x.id}" class="${done.includes(x.id) ? 'seen' : ''}"><b>${i + 1}</b><i aria-hidden="true">${x.icon}</i>
+      <span>${x.title[lang]}${x.id === suggested && done.length === 0 ? ` <em>${t.first}</em>` : ''}<small>${route(x)}</small></span>${done.includes(x.id) ? '✅' : ''}</button></li>`)).join('')
     list.innerHTML = `<div class="dt-list" role="dialog" aria-modal="true" aria-label="${t.what}">
       <div class="dt-row"><h2>🎯 ${title}</h2><button data-do="close" aria-label="${t.close}">✕</button></div>
       <p>${done.length ? `<b>${fill(t.seen, done.length, trips.length)}.</b> ` : ''}${done.length < trips.length ? t.list : ''}</p>
-      <ol>${trips.map((x, i) => `<li><button data-trip="${x.id}" class="${done.includes(x.id) ? 'seen' : ''}"><b>${i + 1}</b><i aria-hidden="true">${x.icon}</i>
-        <span>${x.title[lang]}${x.id === suggested && done.length === 0 ? ` <em>${t.first}</em>` : ''}</span>
-        <small>${done.includes(x.id) ? '✅' : [...new Set(x.steps.map(y => (y.side === 'kiosk' ? '📺' : '📱')))].join('')}</small></button></li>`).join('')}</ol></div>`
+      <h3>${t.tours}</h3><ol class="two">${rows('tour')}</ol>
+      <div class="dt-cols"><div><h3>🧒 ${t.child}<small>${t.childText}</small></h3><ol>${rows('child')}</ol></div>
+      <div><h3>👨‍👩‍👧 ${t.parent}<small>${t.parentText}</small></h3><ol>${rows('parent')}</ol></div></div></div>`
     document.body.append(list)
     list.querySelector<HTMLElement>(`[data-trip=${suggested ?? trips[0].id}]`)?.focus()
     draw()
@@ -216,7 +241,9 @@ export function startTour(side: Side, words: Words): void {
     const say = over ? at.before?.say[lang] ?? t.over : at.say[lang]
     const why = over ? at.before?.why?.[lang] : at.why?.[lang]
     const ends = now.step === of.steps.length - 1
-    return `<p class="dt-say">${of.icon} ${say}</p>${why ? `<p class="dt-why"><b>${t.behind} :</b> ${why}</p>`.replace(' :</b>', lang === 'fr' ? ' :</b>' : ':</b>') : ''}
+    const where = over ? `${NAMES[side]} → ${NAMES[other]}`.replace(/Kids-TaDa /g, '') : `📍 ${t.here}${lang === 'fr' ? ' ' : ''}: ${NAMES[side]}`
+    return `<p class="dt-where">${where}</p><p class="dt-say">${of.icon} ${say}</p>${why ? `<p class="dt-why"><b>${t.behind} :</b> ${why}</p>`.replace(' :</b>', lang === 'fr' ? ' :</b>' : ':</b>') : ''}
+      ${!over && at.link ? `<a href="${at.link.href}" target="_blank" rel="noreferrer">▶ ${at.link.text[lang]} ↗</a>` : ''}
       ${!over && at.next ? `<p class="dt-next">👉 ${at.next[lang]}</p>` : ''}
       <div class="dt-row"><span>${fill(t.step, now.step + 1, of.steps.length)}</span>${button('stop', t.stop)}
       ${over ? button('cross', other === 'admin' ? t.toAdmin : t.toKiosk, true) : at.done ? button('skip', t.skip) : button('skip', ends ? t.next : t.go, true)}</div>`
@@ -273,7 +300,16 @@ export function startTour(side: Side, words: Words): void {
     else draw()
   }, 150)
 
+  /** A field that fills itself: set as if typed, so that the app notices. */
+  function paste(into: Element | null, text: string): void {
+    if (!(into instanceof HTMLInputElement) || into.value) return
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(into, text)
+    into.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
   document.addEventListener('click', e => {
+    const at = step()
+    if (at?.paste && at.side === side && at.at?.()?.contains(e.target as Node)) paste(at.at(), at.paste)
     const hit = (e.target as Element).closest?.('[data-demo] button, [data-demo] a')
     if (!hit) {
       if (e.target === list) closeList()

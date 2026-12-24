@@ -14,6 +14,7 @@ const own = embedded ? '_embedded' : ''
 export const KIOSK_STATE = `kids_tada_demo_state_v2${own}`
 const FOR_ADMIN = `kids_tada_demo_for_admin${own}`
 const USED = `kids_tada_demo_used${own}`
+export const GIFS = `kids_tada_demo_gifs${own}`
 
 export function read<T>(key: string, storage: () => Storage = () => sessionStorage): T | null {
   try {
@@ -46,7 +47,7 @@ export const setUsedRewards = (ids: number[]) => write(USED, ids)
 
 /** The family as it was at the beginning. The page has to be loaded again afterwards. */
 export function resetFamily(): void {
-  for (const key of [KIOSK_STATE, FOR_ADMIN, USED]) write(key, null)
+  for (const key of [KIOSK_STATE, FOR_ADMIN, USED, GIFS]) write(key, null)
   try {
     Object.keys(localStorage).filter(k => k.startsWith('kiosk_demo_')).forEach(k => localStorage.removeItem(k))
   } catch {

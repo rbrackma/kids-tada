@@ -112,6 +112,19 @@
 cd kids-tada && cp .env.example .env
 sudo sh scripts/build-from-source.sh</code></pre>
   <p><a class="btn sun" href="https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-started.md" data-t="installGuide">Read the step-by-step guide</a></p>
+
+  <h2 class="then" id="updates" data-t="upTitle">Then it keeps itself up to date</h2>
+  <div class="facts">
+    <p><b data-t="up1">New versions come by themselves.</b> <span data-t="up1Text">Watchtower, a small helper installed with Kids-TaDa, looks on GitHub every five minutes. It fetches a new version and restarts only what changed.</span></p>
+    <p><b data-t="up2">Sometimes, one tap.</b> <span data-t="up2Text">If a version needs a new field in the database, the wall screen says so. One tap adds it, and nothing is erased.</span></p>
+    <p><b data-t="up3">It’s rare.</b> <span data-t="up3Text">In our home, about 10 of the first 100 updates asked for that tap. The others went by unnoticed.</span></p>
+  </div>
+  <p data-t="upHow">To benefit from it, start once from the ready-made versions. That is all there is to set up:</p>
+  <pre tabindex="0"><code>sudo docker compose pull &amp;&amp; sudo docker compose up -d</code></pre>
+  <p class="soon" data-t="upSoon">Coming soon: the ready-made versions are not public yet. Until then, install with the three lines above, and update with these:</p>
+  <pre tabindex="0"><code>git pull
+sudo sh scripts/build-from-source.sh</code></pre>
+  <p><a class="btn line" href="https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/deploy-on-synology-nas.md#6-automatic-updates-watchtower" data-t="upGuide">How automatic updates work</a></p>
 </section>
 
 <section class="guides" id="guides">
