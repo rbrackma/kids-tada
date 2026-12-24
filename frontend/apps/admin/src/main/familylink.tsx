@@ -8,6 +8,8 @@ import { fr } from '../i18n/fr'
 import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { AddMinutes, SaveBar, minutesText } from './steam'
 import { ChildLinks } from './child_links'
+import { ByChild, Connection, LinkedSummary, NotSetUp } from './screens'
+import { GROUPS, WeekChoice, groupName, useWeekMode } from './week'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
@@ -54,19 +56,24 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
   }, [])
   useEffect(check, [check])
 
-  if (state === 'off') return null  // module not set up
+  if (state === 'off') return <NotSetUp name="Family Link" />
+  const connected = state === 'ready' && status?.cookie_valid === true
   const flChildren = children.filter(c => status?.configured_children.includes(c.id))
 
   return (
-    <Section fold="familylink" icon="📱" title={<>{t('familyLink.title')}<ManagedChip control={control} /></>} help={t('familyLink.help')}>
-      {/* First: until a child has an account here, nothing below is about them. */}
-      {state === 'ready' && status?.cookie_valid && <ChildLinks provider="family_link" children={children} onChanged={check} />}
-      <ManagedBy control={control} />
+    <Section icon="📱" title={<>{t('familyLink.title')}<ManagedChip control={control} /></>} help={t('familyLink.help')}>
+      <div className="flex flex-col">
+      {/* Without a sign-in too: the last settings known, read-only. */}
+      {control.managed !== false && state === 'ready' && <ByChild children={flChildren} render={c => <ChildSchedule child={c} />} />}
+      <Connection
+        first={state !== 'loading' && !connected}
+        attention={state !== 'loading' && (!connected || flChildren.length === 0 || control.managed === false)}
+        summary={state === 'loading' ? t('common.loading')
+          : state === 'down' ? <span className="text-amber-300">{t('familyLink.down')}</span>
+            : connected ? <LinkedSummary children={children} linked={flChildren} connected={t('familyLink.connected')} />
+              : <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>}
+      >
       <StatusLine>
-        {state === 'loading' && <span>{t('common.loading')}</span>}
-        {state === 'down' && <span className="text-amber-300">{t('familyLink.down')}</span>}
-        {state === 'ready' && status?.cookie_valid && <span className="text-green-300">✓ {t('familyLink.connected')}</span>}
-        {state === 'ready' && !status?.cookie_valid && <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>}
         {state === 'ready' && !status?.cookie_valid && (
           <a className={STATUS_LINK} href={RENEW_GUIDE} target="_blank" rel="noreferrer">📖 {t('familyLink.howToConnect')} ↗</a>
         )}
@@ -76,8 +83,11 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
       </StatusLine>
       <div className="mb-3"><SecretHelp what="familylink" /></div>
-      {control.managed !== false && state === 'ready' && flChildren.map(c => <ChildSchedule key={c.id} child={c} />)}
+      {connected && <ChildLinks provider="family_link" children={children} onChanged={check} />}
+      <ManagedBy control={control} />
       {state === 'ready' && <SessionJournal reloadKey={status} />}
+      </Connection>
+      </div>
     </Section>
   )
 }
@@ -95,6 +105,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
   const [draft, setDraft] = useState<Schedule | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const week = useWeekMode(saved, draft, setDraft, { level: sameDays, flatten: oneSetting })
 
   const load = useCallback(() => {
     call<Schedule>(`/children/${child.id}/familylink/schedule`)
@@ -123,10 +134,6 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
     return change.minutes !== undefined || change.bedtime ? [change] : []
   })
   const dirty = changes.length > 0 || draft.limits_on !== saved.limits_on
-  const setMinutes = (day: string, minutes: number) =>
-    setDraft({ ...draft, days: draft.days.map(d => (d.day === day ? { ...d, minutes } : d)) })
-  const setBedtime = (day: string, field: 'from' | 'to', value: string) =>
-    setDraft({ ...draft, days: draft.days.map(d => (d.day === day && d.bedtime ? { ...d, bedtime: { ...d.bedtime, [field]: value } } : d)) })
 
   const save = () => {
     setBusy(true); setMessage(null)
@@ -140,6 +147,7 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
   }
 
   return (
+    <>
     <div className="card mb-3 flex flex-col gap-3 text-sm">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-bold" style={{ color: child.color }}>{child.name}</h3>
@@ -153,53 +161,52 @@ function ChildSchedule({ child }: { child: ChildSummary }) {
           ? t('familyLink.synced', { date: syncedText(saved.synced_at, locale) })
           : t('familyLink.readOnly', { error: scheduleError(saved, t), date: syncedText(saved.synced_at, locale) })}
       </p>
+    </div>
 
+    <div className="card mb-3 flex flex-col gap-3 text-sm">
+      <h3 className="text-base font-bold">{t('week.title')}</h3>
       <Check checked={draft.limits_on} disabled={!live} onChange={limits_on => setDraft({ ...draft, limits_on })}>
         <span className="font-semibold">{t('familyLink.dailyLimit')}</span>
       </Check>
 
-      <div className={`flex flex-col divide-y divide-gray-200 ${draft.limits_on ? '' : 'opacity-50'}`}>
-        {draft.days.map((d, i) => (
-          <RowFold
-            key={d.day} title={dayNames(t)[WEEK.indexOf(d.day)] ?? d.day}
-            summary={<>
-              {d.minutes === null ? t('limits.notRead') : minutesText(d.minutes, t)}
-              <span className="block text-xs text-gray-600">{playHoursText(draft.days, i, t)}</span>
-            </>}
-          >
-            <div className="flex flex-col gap-2">
-              {/* Shown the way a child reads it, like Steam: when they *can* use the device.
-                  Family Link stores the opposite — a bedtime per evening, running into the next
-                  morning (Monday 21:40 → Tuesday 06:30). So a day's play starts when the
-                  *previous* evening's bedtime ends and stops when this evening's starts;
-                  changing the start changes yesterday's bedtime end. */}
-              <PlayHours days={draft.days} index={i} live={live} onChange={setBedtime} />
-              {d.school?.on && d.school.from && d.school.to && (
-                <p className="text-gray-700">{t('familyLink.exceptSchool', { from: d.school.from, to: d.school.to })}</p>
-              )}
-              {d.minutes !== null && (
-                <Field label={t('limits.limit')}>
-                  <select
-                    className="field" value={d.minutes} disabled={!live || !draft.limits_on}
-                    onChange={e => setMinutes(d.day, Number(e.target.value))}
-                  >
-                    {[...new Set([...LIMIT_OPTIONS, d.minutes])].sort((a, b) => a - b)
-                      .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
-                  </select>
-                </Field>
-              )}
+      <WeekChoice mode={week.mode} onChange={week.choose} />
+      <div className="flex flex-col divide-y divide-gray-200">
+        {GROUPS[week.mode].map(group => {
+          const days = at(draft.days, group)
+          if (days.length === 0) return null
+          const fields = <DayFields days={draft.days} group={group} live={live} limitsOn={draft.limits_on} onChange={next => setDraft({ ...draft, days: next })} />
+          if (week.mode === 'day') {
+            const [i] = days
+            const d = draft.days[i]
+            return (
+              <RowFold
+                key={d.day} title={groupName('day', group, t)}
+                summary={<>
+                  {d.minutes === null ? t('limits.notRead') : minutesText(d.minutes, t)}
+                  <span className="block text-xs text-gray-600">{playHoursText(draft.days, i, t)}</span>
+                </>}
+              >
+                {fields}
+              </RowFold>
+            )
+          }
+          return (
+            <div key={`${week.mode}${group[0]}`} role="group" aria-label={groupName(week.mode, group, t)} className="py-3 first:pt-0 flex flex-col gap-2">
+              <p className="font-semibold">{groupName(week.mode, group, t)}</p>
+              {fields}
             </div>
-          </RowFold>
-        ))}
+          )
+        })}
       </div>
 
       {saved.resets_at && <p className="text-xs text-gray-600">{t('familyLink.resetsAt', { time: saved.resets_at })}</p>}
 
       <SaveBar
-        dirty={dirty && live} busy={busy} onSave={save} onCancel={() => setDraft(saved)} message={message}
+        dirty={dirty && live} busy={busy} onSave={save} onCancel={() => { week.reset(); setDraft(saved) }} message={message}
         label={busy ? t('familyLink.sending') : t('familyLink.save')}
       />
     </div>
+    </>
   )
 }
 
@@ -280,12 +287,56 @@ function playHoursText(days: Day[], index: number, t: T): string {
   return `${h.from ?? '00:00'} – ${h.to ?? '24:00'}`
 }
 
-function PlayHours({ days, index, live, onChange }: {
-  days: Day[]; index: number; live: boolean; onChange: (day: string, field: 'from' | 'to', value: string) => void
+// ─── The week in one setting, or two (week.tsx) ───────────────────────────────
+
+// Where these weekdays are in the account's own list.
+const at = (days: Day[], group: number[]) => group.map(w => days.findIndex(d => d.day === WEEK[w])).filter(i => i >= 0)
+const allEqual = (values: (string | number | null)[]) => new Set(values.filter(v => v !== null)).size <= 1
+const firstKnown = <V,>(values: (V | null)[]): V | null => values.find(v => v !== null) ?? null
+
+// Days without a bedtime, or with an unread limit, can't be given one here: they don't count.
+function sameDays(s: Schedule, group: number[]): boolean {
+  const days = at(s.days, group)
+  const hours = days.map(i => playHours(s.days, i))
+  return allEqual(days.map(i => s.days[i].minutes)) && allEqual(hours.map(h => h.from)) && allEqual(hours.map(h => h.to))
+}
+
+type Setting = { from?: string | null; to?: string | null; minutes?: number | null }
+
+// Shown the way a child reads it, like Steam: when they *can* use the device. Family Link stores the
+// opposite — a bedtime per evening, running into the next morning (Monday 21:40 → Tuesday 06:30). So a
+// day's play starts when the *previous* evening's bedtime ends and stops when this evening's starts;
+// changing the start changes yesterday's bedtime end.
+function setGroup(days: Day[], group: number[], { from, to, minutes }: Setting): Day[] {
+  const next = days.map(d => ({ ...d }))
+  for (const i of at(days, group)) {
+    const h = playHours(days, i)
+    const evening = (index: number, change: Partial<NonNullable<Bedtime>>) => { next[index].bedtime = { ...next[index].bedtime!, ...change } }
+    if (from != null && h.from !== null) evening((i + 6) % 7, { to: from })
+    if (to != null && h.to !== null) evening(i, { from: to })
+    if (minutes != null && next[i].minutes !== null) next[i].minutes = minutes
+  }
+  return next
+}
+
+function groupSetting(days: Day[], group: number[]) {
+  const hours = at(days, group).map(i => playHours(days, i))
+  return { from: firstKnown(hours.map(h => h.from)), to: firstKnown(hours.map(h => h.to)), minutes: firstKnown(at(days, group).map(i => days[i].minutes)) }
+}
+
+const oneSetting = (s: Schedule, group: number[]): Schedule => ({ ...s, days: setGroup(s.days, group, groupSetting(s.days, group)) })
+
+function DayFields({ days, group, live, limitsOn, onChange }: {
+  days: Day[]; group: number[]; live: boolean; limitsOn: boolean; onChange: (days: Day[]) => void
 }) {
   const t = useT()
-  const h = playHours(days, index)
-  if (h.allDay || h.odd) return <p className="text-gray-700">{playHoursText(days, index, t)}</p>
+  const indexes = at(days, group)
+  const { from, to, minutes } = groupSetting(days, group)
+  const change = (setting: Setting) => onChange(setGroup(days, group, setting))
+  const name = (i: number) => dayNames(t)[WEEK.indexOf(days[i].day)]
+  // Their hours stay what they are: said by name, as the fields don't speak for them.
+  const apart = indexes.filter(i => { const h = playHours(days, i); return h.from !== from || h.to !== to })
+  const school = indexes.filter(i => days[i].school?.on && days[i].school?.from && days[i].school?.to)
   const select = (value: string | null, midnight: string, onPick: (v: string) => void) => (
     value === null ? <span className="field !bg-gray-100 flex items-center min-h-[2.75rem] rounded-xl">{midnight}</span> : (
       <select className="field" value={value} disabled={!live} onChange={e => onPick(e.target.value)}>
@@ -294,9 +345,27 @@ function PlayHours({ days, index, live, onChange }: {
     )
   )
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <Field label={t('familyLink.playStart')}>{select(h.from, '00:00', v => onChange(h.yesterday.day, 'to', v))}</Field>
-      <Field label={t('familyLink.playEnd')}>{select(h.to, t('familyLink.midnight'), v => onChange(h.today.day, 'from', v))}</Field>
+    <div className="flex flex-col gap-2">
+      {from === null && to === null ? <p className="text-gray-700">{playHoursText(days, indexes[0], t)}</p> : (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('familyLink.playStart')}>{select(from, '00:00', v => change({ from: v }))}</Field>
+          <Field label={t('familyLink.playEnd')}>{select(to, t('familyLink.midnight'), v => change({ to: v }))}</Field>
+        </div>
+      )}
+      {apart.length > 0 && (
+        <p className="text-gray-700">{t('week.apart')} {apart.map(i => `${name(i)} ${playHoursText(days, i, t)}`).join(' · ')}</p>
+      )}
+      {school.length > 0 && (group.length === 1
+        ? <p className="text-gray-700">{t('familyLink.exceptSchool', { from: days[school[0]].school!.from!, to: days[school[0]].school!.to! })}</p>
+        : <p className="text-gray-700">{t('week.exceptSchool')}</p>)}
+      {minutes !== null && (
+        <Field label={t('limits.limit')}>
+          <select className="field" value={minutes} disabled={!live || !limitsOn} onChange={e => change({ minutes: Number(e.target.value) })}>
+            {[...new Set([...LIMIT_OPTIONS, minutes])].sort((a, b) => a - b)
+              .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
+          </select>
+        </Field>
+      )}
     </div>
   )
 }

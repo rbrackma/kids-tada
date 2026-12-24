@@ -318,6 +318,8 @@ class IncentiveProviderOut(BaseModel):
     catalog: bool = False
     # False: a parent manages it in its own app, Kids-TaDa writes nothing there (ADR-0070).
     managed: bool = True
+    # Whether its module is set up here: Admin gives it a page (ADR-0082).
+    configured: bool = True
 
 
 class ProviderManagedRequest(BaseModel):

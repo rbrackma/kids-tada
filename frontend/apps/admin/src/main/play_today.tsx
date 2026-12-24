@@ -47,7 +47,7 @@ function hoursOver(h: Hours | null | undefined): boolean {
   return end !== undefined && new Date().toTimeString().slice(0, 5) >= end
 }
 
-// More time today in Steam or on Windows (ADR-0077). When today's hours are over or the PC is locked,
+// More time today in Steam or Family Safety (ADR-0077). When today's hours are over or the PC is locked,
 // more minutes alone would change nothing: the text says that giving them also opens it.
 function ExtraTime({ child, place, onGiven }: { child: ChildSummary; place: Place; onGiven: () => void }) {
   const t = useT()
@@ -55,7 +55,7 @@ function ExtraTime({ child, place, onGiven }: { child: ChildSummary; place: Plac
   const [ask, setAsk] = useState<number | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const closed = place.playable === false || place.hours?.mode === 'none' || hoursOver(place.hours) || !!place.locked
-  const opens = t(place.provider === 'steam' ? 'playToday.extra.opensSteam' : 'playToday.extra.opensWindows')
+  const opens = t(place.provider === 'steam' ? 'playToday.extra.opensSteam' : 'playToday.extra.opensComputer')
 
   const give = (minutes: number, outside: boolean) => {
     setBusy(true); setMessage(null); setAsk(null)
@@ -169,7 +169,7 @@ function EarnRow({ parts, labels }: { parts: Earn[]; labels: Record<string, stri
   )
 }
 
-const PLACE_NAMES: Record<string, string> = { steam: 'Steam', family_safety: 'Windows', family_link: 'Family Link' }
+const PLACE_NAMES: Record<string, string> = { steam: 'Steam', family_safety: 'Family Safety', family_link: 'Family Link' }
 
 function ChildPlay({ child, data, tasks, managed, onGiven }: {
   child: ChildSummary; data: PlayToday | 'failed' | undefined; tasks: Task[]
@@ -188,7 +188,7 @@ function ChildPlay({ child, data, tasks, managed, onGiven }: {
         <>
           {data.providers.length === 0 && <p className="text-sm text-gray-600">{t('playToday.notLinked')}</p>}
           <div className="divide-y divide-gray-200">
-            {data.providers.map(p => <PlaceRow key={p.provider} child={child} place={p} managed={managed(p.provider)} onGiven={onGiven} />)}
+            {[...data.providers].sort((a, b) => a.label.localeCompare(b.label)).map(p => <PlaceRow key={p.provider} child={child} place={p} managed={managed(p.provider)} onGiven={onGiven} />)}
           </div>
           {earn.length > 0 && (
             <div className="mt-1 rounded-xl bg-amber-50 px-3 py-2 flex flex-col gap-2">

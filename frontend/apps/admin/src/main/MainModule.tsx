@@ -8,6 +8,7 @@ import { Bonus, BonusList, COMMON_BUCKET_ID, Reward, RewardsManager, createRewar
 import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
 import { ScreenTimeManager, ToGrant, useScreenTimeRewards } from './screen_time'
+import { ScreensPage } from './screens'
 import { SteamPlaytimeManager } from './steam'
 import { systemControl } from './managed_by'
 import { FamilySafetyManager } from './family_safety'
@@ -397,20 +398,25 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
     },
     {
       id: 'screen',
+      // Today and the rewards first (ADR-0046), then the limits: a page per system (ADR-0082)
       node: (
-        <>
-          {/* Screen-time rewards earned by finishing a whole Google Tasks list (ADR-0046) */}
-          <ScreenTimeManager children={childrenWithCoins} tasks={tasks} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />
-
-          {/* Steam playtime limits, managed here instead of in Steam (ADR-0048 follow-up) */}
-          <SteamPlaytimeManager children={childrenWithCoins} control={systemControl(screenTime, 'steam', 'Steam')} />
-
-          {/* Windows limits, managed here instead of in Microsoft Family Safety (ADR-0066) */}
-          <FamilySafetyManager children={childrenWithCoins} control={systemControl(screenTime, 'family_safety', 'Family Safety')} />
-
-          {/* Family Link daily limits per weekday, managed here (ADR-0046 follow-up) */}
-          <FamilyLinkScheduleManager children={childrenWithCoins} control={systemControl(screenTime, 'family_link', 'Family Link')} />
-        </>
+        <ScreensPage
+          today={<ScreenTimeManager children={childrenWithCoins} tasks={tasks} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />}
+          systems={[
+            {
+              id: 'familylink', name: 'Family Link', icon: '📱', on: screenTime.isOn('family_link'),
+              node: <FamilyLinkScheduleManager children={childrenWithCoins} control={systemControl(screenTime, 'family_link', 'Family Link')} />,
+            },
+            {
+              id: 'family-safety', name: 'Family Safety', icon: '💻', on: screenTime.isOn('family_safety'),
+              node: <FamilySafetyManager children={childrenWithCoins} control={systemControl(screenTime, 'family_safety', 'Family Safety')} />,
+            },
+            {
+              id: 'steam', name: 'Steam', icon: '🎮', on: screenTime.isOn('steam'),
+              node: <SteamPlaytimeManager children={childrenWithCoins} control={systemControl(screenTime, 'steam', 'Steam')} />,
+            },
+          ]}
+        />
       ),
     },
     {

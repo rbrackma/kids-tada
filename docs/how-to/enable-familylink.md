@@ -76,7 +76,7 @@ its own volume. [What it does, step by step](#renew-the-cookie-when-it-expires).
 ## 3. Say which account is whose
 
 The quickest way: Admin → Système → 👧 Enfants, touch **Family Link — à relier** under the child, then tap their account. The
-same choice is in Famille → 📱 Écrans → **📱 Temps d'écran Family Link**: each child without an account has a line there, and
+same choice is in Famille → 📱 Écrans → **📱 Family Link**: each child without an account has a line there, and
 **Quel compte pour quel enfant ?** changes the others.
 
 No account to tap? Only children of your Google family are offered, each for one child. Add the child in the Family Link app
@@ -122,11 +122,14 @@ connected. The rule itself, and what the child and the parent see, with screensh
 
 ## 6. Manage the daily limits from Admin
 
-Admin → Famille → 📱 Écrans → **📱 Temps d'écran Family Link** shows, for each child linked to an
+Admin → Famille → 📱 Écrans → **📱 Family Link** shows, for each child linked to an
 account, the same weekly schedule as the Family Link app:
 
 - **Limite quotidienne**: the daily limit on/off switch.
-- **One line per weekday**, Monday first:
+- **The week**: set the week once with *Toute la semaine*, in two parts with *École / week-end*, or *Jour par jour*
+  ([ADR-0082](../adr/0082-screens-one-page-per-system.md)). Nothing is sent before **Enregistrer**. A day
+  without a bedtime in Family Link keeps its hours.
+- **Per weekday**, Monday first:
   - the minutes allowed that day, editable; **0 min** means the child only uses the time they earn;
   - the **bedtime** (🌙 coucher, from → to), editable in 15-minute steps;
   - the **school time** (🏫 école), shown only: change it in the Family Link app.
@@ -139,7 +142,7 @@ nothing. Only a change that shows in that re-read is reported as saved.
 **last schedule it synced, with its date**, read-only, and says why. It updates again once
 the cookie is [renewed](#renew-the-cookie-when-it-expires).
 
-**To stop managing Family Link here:** at the top of the same section, under *Qui décide des limites ?*, choose
+**To stop managing Family Link here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
 **Seulement Family Link**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
@@ -187,7 +190,7 @@ never renewed one. Firefox doesn't bind the session to the device, and Google re
 session on its very first refresh. Whether that holds for days is what the session journal
 below shows.
 
-To see how long a cookie lasts: Admin → Famille → 📱 Écrans → 📱 Temps d'écran Family Link → **🕘 Session Google**
+To see how long a cookie lasts: Admin → Famille → 📱 Écrans → 📱 Family Link → **Connexion et comptes** → **🕘 Session Google**
 (the session journal, [ADR-0052](../adr/0052-familylink-session-kept-alive.md)) — each
 session's age, how many times Google *really* renewed it (a new `__Secure-1PSIDTS`), and
 what happened before it ended.

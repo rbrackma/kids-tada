@@ -93,6 +93,7 @@ def list_providers(db: Session = Depends(get_db)) -> list[IncentiveProviderOut]:
         IncentiveProviderOut(
             id=p.id, label=p.label, target_label=p.target_label, item_label=p.item_label,
             automatic=p.automatic, catalog=p.catalog, managed=p.id not in away,
+            configured=bool(getattr(settings, p.url_setting)),
         )
         for p in screen_time.INCENTIVE_PROVIDERS.values()
     ]

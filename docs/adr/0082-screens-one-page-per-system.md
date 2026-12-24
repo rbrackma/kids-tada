@@ -1,0 +1,85 @@
+# ADR-0082: Écrans — One Page per System, and One Setting for the Whole Week
+
+**Date:** 2026-12-24
+**Status:** Accepted. Step 1 built, see [Progress](#progress).
+
+**See also:**
+- [ADR-0067](0067-admin-phone-first.md): the Admin pages this changes, §7 above all.
+- [ADR-0046](0046-screen-time-rewards-and-family-link.md), [ADR-0048](0048-steam-playtime-rewards.md),
+  [ADR-0066](0066-microsoft-family-safety-and-combined-rewards.md): Family Link, Steam and Family Safety.
+- [ADR-0070](0070-hand-a-screen-time-system-back-to-its-own-app.md): who decides a system's limits.
+- [ADR-0081](0081-protection-against-floods-of-requests.md): fewer calls to outside services.
+
+## Context
+
+Famille → Écrans held everything on one page: what waits for a parent, today's time, the reward rules, the
+history, then Steam, Family Safety and Family Link, each with every child under each other.
+
+- **The same hours for the whole week took seven changes**, one per day, per child, per system.
+- Signing in and linking accounts, done once, came before the limits, which are changed more often.
+- Family Safety was called "Windows" or "computer time". It is the name of Microsoft's app, which can cover
+  more than a PC.
+- Limits per app, which Family Link has, were not in Admin at all.
+
+## Decision
+
+### 1. Four buttons: Aujourd'hui, then the systems in alphabetical order
+
+| Button | Address | What is there |
+|---|---|---|
+| 📅 Aujourd'hui | `#family/screen` | to grant, every child's time today, the rules, what was earned |
+| 📱 Family Link | `#family/screen/familylink` | the limits there |
+| 💻 Family Safety | `#family/screen/family-safety` | the limits there |
+| 🎮 Steam | `#family/screen/steam` | the limits there |
+
+- A system whose module isn't set up has no button. `GET /screen-time/providers` says so (`configured`).
+- A system's page is loaded when it is first opened, so Écrans no longer asks all three services at once.
+- **One child at a time on a system's page.** ADR-0067 §7 wanted no child switch, because a hidden child is
+  one a parent forgets. That still holds for Aujourd'hui, which shows every child.
+- « Connexion et comptes » is folded at the end. It opens by itself when nobody is linked or Kids-TaDa isn't in
+  charge, and comes first when the sign-in is missing. Its closed line names a child without an account.
+
+### 2. The week: whole, school and weekend, or day by day
+
+- The page opens on the widest choice that is true for the saved limits.
+- Choosing a wider one copies one day to the others, **on the page only**: nothing is sent before
+  « Enregistrer », and going back brings the days back.
+- The services still keep seven days, and saving sends seven. No new setting is stored.
+- **Family Link** keeps bedtimes, not play hours. A day without a bedtime can't be given one from here, so it
+  keeps its hours, and the page names it.
+- **Steam and Family Safety** can hold several ranges in a day, set there. They are kept as they are. Making the
+  whole week the same copies a day without them, or else the stretch from the first hour to the last.
+
+### 3. The name is Family Safety
+
+Everywhere a parent or a child reads it, instead of "Windows" or "computer time". The rewards it gives still
+open Windows PCs only.
+
+### 4. Limits per app, read on request (steps 2 and 3)
+
+A button on the system's page reads the apps and their limits; they are not read on opening the page.
+
+- **Family Link:** reading and writing a limit were tried on a real account
+  ([spike](../spikes/familylink-write-spike.md)).
+- **Family Safety:** other projects read them with the sign-in Kids-TaDa already has, from a report that seems to
+  list only apps used recently. To be tried on a real family before anything is built.
+- **Steam:** Kids-TaDa handles the playtime of the whole account, not of one game.
+- **Xbox stays out.** It needs a second sign-in, which Microsoft can ask for every day.
+
+## Alternatives considered
+
+- **« Écran – Steam », « Écran – Family Link »… as tiles of Famille.** Three more tiles beside the eight, for
+  pages that belong together.
+- **Buttons that copy a day to the others.** One more thing to understand, and the page stays seven lines long.
+
+## Consequences
+
+- Links to `#family/screen/steam` and the like open that page. `…/accounts` opens « Connexion et comptes ».
+- Saving a whole week in Family Link can be 14 writes, one after the other: the backend waits up to 90 seconds.
+
+## Progress
+
+- **Step 1 (2026-12-24):** the pages, the week and the name. Looked at in three languages with made-up data; not yet
+  saved to real accounts.
+- **Step 2:** Family Link's apps.
+- **Step 3:** Family Safety's apps, after the trial.

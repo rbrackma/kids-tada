@@ -117,3 +117,11 @@ def test_time_already_asked_for_is_given_by_hand(client, setup, modules, monkeyp
     monkeypatch.setattr(httpx, "post", lambda *a, **k: pytest.fail("nothing may be written"))
     assert client.post(f"/screen-time/rewards/{reward['id']}/override").status_code == 502
     assert client.post(f"/screen-time/rewards/{reward['id']}/grant").json()["status"] == "granted"
+
+
+def test_admin_is_told_which_systems_are_set_up(client, monkeypatch):
+    """A page per system that has a module here, none for the others (ADR-0082)."""
+    monkeypatch.setattr(settings, "steam_provider_url", "http://steam.test")
+    monkeypatch.setattr(settings, "familylink_provider_url", "")
+    configured = {p["id"]: p["configured"] for p in client.get("/screen-time/providers").json()}
+    assert configured["steam"] is True and configured["family_link"] is False

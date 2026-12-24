@@ -30,9 +30,9 @@ class _Provider:
 
 
 PROVIDERS = (
-    _Provider("steam", "Steam", "steam_provider_url"),
-    _Provider("family_safety", "Windows", "familysafety_provider_url"),
     _Provider("family_link", "Family Link", "familylink_provider_url"),
+    _Provider("family_safety", "Family Safety", "familysafety_provider_url"),
+    _Provider("steam", "Steam", "steam_provider_url"),
 )
 
 

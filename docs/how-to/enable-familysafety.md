@@ -33,7 +33,7 @@ to the right section.
 
 ## 2. Sign in
 
-On a computer or a phone at home: Admin → Famille → 📱 Écrans → 💻 Temps d'ordinateur → **Se connecter**, and follow
+On a computer or a phone at home: Admin → Famille → 📱 Écrans → 💻 Family Safety → **Se connecter**, and follow
 the page (its own address is `http://<nas>:8008/admin/login`).
 
 1. Open Microsoft's sign-in page from there, and sign in as the **parent**.
@@ -59,10 +59,10 @@ Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**. To
 choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du temps ailleurs*. See
 [Reward a finished list](reward-a-finished-list.md#one-list-time-in-several-places).
 
-Admin → Famille → 📱 Écrans → **💻 Temps d'ordinateur** shows and changes the child's Windows limits, day
-by day, and adds time for today.
+Admin → Famille → 📱 Écrans → **💻 Family Safety** shows and changes the child's Windows limits, for
+the whole week, for school days and weekend, or day by day, and adds time for today.
 
-**To stop managing Family Safety here:** at the top of the same section, under *Qui décide des limites ?*, choose
+**To stop managing Family Safety here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
 **Seulement Family Safety**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).

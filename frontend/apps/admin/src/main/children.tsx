@@ -18,9 +18,9 @@ type Household = { children: Child[]; removed: Child[]; google_tokens: string[];
 type Draft = Omit<Child, 'id'>
 
 const ACCOUNTS: { provider: LinkProvider; icon: string; href: string }[] = [
-  { provider: 'family_link', icon: '📱', href: '#family/screen/familylink' },
-  { provider: 'steam', icon: '🎮', href: '#family/screen/steam' },
-  { provider: 'family_safety', icon: '💻', href: '#family/screen/family-safety' },
+  { provider: 'family_link', icon: '📱', href: '#family/screen/familylink/accounts' },
+  { provider: 'family_safety', icon: '💻', href: '#family/screen/family-safety/accounts' },
+  { provider: 'steam', icon: '🎮', href: '#family/screen/steam/accounts' },
 ]
 // off: not switched on. unknown: on, but it can't say.
 type AccountState = 'linked' | 'unlinked' | 'off' | 'unknown'

@@ -27,14 +27,16 @@ MANAGED = [Depends(writes_allowed("family_link"))]  # for every route that chang
 # A write is read, write per changed day, then re-reads 0 / 3 / 5 s later (Google applies
 # writes a moment late and answers 200 even for one that did nothing).
 TIMEOUT_SECONDS = 30.0
+# The same hours and limit for the whole week (ADR-0082) is up to 14 writes, one after the other.
+WEEK_TIMEOUT_SECONDS = 90.0
 
 
-def _call(method: str, path: str, json: Any = None) -> Any:
+def _call(method: str, path: str, json: Any = None, timeout: float = TIMEOUT_SECONDS) -> Any:
     url = settings.familylink_provider_url
     if not url:
         raise HTTPException(status_code=404, detail="The Family Link module is not switched on", headers=coded("module_off"))
     try:
-        response = httpx.request(method, f"{url.rstrip('/')}{path}", json=json, timeout=TIMEOUT_SECONDS)
+        response = httpx.request(method, f"{url.rstrip('/')}{path}", json=json, timeout=timeout)
     except httpx.HTTPError as exc:
         raise HTTPException(
             status_code=502, detail="Could not reach the Family Link module", headers=coded("module_silent"),
@@ -81,7 +83,7 @@ def get_schedule(child_id: str) -> dict:
 
 @router.put("/children/{child_id}/familylink/schedule", dependencies=MANAGED)
 def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
-    return _call("PUT", f"/people/{child_id}/schedule", body)
+    return _call("PUT", f"/people/{child_id}/schedule", body, timeout=WEEK_TIMEOUT_SECONDS)
 
 
 class BonusIn(BaseModel):

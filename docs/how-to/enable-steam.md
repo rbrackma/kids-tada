@@ -66,7 +66,7 @@ leads to the right section.
 
 ## 2. Sign in with a QR code
 
-Admin → Famille → 📱 Écrans → 🎮 Temps de jeu Steam → **Se connecter (QR code)** opens the module's page
+Admin → Famille → 📱 Écrans → 🎮 Steam → **Se connecter (QR code)** opens the module's page
 (`http://<nas>:8005/admin/login`). Click **Afficher le QR code**.
 [How the Steam connection works](steam-connection-explained.md) shows every screen you'll meet,
 including the one-time Steam Guard setup if your Steam app doesn't have it yet. Then on your
@@ -121,10 +121,12 @@ In Admin → Famille → 📱 Écrans → **🎯 Liste finie = temps d'écran**,
 
 ## 6. Manage playtime from Admin (no Steam app needed)
 
-Admin → Famille → 📱 Écrans → **🎮 Temps de jeu Steam** shows, for each child linked to Steam,
+Admin → Famille → 📱 Écrans → **🎮 Steam** shows, for each child linked to Steam,
 the same settings as the **Playtime Limits** page of Steam's family management, and changes them:
 
 - **Limiter le temps de jeu**: Steam's *Set playtime limits* switch.
+- **The week**: set the week once with *Toute la semaine*, in two parts with *École / week-end*, or *Jour par jour*
+  ([ADR-0082](../adr/0082-screens-one-page-per-system.md)). Nothing is sent before **Enregistrer**.
 - **For each day** (shown Monday first; Steam starts on Sunday):
   - the **allowed hours**, as Steam calls them: *Toute la journée* (All day), *Aucune* (None),
     or a range *De … à …* in half hours;
@@ -139,7 +141,7 @@ the same settings as the **Playtime Limits** page of Steam's family management, 
 - A warning when today's hours are **None**: the child can't play at all that day, so a Steam
   reward earned today can't be used.
 
-**To stop managing Steam here:** at the top of the same section, under *Qui décide des limites ?*, choose
+**To stop managing Steam here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
 **Seulement Steam**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).

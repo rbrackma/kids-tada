@@ -24,6 +24,8 @@ type TaskGroup = { id: string; label: string; title: string }
 type Provider = { id: string; label: string; target_label: string; item_label: string; automatic: boolean; catalog?: boolean
   // False: a parent manages it in its own app, so nothing is earned there (ADR-0070).
   managed?: boolean
+  // False: its module isn't set up here, so it gets no page of its own (ADR-0082).
+  configured?: boolean
 }
 
 // GET /children/{id}/screen-time/familylink-catalog — this child's real devices/apps,
@@ -139,7 +141,8 @@ export function useScreenTimeRewards(pollMs: number) {
   const [providers, setProviders] = useState<Provider[]>([])
 
   useEffect(() => {
-    getJson<Provider[]>('/screen-time/providers').then(setProviders).catch(() => {})
+    getJson<Provider[]>('/screen-time/providers')
+      .then(list => setProviders([...list].sort((a, b) => a.label.localeCompare(b.label)))).catch(() => {})
   }, [])
 
   const refresh = useCallback(() => {
@@ -160,6 +163,8 @@ export function useScreenTimeRewards(pollMs: number) {
   return {
     rewards, providers, refresh, setManaged,
     toGrant: rewards.filter(isWaiting),
+    // Not known yet, or an older backend: shown.
+    isOn: (id: string) => providers.find(p => p.id === id)?.configured !== false,
     providerLabel: (id: string) => providers.find(p => p.id === id)?.label ?? id,
   }
 }

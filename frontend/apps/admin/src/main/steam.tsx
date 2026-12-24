@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLanguage, useLocale } from '@kids-tada/i18n'
-import { API, ChildSummary, dayNames } from '../shared'
+import { API, ChildSummary } from '../shared'
 import { SecretHelp } from '../SecretHelp'
 import { call, errorText, HttpError } from '../request'
 import { useT, type T } from '../i18n'
 import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
+import { ByChild, Connection, LinkedSummary, NotSetUp } from './screens'
+import { GROUPS, WeekChoice, groupName, useWeekMode } from './week'
 import { ChildLinks } from './child_links'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
 
@@ -32,7 +34,7 @@ type Status = {
   problem?: 'never' | 'expired' | 'unreachable' | null
 }
 
-// The two modules with the same kind of weekly limits: Steam, and Windows (family_safety.tsx).
+// The two modules with the same kind of weekly limits: Steam, and Family Safety (family_safety.tsx).
 export type PlaytimeService = { path: string; name: string }
 const STEAM: PlaytimeService = { path: 'steam', name: 'Steam' }
 
@@ -40,7 +42,7 @@ const STEAM: PlaytimeService = { path: 'steam', name: 'Steam' }
 
 // Steam counts days from Sunday, the catalogs' day names start on Monday.
 const mondayFirst = (day: number) => (day + 6) % 7
-const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]  // shown Monday first; stored Sunday first, like Steam
+const stored = (weekday: number) => (weekday + 1) % 7  // the other way round: 0 = Monday to Steam's number
 const TIMES = Array.from({ length: 49 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
 // 0 = no play time of its own: the child plays only what they earn with their lists
 // (each Steam reward adds to today's limit, ADR-0048).
@@ -106,24 +108,29 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
   }, [])
   useEffect(load, [load])
 
-  if (state === 'off') return null  // module not set up: nothing to show (Admin's module panel says how)
+  if (state === 'off') return <NotSetUp name="Steam" />
 
   const steamChildren = children.filter(c => status?.configured_children.includes(c.id))
+  const connected = state === 'ready' && status?.sign_in_valid === true
   const expires = status?.expires_at ? new Date(status.expires_at).toLocaleDateString(locale) : null
 
   return (
-    <Section fold="steam" icon="🎮" title={<>{t('steam.title')}<ManagedChip control={control} /></>} help={t('steam.help')}>
-      {/* First: until a child has an account here, nothing below is about them. */}
-      {state === 'ready' && status?.sign_in_valid && <ChildLinks provider="steam" children={children} onChanged={load} />}
-      <ManagedBy control={control} />
+    <Section icon="🎮" title={<>{t('steam.title')}<ManagedChip control={control} /></>} help={t('steam.help')}>
+      <div className="flex flex-col">
+      {control.managed !== false && connected && (
+        <ByChild children={steamChildren} render={c => <ChildPlaytime child={c} service={STEAM} />} />
+      )}
+      <Connection
+        first={state !== 'loading' && !connected}
+        attention={state !== 'loading' && (!connected || steamChildren.length === 0 || control.managed === false)}
+        summary={state === 'loading' ? t('common.loading')
+          : state === 'down' ? <span className="text-amber-300">{t('steam.down')}</span>
+            : connected ? <LinkedSummary children={children} linked={steamChildren} connected={t('steam.connected')} />
+              : <span className="text-amber-300">⚠️ {t(status?.problem === 'unreachable' ? 'steam.unreachable' : status?.problem === 'expired' ? 'steam.expired' : 'steam.notConnected')}</span>}
+      >
       <StatusLine>
-        {state === 'loading' && <span>{t('common.loading')}</span>}
-        {state === 'down' && <span className="text-amber-300">{t('steam.down')}</span>}
-        {state === 'ready' && status?.sign_in_valid && (
+        {connected && (
           <span className="text-green-300">✓ {t('steam.connected')}{status.account_name ? ` (${status.account_name})` : ''}{expires ? ` · ${t('steam.until', { date: expires })}` : ''}</span>
-        )}
-        {state === 'ready' && !status?.sign_in_valid && (
-          <span className="text-amber-300">⚠️ {t(status?.problem === 'unreachable' ? 'steam.unreachable' : status?.problem === 'expired' ? 'steam.expired' : 'steam.notConnected')}</span>
         )}
         <a className={STATUS_LINK} href={`${STEAM_LOGIN_URL}?lang=${language}`} target="_blank" rel="noreferrer">
           {status?.sign_in_valid ? t('steam.reconnect') : t('steam.connect')}
@@ -131,8 +138,10 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
         <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
       </StatusLine>
       <div className="mb-3"><SecretHelp what="steam" /></div>
-
-      {control.managed !== false && state === 'ready' && status?.sign_in_valid && steamChildren.map(c => <ChildPlaytime key={c.id} child={c} service={STEAM} />)}
+      {connected && <ChildLinks provider="steam" children={children} onChanged={load} />}
+      <ManagedBy control={control} />
+      </Connection>
+      </div>
     </Section>
   )
 }
@@ -145,7 +154,9 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
   const [saved, setSaved] = useState<Schedule | null>(null)
   const [draft, setDraft] = useState<Schedule | null>(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  // Said in the card where the button was tapped.
+  const [message, setMessage] = useState<{ ok: boolean; text: string; at?: 'today' } | null>(null)
+  const week = useWeekMode(saved, draft, setDraft, { level: sameDays, flatten: oneSetting })
 
   const load = useCallback(() => {
     call<Schedule>(`/children/${child.id}/${service.path}/schedule`)
@@ -154,10 +165,10 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
   }, [child.id, service.path, t])
   useEffect(load, [load])
 
-  const run = (p: Promise<Schedule>, okText: string) => {
+  const run = (p: Promise<Schedule>, okText: string, at?: 'today') => {
     setBusy(true); setMessage(null)
-    p.then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: okText }) })
-      .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
+    p.then(s => { setSaved(s); setDraft(s); setMessage({ ok: true, text: okText, at }) })
+      .catch(e => setMessage({ ok: false, text: errorText(e, t), at }))
       .finally(() => setBusy(false))
   }
 
@@ -170,8 +181,10 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
   }
 
   const dirty = JSON.stringify(draft.days) !== JSON.stringify(saved.days) || draft.limits_on !== saved.limits_on
-  const setDay = (day: number, change: Partial<Day>) =>
-    setDraft({ ...draft, days: draft.days.map(d => (d.day === day ? { ...d, ...change } : d)) })
+  const setDays = (group: number[], change: Partial<Day> | 'custom') =>
+    setDraft({ ...draft, days: draft.days.map((d, i) => (
+      !group.includes(mondayFirst(d.day)) ? d : { ...d, ...(change === 'custom' ? { hours: saved.days[i].hours } : change) }
+    )) })
 
   const save = () => run(
     call<Schedule>(`/children/${child.id}/${service.path}/schedule`, 'PUT', {
@@ -187,18 +200,18 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
     t('steam.saved', { service: service.name }),
   )
   const setToday = (minutes: number | null, text: string) =>
-    run(call<Schedule>(`/children/${child.id}/${service.path}/today`, 'PUT', { minutes }), text)
+    run(call<Schedule>(`/children/${child.id}/${service.path}/today`, 'PUT', { minutes }), text, 'today')
 
   const today = saved.today
   return (
-    <div className="card mb-3 flex flex-col gap-3 text-sm">
+    <>
+    <div className="card mb-3 flex flex-col gap-2 text-sm">
       <div className="flex items-center justify-between">
         <h3 className="text-base font-bold" style={{ color: child.color }}>{child.name}</h3>
         <button className="btn btn-soft !px-3" onClick={load} disabled={busy}>↻ {t('common.refresh')}</button>
       </div>
 
       {/* Today */}
-      <div className="rounded-xl bg-sky-50 border border-sky-200 p-3 flex flex-col gap-2">
         <p>
           <span className="font-semibold">
             {t('steam.todayIs', { day: t('lists.dayNames').split(',')[mondayFirst(today.day)] })}
@@ -227,71 +240,127 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
             )}
           </>
         )}
-      </div>
+        {message?.at === 'today' && <Note ok={message.ok}>{message.text}</Note>}
+    </div>
 
-      {/* Weekly limits, like Steam's Playtime Limits page: a line per day, opened to change it */}
+    {/* The same limits as Steam's Playtime Limits page */}
+    <div className="card mb-3 flex flex-col gap-3 text-sm">
+      <h3 className="text-base font-bold">{t('week.title')}</h3>
       <Check checked={draft.limits_on} onChange={limits_on => setDraft({ ...draft, limits_on })}>
         <span className="font-semibold">{t('steam.limitPlay')}</span>
       </Check>
-      <p className="text-xs text-gray-600 -mt-2">
-        <Rich text={t('steam.zeroHelp', { name: child.name, service: service.name })} nodes={{ zero: <b>0 min</b> }} />
-      </p>
 
-      <div className={`flex flex-col divide-y divide-gray-200 ${draft.limits_on ? '' : 'opacity-50 pointer-events-none'}`}>
-        {WEEK_ORDER.map(i => {
-          const d = draft.days[i]
-          const h = d.hours
-          return (
-            <RowFold
-              key={i} title={<>{dayNames(t)[mondayFirst(i)]}{i === today.day ? ' •' : ''}</>}
-              summary={<>{minutesText(d.minutes, t)}<span className="block text-xs text-gray-600">{hoursText(h, t)}</span></>}
-            >
-              <div className="flex flex-col gap-2">
-                <Field label={t('steam.hoursLabel')}>
-                  <select
-                    className="field" value={h.mode}
-                    onChange={e => {
-                      const m = e.target.value
-                      setDay(i, { hours: m === 'range' ? { mode: 'range', from: '14:00', to: '20:00' } : m === 'none' ? { mode: 'none' } : m === 'custom' ? saved.days[i].hours : { mode: 'all' } })
-                    }}
-                  >
-                    <option value="all">{t('steam.optionAll')}</option>
-                    <option value="none">{t('steam.optionNone')}</option>
-                    <option value="range">{t('steam.optionRange')}</option>
-                    {saved.days[i].hours.mode === 'custom' && <option value="custom">{t('steam.optionCustom', { service: service.name })}</option>}
-                  </select>
-                </Field>
-                {h.mode === 'range' && (
-                  <div className="flex items-center gap-2">
-                    <select className="field flex-1" value={h.from} aria-label={t('familyLink.playStart')} onChange={e => setDay(i, { hours: { ...h, from: e.target.value } })}>
-                      {TIMES.slice(0, 48).map(time => <option key={time} value={time}>{time}</option>)}
-                    </select>
-                    <span>{t('limits.to')}</span>
-                    <select className="field flex-1" value={h.to} aria-label={t('familyLink.playEnd')} onChange={e => setDay(i, { hours: { ...h, to: e.target.value } })}>
-                      {TIMES.slice(1).map(time => <option key={time} value={time}>{time}</option>)}
-                    </select>
-                  </div>
-                )}
-                <Field label={t('limits.limit')}>
-                  <select
-                    className="field" value={d.minutes === null ? 'none' : String(d.minutes)}
-                    onChange={e => setDay(i, { minutes: e.target.value === 'none' ? null : Number(e.target.value) })}
-                  >
-                    <option value="none">{t('steam.noLimit')}</option>
-                    {[...new Set([...LIMIT_OPTIONS, ...(d.minutes === null ? [] : [d.minutes])])].sort((a, b) => a - b)
-                      .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
-                  </select>
-                </Field>
+      <div className={`flex flex-col gap-3 ${draft.limits_on ? '' : 'opacity-50 pointer-events-none'}`} inert={!draft.limits_on}>
+        <WeekChoice mode={week.mode} onChange={week.choose} />
+        <div className="flex flex-col divide-y divide-gray-200">
+          {GROUPS[week.mode].map(group => {
+            const d = draft.days[stored(group[0])]
+            const fields = (
+              <DayFields
+                day={d} service={service} onChange={change => setDays(group, change)}
+                custom={saved.days[stored(group[0])].hours.mode === 'custom' && sameDays(saved, group)}
+              />
+            )
+            if (week.mode === 'day') {
+              return (
+                <RowFold
+                  key={group[0]} title={<>{groupName('day', group, t)}{d.day === today.day ? ' •' : ''}</>}
+                  summary={<>{minutesText(d.minutes, t)}<span className="block text-xs text-gray-600">{hoursText(d.hours, t)}</span></>}
+                >
+                  {fields}
+                </RowFold>
+              )
+            }
+            return (
+              <div key={`${week.mode}${group[0]}`} role="group" aria-label={groupName(week.mode, group, t)} className="py-3 first:pt-0 flex flex-col gap-2">
+                <p className="font-semibold">{groupName(week.mode, group, t)}</p>
+                {fields}
               </div>
-            </RowFold>
-          )
-        })}
+            )
+          })}
+        </div>
+        {draft.days.some(d => d.minutes === 0) && (
+          <p className="text-xs text-gray-600">
+            <Rich text={t('steam.zeroHelp', { name: child.name, service: service.name })} nodes={{ zero: <b>0 min</b> }} />
+          </p>
+        )}
       </div>
 
       <SaveBar
-        dirty={dirty} busy={busy} onSave={save} onCancel={() => setDraft(saved)} message={message}
+        dirty={dirty} busy={busy} onSave={save} onCancel={() => { week.reset(); setDraft(saved) }} message={message?.at ? null : message}
         label={t(busy ? 'steam.sending' : 'steam.save', { service: service.name })}
       />
+    </div>
+    </>
+  )
+}
+
+// ─── The week in one setting, or two (week.tsx) ───────────────────────────────
+
+function sameDays(s: Schedule, group: number[]): boolean {
+  const [first, ...others] = group.map(w => s.days[stored(w)])
+  return others.every(d => d.minutes === first.minutes && JSON.stringify(d.hours) === JSON.stringify(first.hours))
+}
+
+// The group's first day for all of them. Several ranges a day can't be copied (they are only ever
+// kept as they are): a day without them is taken, else the whole stretch from first to last.
+function oneSetting(s: Schedule, group: number[]): Schedule {
+  const days = group.map(w => s.days[stored(w)])
+  const { minutes, hours: found } = days.find(d => d.hours.mode !== 'custom') ?? days[0]
+  let hours = found
+  if (hours.mode === 'custom') {
+    const times = hours.ranges.flat().sort()
+    hours = { mode: 'range', from: times[0], to: times[times.length - 1] }
+  }
+  return { ...s, days: s.days.map(d => (group.includes(mondayFirst(d.day)) ? { ...d, minutes, hours } : d)) }
+}
+
+function DayFields({ day, service, custom, onChange }: {
+  day: Day; service: PlaytimeService
+  custom: boolean // several ranges set in the service, which can be kept
+  onChange: (change: Partial<Day> | 'custom') => void
+}) {
+  const t = useT()
+  const h = day.hours
+  // A time set in the service itself can be between two of ours.
+  const times = (list: string[], value: string) => [...new Set([...list, value])].sort().map(time => <option key={time} value={time}>{time}</option>)
+  return (
+    <div className="flex flex-col gap-2">
+      <Field label={t('steam.hoursLabel')}>
+        <select
+          className="field" value={h.mode}
+          onChange={e => {
+            const m = e.target.value
+            onChange(m === 'custom' ? 'custom' : { hours: m === 'range' ? { mode: 'range', from: '14:00', to: '20:00' } : m === 'none' ? { mode: 'none' } : { mode: 'all' } })
+          }}
+        >
+          <option value="all">{t('steam.optionAll')}</option>
+          <option value="none">{t('steam.optionNone')}</option>
+          <option value="range">{t('steam.optionRange')}</option>
+          {custom && <option value="custom">{t('steam.optionCustom', { service: service.name })}</option>}
+        </select>
+      </Field>
+      {h.mode === 'range' && (
+        <div className="flex items-center gap-2">
+          <select className="field flex-1" value={h.from} aria-label={t('familyLink.playStart')} onChange={e => onChange({ hours: { ...h, from: e.target.value } })}>
+            {times(TIMES.slice(0, 48), h.from)}
+          </select>
+          <span>{t('limits.to')}</span>
+          <select className="field flex-1" value={h.to} aria-label={t('familyLink.playEnd')} onChange={e => onChange({ hours: { ...h, to: e.target.value } })}>
+            {times(TIMES.slice(1), h.to)}
+          </select>
+        </div>
+      )}
+      <Field label={t('limits.limit')}>
+        <select
+          className="field" value={day.minutes === null ? 'none' : String(day.minutes)}
+          onChange={e => onChange({ minutes: e.target.value === 'none' ? null : Number(e.target.value) })}
+        >
+          <option value="none">{t('steam.noLimit')}</option>
+          {[...new Set([...LIMIT_OPTIONS, ...(day.minutes === null ? [] : [day.minutes])])].sort((a, b) => a - b)
+            .map(m => <option key={m} value={m}>{m === 0 ? t('limits.zero') : minutesText(m, t)}</option>)}
+        </select>
+      </Field>
     </div>
   )
 }

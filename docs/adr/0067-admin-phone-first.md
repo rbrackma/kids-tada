@@ -114,7 +114,8 @@ searches and stops at 100.
 - A rule reads as a sentence while closed: the child, on or paused, which list, what it gives and where.
   Open, it holds every action: minutes, pause, another place, delete.
 - No child switch at the top of the pages. With one block per child everything fits below each other,
-  and a hidden child is one a parent forgets.
+  and a hidden child is one a parent forgets. Changed for the limits of Écrans, one page per system
+  ([ADR-0082](0082-screens-one-page-per-system.md)).
 
 ## Alternatives considered
 
