@@ -67,6 +67,5 @@ example, 11–15 means "2 or better".
 
 ```bash
 docker logs kids-tada-school-schulmanager --tail 100
-curl http://<nas>:8006/health
-curl -X POST http://<nas>:8006/sync
+curl http://<nas>:9999/api/modules/school/health
 ```

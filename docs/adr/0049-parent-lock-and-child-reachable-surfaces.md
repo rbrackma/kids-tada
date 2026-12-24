@@ -1,8 +1,8 @@
 # ADR-0049: Parent Lock, Closed Module Ports, and a Safe "Renew" QR on the Kiosk
 
 **Date:** 2026-12-12
-**Status:** **Partly built.** Layer 2, the code on Admin, since 2026-12-24 (see « The code of Admin, as built »).
-The module ports (layer 1) are still open.
+**Status:** **Partly built.** The closed module ports (layer 1) and the code on Admin (layer 2), since 2026-12-24
+(see « The code of Admin, as built »). Of layer 3, only Steam.
 
 **See also:** [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (plain `http` at home, the risk accepted) ·
 [ADR-0043](0043-admin-modules-panel-and-tabs.md) (Admin has no authentication, by
@@ -110,16 +110,14 @@ Its checklist:
 
 **What it doesn't do yet:**
 
-- **The modules' own ports** (8001 to 8006, 8008) answer without the code to whoever knows them: layer 1, planned as step 1 of
-  [ADR-0084](0084-https-at-home-with-lets-encrypt.md).
 - **The Wi-Fi is plain `http`:** the code and the cookie can be read by somebody who records the traffic (ADR-0075).
 - **What the kiosk may do, any device may do:** tick a task, claim a reward, start a superhero.
 
 ## Built since (December 2026)
 
-- **Layer 1, partly:** the Steam module keeps a QR sign-in only if it's an adult of the
-  children's family (ADR-0048, "renewing the sign-in from the kiosk"). Module ports are still
-  published.
+- **Layer 1:** no module publishes a port; Admin reaches them through the backend, behind the code
+  ([ADR-0084](0084-https-at-home-with-lets-encrypt.md), step 1). The Steam module keeps a QR sign-in only if it's an
+  adult of the children's family (ADR-0048, "renewing the sign-in from the kiosk").
 - **Layer 3, for Steam:** the kiosk's ⚙️ with the state and the renewal QR code. It's safe without
   the parent lock, because completing it needs a parent's Steam app *and* passes the adult check,
   and the kiosk never links into Admin. Family Link renewal on the kiosk is not built (its cookie

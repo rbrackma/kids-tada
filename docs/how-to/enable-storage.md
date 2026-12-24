@@ -263,7 +263,7 @@ review the folder matching in Admin once, in September.
 | Asked to sign in again after a restart | The sign-in volume was lost or renamed. Repeat step 5 |
 | `Failed to upload` for one file | Check it is readable: `ls -ln` — a file only its owner can read (`600`, other owner) cannot be uploaded. Scans are `664` and fine |
 | Nothing in Admin, or « Aucun dossier d'enfant trouvé » | The NAS folder name must equal the child's display name on the kiosk, under the share the watcher mounts (`STORAGE_SHARE_PATH`) |
-| The card is missing from Admin | The `kids-tada-storage` container is not running (`storage` not in `COMPOSE_PROFILES`), or port 8003 is not reachable from your browser |
+| The card is missing from Admin | The `kids-tada-storage` container is not running (`storage` not in `COMPOSE_PROFILES`) |
 | A folder has thousands of files and Admin says so | Only the first `STORAGE_MAX_FILES` (20 000) are followed; point it at the school folder, not a whole library |
 | A stray empty folder appeared in the child's OneDrive | `STORAGE_CHILD1_REMOTE` was mistyped: with a folder set, the client **creates it online if it cannot find it**. Fix the value and delete the empty folder in OneDrive |
 | An editor's temporary file shows up | Add its pattern to `STORAGE_IGNORE` (comma-separated; this replaces the defaults, which already skip lock, temp, hidden and Synology files) |

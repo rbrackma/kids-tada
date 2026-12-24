@@ -1074,7 +1074,7 @@ export const de: Same<typeof fr> = {
   },
   homework: {
     help: 'Die Hausaufgaben kommen aus dem System der Schule, nicht aus Google Tasks. Das Modul hat seine eigene Datenbank; hier stellst du die Farben der Fächer und die Schuljahre ein.',
-    down: 'Das Modul ist unter {url} nicht erreichbar. Das ist normal, wenn es nicht eingerichtet ist; sonst prüfe den Container {container}.',
+    down: 'Das Modul ist nicht erreichbar. Das ist normal, wenn es nicht eingerichtet ist; sonst prüfe den Container {container}.',
     undoDown: 'Das Hausaufgabenmodul ist nicht erreichbar — versuche es erneut, wenn es wieder da ist.',
     undoFailed: 'Diese Hausaufgabe konnte nicht zurückgesetzt werden.',
     count: { one: '{count} Hausaufgabe', other: '{count} Hausaufgaben' },
@@ -1162,7 +1162,7 @@ export const de: Same<typeof fr> = {
   },
   scans: {
     help: 'Für jeden Scan schlägt das Modul ein Kind und ein Fach vor; das Kind bestätigt oder korrigiert am Kiosk. Hier stellst du ein, wie es entscheidet. Änderungen werden in seiner Datenbank gespeichert und gelten sofort für wartende Dokumente.',
-    down: 'Das Modul ist unter {url} nicht erreichbar. Das ist normal, wenn es nicht eingerichtet ist; sonst prüfe den Container {container} ({profiles}).',
+    down: 'Das Modul ist nicht erreichbar. Das ist normal, wenn es nicht eingerichtet ist; sonst prüfe den Container {container} ({profiles}).',
     unreachable: 'Das Sortiermodul ist nicht erreichbar.',
     rulesSaved: 'Regeln gespeichert.',
     foldersSaved: 'Ordner gespeichert.',
@@ -1300,7 +1300,7 @@ export const de: Same<typeof fr> = {
   },
   lock: {
     title: 'Admin-Code',
-    help: 'Freiwillig. Mit einem Code verweigert der Server jedem Gerät, das ihn nicht eingegeben hat, alles, was der Bildschirm der Kinder nicht braucht. Die Seiten der Module (Schule, Scans, Dateien, Bildschirmzeit) antworten noch jedem, der ihre genaue Adresse kennt.',
+    help: 'Freiwillig. Mit einem Code verweigert der Server jedem Gerät, das ihn nicht eingegeben hat, alles, was der Bildschirm der Kinder nicht braucht.',
     switch: 'Nach einem 6-stelligen Code fragen',
     on: 'Nur einmal pro Gerät. Der Bildschirm der Kinder braucht ihn nicht.',
     off: 'Jeder in deinem WLAN kann Admin öffnen.',

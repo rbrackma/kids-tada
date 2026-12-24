@@ -30,6 +30,9 @@ services:
       context: ./backend
       args: *build-args
       labels: *local-build
+    # Admin and the kiosk don't need this port (they pass /api on themselves): it is for the API's own
+    # pages (/docs) and for a kiosk page opened before ADR-0084. The modules publish no port at all: Admin
+    # reaches them through the backend, which asks for its code first.
     ports:
       - "8000:8000"
     volumes:
@@ -67,8 +70,6 @@ services:
       context: ./modules/pronote
       args: *build-args
       labels: *local-build
-    ports:
-      - "8001:8001"
     volumes:
       - kids-tada-school-pronote-data:/app/data
       # Same reason as the backend: pydantic-settings only reads the dynamic
@@ -97,8 +98,6 @@ services:
       context: ./modules/schulmanager
       args: *build-args
       labels: *local-build
-    ports:
-      - "8006:8006"
     volumes:
       - kids-tada-school-schulmanager-data:/app/data
       # pydantic-settings only reads the dynamic SCHULMANAGER_* fields from a real file.
@@ -181,8 +180,6 @@ services:
       context: ./modules/classify
       args: *build-args
       labels: *local-build
-    ports:
-      - "8002:8002"
     volumes:
       - kids-tada-scanner-classifier-data:/app/data
       # Same folder the scan module writes to. Docker on Synology will not create it.
@@ -216,8 +213,6 @@ services:
       context: ./modules/storage
       args: *build-args
       labels: *local-build
-    ports:
-      - "8003:8003"
     volumes:
       - kids-tada-storage-data:/app/data
       # Defaults to the scans share, so a scan a child files lands in the folder that is synced
@@ -251,8 +246,6 @@ services:
       context: ./modules/familylink
       args: *build-args
       labels: *local-build
-    ports:
-      - "8004:8004"
     volumes:
       - kids-tada-familylink-data:/app/data
       - ./.env:/app/.env:ro
@@ -278,8 +271,6 @@ services:
       context: ./modules/steam
       args: *build-args
       labels: *local-build
-    ports:
-      - "8005:8005"
     volumes:
       - kids-tada-steam-data:/app/data
       - ./.env:/app/.env:ro
@@ -305,8 +296,6 @@ services:
       context: ./modules/familysafety
       args: *build-args
       labels: *local-build
-    ports:
-      - "8008:8008"
     volumes:
       - kids-tada-familysafety-data:/app/data
       - ./.env:/app/.env:ro

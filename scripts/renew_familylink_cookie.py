@@ -6,7 +6,8 @@
 What it does, in order:
 
 0. **Asks for your Kids-TaDa Admin's address** (the parents' dashboard, for example
-   `http://192.168.1.20:9999`). The Family Link module runs on the same machine, on port 8004.
+   `http://192.168.1.20:9999`). The Family Link module is reached through it, so if you set a code
+   on Admin, it is asked here too.
 1. **Opens Firefox** with a brand-new, empty profile of its own, on familylink.google.com.
    Firefox, not Edge or Chrome: those tie a Google session to the computer's security chip
    (device-bound sessions), so a session copied out of them can't be renewed and dies about
@@ -19,15 +20,14 @@ What it does, in order:
 4. **Closes that Firefox without signing out, and deletes the profile.** From then on the
    NAS module is the only holder of the session. A browser still open on it would compete
    with the module's own refreshes.
-5. **Sends the cookie to the module** (`POST /admin/cookie` on port 8004), then asks the
+5. **Sends the cookie to the module** (through Admin's address), then asks the
    module whether Google accepts it.
 
 Nothing is written to disk except Firefox's own temporary profile, which is deleted in
 step 4. Needs only Python 3.9+ and Firefox: no extra package.
 
 Options:
-    --nas HOST        skip the question: the NAS's address, or the module's full URL
-                      (port 8004 by default)
+    --nas HOST        skip the question: Admin's address (port 9999 by default)
     --firefox PATH    where Firefox is, if it isn't found by itself
     --wait MINUTES    how long to wait for the sign-in (default 10)
 """
@@ -35,6 +35,8 @@ Options:
 from __future__ import annotations
 
 import argparse
+import getpass
+import http.cookiejar
 import json
 import os
 import platform
@@ -53,7 +55,11 @@ FAMILY_LINK = "https://familylink.google.com/"
 # The account's own cookies: once these are in the profile, the sign-in is done.
 # (Firefox never gets __Secure-1PSIDTS at sign-in: Google gives it to Chromium browsers.)
 SIGNED_IN = {"SAPISID", "__Secure-1PSID", "__Host-1PLSID"}
-DEFAULT_MODULE_URL = "http://localhost:8004"
+ADMIN_PORT = 9999
+MODULE = "/api/modules/familylink"  # where Admin passes requests on to the module (ADR-0084)
+
+# Keeps the cookie Admin gives for its code, for this run only.
+browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
 def say(message: str = "") -> None:
@@ -172,7 +178,7 @@ def wait_for_sign_in(profile: Path, minutes: float) -> list[tuple[str, str, str]
 
 
 def ask_admin_url() -> str:
-    """Asks for the Admin's address and returns the Family Link module's, on the same host."""
+    """Asks for the Admin's address."""
     say("What is the URL of your Kids-TaDa admin (the parents' dashboard)?")
     say("  For example http://192.168.1.20:9999 (the address you open Admin with).")
     while True:
@@ -182,22 +188,26 @@ def ask_admin_url() -> str:
             fail("No answer. Run this again, or give the NAS's address with --nas.")
         if not answer:
             continue
-        parsed = urllib.parse.urlparse(answer if "://" in answer else f"http://{answer}")
-        if parsed.hostname:
-            module = f"{parsed.scheme}://{parsed.hostname}:8004"
-            say(f"  The Family Link module should be at {module}.")
-            return module
+        base = admin_url(answer)
+        if base:
+            return base
         say("  That doesn't look like an address. Try again, for example http://192.168.1.20:9999")
 
 
-def module_url(given: str | None) -> str:
-    raw = (given or os.environ.get("FAMILYLINK_MODULE_URL") or DEFAULT_MODULE_URL).strip().rstrip("/")
-    if "://" not in raw:
-        raw = f"http://{raw}"
-    host_part = raw.split("://", 1)[1]
-    if ":" not in host_part.split("/", 1)[0]:
-        raw = f"{raw}:8004"
-    return raw
+def admin_url(given: str) -> str | None:
+    """`192.168.1.20`, or the address as copied from the browser, `#page` included."""
+    given = given.strip()
+    try:
+        parsed = urllib.parse.urlparse(given if "://" in given else f"http://{given}")
+        port = parsed.port
+    except ValueError:
+        return None
+    if not parsed.hostname or parsed.scheme not in ("http", "https"):
+        return None
+    if port is None and parsed.scheme == "http":
+        port = ADMIN_PORT
+    host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+    return f"{parsed.scheme}://{host}" + (f":{port}" if port else "")
 
 
 def call(url: str, payload: dict | None = None, timeout: float = 20) -> tuple[int | None, dict]:
@@ -205,7 +215,7 @@ def call(url: str, payload: dict | None = None, timeout: float = 20) -> tuple[in
     request = urllib.request.Request(url, data=data, method="POST" if data else "GET",
                                      headers={"Content-Type": "application/json"} if data else {})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with browser.open(request, timeout=timeout) as response:
             return response.status, json.loads(response.read().decode() or "{}")
     except urllib.error.HTTPError as exc:
         return exc.code, {}
@@ -213,11 +223,26 @@ def call(url: str, payload: dict | None = None, timeout: float = 20) -> tuple[in
         return None, {}
 
 
+def give_code(admin: str) -> None:
+    """Only when a code is set on Admin (ADR-0049)."""
+    status, lock = call(f"{admin}/api/admin/lock", timeout=8)
+    if status is None or "enabled" not in lock:
+        fail(f"No Kids-TaDa Admin answers at {admin}. Is the NAS on, is that Admin's address, and is "
+             "Kids-TaDa up to date on the NAS?")
+    while not lock["unlocked"]:
+        code = getpass.getpass("  The 6-digit code of Admin (it isn't shown while you type): ").strip()
+        status, _ = call(f"{admin}/api/admin/lock/open", {"code": code})
+        if status == 204:
+            return
+        if status == 429:
+            fail("Too many wrong codes. Wait 15 minutes, then run this again.")
+        say("  That isn't the right code.")
+
+
 def check_module(base: str) -> None:
     status, body = call(f"{base}/health", timeout=8)
-    if status is None:
-        fail(f"Can't reach the Family Link module at {base}. Is the NAS on, is that Admin's address, "
-             "and is the Family Link module running (COMPOSE_PROFILES=familylink)?")
+    if status != 200:
+        fail("Admin answers, but the Family Link module doesn't. Is it running (COMPOSE_PROFILES=familylink)?")
     if body.get("provider") not in (None, "familylink"):
         fail(f"{base} answers, but it isn't the Family Link module.")
 
@@ -248,13 +273,17 @@ def main() -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Renew the Family Link module's Google session with Firefox.")
-    parser.add_argument("--nas", help="the NAS's address or the module's URL (port 8004 by default)")
+    parser.add_argument("--nas", help="Admin's address (port 9999 by default)")
     parser.add_argument("--firefox", help="path to Firefox, if it isn't found by itself")
     parser.add_argument("--wait", type=float, default=10, help="minutes to wait for the sign-in (10)")
     args = parser.parse_args()
 
-    base = module_url(args.nas) if args.nas else ask_admin_url()
-    say(f"\n1/5  Checking the Family Link module at {base}…")
+    admin = admin_url(args.nas) if args.nas else ask_admin_url()
+    if not admin:
+        fail("--nas doesn't look like an address. For example: --nas 192.168.1.20")
+    give_code(admin)
+    base = f"{admin}{MODULE}"
+    say("\n1/5  Checking the Family Link module…")
     check_module(base)
 
     firefox = find_firefox(args.firefox)

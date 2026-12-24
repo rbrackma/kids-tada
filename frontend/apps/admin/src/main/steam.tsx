@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLanguage, useLocale } from '@kids-tada/i18n'
-import { ChildSummary } from '../shared'
+import { ChildSummary, moduleApi } from '../shared'
 import { call, errorText, HttpError } from '../request'
 import { useT, type T } from '../i18n'
 import { Check, Field, Note, Rich, RowFold, STATUS_LINK } from '../ui'
@@ -48,7 +48,7 @@ const TIMES = Array.from({ length: 49 }, (_, i) => `${String(Math.floor(i / 2)).
 const LIMIT_OPTIONS = [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 480, 600, 720]
 const STEAM_FAMILY_URL = 'https://store.steampowered.com/account/familymanagement'
 // The module's own sign-in page, on the same machine as this Admin.
-const STEAM_LOGIN_URL = `${window.location.protocol}//${window.location.hostname}:8005/admin/login`
+const STEAM_LOGIN_URL = `${moduleApi('steam')}/admin/login`
 
 export function minutesText(m: number | null, t: T): string {
   if (m === null) return t('time.noLimit')

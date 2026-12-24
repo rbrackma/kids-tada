@@ -66,8 +66,8 @@ leads to the right section.
 
 ## 2. Sign in with a QR code
 
-Admin → Famille → 📱 Écrans → 🎮 Steam → **Se connecter (QR code)** opens the module's page
-(`http://<nas>:8005/admin/login`). Click **Afficher le QR code**.
+Admin → Famille → 📱 Écrans → 🎮 Steam → **Se connecter (QR code)** opens a page.
+Click **Afficher le QR code**.
 [How the Steam connection works](steam-connection-explained.md) shows every screen you'll meet,
 including the one-time Steam Guard setup if your Steam app doesn't have it yet. Then on your
 phone, in the **Steam mobile app** signed in as the **parent** account: **Steam Guard** tab (the
@@ -87,7 +87,7 @@ The page says *Connecté* and shows how long the sign-in lasts (about 200 days).
 > Steam change makes grants fail with *EResult 15*, store the PIN once (it never appears in a
 > reply or a log):
 > ```bash
-> curl -X POST http://<nas>:8005/admin/pin -H "Content-Type: application/json" -d '{"pin": "…"}'
+> sudo docker exec kids-tada-steam python -c "import urllib.request,json; r=urllib.request.Request('http://localhost:8005/admin/pin', data=json.dumps({'pin':'…'}).encode(), headers={'Content-Type':'application/json'}); print(urllib.request.urlopen(r).read().decode())"
 > ```
 
 ## 3. Say which account is whose
@@ -105,8 +105,7 @@ afterwards must match the ones in Steam.
 This **does** change the child's limit today (+5 minutes, until midnight):
 
 ```bash
-curl -X POST http://<nas>:8005/grant -H "Content-Type: application/json" \
-  -d '{"reward_id": "test-1", "child": "child1", "minutes": 5}'
+sudo docker exec kids-tada-steam python -c "import urllib.request,json; r=urllib.request.Request('http://localhost:8005/grant', data=json.dumps({'reward_id':'test-1','child':'child1','minutes':5}).encode(), headers={'Content-Type':'application/json'}); print(urllib.request.urlopen(r).read().decode())"
 # {"reward_id":"test-1","granted":true,"base_minutes":60,"new_minutes":65}
 ```
 
@@ -154,11 +153,8 @@ the same settings, and **↻ Rafraîchir** shows what's in Steam right now.
 
 ---
 
-> ⚠️ **Known exposure.** Like every Kids-TaDa module, the Steam module's port (`8005`) answers anyone
-> on your home network with no password, and so does Admin. A child who finds it could raise their
-> own Steam time. A parent lock is proposed in
-> [ADR-0049](../adr/0049-parent-lock-and-child-reachable-surfaces.md); until then, don't share these
-> addresses.
+> ⚠️ **Admin is open to everyone on your home network** until you set [a code](../security.md#a-code-on-admin).
+> A child who finds it could raise their own Steam time. The module itself has no address on the network.
 
 ## When the sign-in runs out
 

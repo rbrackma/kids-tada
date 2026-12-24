@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { Field, FoldedList, Note, Rich, Section, Switch } from '../ui'
 import { errorText, httpError } from '../request'
+import { moduleApi } from '../shared'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { ask, tell } from '../dialog'
@@ -13,10 +14,10 @@ import { ask, tell } from '../dialog'
 // *how* it decides — the nicknames it recognises and the words it looks for — and sees
 // what it did with recent scans and why, so a change can be judged by its effect.
 //
-// Like the homework module's section this calls the module directly rather than through
-// the backend: the rules are the module's own, not part of any shared contract.
+// Like the homework module's section this speaks to the module itself, the backend only
+// passes it on: the rules are the module's own, not part of any shared contract.
 
-const CLASSIFY_API = `${window.location.protocol}//${window.location.hostname}:8002`
+const CLASSIFY_API = moduleApi('scans')
 
 type Word = { word: string; source: 'builtin' | 'custom'; removed: boolean }
 
@@ -907,7 +908,6 @@ export default function ClassifyManager({ children, sub }: { children: ChildColo
         <Rich
           text={t('scans.down')}
           nodes={{
-            url: <code className="font-mono">{CLASSIFY_API}</code>,
             container: <code className="font-mono">kids-tada-scanner-classifier</code>,
             profiles: <code className="font-mono">COMPOSE_PROFILES=scan,classify</code>,
           }}

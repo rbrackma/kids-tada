@@ -60,6 +60,8 @@ through `app/services/pause.py`:
   opens this address: what do they see, what can they change?"
 - **A new address of the backend asks for Admin's code by itself.** Add it to `OPEN` (`backend/app/api/admin_code.py`) only if the kiosk
   or a module needs it, and it neither shows nor changes what is a parent's.
+- **A module publishes no port** in `compose.yml`. What a parent needs of it goes under `/admin/…` in the module, and Admin reaches it
+  through `backend/app/api/module_gate.py`, behind the code (ADR-0084).
 
 ## In the same pull request
 

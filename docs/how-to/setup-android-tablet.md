@@ -157,4 +157,4 @@ anything still looks stale, press **🔄 Rafraîchir**.
 | The USB button does nothing while the screen is off | Your tablet blocks wake-up from USB; rely on the schedule / motion detection, or the power key |
 | Screen wakes on its own at night | Lower Fully's motion-detection sensitivity, or disable motion detection during the sleep schedule |
 | A lock screen appears after waking | Set **Screen lock** to **None** |
-| Kiosk can't reach the backend | Same as the Chromebook: check the NAS IP, and that ports 8000 and 12345 are reachable on the LAN |
+| Kiosk can't reach the backend | Same as the Chromebook: check the NAS IP, and that port 12345 is reachable on the LAN |

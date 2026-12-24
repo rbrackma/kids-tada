@@ -115,10 +115,8 @@ def provider_enabled() -> bool:
 def provider_location() -> tuple[str, int] | None:
     """Which school module serves homework, as (container, port), for the Admin.
 
-    Admin talks to the module's own admin surface directly (ADR-0022), so it
-    must know which module that is: Pronote on 8001, or Schulmanager on 8006
-    (ADR-0055). Each module publishes the same port on the NAS as inside the
-    compose network, so the port of `HOMEWORK_PROVIDER_URL` is the one to use.
+    Pronote or Schulmanager (ADR-0055). Admin names the container when it doesn't
+    answer, and calls it through app/api/module_gate.py.
     """
     if not settings.homework_provider_url:
         return None

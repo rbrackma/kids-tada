@@ -21,11 +21,8 @@ import Celebration from './Celebration'
 import { HomeworkLinkBadges, HomeworkLinkList, LinkQrCode } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
 import { CACHE_PREFIX } from './cachePrefix'
+import { API } from './api'
 import { schoolHoliday, type Holiday } from './schoolHolidays'
-
-// Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
-// by IP must reach the backend on the NAS too, not its own localhost.
-const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
 // ─── Reward unit icon (admin-configurable: coin/star/heart/poop or custom emoji) ────────────────
 //

@@ -2,9 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
 import App from './App'
-import { installCookie } from './lock'
+import { watchForCode } from './lock'
 
-installCookie()
+watchForCode()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

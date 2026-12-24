@@ -42,6 +42,8 @@ function byStatus(status: number): keyof typeof fr.failure.status {
 /** Why a request failed. Without a code this screen knows, a general sentence, then the server's own words. */
 export function errorText(error: unknown, t: T): string {
   if (!(error instanceof HttpError)) return t('failure.silent')
+  // The web server's own words: the backend itself didn't answer.
+  if ((error.status === 502 || error.status === 504) && !error.code && !error.detail) return t('failure.silent')
   if (isCode(error.code)) return t(`failure.code.${error.code}`)
   return `${t(`failure.status.${byStatus(error.status)}`)} (${error.detail ?? error.status})`
 }

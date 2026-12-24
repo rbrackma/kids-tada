@@ -127,8 +127,8 @@ optional · profile familysafety · see ADR-0066}}
   API -.->|"documents contract, only if configured"| CLSMOD
   SCANMOD -.->|"PDFs into the scans share"| CLSMOD
   CLSMOD -.->|"filed into child folders"| STOMOD
-  ADMIN -.->|"direct: rules, recent scans, recent files"| CLSMOD
-  ADMIN -.->|"direct: recent files"| STOMOD
+  API -.->|"for Admin: rules, recent scans"| CLSMOD
+  API -.->|"for Admin: recent files"| STOMOD
   API -->|candidate rows + approved files| GIFS
   GIFSCHED -->|downloads new candidates, dedup by giphy_id| GIFS
   MIGRATE -.->|schema created via create_all\nat FastAPI startup instead| DB

@@ -31,6 +31,7 @@ from app.api.household import router as household_router
 from app.api.kiosk_playtime import router as kiosk_playtime_router
 from app.api.language import router as language_router
 from app.api.memory import router as memory_router
+from app.api.module_gate import router as module_gate_router
 from app.api.modules import router as modules_router
 from app.api.offline_export import router as offline_export_router
 from app.api.reward_unit import router as reward_unit_router
@@ -244,7 +245,8 @@ app.add_middleware(
     # Host-agnostic on purpose: a LAN client hits the Screen/Admin apps by the NAS's
     # own IP or hostname, never "localhost" — only the two frontend ports are fixed.
     allow_origin_regex=r"^https?://[^/]+:(12345|9999)$",
-    # For the cookie of the code. Another website still can't use it: it is SameSite=Strict.
+    # Both apps now come through their own address (ADR-0084), so this only serves a page opened before
+    # that update, until it reloads. Another website can't use the cookie: it is SameSite=Strict.
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -270,6 +272,7 @@ app.include_router(kiosk_playtime_router)
 app.include_router(household_router)
 app.include_router(language_router)
 app.include_router(modules_router)
+app.include_router(module_gate_router)
 app.include_router(memory_router)
 app.include_router(offline_export_router)
 app.include_router(confirm_delay_router)

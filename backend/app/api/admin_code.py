@@ -78,8 +78,7 @@ class NewCode(Code):
 
 
 def _give_cookie(request: Request, response: Response, value: str) -> None:
-    # HttpOnly: no page can read it. Strict: no other website can use it. The name of the NAS is shared
-    # by all its ports, so Admin on 9999 and the backend on 8000 see the same cookie.
+    # HttpOnly: no page can read it. Strict: no other website can use it.
     response.set_cookie(
         COOKIE, value, max_age=int(admin_code.KEEP.total_seconds()), httponly=True, samesite="strict",
         secure=request.url.scheme == "https",

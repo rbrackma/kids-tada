@@ -4,11 +4,11 @@
 // built JS/CSS bundle), falling back to whatever was last cached when the
 // network is unreachable — so a hard refresh while the LAN/NAS is down still
 // shows the kiosk's last-loaded page instead of the browser's own offline
-// error. Deliberately leaves cross-origin requests (the backend API on :8000)
+// error. Deliberately leaves the backend's answers (/api)
 // untouched — those get their own staleness handling in the app itself (see
 // App.tsx's localStorage-based cache), since API data needs a "how stale is
 // this" timestamp, not a raw HTTP response cache.
-const CACHE_NAME = 'kiosk-shell-v1'
+const CACHE_NAME = 'kiosk-shell-v2'
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -25,7 +25,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const { request } = event
   if (request.method !== 'GET') return
-  if (new URL(request.url).origin !== self.location.origin) return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
   event.respondWith(
     fetch(request)

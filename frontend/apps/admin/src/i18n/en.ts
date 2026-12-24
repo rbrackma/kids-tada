@@ -1074,7 +1074,7 @@ export const en: Same<typeof fr> = {
   },
   homework: {
     help: "Homework comes from the school's system, not from Google Tasks. The module keeps its own database; here you set the subject colours and the school years.",
-    down: "The module can't be reached at {url}. That's normal if it isn't deployed; otherwise check the container {container}.",
+    down: "The module can't be reached. That's normal if it isn't deployed; otherwise check the container {container}.",
     undoDown: "The homework module can't be reached — try again when it's back.",
     undoFailed: "This homework couldn't be undone.",
     count: { one: '{count} item', other: '{count} items' },
@@ -1162,7 +1162,7 @@ export const en: Same<typeof fr> = {
   },
   scans: {
     help: 'For each scan the module suggests a child and a subject; the child accepts or corrects it on the kiosk. Here you set how it decides. Changes are stored in its database and apply at once to waiting documents.',
-    down: "The module can't be reached at {url}. That's normal if it isn't deployed; otherwise check the container {container} ({profiles}).",
+    down: "The module can't be reached. That's normal if it isn't deployed; otherwise check the container {container} ({profiles}).",
     unreachable: "The sorting module can't be reached.",
     rulesSaved: 'Rules saved.',
     foldersSaved: 'Folders saved.',
@@ -1300,7 +1300,7 @@ export const en: Same<typeof fr> = {
   },
   lock: {
     title: 'Admin code',
-    help: 'Optional. With a code, the server refuses everything the children’s screen doesn’t use, to any device that hasn’t given it. The modules’ pages (school, scans, files, screen time) still answer to anyone who knows their exact address.',
+    help: 'Optional. With a code, the server refuses everything the children’s screen doesn’t use, to any device that hasn’t given it.',
     switch: 'Ask for a 6-digit code',
     on: 'Asked only once per device. The children’s screen doesn’t need it.',
     off: 'Anyone on your Wi-Fi can open Admin.',

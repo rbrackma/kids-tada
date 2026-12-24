@@ -44,7 +44,7 @@ const de: Same<typeof fr> = {
       },
       child: {
         q: 'Kann mein Kind Admin öffnen?',
-        a: 'Ja, wenn es im WLAN ist und die Adresse kennt, außer du legst einen Code fest: Admin → System → Optionen → „Admin-Code“. Jedes Gerät fragt einmal danach, der Bildschirm der Kinder nie.\n\nOhne Code kann dort jeder Einstellungen ändern oder Münzen vergeben, aber nicht deine Passwörter lesen. Auch mit Code kann jemand, der sich gut auskennt, einige Module noch direkt erreichen, etwa Steam oder die Schule.',
+        a: 'Ja, wenn es im WLAN ist und die Adresse kennt, außer du legst einen Code fest: Admin → System → Optionen → „Admin-Code“. Jedes Gerät fragt einmal danach, der Bildschirm der Kinder nie.\n\nOhne Code kann dort jeder Einstellungen ändern oder Münzen vergeben, aber nicht deine Passwörter lesen.',
       },
       forgotten: {
         q: 'Ich habe den Admin-Code vergessen.',

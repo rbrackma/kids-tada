@@ -58,7 +58,7 @@ flowchart TD
     TRASH[(25. .trash at the top of the share\ndeleted scans wait here · never synced)]
   end
 
-  subgraph C["C: Classify — own container :8002"]
+  subgraph C["C: Classify — own container"]
     CLS{{7. kids-tada-scanner-classifier\nprofile classify · own database}}
     RULES[[8. Rule classifier\nkeywords · names · forced child]]
     COURSES[[9. courses.py\nsubject to the child's real folders]]
@@ -83,7 +83,7 @@ flowchart TD
   end
 
   subgraph F["F: Storage observer — read-only"]
-    OBS{{22. kids-tada-storage :8003\nprofile storage · share mounted read-only}}
+    OBS{{22. kids-tada-storage\nprofile storage · share mounted read-only}}
     WALK[[23. walker.py + service.py\nsettle · baseline · removals]]
     ODB[(24. storage.db\nsnapshot · events · baselines)]
   end
@@ -100,12 +100,12 @@ flowchart TD
   CADM --> CDB
   BAPI -->|"documents · file"| CLS
   STRIP -->|"poll + accept"| BAPI
-  ADMC -.->|"direct, :8002"| CADM
+  ADMC -.->|"through the backend"| CADM
   CLS -->|"child accepts"| FILEIT
   FILEIT -->|"os.replace into child / course"| TREE
   CLS -->|"a delete moves here · a restore moves back"| TRASH
   STRIP -.->|"delete a waiting scan: two taps"| BAPI
-  ADMC -.->|"delete or restore, direct"| CADM
+  ADMC -.->|"delete or restore, through the backend"| CADM
   TREE <-->|"two-way sync"| ENG
   ECFG -->|"configures"| ENG
   TOK -->|"sign-in, once"| ENG
@@ -114,7 +114,7 @@ flowchart TD
   TREE -.->|"read-only"| OBS
   OBS --> WALK
   WALK --> ODB
-  ADMF -.->|"direct, :8003"| OBS
+  ADMF -.->|"through the backend"| OBS
 
   click BTN href "#doc-step1" "Powers off when the cover closes and reappears on the USB bus when opened — so no scanner is the normal resting state"
   click SCANC href "#doc-step2" "privileged: true so a re-created /dev/bus/usb node is always visible; takes no .env and mounts no secrets (ADR-0030)"

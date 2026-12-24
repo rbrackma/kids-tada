@@ -199,8 +199,7 @@ same two settings for the folders it creates.
 
 The classifier's built-in word lists are a starting point and will be wrong for some of your
 documents. **Admin → Documents** is where you correct that, and see the result.
-It needs the `kids-tada-scanner-classifier` container running (see above); Admin talks to it directly on port 8002,
-so that port must be reachable from the browser you use for Admin.
+It needs the `kids-tada-scanner-classifier` container running (see above).
 
 **Prénoms et surnoms.** A document goes to a child when their name is on it. The name shown on
 the kiosk is recognised already; add nicknames, or the full name (« Lina Martin ») to tell
@@ -385,7 +384,7 @@ shows nothing extra; parents see what changed in **Admin → Documents → 🗂�
 | Very large batches fail | Each page is ~25 MB raw at 300 dpi until converted; lower `SCAN_RESOLUTION`, or scan in smaller batches |
 | A scan does not appear on the kiosk | Check in this order: (1) `classify` is in `COMPOSE_PROFILES`, and `sudo docker compose up -d` was run since; (2) the `kids-tada-scanner-classifier` container is running; (3) **the child's name is printed on the document** — with no name it is deliberately shown to nobody; look at it with the `docker exec` command in [Sorting the scans](#sorting-the-scans-optional), where `child_id` will be `null`; (4) wait up to a minute, since the kiosk polls once a minute |
 | The kiosk shows "Ça n'a pas marché, retape dessus" after filing | The `kids-tada-scanner-classifier` container was unreachable or refused the request; the document is put back on screen, so nothing is lost. Tap again, and if it repeats, `sudo docker compose logs kids-tada-scanner-classifier` |
-| Admin says « Module injoignable » under Classement des scans | The `kids-tada-scanner-classifier` container is not running, or port 8002 is not reachable from your browser. `sudo docker compose ps` should list `kids-tada-scanner-classifier`; the section works only while it is up. (Children's kiosks are unaffected — they reach it through the backend.) |
+| Admin says « Module injoignable » under Classement des scans | The `kids-tada-scanner-classifier` container is not running. `sudo docker compose ps` should list `kids-tada-scanner-classifier`; the section works only while it is up. (Children's kiosks are unaffected — they reach it through the backend.) |
 
 ## Turning it off
 

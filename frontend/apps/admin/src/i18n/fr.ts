@@ -1078,7 +1078,7 @@ export const fr = {
   },
   homework: {
     help: "Les devoirs viennent du système de l'école, pas de Google Tasks. Le module garde sa propre base ; ici tu règles les couleurs par matière et les années scolaires.",
-    down: "Module injoignable sur {url}. C'est normal s'il n'est pas déployé ; sinon vérifie le conteneur {container}.",
+    down: "Module injoignable. C'est normal s'il n'est pas déployé ; sinon vérifie le conteneur {container}.",
     undoDown: 'Le module devoirs est injoignable — réessaie quand il sera de retour.',
     undoFailed: "Impossible d'annuler ce devoir.",
     count: { one: '{count} devoir', other: '{count} devoirs' },
@@ -1166,7 +1166,7 @@ export const fr = {
   },
   scans: {
     help: "Pour chaque scan, le module propose un enfant et une matière ; l'enfant accepte ou corrige sur le kiosque. Ici tu règles comment il décide. Les modifications sont enregistrées dans sa base et s'appliquent tout de suite aux documents en attente.",
-    down: "Module injoignable sur {url}. C'est normal s'il n'est pas déployé ; sinon vérifie le conteneur {container} ({profiles}).",
+    down: "Module injoignable. C'est normal s'il n'est pas déployé ; sinon vérifie le conteneur {container} ({profiles}).",
     unreachable: 'Le module de classement est injoignable.',
     rulesSaved: 'Règles enregistrées.',
     foldersSaved: 'Dossiers enregistrés.',
@@ -1304,7 +1304,7 @@ export const fr = {
   },
   lock: {
     title: 'Code d’Admin',
-    help: 'Facultatif. Avec un code, le serveur refuse tout ce que l’écran des enfants n’utilise pas, à tout appareil qui ne l’a pas donné. Les pages des modules (école, scans, fichiers, temps d’écran) répondent encore à qui connaît leur adresse exacte.',
+    help: 'Facultatif. Avec un code, le serveur refuse tout ce que l’écran des enfants n’utilise pas, à tout appareil qui ne l’a pas donné.',
     switch: 'Demander un code à 6 chiffres',
     on: 'Demandé une seule fois par appareil. L’écran des enfants n’en a pas besoin.',
     off: 'Toute personne sur ton Wi-Fi peut ouvrir Admin.',

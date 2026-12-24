@@ -82,7 +82,7 @@ flowchart TD
 
   SWITCH{28. Admin → École → Devoirs\nwhich school the kiosk reads\nPronote unless changed\none school module at a time}
 
-  subgraph C["C: Pronote module — own container :8001"]
+  subgraph C["C: Pronote module — own container"]
     PAPP{{8. FastAPI app\nmodules/pronote}}
     PCLI[[9. pronote_client.py\nAtrium Sud + EduConnect login]]
     PSYNC[[10. sync.py\nreconcile homework · replace lessons · replace grades]]
@@ -104,7 +104,7 @@ flowchart TD
     GADM([27. Admin\nDevoirs tab · Notes — scale + threshold slider])
   end
 
-  subgraph F["F: Schulmanager module — own container :8006"]
+  subgraph F["F: Schulmanager module — own container"]
     SAPP{{29. FastAPI app\nmodules/schulmanager}}
     SCLI[[30. schulmanager_client.py\nJWT login · one batched POST /api/calls]]
     SSYNC[[31. sync.py\nhomework · lessons · grades, each read on its own\nNote → 0-15 points]]
@@ -120,8 +120,8 @@ flowchart TD
   TSVC -->|"speaks only this, read-only"| A
   GSVC -->|"speaks only this, read-only"| A
   A -->|"implemented by one of"| SWITCH
-  SWITCH -->|"default · :8001"| PAPP
-  SWITCH -->|"Schulmanager chosen · :8006"| SAPP
+  SWITCH -->|"default"| PAPP
+  SWITCH -->|"Schulmanager chosen"| SAPP
   HAPI --> HSVC
   TAPI --> TSVC
   GAPI --> GSVC
@@ -147,7 +147,7 @@ flowchart TD
   TSTRIP -.->|"renders above"| KIOSK
   GSTRIP -->|"poll + acknowledge"| GAPI
   GSTRIP -.->|"renders above"| TSTRIP
-  ADM -.->|"direct, own admin surface"| PADMIN
+  ADM -.->|"its admin surface, through the backend"| PADMIN
   ADM -.->|"or, when it is the one running"| SADMIN
   GADM -->|"reads/writes threshold"| GAPI
 
@@ -167,7 +167,7 @@ flowchart TD
   click EDU href "#mod-step14" "Local-storage probe, then credentials with csrf_token + typeUser"
   click PRO href "#mod-step15" "Session-scoped homework ids — unusable as a stored key"
   click KIOSK href "#mod-step16" "Strip in the timeline, panel behind Tout voir. A tap opens an item large; only Terminé ticks it and pays the coin (ADR-0023)"
-  click ADM href "#mod-step17" "Talks to the module directly, not through the backend"
+  click ADM href "#mod-step17" "Reaches the module's own settings through the backend, behind Admin's code"
   click CTIME href "#mod-step18" "Read-only lesson list — no completion field, no write endpoint (ADR-0026)"
   click TSVC href "#mod-step19" "Computes today + the next day that actually has a lesson, no calendar needed — ADR-0026"
   click TAPI href "#mod-step20" "The only timetable endpoint the kiosk browser ever calls"

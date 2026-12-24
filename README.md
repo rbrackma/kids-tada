@@ -80,19 +80,19 @@ flowchart TD
 
     subgraph clients["Frontends"]
         screen["📺 Kids Task Dashboard<br/>children kiosk display"]
-        admin["📱 Admin<br/>home network, no auth"]
+        admin["📱 Admin<br/>home network, optional code"]
     end
 
     subgraph modules["🧩 Optional modules — each its own container, off by default"]
-        pronote["homework, timetable, grades in<br/>Pronote - French School manager · :8001"]
-        schulmanager["homework, timetable, grades in<br/>Schulmanager - German School manager · :8006"]
+        pronote["homework, timetable, grades in<br/>Pronote - French School manager"]
+        schulmanager["homework, timetable, grades in<br/>Schulmanager - German School manager"]
         scan["Scan<br/>ScanSnap button to searchable PDF"]
-        classify["Classify · :8002<br/>proposes child + folder,<br/>files on a child's accept"]
+        classify["Classify<br/>proposes child + folder,<br/>files on a child's accept"]
         engine["OneDrive sync<br/>one engine per child"]
-        storage["Storage · :8003<br/>what changed in a folder,<br/>read-only"]
-        familylink_module["FamilyLink · :8004<br/>automatic screen-time grants<br/>(off by default)"]
-        steam_module["Steam · :8005<br/>automatic playtime grants<br/>(off by default)"]
-        familysafety_module["Family Safety · :8008<br/>automatic Windows time grants<br/>(off by default)"]
+        storage["Storage<br/>what changed in a folder,<br/>read-only"]
+        familylink_module["FamilyLink<br/>automatic screen-time grants<br/>(off by default)"]
+        steam_module["Steam<br/>automatic playtime grants<br/>(off by default)"]
+        familysafety_module["Family Safety<br/>automatic Windows time grants<br/>(off by default)"]
     end
 
     nas[("🗄️ NAS scans share<br/>one folder per child,<br/>a sub-folder per course")]
@@ -103,10 +103,9 @@ flowchart TD
     admin -->|"GET the same data every 60s;<br/>POST: adjust coins, undo a tick, grant a reward"| api
     api -.->|"provider contract"| pronote
     api -.->|"same contract,<br/>if chosen in Admin"| schulmanager
-    api -.->|"documents strip"| classify
+    api -.->|"documents strip,<br/>Admin's settings"| classify
     api -.->|"POST /grant on claim,<br/>if its profile is on"| familylink_module
-    admin -.->|"direct"| classify
-    admin -.->|"direct"| storage
+    api -.->|"Admin's settings"| storage
     scan -->|"PDFs"| nas
     classify -->|"files on accept"| nas
     admin -.->|"parent grants screen time<br/>(manual fallback)"| familylink
@@ -510,8 +509,8 @@ The links above go live after the first successful workflow run.
 What each container needs to download and to run, measured on the author's Synology DS925+
 (4 GB of RAM, no GPU). RAM and CPU were re-measured on **2026-12-13**, with every module switched
 on, about 30 minutes after the containers had last restarted; downloads are from 2026-09-20. All
-sizes are in MiB. **Port** is the one the container publishes on the NAS; — means it has
-no network interface.
+sizes are in MiB. **Port** is the one the container publishes on the NAS; — means none: only
+the other containers reach it.
 
 | Container = image | Needed when | Port | Download | RAM idle | RAM peak so far | CPU idle |
 |---|---|---:|---:|---:|---:|---|
@@ -519,15 +518,15 @@ no network interface.
 | `kids-tada-kiosk-ui` | Always | 12345 | 19 | 7 | 8 | 0 % |
 | `kids-tada-admin-ui` | Always | 9999 | 20 | 8 | 8 | 0 % |
 | `kids-tada-watchtower` (image `containrrr/watchtower`) | Always (automatic updates) | — | 5 | 18 | 25 | ~0 % (1 % when checking) |
-| `kids-tada-school-pronote` | Homework, timetable and grades | 8001 | 70 | 73 | 83 | ~0.15 % |
-| `kids-tada-school-schulmanager` | Homework, timetable and grades (Schulmanager, instead of Pronote) | 8006 | *not measured* | — | — | — |
+| `kids-tada-school-pronote` | Homework, timetable and grades | — | 70 | 73 | 83 | ~0.15 % |
+| `kids-tada-school-schulmanager` | Homework, timetable and grades (Schulmanager, instead of Pronote) | — | *not measured* | — | — | — |
 | `kids-tada-scanner-scansnap` | Scanning | — | 185 | 20 | 23 \* | 0–2 % |
-| `kids-tada-scanner-classifier` | Sorting scans | 8002 | 67 | 69 | 79 | ~0.15 % |
-| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | 8003 | 66 | 60 | 70 | ~0.15 % |
+| `kids-tada-scanner-classifier` | Sorting scans | — | 67 | 69 | 79 | ~0.15 % |
+| `kids-tada-storage` | OneDrive sync (Admin's *Fichiers récents*) | — | 66 | 60 | 70 | ~0.15 % |
 | `kids-tada-storage-onedrive-<id>` — **one per child** (image `driveone/onedrive`, pinned by digest) | OneDrive sync | — | 39 | 23 | 32 | ~0 % |
-| `kids-tada-familylink` | Family Link screen-time rewards | 8004 | *not measured* | 62 | 72 | ~0.15 % |
-| `kids-tada-steam` | Steam playtime rewards | 8005 | *not measured* | 63 | 73 | 0.1–0.5 % |
-| `kids-tada-familysafety` | Windows time rewards (Family Safety) | 8008 | *not measured* | — | — | — |
+| `kids-tada-familylink` | Family Link screen-time rewards | — | *not measured* | 62 | 72 | ~0.15 % |
+| `kids-tada-steam` | Steam playtime rewards | — | *not measured* | 63 | 73 | 0.1–0.5 % |
+| `kids-tada-familysafety` | Windows time rewards (Family Safety) | — | *not measured* | — | — | — |
 | **Everything, one OneDrive engine** |  |  |  | **583** |  | **≈ 2–5 % of one core** |
 | **Without the optional modules** (first four rows) |  |  | **136** | **214** |  |  |
 

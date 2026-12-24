@@ -28,16 +28,12 @@ Note the machine's LAN IP address (e.g. `192.168.1.42`).
 cd frontend
 pnpm install
 
-# Point the screen app at your backend IP
-echo "VITE_API_URL=http://192.168.1.42:8000" > apps/screen/.env.local
-
 pnpm --filter screen build          # outputs to apps/screen/dist/
-cd apps/screen
-npx serve dist -l 12345 -s           # serves at http://192.168.1.42:12345
+pnpm --filter screen exec vite preview --host --port 12345   # serves at http://192.168.1.42:12345
 ```
 
-> Alternatively, mount `apps/screen/dist/` as a static site in your NAS web server or
-> use `python3 -m http.server 12345` inside the `dist/` folder.
+> Another web server works too, if it passes `/api/…` on to `http://localhost:8000/…`, as
+> `frontend/api.nginx.conf` does in the Docker image.
 
 ### A3. Open Chrome on the Chromebook
 
@@ -98,7 +94,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 &
 # Frontend
 cd ../frontend
 pnpm install && pnpm --filter screen build
-cd apps/screen && npx serve dist -l 12345 &
+pnpm --filter screen exec vite preview --port 12345 &
 ```
 
 Copy `google-api-credentials.json` and `google-api-token.json` from your dev machine:
@@ -119,7 +115,7 @@ cd ~/kids-tada
 source backend/.venv/bin/activate
 uvicorn backend/app/main:app --host 0.0.0.0 --port 8000 &
 sleep 3
-npx serve frontend/apps/screen/dist -l 12345 -s &
+(cd frontend && pnpm --filter screen exec vite preview --port 12345) &
 ```
 
 ---
@@ -134,7 +130,7 @@ The HC-SR501 requires GPIO — not available on Chromebooks. Screen-wake on moti
 
 | Symptom | Fix |
 |---------|-----|
-| Screen shows blank / can't connect | Confirm backend machine is on LAN, IP is correct, port 8000 is not firewalled |
+| Screen shows blank / can't connect | Confirm backend machine is on LAN, IP is correct, port 12345 is not firewalled |
 | Coin count or tasks don't update | Hard-reload with **Ctrl+Shift+R** on the Chromebook |
 | Full-screen exits on tap | Use the full-screen key again; consider a managed ChromeOS kiosk policy for permanent full-screen |
 | Option B: Linux container not starting | **Settings → Linux → Shut down Linux** then reopen Terminal |

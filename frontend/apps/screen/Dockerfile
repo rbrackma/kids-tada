@@ -22,6 +22,7 @@ COPY --from=build /workspace/apps/screen/dist /usr/share/nginx/html
 COPY doc-as-code-architecture/ /usr/share/nginx/html/doc-as-code-architecture/
 COPY doc-as-code-specifications/ /usr/share/nginx/html/doc-as-code-specifications/
 COPY doc-as-code-database/ /usr/share/nginx/html/doc-as-code-database/
+COPY frontend/api.nginx.conf /etc/nginx/snippets/api.conf
 COPY frontend/apps/screen/nginx.conf /etc/nginx/conf.d/default.conf
 
 # Baked in at build time by CI (ADR-0015); write-version.sh turns them into a

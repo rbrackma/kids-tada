@@ -106,5 +106,6 @@ export default defineConfig(({ mode }) => ({
   // which iOS 9 can't read. scripts/check-old-tablets.mjs fails when that bundle isn't ES5.
   build: { minify: 'terser', ...(mode === 'demo' ? { outDir: 'dist-demo' } : {}) },
   ...(mode === 'demo' ? { base: demoBase() } : {}),
-  server: { port: 12345 },
+  // In the image, nginx does this: frontend/api.nginx.conf.
+  server: { port: 12345, proxy: { '/api': { target: 'http://localhost:8000', rewrite: p => p.slice('/api'.length) } } },
 }))

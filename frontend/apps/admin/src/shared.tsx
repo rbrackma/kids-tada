@@ -3,9 +3,12 @@ import { useT, type T } from './i18n'
 
 // Things every part of the Admin uses: where the backend is, the reward icon, the deployment footer.
 
-// Derived from the page's own origin, not hardcoded — a LAN client hitting the NAS
-// by IP must reach the backend on the NAS too, not its own localhost.
-export const API = `${window.location.protocol}//${window.location.hostname}:8000`
+// The backend, behind the address this page came from: the web server passes /api on to it
+// (frontend/api.nginx.conf; vite.config.ts while developing). No other port is needed.
+export const API = '/api'
+
+// A module's own settings, passed on by the backend, which asks for the code first (module_gate.py).
+export const moduleApi = (name: 'school' | 'scans' | 'files' | 'steam' | 'familysafety') => `${API}/modules/${name}`
 
 const HEALTH_MS = 20_000
 const HEALTH_RETRY_MS = 5_000 // while it is down, so the warning goes away soon after it is back

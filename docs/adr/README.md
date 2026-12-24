@@ -50,7 +50,7 @@
 | [0046](0046-screen-time-rewards-and-family-link.md) | Screen-time rewards — a rule engine first, Family Link behind a provider seam | Accepted (steps 1 and 3 implemented; spike question 3 open, 4 partly answered) | 2026-10-28 |
 | [0047](0047-super-stop-and-super-listen.md) | Super stop & Super j'écoute — superhero countdowns started from the kiosk, several at once | Accepted | 2026-11-11 |
 | [0048](0048-steam-playtime-rewards.md) | Steam as a second screen-time provider — account-wide playtime, QR sign-in, its own module | Accepted (verified on a real family) | 2026-12-12 |
-| [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Partly built** (the optional 6-digit code of Admin) | 2026-12-12 |
+| [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Partly built** (closed module ports, the optional 6-digit code of Admin) | 2026-12-12 |
 | [0050](0050-help-and-assistance-on-the-kiosk.md) | Help and assistance on the kiosk — modules, documentation, "ask an AI" from a phone | **Accepted** (built) | 2026-12-13 |
 | [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** (built) | 2026-12-13 |
 | [0052](0052-familylink-session-kept-alive.md) | Keeping the Family Link session alive, and renewing it from a phone | **Accepted** (part 1) | 2026-12-13 |
@@ -85,7 +85,7 @@
 | [0081](0081-protection-against-floods-of-requests.md) | What a flood of requests from the Wi-Fi would do, and a layered answer: pause calls to outside services, ceilings per container, a limit per device | **Partly built** (the pause on calls to outside services) | 2026-12-23 |
 | [0082](0082-screens-one-page-per-system.md) | Écrans in Admin: a page each for Family Link, Family Safety and Steam, one setting for the whole week, then limits per app | **Partly built** (steps 1 and 2) | 2026-12-24 |
 | [0083](0083-install-the-kiosk-and-admin-as-apps.md) | Install the kiosk and Admin as apps: an icon of their own, and the steps for iPhone, iPad and Android said once | Accepted | 2026-12-24 |
-| [0084](0084-https-at-home-with-lets-encrypt.md) | HTTPS at home with Let's Encrypt, without opening a port: first one address for everything, then a name and a certificate | **Proposed** | 2026-12-24 |
+| [0084](0084-https-at-home-with-lets-encrypt.md) | HTTPS at home with Let's Encrypt, without opening a port: first one address for everything, then a name and a certificate | **Partly built** (one address) | 2026-12-24 |
 
 ## Format
 

@@ -42,7 +42,7 @@ flowchart TD
   end
 
   subgraph B["B: Kids-TaDa — at home"]
-    MOD{{3. steam module · :8005\nprofile steam, off by default}}
+    MOD{{3. steam module\nprofile steam, off by default}}
     CREDS[(4. Sign-in file\nrefresh token ~7 months, module volume only)]
     ACCESS[[5. Access token\n~1 day, in memory, renewed on its own]]
     GRANT{{6. POST /grant\nread today, write limit + N until midnight, read back}}

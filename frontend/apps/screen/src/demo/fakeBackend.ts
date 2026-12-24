@@ -6,6 +6,7 @@
 // What the visitor does is kept in sessionStorage, so switching language (a reload) keeps it,
 // and a new tab starts from the beginning again.
 import { LANGUAGES, type Language } from '@kids-tada/i18n'
+import { API } from '../api'
 import {
   BONUSES, CHILDREN, DONE_AT_START, EMMA, GRADES, HOMEWORK, HOMEWORK_AHEAD_COINS, HOMEWORK_MAX_EXTRA_DAYS,
   LEO, LISTEN_AT_START, LISTS, REWARDS, SCREEN_TIME_AT_START, SCREEN_TIME_RULES, START_COINS, SUPER_STOP_OPTIONS,
@@ -573,7 +574,7 @@ function requestUrl(input: RequestInfo | URL): URL {
 }
 
 /**
- * From here on, every request the kiosk makes to its backend (port 8000, see `API` in App.tsx)
+ * From here on, every request the kiosk makes to its backend (see `API` in api.ts)
  * and to /version.json is answered in the browser. Anything else (the page's own scripts,
  * images) goes to the network as usual.
  */
@@ -588,7 +589,8 @@ export function installDemoBackend(): void {
   const realFetch = window.fetch.bind(window)
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = requestUrl(input)
-    const toBackend = url.port === '8000'
+    const toBackend = url.origin === window.location.origin && url.pathname.startsWith(`${API}/`)
+    if (toBackend) url.pathname = url.pathname.slice(API.length)
     if (!toBackend && !url.pathname.endsWith('/version.json')) return realFetch(input, init)
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
     let body: unknown = undefined

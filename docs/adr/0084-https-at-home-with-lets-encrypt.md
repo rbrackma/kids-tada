@@ -1,10 +1,11 @@
 # ADR-0084: HTTPS at Home with Let's Encrypt
 
 **Date:** 2026-12-24
-**Status:** **Proposed.** Nothing is built. Two things have to be tried on the NAS first (see « Test first »).
+**Status:** **Partly built.** Step 1, one address, since 2026-12-24. HTTPS itself is a proposal: two things have to be tried on the
+NAS first (see « Test first »).
 
 **See also:** [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (plain `http` and a tunnel: still what applies today) ·
-[ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (the code of Admin, and the module ports still open) ·
+[ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (the code of Admin) ·
 [ADR-0083](0083-install-the-kiosk-and-admin-as-apps.md) (installing as an app)
 
 ## Context
@@ -19,18 +20,23 @@ name is yours:
 - it reads a line in the name's DNS (DNS-01): the machine is never contacted, and the name may lead to a home address such
   as `192.168.…` ([an explanation](https://community.letsencrypt.org/t/private-domains-nat-and-lets-encrypt/61362)).
 
-**Is it easy? The certificate is, Kids-TaDa isn't ready.** The pages call ten different ports (8000 to 8006, 8008, 9999, 12345), and
+**Is it easy? The certificate is, Kids-TaDa wasn't ready.** The pages called ten different ports (8000 to 8006, 8008, 9999, 12345), and
 a page in HTTPS may not call an address in `http`. Everything has to be behind HTTPS at once.
 
 ## Proposal
 
-### Step 1: one address (worth it without HTTPS too)
+### Step 1: one address (built)
 
-Each app's web server passes calls on inside Docker: `/api` to the backend, `/api/school`, `/api/scans`, `/api/files` to the modules.
-
-- The pages then call the address they came from. No other port is needed.
-- **The module ports can be closed**, and the modules come under Admin's code. That is the gap ADR-0049 still has.
-- The old addresses `:9999` and `:12345` stay the same for the family.
+- **Each app calls the address it came from.** Its web server passes `/api/…` on to the backend, inside Docker
+  (`frontend/api.nginx.conf`). The family's addresses, `:9999` and `:12345`, stay the same.
+- **The modules publish no port any more.** Admin reaches them at `/api/modules/<name>/…`, which the backend passes on
+  (`backend/app/api/module_gate.py`). First proposed as nginx's job; the backend does it, because only the backend knows the code.
+- **Only a module's settings pass** (`admin/…`, its health, a synchronisation). Its `/grant`, which gives screen time, is no longer
+  reachable from the home network at all, with or without a code.
+- **Port 8000 stays open.** It asks for the code like the rest. A kiosk page opened before the update still needs it, to find out
+  that there is a new version and reload. It also serves the API's own pages (`/docs`).
+- **The kiosk's offline copy leaves `/api` out** (`sw.js`). Kept there, old answers would pass for fresh ones, and a kiosk without
+  network would never say so.
 
 ### Step 2: a name and a certificate, optional
 
@@ -77,5 +83,4 @@ If either fails, B, or the tunnel of ADR-0075, which needs none of this.
 ## Consequences (if built)
 
 - Passwords, the code and the children's data are encrypted between each phone and the NAS.
-- Step 1 touches every call of Admin and the web server of both apps. It is the large part, and the useful one.
 - ADR-0075 stays valid until then, and for whoever doesn't take step 2.

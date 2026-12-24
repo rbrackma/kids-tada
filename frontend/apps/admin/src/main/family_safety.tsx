@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLanguage } from '@kids-tada/i18n'
-import { ChildSummary } from '../shared'
+import { ChildSummary, moduleApi } from '../shared'
 import { STATUS_LINK } from '../ui'
 import { NotSetUp } from './screens'
 import { SystemPage } from './system_page'
@@ -16,7 +16,7 @@ type Status = { configured_children: string[]; signed_in: boolean; sign_in_valid
 
 const FAMILY_SAFETY: PlaytimeService = { path: 'familysafety', name: 'Family Safety' }
 // The module's own sign-in page, on the same machine as this Admin.
-const LOGIN_URL = `${window.location.protocol}//${window.location.hostname}:8008/admin/login`
+const LOGIN_URL = `${moduleApi('familysafety')}/admin/login`
 const FAMILY_URL = 'https://family.microsoft.com'
 
 export function FamilySafetyManager({ children, control }: { children: ChildSummary[]; control: SystemControl }) {

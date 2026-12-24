@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useT } from './i18n'
-
-// Derived from the page's own origin, not hardcoded — same convention as App.tsx.
-const API = `${window.location.protocol}//${window.location.hostname}:8000`
+import { API } from './api'
 
 type GifEntry = { id: number; child_id: string; title: string; keyword: string; url: string }
 

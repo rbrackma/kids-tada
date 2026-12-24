@@ -3,11 +3,10 @@ import { LanguageContext, toLanguage, type Language } from '@kids-tada/i18n'
 import { fetchModules, topicOf, type HouseModule } from './HelpModules'
 import { MODULES } from './ModuleProblem'
 import { useT } from './i18n'
+import { API } from './api'
 
 // What a parent's phone shows after scanning « Ask an AI » in ❓ Help (ADR-0050): a prepared question
 // to copy into the assistant of their choice. Never on the wall screen, and nothing to change here.
-
-const API = `${window.location.protocol}//${window.location.hostname}:8000`
 
 // The question may be pre-filled or not: these links are unofficial and change, and Gemini has none.
 // So each button copies it too.

@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { API, ChildSummary, formatRelativeTime, sendDelete, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, formatRelativeTime, moduleApi, sendDelete, useRewardUnitIcon } from '../shared'
 import { DeleteButton, Field, HistoryList, historyPage, type HistoryPage, Note, Rich, Section } from '../ui'
 import { useT, type T } from '../i18n'
 import { HomeworkWindow } from '../main/values'
@@ -11,25 +11,20 @@ import { tell } from '../dialog'
 
 // ─── Homework provider module (ADR-0022) ────────────────────────────────────
 //
-// The admin app talks to the module directly rather than through the backend:
+// The admin app speaks to the module itself, and the backend only passes it on:
 // its admin surface is its own (another country's module is free to expose a
 // different one), and the backend only ever speaks the country-agnostic
-// provider contract. The module allows this origin in its CORS config.
+// provider contract.
 
-// Which school module that is (Pronote on 8001, Schulmanager on 8006, ADR-0055)
-// is the backend's to say. Asked once; Pronote's port when the backend cannot answer.
-const moduleUrl = (port: number) => `${window.location.protocol}//${window.location.hostname}:${port}`
-export let HOMEWORK_API = moduleUrl(8001)
+// Pronote or Schulmanager (ADR-0055): the backend passes this on to the one in use, and says which it is.
+export const HOMEWORK_API = moduleApi('school')
 export let HOMEWORK_CONTAINER = 'kids-tada-school-pronote'
 let located: Promise<void> | null = null
 
 export function locateHomeworkModule(): Promise<void> {
   located ??= fetch(`${API}/homework/provider`)
     .then(res => (res.ok ? res.json() : null))
-    .then((p: { port: number | null; container: string | null } | null) => {
-      if (p?.port) HOMEWORK_API = moduleUrl(p.port)
-      if (p?.container) HOMEWORK_CONTAINER = p.container
-    })
+    .then((p: { container: string | null } | null) => { if (p?.container) HOMEWORK_CONTAINER = p.container })
     .catch(() => undefined)
   return located
 }
@@ -345,7 +340,6 @@ export function HomeworkModuleManager({ children }: { children: ChildSummary[] }
           <Rich
             text={t('homework.down')}
             nodes={{
-              url: <code className="font-mono">{HOMEWORK_API}</code>,
               container: <code className="font-mono">{HOMEWORK_CONTAINER}</code>,
             }}
           />

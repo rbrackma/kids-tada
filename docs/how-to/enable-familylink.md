@@ -90,11 +90,13 @@ them when you make a reward.
 ## 4. Check it worked
 
 ```bash
-curl http://localhost:8004/health
+curl http://localhost:9999/api/modules/familylink/health
 # {"status":"ok","provider":"familylink","children":1,"cookie_valid":true}
 
-curl http://localhost:8004/admin/status
+curl http://localhost:9999/api/modules/familylink/admin/status
 ```
+
+With [a code on Admin](../security.md#a-code-on-admin), these two addresses answer only in a browser where Admin is open.
 
 `cookie_valid: false` means the cookie expired or was never valid. Admin's Modules page and the kiosk's ⚙️ say so
 too, with the way to repair it.
@@ -103,10 +105,10 @@ Try an actual grant (this **does** write to the real account — pick a low-stak
 or device you can verify, same caution as the spike):
 
 ```bash
-curl -X POST http://localhost:8004/grant \
-  -H "Content-Type: application/json" \
-  -d '{"reward_id": "test-1", "child": "child1", "device": "Tablette", "app": "Minecraft", "minutes": 10}'
+sudo docker exec kids-tada-familylink python -c "import urllib.request,json; r=urllib.request.Request('http://localhost:8004/grant', data=json.dumps({'reward_id':'test-1','child':'child1','device':'Tablette','app':'Minecraft','minutes':10}).encode(), headers={'Content-Type':'application/json'}); print(urllib.request.urlopen(r).read().decode())"
 ```
+
+It runs inside the container, because giving time isn't possible from the home network.
 
 A repeat with the same `reward_id` is a no-op, not a second grant.
 
@@ -170,7 +172,7 @@ python scripts/renew_familylink_cookie.py
 (`python3` on a Mac or Linux.) It does the whole renewal and says what it's doing:
 
 1. It asks for your Kids-TaDa Admin's address (for example `http://192.168.1.20:9999`), and
-   checks that the Family Link module answers on the same machine (port 8004).
+   checks that the Family Link module answers. If you set a code on Admin, it asks for it.
 2. It opens Firefox **with an empty profile of its own**. Your everyday Firefox, if it's open,
    is untouched.
 3. **You sign in** at familylink.google.com in that window, with the parent account, 2-step

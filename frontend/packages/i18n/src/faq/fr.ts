@@ -46,7 +46,7 @@ const fr = {
       },
       child: {
         q: 'Mon enfant peut-il ouvrir Admin ?',
-        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse, sauf si tu mets un code : Admin → Système → Réglages → « Code d’Admin ». Chaque appareil le demande une fois ; l’écran des enfants, jamais.\n\nSans code, on peut y changer des réglages ou donner des pièces, mais pas lire tes mots de passe. Même avec un code, quelqu’un de très débrouillard peut encore atteindre directement certains modules, comme Steam ou l’école.',
+        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse, sauf si tu mets un code : Admin → Système → Réglages → « Code d’Admin ». Chaque appareil le demande une fois ; l’écran des enfants, jamais.\n\nSans code, on peut y changer des réglages ou donner des pièces, mais pas lire tes mots de passe.',
       },
       forgotten: {
         q: 'J’ai oublié le code d’Admin.',

@@ -358,6 +358,8 @@ def main() -> None:
     if on:
         env += [f"{name}_PROVIDER_URL=http://127.0.0.1:8010/{path}" for name, path in
                 (("STEAM", "steam"), ("FAMILYLINK", "familylink"), ("FAMILYSAFETY", "familysafety"))]
+        env += [f"{name}_PROVIDER_URL=http://127.0.0.1:{port}" for name, port in
+                (("HOMEWORK", 8001), ("DOCUMENTS", 8002), ("STORAGE", 8003))]
     (work / ".env").write_text("\n".join(env) + "\n", encoding="utf-8")
     os.environ["KIDS_TADA_ENV_FILE"] = str(work / ".env")
     os.chdir(work)  # out of the repository, so no real token file is ever found

@@ -34,7 +34,7 @@ to the right section.
 ## 2. Sign in
 
 On a computer or a phone at home: Admin → Famille → 📱 Écrans → 💻 Family Safety → **Se connecter**, and follow
-the page (its own address is `http://<nas>:8008/admin/login`).
+the page that opens.
 
 1. Open Microsoft's sign-in page from there, and sign in as the **parent**.
 2. You land on a **blank page**. That is normal.
@@ -99,8 +99,8 @@ If you allow it, Windows opens right away, for those minutes only.
 
 If anything fails, the reward is never lost: it waits in Admin's **À accorder**.
 
-> ⚠️ **Known exposure.** Like every Kids-TaDa module, port `8008` answers anyone on your home network with no
-> password. See [ADR-0049](../adr/0049-parent-lock-and-child-reachable-surfaces.md).
+> The module has no address of its own on your network: only Admin leads to it. Set
+> [a code on Admin](../security.md#a-code-on-admin) so that only you can open it.
 
 ## Local development
 

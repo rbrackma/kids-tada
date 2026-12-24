@@ -427,10 +427,9 @@ instead of waiting for the next poll, see step 8 below.
 Give the NAS a name in your router's DNS, for example `tasks.local`. Then open `http://tasks.local:9999` (Admin) and
 `http://tasks.local:12345` (kiosk). **Keep the port in the address.**
 
-> **Don't use Synology's reverse proxy for this.** The pages call the backend and the modules on their own ports, and
-> the backend only accepts pages opened on ports 9999 and 12345, so a page served without its port stays empty.
-> The same goes for HTTPS through the reverse proxy: [ADR-0075](../adr/0075-no-https-at-home-a-tunnel-instead.md)
-> says why, and [Encrypt what crosses your Wi-Fi](encrypt-home-traffic.md) what to do instead.
+> **HTTPS isn't ready yet.** Each app now needs only its own address, so a reverse proxy can lead to it, but this hasn't
+> been tried: [ADR-0084](../adr/0084-https-at-home-with-lets-encrypt.md) says what is left. Until then,
+> [Encrypt what crosses your Wi-Fi](encrypt-home-traffic.md) is the way.
 
 ---
 

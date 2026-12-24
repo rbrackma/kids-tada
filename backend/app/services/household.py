@@ -38,6 +38,7 @@ SCHOOLS = {
 # What starts a module (COMPOSE_PROFILES) is also what connects it: no second switch.
 _ADDRESSES = {
     "documents_provider_url": ("classify", "http://kids-tada-scanner-classifier:8002"),
+    "storage_provider_url": ("storage", "http://kids-tada-storage:8003"),
     "familylink_provider_url": ("familylink", "http://kids-tada-familylink:8004"),
     "steam_provider_url": ("steam", "http://kids-tada-steam:8005"),
     "familysafety_provider_url": ("familysafety", "http://kids-tada-familysafety:8008"),

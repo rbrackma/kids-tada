@@ -13,27 +13,21 @@ const NEEDED = 'admin-code-needed'
 const NAS_COMMAND = 'sudo docker exec kids-tada-backend python -m app.admin_code_off'
 const LENGTH = 6
 
-// The backend is on another port, so the browser leaves the cookie out unless each request says so.
-// Said here once for every fetch of Admin, the ones still to be written included. Only once the backend
-// has answered to it: an older one refuses such requests altogether.
-let withCookie = false
-export function installCookie() {
+// Whatever Admin asks, the day the backend wants the code for it, the page that asks for the code comes back.
+export function watchForCode() {
   const plain = window.fetch.bind(window)
   window.fetch = async (input, init) => {
     const address = input instanceof Request ? input.url : String(input)
-    if (!address.startsWith(`${API}/`)) return plain(input, init)
-    const res = await plain(input, withCookie ? { credentials: 'include', ...init } : init)
-    if (res.status === 401 && res.headers.get('X-Error-Code') === 'code_needed') window.dispatchEvent(new Event(NEEDED))
+    const res = await plain(input, init)
+    if (address.startsWith(`${API}/`) && res.status === 401 && res.headers.get('X-Error-Code') === 'code_needed') window.dispatchEvent(new Event(NEEDED))
     return res
   }
 }
 
 async function readLock(): Promise<Lock> {
-  const res = await fetch(`${API}/admin/lock`, { credentials: 'include', cache: 'no-store' })
+  const res = await fetch(`${API}/admin/lock`, { cache: 'no-store' })
   if (!res.ok) throw new Error(String(res.status))
-  const lock: Lock = await res.json()
-  withCookie = true
-  return lock
+  return res.json()
 }
 
 const post = (path: string, code: string) => call(`/admin/lock${path}`, 'POST', { code })
@@ -42,15 +36,10 @@ const post = (path: string, code: string) => call(`/admin/lock${path}`, 'POST', 
 export function LockGate({ children }: { children: ReactNode }) {
   // Null: not known yet. A backend that is off or older has no code to ask for: Admin says the rest.
   const [lock, setLock] = useState<Lock | null>(null)
-  const [round, setRound] = useState(0)
 
   const check = useCallback(async () => {
-    const before = withCookie
     try {
-      const now = await readLock()
-      setLock(now)
-      // The backend was off when Admin opened: what was asked without the cookie is asked again.
-      if (!before && now.unlocked) setRound(n => n + 1)
+      setLock(await readLock())
     } catch {
       setLock(l => l ?? { enabled: false, unlocked: true, wait_seconds: 0 })
     }
@@ -63,7 +52,7 @@ export function LockGate({ children }: { children: ReactNode }) {
 
   if (lock === null) return <div className="min-h-screen bg-[#0d1424]" />
   if (lock.enabled && !lock.unlocked) return <LockPage lock={lock} onOpened={readLock} onLock={setLock} />
-  return <div key={round}>{children}</div>
+  return children
 }
 
 function CodeInput({ value, onChange, label, isNew = false, autoFocus = false }: {

@@ -93,9 +93,10 @@ Admin → Système → Réglages → 🔒 **Code d'Admin**. Each device asks for
 - **After five wrong codes**, nobody can try for 15 minutes. Devices that are already in go on working.
 - **Forgotten?** On the NAS, over SSH: `sudo docker exec kids-tada-backend python -m app.admin_code_off`. Admin opens without a code at
   once, and nothing else changes. The same if a child has set one.
-- **What it doesn't cover yet:** the modules (school, scans, files, screen time) still answer to somebody who knows their own
-  ports ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)), and the code crosses the Wi-Fi in plain `http` while you
-  type it ([ADR-0084](adr/0084-https-at-home-with-lets-encrypt.md) says how that could change).
+- **It covers the modules too** (school, scans, files, screen time): they have no address of their own on your network, and
+  only Admin leads to them.
+- **What it doesn't cover yet:** the code crosses the Wi-Fi in plain `http` while you type it
+  ([ADR-0084](adr/0084-https-at-home-with-lets-encrypt.md) says how that could change).
 
 ## What you can do
 

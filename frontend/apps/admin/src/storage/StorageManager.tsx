@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { DeleteButton, FoldedList, HistoryList, historyPage, type HistoryPage, Section } from '../ui'
-import { formatBytes, sendDelete } from '../shared'
+import { formatBytes, moduleApi, sendDelete } from '../shared'
 import { useT, type T } from '../i18n'
 
 // Fichiers récents (ADR-0038).
@@ -10,10 +10,10 @@ import { useT, type T } from '../i18n'
 // keeps in step with their OneDrive — and lists what was added, changed or removed. This is a
 // read-only view: nothing here can change a file, and the module itself cannot either.
 //
-// Like the homework and classify modules this calls the container directly. And like a module
+// Like the homework and classify modules this speaks to the module itself. And like a module
 // that is optional, it shows nothing at all when the container is not running.
 
-const STORAGE_API = `${window.location.protocol}//${window.location.hostname}:8003`
+const STORAGE_API = moduleApi('files')
 
 type Kind = 'new' | 'updated' | 'removed'
 type ChildStatus = {

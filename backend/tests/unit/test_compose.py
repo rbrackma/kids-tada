@@ -108,6 +108,26 @@ def test_every_hostname_used_between_containers_exists_and_listens_on_that_port(
     assert checked >= 2, "expected the backend->pronote and classify->backend links"
 
 
+def test_no_module_is_reachable_from_the_home_network(services):
+    # Admin reaches them through the backend, which asks for its code (ADR-0084).
+    published = {name for name, service in services.items() if service.get("ports")}
+    assert published == {"kids-tada-backend", "kids-tada-kiosk-ui", "kids-tada-admin-ui"}
+
+
+def test_both_web_servers_pass_api_on_to_the_backend(services):
+    front = COMPOSE.parent / "frontend"
+    passing = (front / "api.nginx.conf").read_text(encoding="utf-8")
+    host, port = re.search(r"http://([a-z-]+):(\d+);", passing).groups()
+    assert _listens_on(services[host], int(port))
+    # Without ^~ the rule for images takes /api/gif-files/….gif.
+    assert "location ^~ /api/ {" in passing
+    # $1 would encode « café%20au%20lait » a second time; a named group does not (tried in nginx 1.31).
+    assert "(?<api_path>" in passing and "$1;" not in passing
+    for app in ("admin", "screen"):
+        assert "COPY frontend/api.nginx.conf /etc/nginx/snippets/api.conf" in (front / f"apps/{app}/Dockerfile").read_text(encoding="utf-8")
+        assert "include /etc/nginx/snippets/api.conf;" in (front / f"apps/{app}/nginx.conf").read_text(encoding="utf-8")
+
+
 def test_the_backend_knows_each_modules_profile_and_address(services):
     # Starting a module is what connects it (ADR-0078): these two must say the same as compose.yml.
     from app.services import household

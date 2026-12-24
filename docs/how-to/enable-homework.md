@@ -70,7 +70,7 @@ One optional line in `.env`: `PRONOTE_SYNC_INTERVAL_SECONDS`, how often the modu
 sudo docker compose build kids-tada-school-pronote && sudo docker compose up -d
 ```
 
-This brings up `kids-tada-school-pronote` (port `8001`, volume `kids-tada-school-pronote-data`). The kiosk's
+This brings up `kids-tada-school-pronote` (volume `kids-tada-school-pronote-data`). The kiosk's
 backend already knows its address: nothing to set.
 
 **No database migration is needed** for a first install — the tables are created at
@@ -135,7 +135,7 @@ The password is then kept encrypted and never shown again. To change it, use **C
 To check the module itself:
 
 ```bash
-curl http://localhost:8001/health
+curl http://localhost:9999/api/modules/school/health
 # {"status":"ok","provider":"pronote","children":1}
 ```
 
@@ -244,7 +244,7 @@ so the history stays readable, and the reason (`homework_undo` vs
 
 | Symptom | Cause |
 |---|---|
-| Admin says **"Module injoignable"** | The `kids-tada-school-pronote` container isn't running, or port `8001` isn't reachable. `sudo docker compose ps` / `logs kids-tada-school-pronote`. |
+| Admin says **"Module injoignable"** | The `kids-tada-school-pronote` container isn't running. `sudo docker compose ps` / `logs kids-tada-school-pronote`. |
 | Child shows **no homework section at all** | They aren't connected in **Admin → École → Connexion**. The backend asks the module which children it covers and hides the section for the rest. |
 | Status **Erreur**, "probably wrong login information" | Usually genuinely wrong credentials — but check you are using an **EduConnect** identifiant (`p.nomXX`), not a local Atrium account, and that the kind of account (child or parent) is the right one. |
 | Homework appears, ticks **don't stick** | The module is reachable but Pronote isn't. Ticks queue (`pending_sync` in Admin) and retry on the next sync. |

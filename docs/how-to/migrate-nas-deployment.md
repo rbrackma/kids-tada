@@ -84,7 +84,7 @@ If `pull` says `unauthorized`, the new packages start **private** even if you ma
 ```bash
 sudo docker ps --format '{{.Names}}\t{{.Image}}'      # every image is ...kids-tada/<the same name as the container>
 sudo docker compose logs kids-tada-watchtower | tail    # it lists the kids-tada-* containers, with kids-tada-scanner-classifier
-curl http://localhost:8002/subjects                     # the classifier answers (only if you run it)
+curl http://localhost:9999/api/modules/scans/health      # the classifier answers (only if you run it)
 ```
 Then open the kiosk and Admin: **Classement des scans** should still show your rules, folder mapping and the
 scans you had. A scan filed in the last minutes before the upgrade is still filed.

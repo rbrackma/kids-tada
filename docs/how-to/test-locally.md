@@ -159,6 +159,8 @@ pnpm --filter admin dev
 # → http://localhost:9999
 ```
 
+Both pass `/api` on to the backend on port 8000 (`vite.config.ts`). In the Docker images, nginx does it.
+
 ---
 
 ## 6. Run the Test Suite
