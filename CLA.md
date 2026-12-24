@@ -1,6 +1,6 @@
 # Kids-TaDa Contributor Licence Agreement (CLA)
 
-Version 1.0, 2026-12-19
+Version 1.1, 2026-12-25 (only section 6, how to sign, differs from version 1.0)
 
 Thank you for contributing to Kids-TaDa ("the Project"), maintained by rbrackma
 ("the Maintainer"). This agreement explains the rights you give the Maintainer over the work
@@ -62,11 +62,10 @@ The Maintainer is not obliged to accept or use any Contribution.
 
 ## 6. How to sign
 
-On your first pull request, a bot asks you to sign. Reply in the pull request with this
-exact comment:
+The description of each pull request has a box with this sentence. Tick it:
 
-> I have read the CLA Document and I hereby sign the CLA
+> I have read the Contributor Licence Agreement (CLA.md) and I agree to it.
 
-Your GitHub user name, the date and the pull request are recorded on the `cla-signatures`
-branch of this repository. You sign once; it covers all your future Contributions to the
+The pull request is the record: your GitHub user name, the date and the version of this file at
+that time. You tick the box in every pull request, and it covers all your Contributions to the
 Project.
