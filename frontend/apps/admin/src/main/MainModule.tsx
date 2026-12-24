@@ -9,6 +9,7 @@ import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
 import { ScreenTimeManager, ToGrant, useScreenTimeRewards } from './screen_time'
 import { ScreensPage } from './screens'
+import { ConnectionsPage } from './connections'
 import { SteamPlaytimeManager } from './steam'
 import { systemControl } from './managed_by'
 import { FamilySafetyManager } from './family_safety'
@@ -32,12 +33,12 @@ const GIPHY_LATER = 'admin.giphy.later'
 
 export const FAMILY_SUBS = ['tasks', 'heroes', 'screen', 'incentives', 'coins', 'lists', 'stats', 'gifs'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
-export const MAIN_SYSTEM_SUBS = ['children', 'settings', 'offline', 'debug'] as const
+export const MAIN_SYSTEM_SUBS = ['connections', 'children', 'settings', 'offline', 'debug'] as const
 export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]
 
 export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
   tasks: '✅', heroes: '🦸', screen: '📱', incentives: '🎁', coins: '🪙', lists: '📋', stats: '📊', gifs: '🎞️',
-  children: '👧', settings: '🌐', offline: '🧳', debug: '🐞',
+  connections: '🔌', children: '👧', settings: '🌐', offline: '🧳', debug: '🐞',
 }
 
 export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen }: {
@@ -507,6 +508,8 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
   ]
 
   const system: { id: MainSystemSub; node: React.ReactNode }[] = [
+    // What the kiosk's ⚙️ shows, each leading to where it is set up
+    { id: 'connections', node: <ConnectionsPage children={children} /> },
     { id: 'children', node: <ChildrenPage onChanged={onChildrenChanged} noHero={children.filter(c => !superHeroOn(c)).map(c => c.id)} onHero={handleToggleSuperHero} /> },
     {
       id: 'settings',

@@ -190,6 +190,10 @@ sections), or where today's reward stands.
 - **Data:** `GET /kiosk/children/{id}/playtime` (backend) asks each configured module for
   `/people/{child}/today` and adds the rules. It is read-only, holds no token or account name,
   is fetched live and never cached by the kiosk.
+- **The button doesn't wait for the numbers** (2026-12-24): `GET /kiosk/children/{id}/playtime/linked` asks the modules
+  only whether the child has an account there, which they know by themselves. The numbers come in the background,
+  from all the modules at the same time. Before, they were asked one after the other and 🎮 showed only once the last one
+  had answered, so a child linked to three waited longest.
 - **Family Link is exact:** `GET people/{id}/appliedTimeLimits` gives today's quota, minutes
   used and left, `isLocked` and tonight's bedtime (checked against the household's account).
 - **Steam is an estimate:** Steam has no "played today", only running totals per game

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { API, ChildSummary } from '../shared'
-import { Field, Note, RowFold } from '../ui'
-import { useT } from '../i18n'
+import { Field, Note } from '../ui'
+import { useT, type T } from '../i18n'
 
 // Which account at Steam, Family Safety or Family Link is which child's (ADR-0078). The module reads
 // the family with the parent's sign-in, so there is nothing to look up or type: pick from a list.
@@ -65,131 +65,134 @@ function ResultNote({ result }: { result: Result }) {
   return result && <Note ok={result === 'saved'}>{t(result === 'saved' ? 'childLinks.saved' : result === 'busy' ? 'childLinks.busy' : 'common.failed')}</Note>
 }
 
-export function freeAccounts(data: Links) {
+function freeAccounts(data: Links) {
   const taken = Object.values(data.links)
   return (data.accounts ?? []).filter(a => a.child && !taken.includes(a.id))
 }
 
-// One child without an account yet: tap theirs. When the family has none left for them, what to do
-// about it, because a missing choice explains nothing.
-export function LinkChild({ provider, child, siblings, data, onRetry }: {
-  provider: LinkProvider; child: { id: string; name: string }; siblings: { id: string; name: string }[]; data: Links; onRetry: () => void
+const accountName = (a: { id: string; name: string }, t: T) => a.name || t('childLinks.account', { end: a.id.slice(-4) })
+
+function Unreadable({ service, onRetry }: { service: string; onRetry: () => void }) {
+  const t = useT()
+  return (
+    <div className="flex flex-col gap-3">
+      <p>⚠️ {t('childLinks.unreadable', { service })}</p>
+      <button type="button" className="btn btn-soft" onClick={onRetry}>↻ {t('childLinks.retry')}</button>
+    </div>
+  )
+}
+
+function Step({ n, state, title, children }: { n: number; state: 'done' | 'now' | 'later'; title: string; children?: ReactNode }) {
+  return (
+    <li className="flex gap-3" aria-current={state === 'now' ? 'step' : undefined}>
+      <span aria-hidden="true" className={`w-8 h-8 shrink-0 rounded-full grid place-items-center font-bold ${
+        state === 'done' ? 'bg-green-100 text-green-900' : state === 'now' ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700'
+      }`}>{state === 'done' ? '✓' : n}</span>
+      <div className="flex-1 min-w-0 pt-1 flex flex-col gap-3">
+        <p className={state === 'later' ? 'text-gray-600' : 'font-semibold'}>{title}</p>
+        {state === 'now' && children}
+      </div>
+    </li>
+  )
+}
+
+// A child without an account: what to do, in order, with only the step to do now opened.
+// 1. the parent account, 2. the child in the parent's family there, 3. which account is theirs.
+export function LinkGuide({ provider, child, siblings, connected, data, onRetry }: {
+  provider: LinkProvider; child: ChildSummary; siblings: ChildSummary[]
+  connected: boolean; data: Links | null // null: being read
+  onRetry: () => void
 }) {
   const t = useT()
   const { busy, result, choose } = useLink(provider)
   const { name: service, url, guide } = SERVICES[provider]
-  const accountName = (a: { id: string; name: string }) => a.name || t('childLinks.account', { end: a.id.slice(-4) })
-  const retry = <button type="button" className="btn btn-soft" onClick={onRetry}>↻ {t('childLinks.retry')}</button>
-
-  if (!data.accounts) return <div className="flex flex-col gap-3 text-sm"><p>⚠️ {t('childLinks.unreadable', { service })}</p>{retry}</div>
-  const free = freeAccounts(data)
-  const taken = data.accounts.filter(a => a.child && !free.includes(a))
+  const names = { name: child.name, service }
+  const free = data ? freeAccounts(data) : []
+  const now = !connected ? 1 : free.length === 0 ? 2 : 3
+  const state = (n: number) => (n < now ? 'done' : n === now ? 'now' : 'later')
+  const taken = (data?.accounts ?? []).filter(a => a.child && !free.includes(a))
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      {free.length > 0 ? (
-        <>
-          <p>{t('childLinks.which', { name: child.name, service })}</p>
+    <div className="card mb-3 flex flex-col gap-4 text-sm">
+      <div>
+        <h3 className="text-base font-bold" style={{ color: child.color }}>{child.name}</h3>
+        <p>{t('linkGuide.intro', names)}</p>
+      </div>
+      <ol className="flex flex-col gap-4">
+        <Step n={1} state={state(1)} title={t(connected ? 'linkGuide.parentDone' : 'linkGuide.parent', names)}>
+          <p>{t('linkGuide.parentHow')}</p>
+        </Step>
+        <Step n={2} state={state(2)} title={t(now === 3 ? 'linkGuide.familyDone' : 'linkGuide.family', names)}>
+          {!data ? <p>⏳ {t('common.loading')}</p> : !data.accounts ? <Unreadable service={service} onRetry={onRetry} /> : (
+            <>
+              <p>{t('linkGuide.familyHow', names)}</p>
+              <div className="flex flex-wrap gap-2">
+                <a className="btn btn-main" href={url} target="_blank" rel="noreferrer">{t('childLinks.open', { service })} ↗</a>
+                <button type="button" className="btn btn-soft" onClick={onRetry}>↻ {t('childLinks.retry')}</button>
+              </div>
+              <p className="text-gray-600">{t('linkGuide.wait')}</p>
+            </>
+          )}
+        </Step>
+        <Step n={3} state={state(3)} title={t('linkGuide.choose', names)}>
           {free.map(a => (
             <div key={a.id} className="flex gap-2">
-              <button type="button" className="btn btn-main flex-1" disabled={busy} onClick={() => choose(child.id, a.id)}>🔗 {accountName(a)}</button>
+              <button type="button" className="btn btn-main flex-1" disabled={busy} onClick={() => choose(child.id, a.id)}>🔗 {accountName(a, t)}</button>
               {/* Steam gives numbers only: its public page says whose account it is. */}
               {provider === 'steam' && (
                 <a className="btn btn-soft" href={`https://steamcommunity.com/profiles/${a.id}`} target="_blank" rel="noreferrer">{t('childLinks.whose')} ↗</a>
               )}
             </div>
           ))}
-        </>
-      ) : (
-        <>
-          <p className="font-semibold">{t('childLinks.noneFree', { name: child.name, service })}</p>
-          <ol className="list-decimal ml-5 flex flex-col gap-1">
-            <li>{t('childLinks.step1', { name: child.name, service })}</li>
-            <li>{t('childLinks.step2', { name: child.name })}</li>
-          </ol>
-          <div className="flex flex-wrap gap-2">
-            <a className="btn btn-main" href={url} target="_blank" rel="noreferrer">{t('childLinks.open', { service })} ↗</a>
-            {retry}
-          </div>
-          <a className="inline-flex items-center min-h-[2.75rem] font-semibold text-blue-700 underline" href={GUIDES + guide} target="_blank" rel="noreferrer">📖 {t('modulePanel.guide')} ↗</a>
-        </>
-      )}
-      {taken.length > 0 && (
-        <p className="text-gray-600">
-          {t('childLinks.taken')}{' '}
-          {taken.map(a => {
-            const owner = siblings.find(c => data.links[c.id] === a.id)
-            return owner ? `${accountName(a)} → ${owner.name}` : accountName(a)
-          }).join(', ')}
-        </p>
-      )}
-      <p className="text-gray-600">{t('childLinks.childrenOnly', { service })}</p>
+          <p className="text-gray-600">{t('linkGuide.notThere', names)}</p>
+          <button type="button" className="btn btn-soft self-start" onClick={onRetry}>↻ {t('childLinks.retry')}</button>
+        </Step>
+      </ol>
       <ResultNote result={result} />
+      <div className="border-t border-gray-200 pt-3 flex flex-col gap-1 text-gray-600">
+        {taken.length > 0 && (
+          <p>
+            {t('childLinks.taken')}{' '}
+            {taken.map(a => {
+              const owner = siblings.find(c => data?.links[c.id] === a.id)
+              return owner ? `${accountName(a, t)} → ${owner.name}` : accountName(a, t)
+            }).join(', ')}
+          </p>
+        )}
+        <p>{t('linkGuide.oneParent', names)}</p>
+        <a className="self-start inline-flex items-center min-h-[2.75rem] font-semibold text-blue-700 underline" href={GUIDES + guide} target="_blank" rel="noreferrer">📖 {t('modulePanel.guide')} ↗</a>
+      </div>
     </div>
   )
 }
 
-// In a system's own section. A child without an account is said by name, first; the others are a
-// folded line, to change them.
-export function ChildLinks({ provider, children, onChanged }: {
-  provider: LinkProvider; children: ChildSummary[]; onChanged: () => void
+// Under the parent account: every child's account in one list, to change or take away.
+export function ChildAccounts({ provider, children, data, onRetry }: {
+  provider: LinkProvider; children: ChildSummary[]; data: Links; onRetry: () => void
 }) {
   const t = useT()
-  const [data, setData] = useState<Links | null>(null)
   const { busy, result, choose } = useLink(provider)
-
-  const load = useCallback(() => { fetchLinks(provider).then(setData).catch(() => setData({ links: {}, accounts: null })) }, [provider])
-  useEffect(load, [load])
-  const changed = useCallback(() => { load(); onChanged() }, [load, onChanged])
-  useLinksChanged(changed)
-
-  if (!data || children.length === 0) return null
   const service = SERVICES[provider].name
-  if (!data.accounts) {
-    return (
-      <div className="card mb-3 flex flex-col gap-3 text-sm">
-        <p>⚠️ {t('childLinks.unreadable', { service })}</p>
-        <button type="button" className="btn btn-soft" onClick={load}>↻ {t('childLinks.retry')}</button>
-      </div>
-    )
-  }
+  if (children.length === 0) return null
+  if (!data.accounts) return <div className="card mb-3 text-sm"><Unreadable service={service} onRetry={onRetry} /></div>
   const accounts = data.accounts
-  const linked = children.filter(c => data.links[c.id])
   const free = freeAccounts(data)
   return (
-    <>
-      {children.filter(c => !data.links[c.id]).map(c => (
-        <div key={c.id} className="card !py-1.5 mb-3 border-l-8" style={{ borderLeftColor: c.color }}>
-          <RowFold
-            defaultOpen={free.length > 0} title={<span className="text-base">🔗 {c.name}</span>}
-            summary={<span className="font-semibold text-amber-800">{t('children.account.unlinked')}</span>}
-          >
-            <LinkChild provider={provider} child={c} siblings={children} data={data} onRetry={load} />
-          </RowFold>
-        </div>
-      ))}
-      {linked.length > 0 && (
-        <div className="card !py-1.5 mb-3">
-          <RowFold title={<>🔗 {t('childLinks.title')}</>}>
-            <div className="flex flex-col gap-3 text-sm">
-              {linked.map(c => {
-                const mine = data.links[c.id]
-                const options = accounts.filter(a => a.id === mine || free.includes(a))
-                return (
-                  <Field key={c.id} label={c.name}>
-                    <select className="field" value={mine} disabled={busy} onChange={e => choose(c.id, e.target.value || null)}>
-                      <option value="">{t('childLinks.none')}</option>
-                      {!accounts.some(a => a.id === mine) && <option value={mine}>{t('childLinks.account', { end: mine.slice(-4) })}</option>}
-                      {options.map(a => <option key={a.id} value={a.id}>{a.name || t('childLinks.account', { end: a.id.slice(-4) })}</option>)}
-                    </select>
-                  </Field>
-                )
-              })}
-              <p className="text-gray-600">{t('childLinks.help', { service })}</p>
-              <ResultNote result={result} />
-            </div>
-          </RowFold>
-        </div>
-      )}
-    </>
+    <div className="card mb-3 flex flex-col gap-3 text-sm">
+      <p className="text-base font-bold">{t('childLinks.title')}</p>
+      {children.map(c => {
+        const mine = data.links[c.id] ?? ''
+        return (
+          <Field key={c.id} label={c.name}>
+            <select className="field" value={mine} disabled={busy} onChange={e => choose(c.id, e.target.value || null)}>
+              <option value="">{t('childLinks.none')}</option>
+              {mine && !accounts.some(a => a.id === mine) && <option value={mine}>{t('childLinks.account', { end: mine.slice(-4) })}</option>}
+              {accounts.filter(a => a.id === mine || free.includes(a)).map(a => <option key={a.id} value={a.id}>{accountName(a, t)}</option>)}
+            </select>
+          </Field>
+        )
+      })}
+      <p className="text-gray-600">{t('childLinks.help', { service })}</p>
+      <ResultNote result={result} />
+    </div>
   )
 }

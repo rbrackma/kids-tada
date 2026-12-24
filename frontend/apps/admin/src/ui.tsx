@@ -786,7 +786,7 @@ export function HistoryList<T>({ fetchPage, getId, renderItem, deleteOne, delete
 // A page with a block per child gets long. A button per child, in their colour, always all of them:
 // a child just added has one too, even with nothing to show yet.
 
-type PickedChild = { id: string; name: string; color: string }
+type PickedChild = { id: string; name: string; color: string; note?: string } // note: under the name
 
 export function ChildPicker({ children, value, onChange, everyone }: {
   children: PickedChild[]; value: string; onChange: (id: string) => void
@@ -804,7 +804,10 @@ export function ChildPicker({ children, value, onChange, everyone }: {
             // The child's own colour: filled when chosen, around the name when not.
             style={c.color ? (chosen ? { backgroundColor: c.color } : { borderColor: c.color }) : undefined}
           >
-            {c.name}
+            <span className="flex flex-col items-center leading-tight">
+              {c.name}
+              {c.note && <span className="text-xs font-normal">{c.note}</span>}
+            </span>
           </button>
         )
       })}

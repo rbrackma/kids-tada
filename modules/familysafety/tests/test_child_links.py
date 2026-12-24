@@ -71,3 +71,10 @@ def test_no_change_while_a_raised_day_waits_to_be_put_back(api, db):
     db.commit()
     assert api.put("/admin/links/child1", json={"account_id": B}).status_code == 422
     assert settings.child("child1").member_id == A
+
+
+def test_the_kiosk_learns_who_is_linked_without_an_outside_call(api, db):
+    app.dependency_overrides[get_client] = lambda: pytest.fail("no outside call")
+    child_links.set_link(db, "child1", A)
+    assert api.get("/people/child1/linked").json() == {"linked": True}
+    assert api.get("/people/child2/linked").json() == {"linked": False}

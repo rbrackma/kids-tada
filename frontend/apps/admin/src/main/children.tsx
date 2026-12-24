@@ -3,7 +3,7 @@ import { API } from '../shared'
 import { Check, Field, Note, RowFold, Section, Switch } from '../ui'
 import { SourceChoice } from './lists'
 import { useT, type T } from '../i18n'
-import { LinkChild, SERVICES, fetchLinks, useLinksChanged, type LinkProvider, type Links } from './child_links'
+import { SERVICES, fetchLinks, useLinksChanged, type LinkProvider, type Links } from './child_links'
 import { SecretHelp } from '../SecretHelp'
 
 // Admin → Système → Enfants (ADR-0078): who the children are. It used to be lines in .env and a
@@ -18,9 +18,9 @@ type Household = { children: Child[]; removed: Child[]; google_tokens: string[];
 type Draft = Omit<Child, 'id'>
 
 const ACCOUNTS: { provider: LinkProvider; icon: string; href: string }[] = [
-  { provider: 'family_link', icon: '📱', href: '#family/screen/familylink/accounts' },
-  { provider: 'family_safety', icon: '💻', href: '#family/screen/family-safety/accounts' },
-  { provider: 'steam', icon: '🎮', href: '#family/screen/steam/accounts' },
+  { provider: 'family_link', icon: '📱', href: '#family/screen/familylink' },
+  { provider: 'family_safety', icon: '💻', href: '#family/screen/family-safety' },
+  { provider: 'steam', icon: '🎮', href: '#family/screen/steam' },
 ]
 // off: not switched on. unknown: on, but it can't say.
 type AccountState = 'linked' | 'unlinked' | 'off' | 'unknown'
@@ -109,7 +109,7 @@ export function ChildrenPage({ onChanged, noHero, onHero }: {
                   />
                 )}
               </div>
-              <Accounts child={c} siblings={data.children} links={links} onRetry={loadLinks} />
+              <Accounts child={c} links={links} />
             </div>
           ))}
           {failed && <Note>{t('common.failed')}</Note>}
@@ -186,13 +186,10 @@ function RemoveChild({ child, onlyOnNas, onRemoved, onCancel }: { child: Child; 
   )
 }
 
-// One line per account. One still to link opens right here, to choose it; the others are links to where
-// they are set up. A module that is off leads to « Modules ».
-function Accounts({ child, siblings, links, onRetry }: {
-  child: Child; siblings: Child[]; links: Partial<Record<LinkProvider, Links | 'off'>>; onRetry: () => void
-}) {
+// One line per account, each a way to where it is set up, on this child: one without an account finds the
+// steps to link it there. A module that is off leads to « Modules ».
+function Accounts({ child, links }: { child: Child; links: Partial<Record<LinkProvider, Links | 'off'>> }) {
   const t = useT()
-  const [open, setOpen] = useState<LinkProvider | null>(null)
   const line = (key: string, href: string, icon: string, name: string, text: ReactNode) => (
     <li key={key}>
       <a href={href} className="flex items-center gap-2 min-h-[2.75rem] text-sm">
@@ -211,29 +208,8 @@ function Accounts({ child, siblings, links, onRetry }: {
         const name = SERVICES[provider].name
         const mine = links[provider]
         const s: AccountState = mine === undefined ? 'unknown' : mine === 'off' ? 'off' : mine.links[child.id] ? 'linked' : 'unlinked'
-        if (s === 'unlinked' && typeof mine === 'object') {
-          return (
-            <li key={provider}>
-              <button
-                type="button" aria-expanded={open === provider} onClick={() => setOpen(o => (o === provider ? null : provider))}
-                className="w-full flex items-center gap-2 min-h-[2.75rem] text-sm text-left"
-              >
-                <span aria-hidden="true">{icon}</span>
-                <span className="flex-1 min-w-0 font-semibold">{name}</span>
-                <span className="font-semibold text-amber-800">{t('children.account.unlinked')}</span>
-                <span aria-hidden="true" className={`text-lg text-gray-500 transition-transform ${open === provider ? 'rotate-90' : ''}`}>›</span>
-              </button>
-              {open === provider && (
-                <div className="mb-3 rounded-xl bg-gray-50 border border-gray-200 px-3 py-3">
-                  <LinkChild provider={provider} child={child} siblings={siblings} data={mine} onRetry={onRetry} />
-                  {!mine.accounts && <a href={href} className="btn btn-main mt-3 w-full">{t('childLinks.connect', { service: name })} ›</a>}
-                </div>
-              )}
-            </li>
-          )
-        }
-        return line(provider, s === 'off' ? '#system/modules' : href, icon, name, (
-          <span className={s === 'linked' ? 'text-green-700' : undefined}>{s === 'linked' && '✓ '}{t(`children.account.${s}`)}</span>
+        return line(provider, s === 'off' ? '#system/modules' : `${href}/${child.id}`, icon, name, (
+          <span className={s === 'linked' ? 'text-green-700' : s === 'unlinked' ? 'font-semibold text-amber-800' : undefined}>{s === 'linked' && '✓ '}{t(`children.account.${s}`)}</span>
         ))
       })}
     </ul>

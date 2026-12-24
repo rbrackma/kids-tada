@@ -14,6 +14,9 @@ export const en: Same<typeof fr> = {
     networkIssue: 'Network problem',
   },
   connections: {
+    manages: 'Manages: {names}',
+    managesNobody: 'No child linked yet',
+    everyone: 'For all the children',
     button: 'Connections (parents)',
     title: 'Connections',
     parentsOnly: 'Parents only',
@@ -124,6 +127,7 @@ export const en: Same<typeof fr> = {
     gearBadge: 'Database needs updating',
   },
   playtime: {
+    loading: 'Looking up your time…',
     button: 'My screen time',
     buttonHint: 'My screen time today',
     title: 'My screen time today',
@@ -519,7 +523,7 @@ export const en: Same<typeof fr> = {
       choose: '— Choose —',
       other: '✏️ Something else…',
       otherPlaceholder: 'E.g. Shouting in the house',
-      tip: 'Tip: add choices in Admin (Family → 🦸 Heroes).',
+      tip: 'Tip: add choices in Admin (Family → 🦸 Superheroes).',
       whichTasks: 'Which tasks must be done before the end?',
       loading: 'Loading the tasks…',
       noTasks: 'No task left today — add one below.',

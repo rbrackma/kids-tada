@@ -1,5 +1,6 @@
 """The kiosk's 🎮 card data (app/api/kiosk_playtime.py)."""
 
+import threading
 from types import SimpleNamespace
 
 import httpx
@@ -46,6 +47,48 @@ def test_a_linked_provider_shows_today_and_an_unlinked_one_is_skipped(client, mo
     assert steam["provider"] == "steam" and steam["state"] == "ok" and steam["remaining_minutes"] == 20
 
 
+def test_the_button_is_known_without_asking_any_outside_service(client, monkeypatch):
+    monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
+    monkeypatch.setattr(settings, "familylink_provider_url", "http://kids-tada-familylink:8004")
+    asked = []
+
+    def fake_get(url, timeout):
+        asked.append(url)
+        return FakeResponse(200, {"linked": "steam" in url and "child1" in url})
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    assert client.get("/kiosk/children/child1/playtime/linked").json() == {"linked": True}
+    assert client.get("/kiosk/children/child2/playtime/linked").json() == {"linked": False}
+    assert all(url.endswith("/linked") for url in asked)
+
+
+@pytest.mark.parametrize("answer", [FakeResponse(404), FakeResponse(500), httpx.ConnectError("refused")])
+def test_an_older_or_silent_module_leaves_the_button_to_the_full_answer(client, monkeypatch, answer):
+    monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
+
+    def fake_get(url, timeout):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    assert client.get("/kiosk/children/child1/playtime/linked").json() == {"linked": False}
+
+
+def test_the_modules_are_asked_at_the_same_time_and_keep_their_order(client, monkeypatch):
+    for name in ("steam", "familylink", "familysafety"):
+        monkeypatch.setattr(settings, f"{name}_provider_url", f"http://{name}")
+    together = threading.Barrier(3, timeout=5)  # breaks when they come one after the other
+
+    def fake_get(url, timeout):
+        together.wait()
+        return FakeResponse(200, {})
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    providers = client.get("/kiosk/children/child1/playtime").json()["providers"]
+    assert [p["provider"] for p in providers] == ["family_link", "family_safety", "steam"]
+
+
 def test_an_unreachable_module_is_offline_not_an_error(client, monkeypatch):
     monkeypatch.setattr(settings, "steam_provider_url", "http://kids-tada-steam:8005")
     monkeypatch.setattr(httpx, "get", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("refused")))
@@ -73,8 +116,8 @@ def test_kiosk_familylink_status(client, monkeypatch, cookie_valid, state):
         def raise_for_status(self):
             pass
 
-    monkeypatch.setattr(httpx, "get", lambda url, timeout: Health(200, {"status": "ok", "cookie_valid": cookie_valid}))
-    assert client.get("/kiosk/familylink/status").json() == {"state": state}
+    monkeypatch.setattr(httpx, "get", lambda url, timeout: Health(200, {"status": "ok", "cookie_valid": cookie_valid, "child_ids": ["child1"]}))
+    assert client.get("/kiosk/familylink/status").json() == {"state": state, "children": ["child1"]}
 
 
 def test_kiosk_familylink_status_off_and_unreachable(client, monkeypatch):

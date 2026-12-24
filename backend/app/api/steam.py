@@ -97,7 +97,7 @@ def _module_or_none(method: str, path: str) -> Any:
 
 @router.get("/kiosk/steam/status")
 def kiosk_steam_status() -> dict:
-    """{state: off | ok | expiring | expired | unreachable, until: ISO date or null}."""
+    """{state: off | ok | expiring | expired | unreachable, until: ISO date or null, children: the ids it manages}."""
     from datetime import UTC, datetime
 
     try:
@@ -106,12 +106,12 @@ def kiosk_steam_status() -> dict:
         return {"state": "unreachable", "until": None}
     if status is None:
         return {"state": "off", "until": None}
-    until = status.get("expires_at")
+    until, children = status.get("expires_at"), status.get("configured_children")
     if not status.get("sign_in_valid"):
-        return {"state": "expired", "until": until}
+        return {"state": "expired", "until": until, "children": children}
     days_left = (datetime.fromisoformat(until) - datetime.now(UTC)).days if until else None
     state = "expiring" if days_left is not None and days_left <= STEAM_WARN_DAYS else "ok"
-    return {"state": state, "until": until}
+    return {"state": state, "until": until, "children": children}
 
 
 @router.post("/kiosk/steam/login/start")

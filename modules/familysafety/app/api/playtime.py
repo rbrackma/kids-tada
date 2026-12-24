@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client, get_reader
+from app.core.config import settings
 from app.db.session import get_db
 from app.services import grants
 from app.services.familysafety_client import (
@@ -255,6 +256,12 @@ def put_today(
         except FamilySafetyError as exc:
             raise bad_gateway(exc) from exc
     return get_schedule(child, db, client)
+
+
+@router.get("/linked")
+def get_linked(child: str) -> dict[str, bool]:
+    """Whether this child has an account here. Asks nobody outside, so the kiosk can show its 🎮 at once."""
+    return {"linked": settings.child(child) is not None}
 
 
 @router.get("/today")

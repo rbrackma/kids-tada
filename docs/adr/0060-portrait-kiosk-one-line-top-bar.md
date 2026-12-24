@@ -35,6 +35,8 @@ requirements, Raspberry Pi notes), which was wrong.
    - text is `text-lg`, `text-xl` from `lg`;
    - ❓ Help is a normal last item rather than absolutely positioned. It's still at the top
      right.
+   Below it, a child's name, buttons and coins share one line. From three children on, the name moves to a line of its
+   own only in a column too narrow for all of it (a 10-inch tablet), no longer on every screen.
 3. **Anything that would put the top bar on a second line is asked first**, never done by
    default, and it never goes beyond two lines. The skill `kiosk-portrait-layout` makes this
    part of every kiosk design change.

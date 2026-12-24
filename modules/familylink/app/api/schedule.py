@@ -121,6 +121,12 @@ def _todays_play_hours(db: Session, client: FamilyLinkClient, child: str, person
     return play_hours(schedule, weekday)
 
 
+@router.get("/linked")
+def get_linked(child: str) -> dict[str, bool]:
+    """Whether this child has an account here. Asks nobody outside, so the kiosk can show its 🎮 at once."""
+    return {"linked": settings.child(child) is not None}
+
+
 @router.get("/today")
 def get_today(
     child: str,

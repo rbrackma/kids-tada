@@ -241,5 +241,6 @@ def health(client: FamilyLinkClient = Depends(get_reader)) -> dict:  # noqa: B00
         "memory_mib": _memory_mib(),
         "provider": "familylink",
         "children": len(settings.children),
+        "child_ids": [c.id for c in settings.children],
         "cookie_valid": cookie_valid,
     }

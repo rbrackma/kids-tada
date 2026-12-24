@@ -493,9 +493,9 @@ function route(method: string, url: URL, body: unknown): Reply {
         })
       }
       case '/kiosk/steam/status':
-        return ok({ state: 'ok', until: isoDate(localDate(60)) })
+        return ok({ state: 'ok', until: isoDate(localDate(60)), children: [LEO] })
       case '/kiosk/familylink/status':
-        return ok({ state: 'ok' })
+        return ok({ state: 'ok', children: CHILDREN.map(c => c.id) })
       case '/kiosk/familysafety/status':
         return ok({ state: 'off' })
       case '/kiosk/giphy/status':
@@ -503,7 +503,10 @@ function route(method: string, url: URL, body: unknown): Reply {
       case '/super-stop-options':
         return ok(SUPER_STOP_OPTIONS.map(o => ({ child_id: o.childId, label: tr(o.label) })))
     }
-    if (parts[0] === 'kiosk' && parts[1] === 'children' && parts[3] === 'playtime') return ok(playtimeBody(parts[2]))
+    if (parts[0] === 'kiosk' && parts[1] === 'children' && parts[3] === 'playtime') {
+      const body = playtimeBody(parts[2])
+      return ok(parts[4] === 'linked' ? { linked: body.providers.length + body.earn.length > 0 } : body)
+    }
     if (parts[0] === 'kiosk' && parts[1] === 'children' && parts[3] === 'year-review') return ok({ card: null })
     return NOT_FOUND
   }

@@ -92,10 +92,13 @@ The page says *Connecté* and shows how long the sign-in lasts (about 200 days).
 
 ## 3. Say which account is whose
 
-The quickest way: Admin → Système → 👧 Enfants, touch **Steam — à relier** under the child, then tap their account. The
-section you signed in from has the same choice. Steam only gives numbers, so each account has **À qui ?**, a link to its
-profile. No account to tap? Add the child to your Steam Family first, then touch **Relire les comptes**. Today's limit, shown just
-below, must match what Steam's Family page shows.
+Admin → Famille → 📱 Écrans → **🎮 Steam** has a button for every child. One marked *à relier* has no account yet: touch it and
+follow the steps there; at the last one, tap the child's account. From Admin → Système → 👧 Enfants, **Steam — à relier**
+under a child leads to the same place. To change an account later: **👤 Compte parent**, at the top of the page.
+Steam only gives numbers, so each account has **À qui ?**, a link to its profile.
+
+No account to tap? Add the child to your Steam Family first, then touch **Relire les comptes**; it can take a minute. The limits shown
+afterwards must match the ones in Steam.
 
 ## 4. Try a grant by hand
 
@@ -141,7 +144,7 @@ the same settings as the **Playtime Limits** page of Steam's family management, 
 - A warning when today's hours are **None**: the child can't play at all that day, so a Steam
   reward earned today can't be used.
 
-**To stop managing Steam here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
+**To stop managing Steam here:** on the same page, in **👤 Compte parent**, under *Qui décide des limites ?*, choose
 **Seulement Steam**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).

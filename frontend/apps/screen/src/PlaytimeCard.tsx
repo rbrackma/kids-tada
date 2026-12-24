@@ -8,8 +8,10 @@ import { useT } from './i18n'
 // numbers would be a distraction more than a motivation.
 //
 // Data: GET /kiosk/children/{id}/playtime -- read-only, the child's own numbers, no
-// token or account name. Fetched live, never put in the kiosk's offline cache
-// (kiosk-cache-safe-changes), so a kiosk with no network simply has no 🎮.
+// token or account name. The services behind it can take seconds to answer, so the button doesn't
+// wait for them: `/playtime/linked` says at once whether the child has a 🎮, and the numbers come in the
+// background. Never put in the kiosk's offline cache (kiosk-cache-safe-changes), so a kiosk with
+// no network simply has no 🎮.
 
 type Hours = { mode: 'all' } | { mode: 'none' } | { mode: 'range'; from: string; to: string } | { mode: 'custom'; ranges: string[][] }
 type Provider = {
@@ -34,6 +36,7 @@ const earnLine = (provider: string) =>
   provider === 'steam' ? 'playtime.earnSteam' : provider === 'family_safety' ? 'playtime.earnComputer' : 'playtime.earnScreen'
 
 const REFRESH_MS = 30 * 60_000
+const RETRY_MS = 15_000
 
 function mins(m: number): string {
   const h = Math.floor(m / 60), r = m % 60
@@ -68,23 +71,37 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
   api: string; childId: string; sectionIndex: Map<string, number>
 }) {
   const [data, setData] = useState<Playtime | null>(null)
+  const [linked, setLinked] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
   const t = useT()
 
   const load = useCallback(() => {
+    setLoading(true)
     fetch(`${api}/kiosk/children/${childId}/playtime`)
       .then(r => (r.ok ? r.json() : null))
-      .then(d => setData(d))
+      .then(d => { if (d) setData(d) }) // one failed refresh doesn't take the button away
       .catch(() => {})
+      .finally(() => setLoading(false))
   }, [api, childId])
 
   useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let gone = false
+    const check = () => {
+      fetch(`${api}/kiosk/children/${childId}/playtime/linked`)
+        .then(r => { if (r.status >= 500) throw new Error(`linked ${r.status}`); return r.ok ? r.json() : null })
+        .then(d => { if (!gone) setLinked(d?.linked === true) }) // an older backend doesn't know: the numbers decide
+        // The backend is still starting, say.
+        .catch(() => { if (!gone) retry = setTimeout(() => { check(); load() }, RETRY_MS) })
+    }
+    check()
     load()
-    const id = setInterval(load, REFRESH_MS)
-    return () => clearInterval(id)
-  }, [load])
+    const id = setInterval(() => { check(); load() }, REFRESH_MS)
+    return () => { gone = true; clearInterval(id); clearTimeout(retry) }
+  }, [api, childId, load])
 
-  if (!data || (data.providers.length === 0 && data.earn.length === 0)) return null
+  if (data ? data.providers.length === 0 && data.earn.length === 0 : !linked) return null
 
   return (
     <>
@@ -95,18 +112,19 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
       >
         🎮
       </button>
-      {open && createPortal(<PlaytimeDialog data={data} sectionIndex={sectionIndex} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<PlaytimeDialog data={data} loading={loading} sectionIndex={sectionIndex} onClose={() => setOpen(false)} />, document.body)}
     </>
   )
 }
 
-function PlaytimeDialog({ data, sectionIndex, onClose }: {
-  data: Playtime; sectionIndex: Map<string, number>; onClose: () => void
+function PlaytimeDialog({ data, loading, sectionIndex, onClose }: {
+  data: Playtime | null; loading: boolean // null: the numbers aren't there yet, or couldn't be had
+  sectionIndex: Map<string, number>; onClose: () => void
 }) {
   const t = useT()
   // Only what can still be earned today, from lists on screen today: one big block each, with
   // every list to finish as its own bullet, so a child sees at once what to do for more play.
-  const toEarn = data.earn
+  const toEarn = (data?.earn ?? [])
     .filter(e => e.status === 'to_earn')
     .map(e => ({
       ...e,
@@ -124,7 +142,7 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
     else offers.push([e])
   }
   // Already earned today: a quieter line each, under the offer.
-  const earnedLines = data.earn
+  const earnedLines = (data?.earn ?? [])
     .filter(e => e.status !== 'to_earn')
     .map(e => ({ ...e, lists: listsLine(e.task_lists, sectionIndex, t) }))
     .filter(e => e.lists !== null)
@@ -167,7 +185,9 @@ function PlaytimeDialog({ data, sectionIndex, onClose }: {
           </div>
         )}
 
-        {data.providers.map(p => (
+        {!data && <p role="status" className="text-lg text-gray-600">{loading ? `⏳ ${t('playtime.loading')}` : t('playtime.offline')}</p>}
+
+        {(data?.providers ?? []).map(p => (
           <div key={p.provider} className="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 flex flex-col gap-1 text-base">
             <div className="font-bold">{icon(p.provider)} {p.label}</div>
             {p.state === 'offline' ? (

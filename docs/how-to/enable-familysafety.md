@@ -49,9 +49,12 @@ the page (its own address is `http://<nas>:8008/admin/login`).
 
 ## 3. Say which account is whose
 
-The quickest way: Admin → Système → 👧 Enfants, touch **Family Safety — à relier** under the child, then tap their account. The
-section you signed in from has the same choice. No account to tap? Add the child to your Microsoft family first, then touch
-**Relire les comptes**. The Windows limits shown just below must match the Family Safety app.
+Admin → Famille → 📱 Écrans → **💻 Family Safety** has a button for every child. One marked *à relier* has no account yet: touch it and
+follow the steps there; at the last one, tap the child's account. From Admin → Système → 👧 Enfants, **Family Safety — à relier**
+under a child leads to the same place. To change an account later: **👤 Compte parent**, at the top of the page.
+
+No account to tap? Add the child to your Microsoft family first, then touch **Relire les comptes**; it can take a minute. The limits shown
+afterwards must match the ones in Family Safety.
 
 ## 4. Create the reward
 
@@ -62,7 +65,7 @@ choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du t
 Admin → Famille → 📱 Écrans → **💻 Family Safety** shows and changes the child's Windows limits, for
 the whole week, for school days and weekend, or day by day, and adds time for today.
 
-**To stop managing Family Safety here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
+**To stop managing Family Safety here:** on the same page, in **👤 Compte parent**, under *Qui décide des limites ?*, choose
 **Seulement Family Safety**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).

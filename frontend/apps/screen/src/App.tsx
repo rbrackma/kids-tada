@@ -2231,7 +2231,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   }, [focusKey])
 
   const title = (
-    <h1 className={`truncate text-2xl lg:text-3xl font-extrabold text-white ${crowded ? 'w-full' : 'min-w-0'}`} title={name}>{name}</h1>
+    <h1 className={`truncate text-2xl lg:text-3xl font-extrabold text-white ${crowded ? 'max-w-full' : 'min-w-0'}`} title={name}>{name}</h1>
   )
   return (
     <div className={`relative flex flex-col h-full gap-3 ${crowded ? 'p-2 lg:p-4' : 'p-3 md:p-5'}`} style={{ background: bg }}>
@@ -2245,11 +2245,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       )}
       {/* Narrow columns (two children on a 10" portrait screen, ADR-0060): the buttons and the
           coins keep their size and never wrap; only the name gives way, with "…". From three
-          children on there is no room left for it, so it gets a line of its own. */}
-      <div className={`flex items-center justify-between gap-2 bg-black/30 rounded-2xl px-3 lg:px-4 py-2 ${crowded ? 'flex-wrap' : ''}`}>
-        {crowded && title}
-        <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-          {!crowded && title}
+          children on, the name goes on a line of its own, but only where it doesn't fit beside them. */}
+      <div className={`flex items-center justify-between gap-x-2 lg:gap-x-3 gap-y-2 bg-black/30 rounded-2xl px-3 lg:px-4 py-2 ${crowded ? 'flex-wrap' : ''}`}>
+        {title}
+        <div className={`flex grow items-center justify-between gap-2 ${crowded ? 'max-w-full flex-wrap' : 'shrink-0'}`}>
+        <div className="flex shrink-0 items-center gap-2 lg:gap-3">
           {/* 48 px round buttons (40 px below 768 px): easy to hit with a child's finger. */}
           {/* Today's play time and what's left to earn, on tap (Steam, Windows, Family Link). */}
           <PlaytimeButton api={API} childId={childId} sectionIndex={sectionIndex} />
@@ -2270,6 +2270,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
             </span>
           </div>
         )}
+        </div>
       </div>
 
       {/* What's on screen came from cache or an old poll, or a part of it wasn't answered: shown
@@ -2703,7 +2704,7 @@ export default function App() {
           </>
         )}
         {/* Steam / Family Link / Family Safety connection status and, for a parent, how to renew them (ADR-0048). */}
-        <ConnectionsButton api={API} database={database} />
+        <ConnectionsButton api={API} children={children} database={database} />
         <button
           onClick={() => window.location.reload()}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"

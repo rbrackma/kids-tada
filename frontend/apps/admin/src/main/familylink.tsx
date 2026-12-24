@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, ChildSummary, dayNames, sendDelete } from '../shared'
-import { SecretHelp } from '../SecretHelp'
 import { call, errorText, HttpError } from '../request'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
-import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
+import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK } from '../ui'
 import { AddMinutes, SaveBar, minutesText } from './steam'
-import { ChildLinks } from './child_links'
 import { AppLimits } from './familylink_apps'
-import { ByChild, Connection, LinkedSummary, NotSetUp } from './screens'
+import { NotSetUp } from './screens'
+import { SystemPage } from './system_page'
 import { GROUPS, WeekChoice, groupName, useWeekMode } from './week'
-import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
+import type { SystemControl } from './managed_by'
 
 // Family Link's weekly schedule, managed from Admin like Steam's (ADR-0046 follow-up):
 // the daily limit for each weekday, plus the bedtime hours (shown only -- still changed
@@ -59,37 +58,25 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
 
   if (state === 'off') return <NotSetUp name="Family Link" />
   const connected = state === 'ready' && status?.cookie_valid === true
-  const flChildren = children.filter(c => status?.configured_children.includes(c.id))
 
   return (
-    <Section icon="📱" title={<>{t('familyLink.title')}<ManagedChip control={control} /></>} help={t('familyLink.help')}>
-      <div className="flex flex-col">
-      {/* Without a sign-in too: the last settings known, read-only. */}
-      {control.managed !== false && state === 'ready' && <ByChild children={flChildren} render={c => <><ChildSchedule child={c} />{connected && <AppLimits child={c} />}</>} />}
-      <Connection
-        first={state !== 'loading' && !connected}
-        attention={state !== 'loading' && (!connected || flChildren.length === 0 || control.managed === false)}
-        summary={state === 'loading' ? t('common.loading')
-          : state === 'down' ? <span className="text-amber-300">{t('familyLink.down')}</span>
-            : connected ? <LinkedSummary children={children} linked={flChildren} connected={t('familyLink.connected')} />
-              : <span className="text-amber-300">⚠️ {t('familyLink.expired')}</span>}
-      >
-      <StatusLine>
-        {state === 'ready' && !status?.cookie_valid && (
+    <SystemPage
+      provider="family_link" icon="📱" help={t('familyLink.help')} control={control} children={children}
+      linkedIds={status?.configured_children ?? []} state={state} connected={connected} secret="familylink"
+      problem={t(state === 'down' ? 'familyLink.down' : 'familyLink.expired')}
+      reload={check} extra={state === 'ready' && <SessionJournal reloadKey={status} />}
+      // Without a sign-in too: the last settings known, read-only.
+      render={c => <><ChildSchedule child={c} />{connected && <AppLimits child={c} />}</>}
+      signIn={<>
+        {state === 'ready' && !connected && (
           <a className={STATUS_LINK} href={RENEW_GUIDE} target="_blank" rel="noreferrer">📖 {t('familyLink.howToConnect')} ↗</a>
         )}
         <button onClick={check} disabled={checking} className={STATUS_LINK} title={t('familyLink.checkHelp')}>
           {checking ? '…' : `↻ ${t('familyLink.check')}`}
         </button>
         <a className={STATUS_LINK} href={FAMILY_LINK_URL} target="_blank" rel="noreferrer">{t('familyLink.open')} ↗</a>
-      </StatusLine>
-      <div className="mb-3"><SecretHelp what="familylink" /></div>
-      {connected && <ChildLinks provider="family_link" children={children} onChanged={check} />}
-      <ManagedBy control={control} />
-      {state === 'ready' && <SessionJournal reloadKey={status} />}
-      </Connection>
-      </div>
-    </Section>
+      </>}
+    />
   )
 }
 

@@ -46,10 +46,11 @@ export function GuideQr({ url, caption }: { url: string; caption?: string }) {
   )
 }
 
-export function ConnectionCard({ icon, name, status, alert, intro, steps, note, howTo, children }: {
+export function ConnectionCard({ icon, name, status, manages, alert, intro, steps, note, howTo, children }: {
   icon: string
   name: string
   status: string
+  manages?: string | null // whose: the children behind this connection
   alert: boolean // needs a parent: highlighted, with its steps already open
   intro: string // where and how long
   steps: ReactNode[]
@@ -65,6 +66,7 @@ export function ConnectionCard({ icon, name, status, alert, intro, steps, note, 
     <section className={`rounded-2xl px-4 py-4 flex flex-col gap-3 border ${alert ? 'border-amber-400 bg-amber-50' : 'border-gray-200'}`}>
       <h3 className="font-bold text-lg">{icon} {name}</h3>
       <p className="text-sm">{status}</p>
+      {manages && <p className="text-sm font-semibold">👧 {manages}</p>}
       <button
         onClick={() => setChosen(!open)} aria-expanded={open}
         className="self-start min-h-[2.75rem] px-4 rounded-xl bg-gray-100 text-gray-800 text-sm font-semibold hover:bg-gray-200 active:scale-95"

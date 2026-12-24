@@ -159,6 +159,12 @@ def put_schedule(
     return _schedule(child, client)
 
 
+@router.get("/linked")
+def get_linked(child: str) -> dict[str, bool]:
+    """Whether this child has an account here. Asks nobody outside, so the kiosk can show its 🎮 at once."""
+    return {"linked": settings.child(child) is not None}
+
+
 @router.get("/today")
 def get_today(
     child: str,

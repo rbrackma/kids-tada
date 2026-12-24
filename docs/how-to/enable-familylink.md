@@ -75,9 +75,9 @@ its own volume. [What it does, step by step](#renew-the-cookie-when-it-expires).
 
 ## 3. Say which account is whose
 
-The quickest way: Admin → Système → 👧 Enfants, touch **Family Link — à relier** under the child, then tap their account. The
-same choice is in Famille → 📱 Écrans → **📱 Family Link**: each child without an account has a line there, and
-**Quel compte pour quel enfant ?** changes the others.
+Admin → Famille → 📱 Écrans → **📱 Family Link** has a button for every child. One marked *à relier* has no account yet: touch it and
+follow the steps there; at the last one, tap the child's account. From Admin → Système → 👧 Enfants, **Family Link — à relier**
+under a child leads to the same place. To change an account later: **👤 Compte parent**, at the top of the page.
 
 No account to tap? Only children of your Google family are offered, each for one child. Add the child in the Family Link app
 first, then touch **Relire les comptes**. A parent's own account can't be linked: Family Link doesn't limit it.
@@ -146,7 +146,7 @@ the cookie is [renewed](#renew-the-cookie-when-it-expires).
 Link. Choose a limit, or *Pas de limite*, then **Enregistrer dans Family Link**. Time earned today with a list is
 shown under the app and kept. Blocking an app, or always allowing it, is changed in Family Link.
 
-**To stop managing Family Link here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
+**To stop managing Family Link here:** on the same page, in **👤 Compte parent**, under *Qui décide des limites ?*, choose
 **Seulement Family Link**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
@@ -194,7 +194,7 @@ never renewed one. Firefox doesn't bind the session to the device, and Google re
 session on its very first refresh. Whether that holds for days is what the session journal
 below shows.
 
-To see how long a cookie lasts: Admin → Famille → 📱 Écrans → 📱 Family Link → **Connexion et comptes** → **🕘 Session Google**
+To see how long a cookie lasts: Admin → Famille → 📱 Écrans → 📱 Family Link → **👤 Compte parent** → **🕘 Session Google**
 (the session journal, [ADR-0052](../adr/0052-familylink-session-kept-alive.md)) — each
 session's age, how many times Google *really* renewed it (a new `__Secure-1PSIDTS`), and
 what happened before it ended.

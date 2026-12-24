@@ -73,3 +73,10 @@ def test_another_account_starts_the_days_count_again(db):
     db.commit()
     child_links.set_link(db, "child1", B)
     assert db.query(DailyBaseline).count() == 0
+
+
+def test_the_kiosk_learns_who_is_linked_without_an_outside_call(api, db):
+    app.dependency_overrides[get_client] = lambda: pytest.fail("no outside call")
+    child_links.set_link(db, "child1", A)
+    assert api.get("/people/child1/linked").json() == {"linked": True}
+    assert api.get("/people/child2/linked").json() == {"linked": False}

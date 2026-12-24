@@ -18,6 +18,9 @@ export const fr = {
     networkIssue: 'Problème réseau',
   },
   connections: {
+    manages: 'Gère : {names}',
+    managesNobody: 'Aucun enfant relié pour l’instant',
+    everyone: 'Pour tous les enfants',
     button: 'Connexions (parents)',
     title: 'Connexions',
     parentsOnly: 'Réservé aux parents',
@@ -128,6 +131,7 @@ export const fr = {
     gearBadge: 'Base de données à mettre à jour',
   },
   playtime: {
+    loading: 'Je regarde ton temps…',
     button: "Mon temps d'écran",
     buttonHint: "Mon temps d'écran aujourd'hui",
     title: "Mon temps d'écran aujourd'hui",

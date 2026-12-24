@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLanguage, useLocale } from '@kids-tada/i18n'
-import { API, ChildSummary } from '../shared'
-import { SecretHelp } from '../SecretHelp'
+import { ChildSummary } from '../shared'
 import { call, errorText, HttpError } from '../request'
 import { useT, type T } from '../i18n'
-import { Check, Field, Note, Rich, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
-import { ByChild, Connection, LinkedSummary, NotSetUp } from './screens'
+import { Check, Field, Note, Rich, RowFold, STATUS_LINK } from '../ui'
+import { NotSetUp } from './screens'
+import { SystemPage } from './system_page'
 import { GROUPS, WeekChoice, groupName, useWeekMode } from './week'
-import { ChildLinks } from './child_links'
-import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
+import type { SystemControl } from './managed_by'
 
 // Steam playtime, managed from Admin (ADR-0048 follow-up): the same settings as the
 // "Playtime Limits" page of Steam's family management -- limits on/off, and for each
@@ -110,39 +109,21 @@ export function SteamPlaytimeManager({ children, control }: { children: ChildSum
 
   if (state === 'off') return <NotSetUp name="Steam" />
 
-  const steamChildren = children.filter(c => status?.configured_children.includes(c.id))
   const connected = state === 'ready' && status?.sign_in_valid === true
   const expires = status?.expires_at ? new Date(status.expires_at).toLocaleDateString(locale) : null
 
   return (
-    <Section icon="🎮" title={<>{t('steam.title')}<ManagedChip control={control} /></>} help={t('steam.help')}>
-      <div className="flex flex-col">
-      {control.managed !== false && connected && (
-        <ByChild children={steamChildren} render={c => <ChildPlaytime child={c} service={STEAM} />} />
-      )}
-      <Connection
-        first={state !== 'loading' && !connected}
-        attention={state !== 'loading' && (!connected || steamChildren.length === 0 || control.managed === false)}
-        summary={state === 'loading' ? t('common.loading')
-          : state === 'down' ? <span className="text-amber-300">{t('steam.down')}</span>
-            : connected ? <LinkedSummary children={children} linked={steamChildren} connected={t('steam.connected')} />
-              : <span className="text-amber-300">⚠️ {t(status?.problem === 'unreachable' ? 'steam.unreachable' : status?.problem === 'expired' ? 'steam.expired' : 'steam.notConnected')}</span>}
-      >
-      <StatusLine>
-        {connected && (
-          <span className="text-green-300">✓ {t('steam.connected')}{status.account_name ? ` (${status.account_name})` : ''}{expires ? ` · ${t('steam.until', { date: expires })}` : ''}</span>
-        )}
-        <a className={STATUS_LINK} href={`${STEAM_LOGIN_URL}?lang=${language}`} target="_blank" rel="noreferrer">
-          {status?.sign_in_valid ? t('steam.reconnect') : t('steam.connect')}
-        </a>
+    <SystemPage
+      provider="steam" icon="🎮" help={t('steam.help')} control={control} children={children}
+      linkedIds={status?.configured_children ?? []} state={state} connected={connected} account={status?.account_name} secret="steam"
+      problem={t(state === 'down' ? 'steam.down' : status?.problem === 'unreachable' ? 'steam.unreachable' : status?.problem === 'expired' ? 'steam.expired' : 'steam.notConnected')}
+      reload={load} render={c => (connected ? <ChildPlaytime child={c} service={STEAM} /> : null)}
+      signIn={<>
+        {connected && expires && <span className="text-green-300">✓ {t('system.connected')} {t('steam.until', { date: expires })}</span>}
+        <a className={STATUS_LINK} href={`${STEAM_LOGIN_URL}?lang=${language}`} target="_blank" rel="noreferrer">{t(connected ? 'steam.reconnect' : 'steam.connect')}</a>
         <a className={STATUS_LINK} href={STEAM_FAMILY_URL} target="_blank" rel="noreferrer">{t('steam.open')} ↗</a>
-      </StatusLine>
-      <div className="mb-3"><SecretHelp what="steam" /></div>
-      {connected && <ChildLinks provider="steam" children={children} onChanged={load} />}
-      <ManagedBy control={control} />
-      </Connection>
-      </div>
-    </Section>
+      </>}
+    />
   )
 }
 

@@ -89,8 +89,10 @@ def test_an_unreachable_module_is_a_502(client, monkeypatch):
     ({"signed_in": False, "sign_in_valid": None}, "expired"),
     ({"signed_in": True, "sign_in_valid": None}, "unreachable"),
 ])
-def test_the_kiosk_learns_only_a_state(client, monkeypatch, health, state):
+def test_the_kiosk_learns_only_a_state_and_whose(client, monkeypatch, health, state):
     assert client.get("/kiosk/familysafety/status").json() == {"state": "off"}
     monkeypatch.setattr(settings, "familysafety_provider_url", "http://kids-tada-familysafety:8008")
-    monkeypatch.setattr(httpx, "get", lambda url, timeout: httpx.Response(200, json=health, request=httpx.Request("GET", url)))
-    assert client.get("/kiosk/familysafety/status").json() == {"state": state}
+    monkeypatch.setattr(httpx, "get", lambda url, timeout: httpx.Response(
+        200, json={**health, "child_ids": ["child1"], "account": "never shown"}, request=httpx.Request("GET", url),
+    ))
+    assert client.get("/kiosk/familysafety/status").json() == {"state": state, "children": ["child1"]}

@@ -156,6 +156,7 @@ def health(client: FamilySafetyClient = Depends(get_reader)) -> dict:  # noqa: B
         "memory_mib": _memory_mib(),
         "provider": "family_safety",
         "children": len(settings.children),
+        "child_ids": [c.id for c in settings.children],
         "signed_in": signed_in,
         "sign_in_valid": valid,
     }

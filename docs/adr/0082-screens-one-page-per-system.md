@@ -1,7 +1,7 @@
 # ADR-0082: Écrans — One Page per System, and One Setting for the Whole Week
 
 **Date:** 2026-12-24
-**Status:** Accepted. Steps 1 and 2 built, see [Progress](#progress).
+**Status:** Accepted. Steps 1 and 2 built, step 3 waiting for its check on a real account, see [Progress](#progress).
 
 **See also:**
 - [ADR-0067](0067-admin-phone-first.md): the Admin pages this changes, §7 above all.
@@ -36,8 +36,30 @@ history, then Steam, Family Safety and Family Link, each with every child under 
 - A system's page is loaded when it is first opened, so Écrans no longer asks all three services at once.
 - **One child at a time on a system's page.** ADR-0067 §7 wanted no child switch, because a hidden child is
   one a parent forgets. That still holds for Aujourd'hui, which shows every child.
-- « Connexion et comptes » is folded at the end. It opens by itself when nobody is linked or Kids-TaDa isn't in
-  charge, and comes first when the sign-in is missing. Its closed line names a child without an account.
+
+**The three pages are built the same way** (`system_page.tsx`), as other management tools are: the account that
+manages, then those it manages.
+
+1. **« Compte parent »** comes first: one folded line that says whether it is connected and whom it manages. Inside:
+   the sign-in, whose account is whose, and who decides the limits. It opens by itself when the sign-in is missing
+   or Kids-TaDa isn't in charge. (Until 2026-12-24 this was « Connexion et comptes », folded at the end.)
+2. **Every child has a button**, linked or not; one without an account is marked « à relier ». At first only linked
+   children had one, so a parent looking for the others found nothing.
+3. **Behind an unlinked child's button are the steps to link them**: connect the parent account, add the child to the
+   family there, tap their account. Steps already done are ticked, and only the current one is opened.
+
+Admin → Système → Enfants has no linking of its own any more: each of its lines opens that child on the system's page.
+
+**One parent account per system.** Each module keeps one sign-in, and every call uses it. That covers a household
+whose children are in one family at the service, also with two parents in it. Children in two separate families
+would need a second sign-in: its own encrypted file, its own renewal, and every link saying which one it belongs to,
+in all three modules. Not built, because nobody has needed it; the page says so to a parent who looks for it. Its layout
+leaves room for a second « Compte parent », with its children underneath.
+
+**Connexions** says whom each account manages. The kiosk's ⚙️ names the children under each connection, and Admin →
+Système → 🔌 Connexions shows the same list: Family Link, Family Safety, Giphy (for all the children) and Steam. It
+repairs nothing itself: an account leads to « Compte parent », a child to their own steps or limits. The modules give
+the children's ids in `/health` (`child_ids`), which the kiosk turns into the names it already has.
 
 ### 2. The week: whole, school and weekend, or day by day
 
@@ -81,7 +103,9 @@ A button on the system's page reads the apps and their limits; they are not read
 
 ## Consequences
 
-- Links to `#family/screen/steam` and the like open that page. `…/accounts` opens « Connexion et comptes ».
+- Links to `#family/screen/steam` and the like open that page, `…/steam/<child>` that child on it, and `…/steam/accounts`
+  « Compte parent ». A child tapped on the page is put
+  in the address, so reloading keeps it.
 - Saving a whole week in Family Link can be 14 writes, one after the other: the backend waits up to 90 seconds.
 
 ## Progress
@@ -91,4 +115,6 @@ A button on the system's page reads the apps and their limits; they are not read
 - **Step 2 (2026-12-24):** Family Link's apps (`GET` and `PUT /people/{child}/apps` in the module). Tested against a
   made-up Google; the minutes used today and the pictures are read by the names other projects use, not yet seen on
   a real account. Two rewards on the same app on one day could leave part of the time after midnight: put right.
+- **Every child and the parent account on each page, and Connexions (2026-12-24):** looked at with made-up data, three
+  languages.
 - **Step 3:** Family Safety's apps, after the trial.

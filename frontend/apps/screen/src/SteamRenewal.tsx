@@ -30,14 +30,16 @@ import { useT } from './i18n'
 // All of them share one look: `ConnectionCard`, steps 1-2-3-4 then a QR code.
 //
 // Safe on a child's screen: /kiosk/steam/* and /kiosk/{familylink,familysafety,giphy}/status
-// return a state
+// return a state, the ids of the children it manages
 // and a QR image only -- no token, no account name, no link into Admin. Nothing here goes
 // into the kiosk's offline cache (kiosk-cache-safe-changes).
 
 type SteamState = 'off' | 'ok' | 'expiring' | 'expired' | 'unreachable'
-type SteamStatus = { state: SteamState; until: string | null }
+// The children an account manages, by id. Missing: a module older than this screen.
+type Managed = string[] | null | undefined
+type SteamStatus = { state: SteamState; until: string | null; children?: Managed }
+type ModuleStatus = { state: FamilyLinkState; children?: Managed }
 type FamilyLinkState = 'off' | 'ok' | 'expired' | 'unreachable'
-type FamilySafetyState = FamilyLinkState
 type GiphyState = 'not_set' | 'ok' | 'paused' | 'refused'
 type Poll = { status: 'pending' | 'done' | 'expired' | 'idle' | 'refused'; qr_svg: string | null; until: string | null }
 
@@ -63,14 +65,15 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
-export function ConnectionsButton({ api, database }: {
+export function ConnectionsButton({ api, children, database }: {
   api: string
+  children: { id: string; name: string }[]
   // A database left behind by an update shows here too, first (ADR-0025, "From the kiosk").
   database?: { status: DatabaseStatus | null; apply: (ids?: string[]) => Promise<boolean> }
 }) {
   const [steam, setSteam] = useState<SteamStatus | null>(null)
-  const [familyLink, setFamilyLink] = useState<FamilyLinkState | null>(null)
-  const [familySafety, setFamilySafety] = useState<FamilySafetyState | null>(null)
+  const [familyLink, setFamilyLink] = useState<ModuleStatus | null>(null)
+  const [familySafety, setFamilySafety] = useState<ModuleStatus | null>(null)
   const [giphy, setGiphy] = useState<GiphyState | null>(null)
   const [problems, setProblems] = useState<ModuleProblem[]>([])
   // Down on two looks in a row: a module that is only restarting after an update makes nothing blink.
@@ -84,8 +87,8 @@ export function ConnectionsButton({ api, database }: {
 
   const loadStatus = useCallback(() => {
     getJson<SteamStatus>(`${api}/kiosk/steam/status`).then(setSteam)
-    getJson<{ state: FamilyLinkState }>(`${api}/kiosk/familylink/status`).then(s => setFamilyLink(s?.state ?? null))
-    getJson<{ state: FamilySafetyState }>(`${api}/kiosk/familysafety/status`).then(s => setFamilySafety(s?.state ?? null))
+    getJson<ModuleStatus>(`${api}/kiosk/familylink/status`).then(setFamilyLink)
+    getJson<ModuleStatus>(`${api}/kiosk/familysafety/status`).then(setFamilySafety)
     getJson<{ state: GiphyState }>(`${api}/kiosk/giphy/status`).then(s => setGiphy(s?.state ?? null))
     // null: a backend older than this screen, which has no such list.
     getJson<{ problems: ModuleProblem[] }>(`${api}/kiosk/modules`).then(s => {
@@ -106,19 +109,24 @@ export function ConnectionsButton({ api, database }: {
   // One card per module: the one that says what to repair.
   const hasProblem = (container: string) => problems.some(p => p.container === container)
   const steamOn = !!steam && steam.state !== 'off' && !hasProblem('kids-tada-steam')
-  const familyLinkOn = !!familyLink && familyLink !== 'off' && !hasProblem('kids-tada-familylink')
-  const familySafetyOn = !!familySafety && familySafety !== 'off' && !hasProblem('kids-tada-familysafety')
+  const familyLinkOn = !!familyLink && familyLink.state !== 'off' && !hasProblem('kids-tada-familylink')
+  const familySafetyOn = !!familySafety && familySafety.state !== 'off' && !hasProblem('kids-tada-familysafety')
   const problemAlert = problems.some(p => p.code !== 'no_answer' || stillDown.includes(p.container))
   const databaseAlert = needsDatabaseUpdate(database?.status ?? null)
   // Nothing to show (a backend older than ADR-0068, or not answering): no button at all.
   if (!steamOn && !familyLinkOn && !familySafetyOn && !giphy && !databaseAlert && problems.length === 0) return null
   const steamAlert = steamOn && (steam.state === 'expired' || steam.state === 'expiring')
-  const familyLinkAlert = familyLink === 'expired'
-  const familySafetyAlert = familySafety === 'expired'
+  const familyLinkAlert = familyLink?.state === 'expired'
+  const familySafetyAlert = familySafety?.state === 'expired'
   const giphyAlert = giphy === 'refused'
   const giphyOffer = giphy === 'not_set' && !giphySeen
   const needsAttention = steamAlert || familyLinkAlert || familySafetyAlert || giphyAlert || giphyOffer || databaseAlert || problemAlert
 
+  const manages = (ids: Managed) => {
+    if (!ids) return null
+    const names = children.filter(c => ids.includes(c.id)).map(c => c.name)
+    return names.length > 0 ? t('connections.manages', { names: names.join(', ') }) : ids.length === 0 ? t('connections.managesNobody') : null
+  }
   const show = () => {
     setOpen(true)
     if (giphyOffer) try { localStorage.setItem(GIPHY_SEEN_KEY, 'true') } catch { /* private mode: seen until the next reload */ }
@@ -160,9 +168,9 @@ export function ConnectionsButton({ api, database }: {
               </div>
             )}
             {problems.map(p => <ModuleProblemCard key={p.container} problem={p} />)}
-            {steamOn && <SteamSection api={api} status={steam} alert={steamAlert} onConnected={loadStatus} />}
-            {familyLinkOn && <FamilyLinkSection state={familyLink} />}
-            {familySafetyOn && <FamilySafetySection state={familySafety} />}
+            {steamOn && <SteamSection api={api} status={steam} manages={manages(steam.children)} alert={steamAlert} onConnected={loadStatus} />}
+            {familyLinkOn && <FamilyLinkSection state={familyLink.state} manages={manages(familyLink.children)} />}
+            {familySafetyOn && <FamilySafetySection state={familySafety.state} manages={manages(familySafety.children)} />}
             {giphy && <GiphySection state={giphy} alert={giphyAlert || giphyOffer} />}
           </div>
         </div>,
@@ -172,8 +180,8 @@ export function ConnectionsButton({ api, database }: {
   )
 }
 
-function SteamSection({ api, status, alert, onConnected }: {
-  api: string; status: SteamStatus; alert: boolean; onConnected: () => void
+function SteamSection({ api, status, manages, alert, onConnected }: {
+  api: string; status: SteamStatus; manages: string | null; alert: boolean; onConnected: () => void
 }) {
   const [qr, setQr] = useState<string | null>(null)
   const [guide, setGuide] = useState(false) // one QR code at a time, or Steam gets shown the wrong one
@@ -228,7 +236,7 @@ function SteamSection({ api, status, alert, onConnected }: {
 
   return (
     <ConnectionCard
-      icon="🎮" name="Steam" status={statusText} alert={alert} intro={t('connections.steam.intro')}
+      icon="🎮" name="Steam" status={statusText} manages={manages} alert={alert} intro={t('connections.steam.intro')}
       steps={[t('connections.steam.step1'), t('connections.steam.step2'), t('connections.steam.step3'), t('connections.steam.step4')]}
     >
       {guide ? <GuideQr url={STEAM_GUIDE_URL} /> : (
@@ -253,7 +261,7 @@ function SteamSection({ api, status, alert, onConnected }: {
   )
 }
 
-function FamilySafetySection({ state }: { state: FamilySafetyState }) {
+function FamilySafetySection({ state, manages }: { state: FamilyLinkState; manages: string | null }) {
   const t = useT()
   const status = {
     ok: t('connections.familySafety.ok'), expired: t('connections.familySafety.expired'),
@@ -261,7 +269,7 @@ function FamilySafetySection({ state }: { state: FamilySafetyState }) {
   }[state]
   return (
     <ConnectionCard
-      icon="💻" name="Microsoft Family Safety" status={status} alert={state === 'expired'} intro={t('connections.familySafety.intro')}
+      icon="💻" name="Microsoft Family Safety" status={status} manages={manages} alert={state === 'expired'} intro={t('connections.familySafety.intro')}
       steps={[t('connections.familySafety.step1'), t('connections.familySafety.step2'), t('connections.familySafety.step3'), t('connections.familySafety.step4')]}
       note={t('connections.familySafety.note')}
     >
@@ -274,7 +282,7 @@ function GiphySection({ state, alert }: { state: GiphyState; alert: boolean }) {
   const t = useT()
   return (
     <ConnectionCard
-      icon="🎞️" name="Giphy" status={t(`connections.giphy.${state}`)} alert={alert} intro={t('connections.giphy.intro')}
+      icon="🎞️" name="Giphy" status={t(`connections.giphy.${state}`)} manages={state === 'not_set' ? null : t('connections.everyone')} alert={alert} intro={t('connections.giphy.intro')}
       howTo={state === 'not_set' ? t('connections.giphy.howTo') : undefined}
       steps={[t('connections.giphy.step1'), t('connections.giphy.step2'), t('connections.giphy.step3'), t('connections.giphy.step4')]}
       note={t('connections.giphy.note')}
@@ -284,7 +292,7 @@ function GiphySection({ state, alert }: { state: GiphyState; alert: boolean }) {
   )
 }
 
-function FamilyLinkSection({ state }: { state: FamilyLinkState }) {
+function FamilyLinkSection({ state, manages }: { state: FamilyLinkState; manages: string | null }) {
   const t = useT()
   const status = {
     ok: t('connections.familyLink.ok'), expired: t('connections.familyLink.expired'),
@@ -292,7 +300,7 @@ function FamilyLinkSection({ state }: { state: FamilyLinkState }) {
   }[state]
   return (
     <ConnectionCard
-      icon="📱" name="Google Family Link" status={status} alert={state === 'expired'} intro={t('connections.familyLink.intro')}
+      icon="📱" name="Google Family Link" status={status} manages={manages} alert={state === 'expired'} intro={t('connections.familyLink.intro')}
       steps={[
         t('connections.familyLink.step1'),
         <>{t('connections.familyLink.step2')} <code className="block mt-1 text-xs bg-gray-100 px-2 py-1.5 rounded break-words">python scripts/renew_familylink_cookie.py</code></>,
