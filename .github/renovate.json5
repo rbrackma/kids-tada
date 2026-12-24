@@ -1,7 +1,7 @@
 // Renovate opens a pull request when a dependency has a newer version, and merges it by itself once
 // the tests have passed. Why and how: docs/adr/0072-dependencies-update-themselves.md
 //
-// It never merges untested work: tests.yml always runs on a `renovate/` branch, even with
+// It never merges untested work: wf-1-tests.yml always runs on a `renovate/` branch, even with
 // CI_ON_GITHUB=off. Keep that rule: Renovate counts a *skipped* check as a passed one.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',

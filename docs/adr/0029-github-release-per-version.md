@@ -28,7 +28,7 @@ available before; it is now, for free.
 
 ## Decision
 
-A new `release` job in `.github/workflows/build-and-publish.yml`, after every image in the
+A new release job (`wf-2-job-3-release`) in `.github/workflows/wf-2-build-and-publish.yml`, after every image in the
 `build-and-push` matrix has published, creates a GitHub Release for the tag `version`
 already pushed:
 

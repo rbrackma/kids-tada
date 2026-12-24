@@ -263,7 +263,7 @@ attempt on at all.
   propagate an error to the kiosk.
 - **compose.yml / CI**: `kids-tada-familylink` is `profiles: ["familylink"]`, off by default, with
   its own volume and a Watchtower entry; the GitHub Actions build matrix and release notes include
-  it (`.github/workflows/build-and-publish.yml`).
+  it (`.github/workflows/wf-2-build-and-publish.yml`).
 - **Still to build:** an Admin UI control for pasting the cookie (today that's a `curl` call,
   documented in the how-to). Question 3 (writes from a second, non-managing parent account) is
   also still open — see "Spike results (step 2)" above.

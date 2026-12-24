@@ -4,7 +4,7 @@
 **Status:** **Accepted** (2026-12-20). The steps below are a checklist. Tick them as they're done.
 
 **See also:**
-- **Licence and contributions:** `LICENSE` (AGPL-3.0), `CLA.md`, `.github/workflows/cla.yml`, `CONTRIBUTING.md` (PR #112).
+- **Licence and contributions:** `LICENSE` (AGPL-3.0), `CLA.md`, `.github/workflows/wf-4-cla.yml`, `CONTRIBUTING.md` (PR #112).
 - **Earlier plans to open-source:** [ADR-0050](0050-help-and-assistance-on-the-kiosk.md) and [ADR-0056](0056-first-run-onboarding.md) (the GitHub tile that answers 404 until then).
 - **The kiosk demo** on GitHub Pages: ADR-0058.
 - **Image names:** [ADR-0042](0042-image-names-follow-container-names.md). **Version tags and releases:** [ADR-0015](0015-minor-only-version-tagging.md) and [ADR-0029](0029-github-release-per-version.md).
@@ -126,7 +126,7 @@ commits they point to get new IDs.
      - Website `https://kidstada.fr`.
      - Description: "A wall-mounted task board that makes children autonomous".
      - Topics: `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`.
-   - **Branch protection on `main`:** pull requests required, with the **Tests** and **CLA**
+   - **Branch protection on `main`:** pull requests required, with the **All tests passed** and **CLA**
      checks required.
    - **Actions:**
      - Workflow permissions "Read and write" (the version tag job needs it, see ADR-0015).
@@ -142,7 +142,7 @@ commits they point to get new IDs.
      succeeds.
    - Then set **Change visibility → Public**, so anyone can `docker compose pull` without
      signing in.
-6. **First build:** run *Build and publish images* once by hand (`workflow_dispatch`). Check
+6. **First build:** run *wf-2-build-and-publish* once by hand (`workflow_dispatch`). Check
    that the images and the next version tag appear.
 7. **Releases:** the old GitHub releases (ADR-0029) stay in `kids-tada-private`. The new
    repository starts its releases with its next version.
@@ -219,7 +219,7 @@ and
 | Kiosk Welcome screen (`Onboarding.tsx`, `REPO`) | The GitHub tile already points to `https://github.com/rbrackma/kids-tada/blob/main/CONTRIBUTING.md`. That's right from the switch on, with no change. A kidstada.fr tile is optional |
 | The demo's banner (ADR-0058) | The repository and `get-started.md` on GitHub |
 | `CONTRIBUTING.md` | The demo, to see a change in action before installing |
-| `CLA.md`, `.github/workflows/cla.yml` | The new repository (the workflow reads `github.repository`: nothing to change) |
+| `CLA.md`, `.github/workflows/wf-4-cla.yml` | The new repository (the workflow reads `github.repository`: nothing to change) |
 | ADR-0050 and ADR-0056 | Their notes "until the repository is open-sourced" / "404 until then": add "done, see ADR-0059" |
 | GitHub *About* → Website | `https://kidstada.fr` |
 | `compose.yml`, `docs/how-to/setup-ci-on-github.md`, `deploy-on-synology-nas.md` | Already `rbrackma/kids-tada` and `ghcr.io/rbrackma/kids-tada/…`: unchanged |

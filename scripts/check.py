@@ -11,7 +11,7 @@ Targets: `backend`, every `modules/<name>` with a pyproject.toml, and `frontend`
 - A Python target runs `ruff check .` then `pytest -q`, in its own directory, with
   that project's own `.venv` when it has one; otherwise the Python running this script
   (that's what CI does: it installs each project into a fresh runner, see
-  .github/workflows/tests.yml).
+  .github/workflows/wf-1-tests.yml).
 - `frontend` first checks that no text is written in a component instead of the French,
   English and German catalogs (frontend/scripts/check-texts.mjs, ADR-0051), then runs, for the
   kiosk and Admin apps: `build`, i.e. `tsc` (type-check) then

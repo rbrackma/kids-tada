@@ -9,7 +9,7 @@ A reader wants two things: what the workflow does, and whether it ran. So a link
 always followed by one to its runs, separated by ` · `:
 
 ```markdown
-[tests.yml](https://github.com/rbrackma/kids-tada/blob/main/.github/workflows/tests.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/tests.yml)
+[wf-1-tests.yml](https://github.com/rbrackma/kids-tada/blob/main/.github/workflows/wf-1-tests.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-1-tests.yml)
 ```
 
 | Link | Address |
@@ -17,7 +17,7 @@ always followed by one to its runs, separated by ` · `:
 | The file | `https://github.com/rbrackma/kids-tada/blob/main/.github/workflows/<filename>` |
 | Its runs | `https://github.com/rbrackma/kids-tada/actions/workflows/<filename>` |
 
-In `README.md` and `docs/`, the file's link may be relative (`../../.github/workflows/tests.yml`),
+In `README.md` and `docs/`, the file's link may be relative (`../../.github/workflows/wf-1-tests.yml`),
 as the other links there are. The runs have no relative address.
 
 ## Where

@@ -1,4 +1,4 @@
-name: CLA
+name: wf-4-cla
 
 # Every outside pull request needs a signed Contributor Licence Agreement (CLA.md) before it
 # can be merged: it lets the maintainer dual-license Kids-TaDa (AGPL-3.0 + a commercial
@@ -8,12 +8,14 @@ name: CLA
 # pull_request_target runs this file from main, not from the pull request, so a pull
 # request can't change the check that guards it. The action is pinned to a commit
 # because it runs with write access.
+#
+# A draft isn't checked until it is marked ready for review. Signing by comment always works.
 
 on:
   issue_comment:
     types: [created]
   pull_request_target:
-    types: [opened, synchronize, closed]
+    types: [opened, synchronize, ready_for_review, closed]
 
 permissions:
   actions: write
@@ -22,15 +24,16 @@ permissions:
   statuses: write
 
 jobs:
-  cla:
+  wf-4-job-1-cla:
     if: >-
-      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.draft != true) ||
       (github.event.issue.pull_request &&
         (github.event.comment.body == 'recheck' ||
          github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
     runs-on: ubuntu-latest
     steps:
-      - name: CLA Assistant
+      - name: wf-4-step-1-cla-assistant
+        id: wf-4-step-1-cla-assistant
         uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

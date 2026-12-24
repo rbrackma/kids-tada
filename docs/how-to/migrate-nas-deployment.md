@@ -52,7 +52,7 @@ seven) and renamed the classifier container to **`kids-tada-scanner-classifier`*
 volume. **Do this once, in this order** — the order matters more than usual:
 
 **0. Wait for CI.** The new images do not exist on GHCR until the workflow has run once on `main`. Open the
-repository's **Actions** tab and wait for the *Build and publish images* run to finish green, and for the new
+repository's **Actions** tab and wait for the *wf-2-build-and-publish* run to finish green, and for the new
 release to appear on the **Releases** page (its table lists all seven images by their new names). Pulling
 before then fails with `manifest unknown`.
 

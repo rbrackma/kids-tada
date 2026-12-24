@@ -1,6 +1,6 @@
 # How-To: Set Up CI on GitHub
 
-How [`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
+How [`.github/workflows/wf-2-build-and-publish.yml`](../../.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml)
 builds the nine images (one per container, each named exactly like its container —
 [ADR-0042](../adr/0042-image-names-follow-container-names.md)) and publishes them to GitHub Container
 Registry (GHCR), and the one-time repository configuration it needs to actually work.
@@ -10,14 +10,19 @@ so every image this workflow produces starts out reachable only by the GitHub us
 pushed here (or anyone else explicitly given access to this repo) — nobody else can pull
 them until a package's visibility is deliberately changed (see [Package visibility](#3-package-visibility-public-vs-private) below).
 
-## Two workflows
+## The workflows
 
 | Workflow | When | What |
 |---|---|---|
-| [`tests.yml`](../../.github/workflows/tests.yml) — **Tests** | every pull request, every push to `main` | Every automated check: `python scripts/check.py <target>`, one job per Python project (ruff + pytest, Python 3.15 like the images) and one for the frontends (tsc + vite build). **No secrets**: every test is hermetic. |
-| [`build-and-publish.yml`](../../.github/workflows/build-and-publish.yml) — **Build and publish images** | every push to `main` touching the app | Builds and publishes the images (below). |
+| [`wf-1-tests.yml`](../../.github/workflows/wf-1-tests.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-1-tests.yml) | every pull request, every push to `main` | Every automated check: `python scripts/check.py <target>`, one job per Python project (ruff + pytest, Python 3.15 like the images) and one for the frontends (tsc + vite build). **No secrets**: every test is hermetic. |
+| [`wf-2-build-and-publish.yml`](../../.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml) | every push to `main` touching the app | Builds and publishes the images (below). |
+| [`wf-3-pages.yml`](../../.github/workflows/wf-3-pages.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-3-pages.yml) | every pull request and push to `main` touching the kiosk | Builds the demo, and publishes it once Pages is on ([Publish the demo](publish-the-demo.md)). |
+| [`wf-4-cla.yml`](../../.github/workflows/wf-4-cla.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-4-cla.yml) | every pull request, and a comment that signs | Asks an outside contributor to sign the [CLA](../../CLA.md). |
 
-`tests.yml` runs **exactly the command you run locally** ([Test locally](test-locally.md#6-run-the-test-suite)),
+**A draft pull request runs none of them.** They start when it is marked *Ready for review*. How files, jobs and
+steps are named: the [`github-actions-standards`](../../.claude/skills/github-actions-standards/SKILL.md) skill.
+
+`wf-1-tests.yml` runs **exactly the command you run locally** ([Test locally](test-locally.md#6-run-the-test-suite)),
 so the two can't drift: a new check goes into `scripts/check.py`, never into the workflow. A new
 `modules/<name>` with a `pyproject.toml` is picked up automatically (the job list comes from
 `scripts/check.py --list`).
@@ -25,7 +30,7 @@ so the two can't drift: a new check goes into `scripts/check.py`, never into the
 ### Make the tests required before merging (recommended, one-time)
 
 Repository **Settings → Branches → Add branch ruleset** (or *branch protection rule*) for `main`:
-**Require status checks to pass** → add **All tests passed** (the summary job of `tests.yml`).
+**Require status checks to pass** → add **All tests passed** (the summary job of `wf-1-tests.yml`).
 From then on GitHub refuses to merge a pull request whose tests failed, or haven't run yet.
 
 ### Updates that merge themselves
@@ -49,7 +54,7 @@ changes on the NAS.
 - **Triggers:** every push to `main` that touches `backend/**`, `modules/**`, `frontend/**`,
   `doc-as-code-architecture/**`, `doc-as-code-specifications/**`, `doc-as-code-database/**`, `docs/**`, `compose.yml`, or the workflow file
   itself — plus a manual `workflow_dispatch` (Actions tab → the workflow → **Run workflow**
-  button, or `gh workflow run build-and-publish.yml`).
+  button, or `gh workflow run wf-2-build-and-publish.yml`).
 - **Builds nine images** (a matrix job, one per container), `linux/amd64` only. The image is named
   exactly like the container that runs it:
 
@@ -187,7 +192,7 @@ images, rather than the two living in unrelated places. Its body has two parts:
   Since every trigger of this workflow bumps the version (see below), this is effectively
   the changelog between consecutive versions, not just "since the last handwritten release".
 
-The `release` job runs **after** every image in the matrix has published — a failed build
+The `wf-2-job-3-release` job runs **after** every image in the matrix has published — a failed build
 means no Release appears at all that run, rather than one whose linked images don't exist
 yet. Pushing a git tag alone (what happened before this) does not create a Release; GitHub
 only shows an auto-generated tag page with source-code archives as its "assets", which is
@@ -224,7 +229,7 @@ git describe --tags --abbrev=0   # latest version tag reachable from the current
 ## Verifying a run
 
 ```bash
-gh run list --workflow=build-and-publish.yml
+gh run list --workflow=wf-2-build-and-publish.yml
 gh run watch          # follow the most recent run live
 ```
 Or the **Actions** tab in the GitHub UI. A green run means all nine images were pushed;

@@ -1,4 +1,4 @@
-name: Build and publish images
+name: wf-2-build-and-publish
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
       - "doc-as-code-database/**"
       - "docs/**"
       - "compose.yml"
-      - ".github/workflows/build-and-publish.yml"
+      - ".github/workflows/wf-2-build-and-publish.yml"
   workflow_dispatch: {}
 
 permissions:
@@ -23,21 +23,25 @@ jobs:
   # Minor-only version bump (ADR-0015): no tags yet -> v1.0.0, otherwise vX.(Y+1).0.
   # Runs on every trigger of this workflow, including a manual workflow_dispatch rerun
   # — kept simple on purpose rather than special-casing reruns; see ADR-0015.
-  version:
+  wf-2-job-1-version:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.bump.outputs.version }}
+      version: ${{ steps.wf-2-step-2-next-version.outputs.version }}
     steps:
-      - name: Checkout (full history, for tags)
+      # Full history, for the tags
+      - name: wf-2-step-1-checkout
+        id: wf-2-step-1-checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Compute next version
-        id: bump
+      - name: wf-2-step-2-next-version
+        id: wf-2-step-2-next-version
         run: |
+          set -euxo pipefail
+          echo "Executing step wf-2-step-2-next-version in WF ${GITHUB_WORKFLOW}"
           git fetch --tags --quiet
-          latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+          latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | sed -n 1p)"
           if [ -z "$latest" ]; then
             version="1.0.0"
           else
@@ -50,15 +54,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Next version: v$version (latest existing tag: ${latest:-none})"
 
-      - name: Tag and push
+      - name: wf-2-step-3-tag-and-push
+        id: wf-2-step-3-tag-and-push
+        env:
+          VERSION: ${{ steps.wf-2-step-2-next-version.outputs.version }}
         run: |
+          set -euxo pipefail
+          echo "Executing step wf-2-step-3-tag-and-push in WF ${GITHUB_WORKFLOW}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "v${{ steps.bump.outputs.version }}"
-          git push origin "v${{ steps.bump.outputs.version }}"
+          git tag "v${VERSION}"
+          git push origin "v${VERSION}"
 
-  build-and-push:
-    needs: version
+  wf-2-job-2-build-and-push:
+    name: wf-2-job-2-build-and-push (${{ matrix.service }})
+    needs: wf-2-job-1-version
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -113,13 +123,16 @@ jobs:
             context: .
             dockerfile: ./frontend/apps/admin/Dockerfile
     steps:
-      - name: Checkout
+      - name: wf-2-step-4-checkout
+        id: wf-2-step-4-checkout
         uses: actions/checkout@v7
 
-      - name: Set up Docker Buildx
+      - name: wf-2-step-5-setup-buildx
+        id: wf-2-step-5-setup-buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to GHCR
+      - name: wf-2-step-6-login-to-ghcr
+        id: wf-2-step-6-login-to-ghcr
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -130,7 +143,8 @@ jobs:
       # so only the GitHub user who pushed here (or anyone explicitly granted access to
       # this repo) can pull these images. See docs/how-to/setup-ci-on-github.md for how
       # to change that (e.g. making a package public so the NAS needs no docker login).
-      - name: Build and push ${{ matrix.service }}
+      - name: wf-2-step-7-build-and-push
+        id: wf-2-step-7-build-and-push
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -138,35 +152,41 @@ jobs:
           platforms: linux/amd64
           push: true
           build-args: |
-            VERSION=${{ needs.version.outputs.version }}
+            VERSION=${{ needs.wf-2-job-1-version.outputs.version }}
             GIT_SHA=${{ github.sha }}
           tags: |
             ghcr.io/${{ github.repository }}/${{ matrix.service }}:latest
             ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}
-            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ needs.version.outputs.version }}
+            ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ needs.wf-2-job-1-version.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-  # A GitHub Release for the tag `version` already pushed, so there is one page with
+  # A GitHub Release for the tag that wf-2-job-1-version already pushed, so there is one page with
   # both the changelog and where to actually get this version's images — until now
   # neither existed anywhere except the raw git tag (see docs/how-to/setup-ci-on-github.md).
   # Deliberately runs after every image has published successfully: a failed matrix leg
   # means no Release appears at all, rather than one whose linked images don't exist yet.
-  release:
-    needs: [version, build-and-push]
+  wf-2-job-3-release:
+    needs: [wf-2-job-1-version, wf-2-job-2-build-and-push]
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (full history, for the changelog range)
+      # Full history, for the changelog's range
+      - name: wf-2-step-8-checkout
+        id: wf-2-step-8-checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Create GitHub Release
+      - name: wf-2-step-9-create-release
+        id: wf-2-step-9-create-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.wf-2-job-1-version.outputs.version }}
         run: |
-          IFS='/' read -r owner repo <<< "${{ github.repository }}"
+          set -euxo pipefail
+          echo "Executing step wf-2-step-9-create-release in WF ${GITHUB_WORKFLOW}"
+          owner="${GITHUB_REPOSITORY%%/*}"
+          repo="${GITHUB_REPOSITORY##*/}"
 
           {
             echo "## Container images"

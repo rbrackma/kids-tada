@@ -6,7 +6,7 @@
 ## Context
 
 Images published to GHCR by
-[`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
+[`.github/workflows/wf-2-build-and-publish.yml`](../../.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml)
 were only ever tagged `:latest` and `:<git-sha>` (see [setup-ci-on-github.md](../how-to/setup-ci-on-github.md)) —
 there was no human-readable version number anywhere: not on the images, not as a git tag,
 nothing in a changelog. `:latest` always means "whatever's newest," and a 40-character

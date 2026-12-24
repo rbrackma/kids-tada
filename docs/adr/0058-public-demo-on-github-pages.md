@@ -79,7 +79,7 @@ that repository.
 
 ### 5. Published by a workflow that stays green while Pages is off
 
-`.github/workflows/pages.yml` builds the demo on every pull request touching the kiosk (so it
+`.github/workflows/wf-3-pages.yml` builds the demo on every pull request touching the kiosk (so it
 can't silently break) and on main; it uploads and deploys (`upload-pages-artifact`,
 `deploy-pages`) only when the repository variable `PAGES_DEMO` is `true`. Pages on the free plan
 needs a public repository; until a maintainer turns it on, the deploy is *skipped*, not failed.

@@ -164,7 +164,7 @@ pnpm --filter admin dev
 ## 6. Run the Test Suite
 
 **One command runs every check — the same one GitHub runs on each pull request**
-(`.github/workflows/tests.yml`, unless it is [switched off](#saving-github-actions-minutes-ci-off-on-github)):
+(`.github/workflows/wf-1-tests.yml`, unless it is [switched off](#saving-github-actions-minutes-ci-off-on-github)):
 
 ```bash
 python scripts/check.py --install   # first time, or after a dependency changed: creates each .venv
@@ -186,19 +186,19 @@ bills them), the split was:
 
 | Workflow | Share | What it does |
 |---|---|---|
-| **Tests** (this check, on every PR and every push to `main`) | ~64 % | the same `check.py` you run here |
-| Build and publish images | ~32 % | the images Watchtower deploys to the NAS: needed |
-| CLA, Demo on GitHub Pages | ~5 % | small |
+| **wf-1-tests** (this check, on every PR and every push to `main`) | ~64 % | the same `check.py` you run here |
+| wf-2-build-and-publish | ~32 % | the images Watchtower deploys to the NAS: needed |
+| wf-4-cla, wf-3-pages | ~5 % | small |
 
-Since `check.py` runs here anyway, the Tests workflow can be switched off on GitHub:
+Since `check.py` runs here anyway, the wf-1-tests workflow can be switched off on GitHub:
 
 1. GitHub → the repository → **Settings → Secrets and variables → Actions → Variables** →
    **New repository variable**: name `CI_ON_GITHUB`, value `off`.
-2. From then on, pull requests and pushes to `main` show the Tests jobs as *skipped*. A skipped
+2. From then on, pull requests and pushes to `main` show its jobs as *skipped*. A skipped
    job starts no runner, so it costs no minutes. Nothing blocks a merge: the repository has no
    required checks.
 3. **Run `python scripts/check.py` before every merge.** It is now the only check.
-4. Need GitHub's run anyway, say for a big change? **Actions → Tests → Run workflow** runs
+4. Need GitHub's run anyway, say for a big change? **Actions → wf-1-tests → Run workflow** runs
    everything whatever the variable says.
 
 To switch CI back on, delete the variable or set it to anything other than `off`. Its current value, with every other GitHub setting, is in the README's

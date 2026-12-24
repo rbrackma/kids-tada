@@ -1,10 +1,10 @@
-name: Demo on GitHub Pages
+name: wf-3-pages
 
 # The kiosk with a made-up household, no backend: https://rbrackma.github.io/kids-tada/
 # (ADR-0057, docs/how-to/publish-the-demo.md). `vite build --mode demo` swaps the kiosk's
 # requests for in-browser sample data; the real kiosk build is untouched.
 #
-# - Every pull request that touches the kiosk builds the demo, so it can't silently break.
+# - Every pull request that touches the kiosk, unless it is a draft, builds the demo, so it can't silently break.
 # - On main, the demo is also published -- but only once a maintainer has turned Pages on
 #   (Settings -> Pages -> Source: GitHub Actions, which the free plan allows for public
 #   repositories only) AND set the repository variable PAGES_DEMO=true. Until then the
@@ -12,67 +12,86 @@ name: Demo on GitHub Pages
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "frontend/apps/screen/**"
       - "frontend/packages/**"
       - "frontend/pnpm-lock.yaml"
-      - ".github/workflows/pages.yml"
+      - ".github/workflows/wf-3-pages.yml"
   push:
     branches: [main]
     paths:
       - "frontend/apps/screen/**"
       - "frontend/packages/**"
       - "frontend/pnpm-lock.yaml"
-      - ".github/workflows/pages.yml"
+      - ".github/workflows/wf-3-pages.yml"
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: wf-3-pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  wf-3-job-1-build:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # Same Node and pnpm as tests.yml and the kiosk's Dockerfile.
-      - uses: pnpm/action-setup@v6
+      - name: wf-3-step-1-checkout
+        id: wf-3-step-1-checkout
+        uses: actions/checkout@v7
+      # Same Node and pnpm as wf-1-tests.yml and the kiosk's Dockerfile.
+      - name: wf-3-step-2-setup-pnpm
+        id: wf-3-step-2-setup-pnpm
+        uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v7
+      - name: wf-3-step-3-setup-node
+        id: wf-3-step-3-setup-node
+        uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - name: Install
+      - name: wf-3-step-4-install
+        id: wf-3-step-4-install
         working-directory: frontend
-        run: pnpm install --frozen-lockfile
-      - name: Build the demo (tsc + vite build --mode demo)
+        run: |
+          set -euxo pipefail
+          echo "Executing step wf-3-step-4-install in WF ${GITHUB_WORKFLOW}"
+          pnpm install --frozen-lockfile
+      # tsc + vite build --mode demo
+      - name: wf-3-step-5-build-demo
+        id: wf-3-step-5-build-demo
         working-directory: frontend
         # Where the site is served: /kids-tada/ on rbrackma.github.io (the default), `/` on a
         # custom domain. Set with the repository variable PAGES_BASE.
         env:
           DEMO_BASE: ${{ vars.PAGES_BASE || '/kids-tada/' }}
-        run: pnpm --filter screen build:demo
-      - name: Upload for Pages
+        run: |
+          set -euxo pipefail
+          echo "Executing step wf-3-step-5-build-demo in WF ${GITHUB_WORKFLOW}"
+          pnpm --filter screen build:demo
+      - name: wf-3-step-6-upload-for-pages
+        id: wf-3-step-6-upload-for-pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DEMO == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/apps/screen/dist-demo
 
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DEMO == 'true'
+  wf-3-job-2-deploy:
+    needs: wf-3-job-1-build
+    if: github.event.pull_request.draft != true && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DEMO == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.wf-3-step-7-deploy.outputs.page_url }}
     steps:
-      - id: deployment
+      - name: wf-3-step-7-deploy
+        id: wf-3-step-7-deploy
         uses: actions/deploy-pages@v5

@@ -406,7 +406,10 @@ kids-tada/
 │       └── functional-spec.md           # Static spec — living version is doc-as-code-specifications/
 ├── .github/
 │   └── workflows/
-│       └── build-and-publish.yml        # Builds every image, pushes to ghcr.io and cuts a release on push to main
+│       ├── wf-1-tests.yml               # Every automated check (scripts/check.py)
+│       ├── wf-2-build-and-publish.yml   # Builds every image, pushes to ghcr.io and cuts a release on push to main
+│       ├── wf-3-pages.yml               # The demo on GitHub Pages
+│       └── wf-4-cla.yml                 # The Contributor Licence Agreement
 ├── compose.yml                          # backend + pronote + screen + admin + watchtower — pulls from GHCR by default, --build for local source
 ├── .dockerignore                        # Repo-root build context (used by the admin service)
 ├── .env.example                         # All config vars documented inline
@@ -437,7 +440,7 @@ secrets, packages and Pages. Read from GitHub's API on **2026-12-23**. Whoever c
 
 | Setting | Current value | Where to change it | What it means |
 |---|---|---|---|
-| **`CI_ON_GITHUB`** (Actions variable) | **`off`** | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | `off` switches the **Tests** workflow off on GitHub: pull requests and pushes to `main` show its jobs as *skipped*, which starts no runner and costs no Actions minutes. `python scripts/check.py` before each merge is then the only check. **Actions → Tests → Run workflow** still runs everything. To turn GitHub CI back on, delete the variable or set it to anything else (for example `on`). The image build is not affected. Details: [Test locally](docs/how-to/test-locally.md). |
+| **`CI_ON_GITHUB`** (Actions variable) | **`off`** | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | `off` switches the **wf-1-tests** workflow off on GitHub: pull requests and pushes to `main` show its jobs as *skipped*, which starts no runner and costs no Actions minutes. `python scripts/check.py` before each merge is then the only check. **Actions → wf-1-tests → Run workflow** still runs everything. To turn GitHub CI back on, delete the variable or set it to anything else (for example `on`). The image build is not affected. Details: [Test locally](docs/how-to/test-locally.md). |
 | `PAGES_DEMO` (Actions variable) | not set | same page | Only `true` publishes the kiosk demo to GitHub Pages; without it the deploy job is skipped, not failed ([Publish the demo](docs/how-to/publish-the-demo.md)). |
 | `PAGES_BASE` (Actions variable) | not set | same page | The demo's base path; `/kids-tada/` when unset. |
 | Actions secrets | none | [Settings → Secrets and variables → Actions → Secrets](https://github.com/rbrackma/kids-tada/settings/secrets/actions) | The workflows use only the built-in `GITHUB_TOKEN`. |
@@ -460,11 +463,11 @@ secrets, packages and Pages. Read from GitHub's API on **2026-12-23**. Whoever c
 
 ### Continuous Integration
 
-The **Tests** workflow is currently **off on GitHub** (`CI_ON_GITHUB=off`, see
+The **wf-1-tests** workflow is currently **off on GitHub** (`CI_ON_GITHUB=off`, see
 [How this GitHub repository is configured](#how-this-github-repository-is-configured)):
 `python scripts/check.py` runs the same checks locally. The image build below always runs.
 
-[`.github/workflows/build-and-publish.yml`](.github/workflows/build-and-publish.yml)
+[`.github/workflows/wf-2-build-and-publish.yml`](.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml)
 builds and publishes eight images to GitHub Container Registry on every push to `main`
 (or manually via `workflow_dispatch`), using the built-in `GITHUB_TOKEN` — no secrets to
 configure. Each image also gets a version tag — a minor-only counter starting at

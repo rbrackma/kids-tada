@@ -33,10 +33,10 @@ Pages on the free plan needs a **public** repository. Once the repository is pub
 1. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
 2. **Settings → Secrets and variables → Actions → Variables → New repository variable:**
    `PAGES_DEMO` = `true`.
-3. **Actions → Demo on GitHub Pages → Run workflow** (on `main`), or push anything under
+3. **Actions → wf-3-pages → Run workflow** (on `main`), or push anything under
    `frontend/apps/screen/`.
 
-The run's **deploy** job prints the address.
+The run's **wf-3-job-2-deploy** job prints the address.
 
 ### On your own domain
 

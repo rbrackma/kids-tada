@@ -5,25 +5,32 @@ description: Use whenever you add, rename or change a GitHub Actions workflow in
 
 # GitHub Actions standards
 
-## Which workflows
+## The workflows
 
-- **A new workflow** follows everything below from its first commit.
-- **The four existing ones** (`tests.yml`, `build-and-publish.yml`, `pages.yml`, `cla.yml`) predate
-  the names. Don't rename them, their jobs or their steps in passing: other files link to them, and
-  « All tests passed » is meant to be required by name. Renaming is a pull request of its own, on
-  the user's word. When you edit one, do apply the draft guard and the script rules.
+| # | File | Purpose |
+|---|---|---|
+| 1 | `wf-1-tests.yml` | Every automated check (`scripts/check.py`) |
+| 2 | `wf-2-build-and-publish.yml` | Builds and publishes the images, makes the release |
+| 3 | `wf-3-pages.yml` | Builds the demo, publishes it once Pages is on |
+| 4 | `wf-4-cla.yml` | The Contributor Licence Agreement |
+
+A new workflow takes the next free number and gets its row here.
 
 ## Names
 
 | What | Pattern | Example |
 |---|---|---|
-| File | `wf-<number>-<descriptive-name>.yml` | `wf-1-nightly-check.yml` |
-| `name:` | the filename without `.yml` | `wf-1-nightly-check` |
+| File | `wf-<number>-<descriptive-name>.yml` | `wf-5-nightly-check.yml` |
+| `name:` | the filename without `.yml` | `wf-5-nightly-check` |
 | Job id | `wf-<number>-job-<number>-<descriptive-name>` | `wf-1-job-1-build` |
 | Step `name:` and `id:`, the same | `wf-<number>-step-<number>-<descriptive-name>` | `wf-1-step-1-checkout` |
 
 - Lowercase letters, digits and hyphens only: no spaces, no em-dashes.
-- Pick the next free number: `ls .github/workflows/wf-*`. None is taken as long as nothing is listed.
+- A matrix job adds its value in `name:`, so its runs can be told apart:
+  `wf-1-job-2-python (${{ matrix.target }})`. No other job has a `name:`, except « All tests
+  passed », the one name to require before merging: it must never change.
+- Renaming a workflow breaks what names it: its own `paths:`, `backend/tests/unit/test_release_images.py`,
+  and the docs (`git grep <old filename>`).
 - Steps are numbered through the whole file, not from 1 again in each job, so a name in a log
   points to one step.
 - `workflow_run:` names the other workflow by its exact `name:` value.
@@ -70,7 +77,7 @@ Every `run:` starts with these two lines, in this order:
 - **A secret in the script:** `-x` prints it. GitHub masks the secret itself, not something made
   from it (encoded, cut, joined). Put `set +x` before such a line.
 - **Adding `pipefail` to an old script:** check its pipes. `… | head -n1` can now fail when the
-  first command is cut off, and `grep` without a match stops the step.
+  first command is cut off (`sed -n 1p` reads it all), and `grep` without a match stops the step.
 - **Text someone else wrote** (a title, a branch name, a comment) reaches the script through
   `env:`, never as `${{ … }}` inside it, where it would run as code.
 
@@ -81,7 +88,7 @@ OWNER="${GITHUB_REPOSITORY%%/*}"
 REPO_NAME="${GITHUB_REPOSITORY##*/}"
 ```
 
-- The site's address after a deployment: the `page_url` output of `actions/deploy-pages`, as in `pages.yml`.
+- The site's address after a deployment: the `page_url` output of `actions/deploy-pages`, as in `wf-3-pages.yml`.
 - Anywhere else, the repository variable `PAGES_BASE_URL` if set, or else the default address. It
   isn't set today; setting it means a row in the README (skill `github-repo-settings`). It is not
   `PAGES_BASE`, which is only the path the demo is built for.

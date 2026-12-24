@@ -15,7 +15,7 @@ import pytest
 yaml = pytest.importorskip("yaml")
 
 REPO = Path(__file__).resolve().parents[3]
-WORKFLOW = REPO / ".github" / "workflows" / "build-and-publish.yml"
+WORKFLOW = REPO / ".github" / "workflows" / "wf-2-build-and-publish.yml"
 COMPOSE = REPO / "compose.yml"
 
 # Images somebody else builds: nothing here publishes them, so they are not in the release.
@@ -29,7 +29,7 @@ def workflow() -> dict:
 
 @pytest.fixture(scope="module")
 def matrix(workflow) -> dict[str, dict]:
-    include = workflow["jobs"]["build-and-push"]["strategy"]["matrix"]["include"]
+    include = workflow["jobs"]["wf-2-job-2-build-and-push"]["strategy"]["matrix"]["include"]
     return {leg["service"]: leg for leg in include}
 
 
@@ -41,7 +41,7 @@ def compose_services() -> dict:
 
 @pytest.fixture(scope="module")
 def release_list(workflow) -> list[str]:
-    steps = workflow["jobs"]["release"]["steps"]
+    steps = workflow["jobs"]["wf-2-job-3-release"]["steps"]
     script = next(s["run"] for s in steps if "gh release create" in s.get("run", ""))
     found = re.search(r"for service in ([^;]+); do", script)
     assert found, "the release notes no longer loop over a list of images"
@@ -89,19 +89,19 @@ def test_the_build_context_of_every_image_exists(matrix):
 
 def test_every_image_is_pushed_under_the_container_name_with_all_three_tags(workflow):
     build = next(
-        s for s in workflow["jobs"]["build-and-push"]["steps"] if s.get("uses", "").startswith("docker/build-push-action")
+        s for s in workflow["jobs"]["wf-2-job-2-build-and-push"]["steps"] if s.get("uses", "").startswith("docker/build-push-action")
     )
     tags = [t.strip() for t in build["with"]["tags"].splitlines() if t.strip()]
 
     assert len(tags) == 3
     assert all(t.startswith("ghcr.io/${{ github.repository }}/${{ matrix.service }}:") for t in tags)
     assert {t.rsplit(":", 1)[1] for t in tags} == {
-        "latest", "${{ github.sha }}", "${{ needs.version.outputs.version }}",
+        "latest", "${{ github.sha }}", "${{ needs.wf-2-job-1-version.outputs.version }}",
     }
 
 
 def test_the_release_waits_for_every_image_to_be_published(workflow):
-    assert set(workflow["jobs"]["release"]["needs"]) == {"version", "build-and-push"}
+    assert set(workflow["jobs"]["wf-2-job-3-release"]["needs"]) == {"wf-2-job-1-version", "wf-2-job-2-build-and-push"}
 
 
 def test_every_image_name_is_a_kids_tada_container_name(matrix):

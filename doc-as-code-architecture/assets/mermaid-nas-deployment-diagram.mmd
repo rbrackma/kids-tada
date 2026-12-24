@@ -34,7 +34,7 @@ flowchart TD
 %%
 %% Source:
 %%   compose.yml, backend/Dockerfile, frontend/apps/screen/Dockerfile,
-%%   frontend/apps/admin/Dockerfile, .github/workflows/build-and-publish.yml,
+%%   frontend/apps/admin/Dockerfile, .github/workflows/wf-2-build-and-publish.yml,
 %%   docs/how-to/deploy-on-synology-nas.md
 %%
 %% ⚠ Keep in sync: node numbers, click anchors (#deploy-stepN)
@@ -73,7 +73,7 @@ flowchart TD
   end
 
   subgraph F["F: CI and Registry"]
-    GHACTIONS{{16. GitHub Actions\nbuild-and-publish.yml}}
+    GHACTIONS{{16. GitHub Actions\nwf-2-build-and-publish.yml}}
     GHCR[(17. GitHub Container Registry\nghcr.io)]
   end
 
@@ -136,7 +136,7 @@ flowchart TD
   click PROXY href "#deploy-step13" "Synology DSM built-in reverse proxy — Control Panel → Login Portal → Advanced → Reverse Proxy"
   click GTASKS href "#deploy-step14" "Read-only source of task lists and tasks (ADR-0012)"
   click GAUTH href "#deploy-step15" "OAuth 2.0 — server-only, never client-side (ADR-0002)"
-  click GHACTIONS href "#deploy-step16" "Matrix job builds backend/screen/admin, linux/amd64 only — see .github/workflows/build-and-publish.yml"
+  click GHACTIONS href "#deploy-step16" "Matrix job builds backend/screen/admin, linux/amd64 only — see .github/workflows/wf-2-build-and-publish.yml"
   click GHCR href "#deploy-step17" "ghcr.io/rbrackma/kids-tada/<container name>, one image per container (ADR-0042) — private by default (inherited from the private repo), so the NAS needs a one-time sudo docker login ghcr.io before docker compose pull works"
   click USBSCAN href "#deploy-step18" "Plugged into the NAS, powers off when its cover closes — see docs/how-to/enable-scanning.md"
   click SCANNER href "#deploy-step19" "privileged: true and /dev/bus/usb mounted; no .env, no secrets; heartbeat healthcheck"

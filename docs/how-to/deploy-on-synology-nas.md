@@ -8,7 +8,7 @@ into the admin one, not a separate image), plus the optional `kids-tada-school-p
 (see [Enable scanning](enable-scanning.md)) and `kids-tada-storage` (see [Enable storage](enable-storage.md)) —
 each named exactly like the container that runs it ([ADR-0042](../adr/0042-image-names-follow-container-names.md)), are built and published to GitHub Container
 Registry (GHCR) by
-[`.github/workflows/build-and-publish.yml`](../../.github/workflows/build-and-publish.yml)
+[`.github/workflows/wf-2-build-and-publish.yml`](../../.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml)
 on every push to `main`. Once that's run at least once, the NAS just pulls these
 pre-built images — it never needs the source tree or a build toolchain. One-time GitHub
 repo setup for this workflow (Actions permissions, package visibility, etc.) is covered

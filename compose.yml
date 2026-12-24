@@ -9,7 +9,7 @@
 # name short is that the profiles (`scan`, `classify`, `storage`) name a feature, not a container.
 
 # What a locally built image reports as its version (GET /version, Admin's header, the kiosk's
-# footer). CI passes the release number and commit itself (build-and-publish.yml); a build on
+# footer). CI passes the release number and commit itself (wf-2-build-and-publish.yml); a build on
 # the NAS gets them from scripts/build-from-source.sh, which reads the branch and commit from
 # git. Without that script a local build says "local" instead of claiming to be a release.
 x-build-args: &build-args
