@@ -1,0 +1,6 @@
+{
+  "name": "@kids-tada/demo-tour",
+  "private": true,
+  "version": "0.1.0",
+  "main": "./src/index.ts"
+}

@@ -24,7 +24,7 @@ if (!DEMO && !ask && 'serviceWorker' in navigator) {
   })
 }
 
-function render(banner?: React.ReactNode) {
+function render() {
   const app = (
     <KioskErrorBoundary>
       {ask ? <AskPage topic={ask[1]} /> : <App />}
@@ -32,20 +32,16 @@ function render(banner?: React.ReactNode) {
   )
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      {banner ? (
-        <div className="flex flex-col h-full">
-          {banner}
-          <div className="flex-1 min-h-0">{app}</div>
-        </div>
-      ) : app}
+      {app}
     </React.StrictMode>
   )
 }
 
 if (DEMO) {
-  Promise.all([import('./demo/fakeBackend'), import('./demo/DemoSiteBanner')]).then(([backend, { default: Banner }]) => {
+  import('./demo/fakeBackend').then(backend => {
     backend.installDemoBackend()
-    render(ask ? undefined : <Banner />)
+    render()
+    if (!ask) backend.startWalkthrough()
   })
 } else {
   render()

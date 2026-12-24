@@ -1,27 +1,23 @@
-# How-To: Run and Publish the Demo
+# How-To: Run and Publish the Site and Its Demos
 
-The kiosk with a made-up household and no backend: two sample children, Emma and Leo, their
-chores, homework, grades, rewards and a Super j'écoute. Once published it lives at
-**https://rbrackma.github.io/kids-tada/**. Why and how it works: [ADR-0058](../adr/0058-public-demo-on-github-pages.md).
+The project's site has three parts: the product page, the kiosk demo and the Admin demo. Both demos show a made-up family, Emma and
+Leo, without a backend. Once published it lives at **https://rbrackma.github.io/kids-tada/**. Why and how it works:
+[ADR-0058](../adr/0058-public-demo-on-github-pages.md).
 
 ## Run it on your PC
 
 ```bash
 cd frontend
 pnpm install
-pnpm --filter screen dev:demo      # http://localhost:12345/kids-tada/
+cd ..
+python site/build.py --serve       # http://localhost:4180
 ```
 
-Or build it and serve the result the way Pages will:
-
-```bash
-pnpm --filter screen build:demo    # writes frontend/apps/screen/dist-demo/
-pnpm --filter screen preview:demo  # http://localhost:4173/kids-tada/
-```
+For work on the kiosk alone, `pnpm --filter screen dev:demo` (in `frontend`) reloads as you type, at
+http://localhost:12345/kids-tada/. Its button to Admin leads nowhere there.
 
 No backend, Google account or `.env` is needed: every request the kiosk makes is answered in the
-browser. `?lang=fr`, `?lang=en` or `?lang=de` picks the language (the banner has buttons too);
-**Start over** in the banner puts the household back as it was.
+browser. `?lang=fr`, `?lang=en` or `?lang=de` picks the language (the bar at the top has buttons too); **↺** puts the family back as it was.
 
 It doesn't touch a real kiosk's offline cache, even on `localhost:12345`: the demo's cache
 entries are `kiosk_demo_cache_*`, a kiosk's are `kiosk_cache_*`.
@@ -34,13 +30,13 @@ Pages on the free plan needs a **public** repository. Once the repository is pub
 2. **Settings → Secrets and variables → Actions → Variables → New repository variable:**
    `PAGES_DEMO` = `true`.
 3. **Actions → wf-3-pages → Run workflow** (on `main`), or push anything under
-   `frontend/apps/screen/`.
+   `frontend/apps/` or `site/`.
 
 The run's **wf-3-job-2-deploy** job prints the address.
 
 ### On your own domain
 
-GitHub Pages serves a custom domain (the project's is `kidstada.fr`) at the **root**, so the demo must be
+GitHub Pages serves a custom domain (the project's is `kidstada.fr`) at the **root**, so the site must be
 built for `/` instead of `/kids-tada/`:
 
 1. **Settings → Secrets and variables → Actions → Variables:** `PAGES_BASE` = `/`.
@@ -52,16 +48,14 @@ built for `/` instead of `/kids-tada/`:
 3. Run the workflow again.
 
 The domain replaces the `rbrackma.github.io/kids-tada/` address (which then redirects to it):
-one Pages site per repository, one base path. Locally, `$env:DEMO_BASE='/'; pnpm --filter screen
-build:demo` (PowerShell) or `DEMO_BASE=/ pnpm --filter screen build:demo` (bash; in Git Bash prefix
-`MSYS_NO_PATHCONV=1`, or it turns `/` into a Windows path) builds the root version. From then on every merge to `main` that touches
-the kiosk republishes the demo.
+one Pages site per repository, one base path. Locally, `python site/build.py` builds the root version, and `--base /kids-tada/` the other. From then on every merge to `main` that touches
+the kiosk, Admin or `site/` republishes the site.
 
 Until step 2, the workflow only *builds* the demo (on pull requests and on `main`) and skips the
 deploy: a private repository, or one with Pages off, stays green.
 
-**Check it worked:** open https://rbrackma.github.io/kids-tada/. You see the indigo
-*Demo — sample data* banner, Emma's and Leo's columns, and Leo's Super j'écoute counting down.
+**Check it worked:** open https://rbrackma.github.io/kids-tada/. You see the product page.
+**Try the demo** opens the demo, with two big buttons at the top, Kiosk and Admin.
 
 **If it didn't:**
 
@@ -77,3 +71,9 @@ A kiosk endpoint without a fixture answers 404 or 503 in the demo, which the kio
 "module off": the feature simply doesn't show. To show it, add its sample data to
 `frontend/apps/screen/src/demo/fixtures.ts` and its route to `fakeBackend.ts`. Names stay
 made up.
+
+**In Admin**, a page that asks for something new needs a new recording: `python scripts/record_admin_demo.py` (two minutes, needs
+Playwright). What the family typed is translated by the table in that script.
+
+**A walkthrough** is an entry in `frontend/packages/demo-tour/src/trips.ts`: what to click, how to tell that it is done, and the
+texts in three languages. After redesigning a page, play the list through once.

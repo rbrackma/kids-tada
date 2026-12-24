@@ -358,19 +358,6 @@ export const de: Same<typeof fr> = {
     later: 'Später',
     laterHint: 'Kommt in einer Stunde wieder, wenn das Problem bleibt.',
   },
-  demoSite: {
-    tryIt: "Probier's aus: Hake {child}s ganze Liste {number} („{list}“) ab: Sie bringt {minutes} Min. {where}. Das 🎮 neben einem Namen zeigt die Spielzeit auf Steam und Family Link.",
-    earned: "🎉 {child} hat Liste {number} geschafft und {minutes} Min. {where} verdient! Tippe auf die blaue Karte unter der Liste, um sie hinzuzufügen.",
-    granted: "✅ {minutes} Min. {where} für {child} hinzugefügt, automatisch: Kein Elternteil muss etwas freischalten. Tippe auf 🎮 neben {child}, um die restliche Zeit zu sehen.",
-    steam: "Steam-Spielzeit",
-    tablet: "Tablet-Zeit (Family Link)",
-    close: "Schließen",
-    title: 'Demo — Beispieldaten',
-    text: 'Emma und Leo sind erfundene Kinder; was du abhakst, bleibt in diesem Browser-Tab.',
-    install: 'Zu Hause installieren',
-    language: 'Sprache',
-    startOver: 'Neu beginnen',
-  },
   kiosk: {
     nobodyHere: {
       title: 'Niemand auf diesem Bildschirm',

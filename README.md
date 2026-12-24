@@ -4,8 +4,10 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 
 ## Getting started
 
-**See it first:** the [online demo](https://rbrackma.github.io/kids-tada/) shows the wall screen with a
-made-up household, in your browser, no install ([how it works](docs/how-to/publish-the-demo.md)).
+**See it first:** the [online demo](https://rbrackma.github.io/kids-tada/) shows the wall screen and Admin with a
+made-up family, in your browser, no install, with 15 short walkthroughs ([how it works](docs/how-to/publish-the-demo.md)).
+
+![The demo's two sides: Leo's tasks on the wall screen, and the ice cream he earned in Admin on a phone](docs/how-to/assets/readme/demo-both-sides.webp)
 
 Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
 `http://<host>:12345`, and follow the checklist it shows. The ready-made images aren't public yet: until they are, start it with
@@ -191,7 +193,8 @@ column on the left. Every history can be deleted, one entry or all of it. See
 Most of kids-tada is one backend plus two frontends. Some capabilities instead run as a
 **module**: a separate container the backend talks to over a small, deliberately
 country-agnostic HTTP contract. The backend never learns what is behind it, so swapping
-the implementation changes nothing else.
+the implementation changes nothing else. Which ones are always there, and how to add or remove the others on the NAS:
+[Add or remove a module](docs/how-to/add-modules.md).
 
 | Module | Status | What it adds | Implementation |
 |---|---|---|---|
@@ -263,7 +266,7 @@ In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11)
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, first child, Google Tasks (optional), first list, first tick, where help lives, with a check and a fix at every step |
 | [Security](docs/security.md) | Where every password is on the NAS, how it is protected, what happens behind the scenes, what isn't covered |
 | [Reward a finished list](docs/how-to/reward-a-finished-list.md) | A list worth 15 min of Steam or Family Link time, start to finish: Admin on the left, the kiosk on the right, frame by frame |
-| [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
+| [Run and publish the demo](docs/how-to/publish-the-demo.md) | The product page, the kiosk and Admin with a made-up family and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
@@ -411,6 +414,7 @@ kids-tada/
 │   │       ├── Dockerfile               # build context is the REPO ROOT — bundles doc-as-code-architecture/, doc-as-code-specifications/, docs/
 │   │       └── nginx.conf
 │   └── packages/
+│       ├── demo-tour/                   # The demos' walkthroughs; not in the real apps
 │       ├── types/                       # Shared TypeScript interfaces
 │       └── ui/                          # Shared React components
 ├── docs/
@@ -430,7 +434,7 @@ kids-tada/
 │   └── workflows/
 │       ├── wf-1-tests.yml               # Every automated check (scripts/check.py)
 │       ├── wf-2-build-and-publish.yml   # Builds every image, pushes to ghcr.io and cuts a release on push to main
-│       ├── wf-3-pages.yml               # The demo on GitHub Pages
+│       ├── wf-3-pages.yml               # The site and its demos on GitHub Pages
 │       └── wf-4-cla.yml                 # The Contributor Licence Agreement
 ├── compose.yml                          # backend + pronote + screen + admin + watchtower — pulls from GHCR by default, --build for local source
 ├── .dockerignore                        # Repo-root build context (used by the admin service)
@@ -467,7 +471,7 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | **Actions permissions** | on, all actions allowed; a workflow on an outside contributor's pull request waits for approval | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Free on GitHub's standard machines, because the repository is public. |
 | **wf-2-build-and-publish** | **switched off by hand** | Actions → wf-2-build-and-publish → **Enable workflow** | It can't publish yet: the packages belong to `kids-tada-private` and must give this repository **Write** first. |
 | `CI_ON_GITHUB` (Actions variable) | not set | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | Not set, **wf-1-tests** runs on every pull request and every push to `main`. `off` switches it off: its jobs show as *skipped*. **Actions → wf-1-tests → Run workflow** still runs everything. Details: [Test locally](docs/how-to/test-locally.md). |
-| `PAGES_DEMO` (Actions variable) | `true` | same page | Publishes the kiosk demo to GitHub Pages ([Publish the demo](docs/how-to/publish-the-demo.md)). |
+| `PAGES_DEMO` (Actions variable) | `true` | same page | Publishes the site and its demos to GitHub Pages ([Publish the demo](docs/how-to/publish-the-demo.md)). |
 | `PAGES_BASE` (Actions variable) | not set | same page | The demo's base path; `/kids-tada/` when unset. Becomes `/` with kidstada.fr. |
 | Actions secrets | none | [Settings → Secrets and variables → Actions → Secrets](https://github.com/rbrackma/kids-tada/settings/secrets/actions) | The workflows use only the built-in `GITHUB_TOKEN`. |
 | **Automatically delete head branches** | on | [Settings → General → Pull Requests](https://github.com/rbrackma/kids-tada/settings) | When a pull request merges, GitHub deletes its branch. The commits live on in `main`, so nothing is lost, and the branch list stays free of one-off `claude/*` and feature branches. |

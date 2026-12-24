@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kids-TaDa: the family task screen</title>
+<meta name="description" content="A wall screen where children tick off their own tasks. Free, open source, and it runs at home.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#start"><img src="icon.svg" alt="" width="34" height="34">Kids-TaDa</a>
+  <nav>
+    <a href="#parents" data-t="navParents">For parents</a>
+    <a href="#modules" data-t="navModules">Modules</a>
+    <a href="#needs" data-t="navNeeds">What you need</a>
+    <a href="#guides" data-t="navGuides">Guides</a>
+    <a href="https://github.com/rbrackma/kids-tada">GitHub</a>
+  </nav>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-lang="fr" aria-label="Français">FR</button><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="de" aria-label="Deutsch">DE</button>
+  </div>
+</header>
+
+<main>
+<section class="hero" id="start">
+  <div class="say">
+    <h1 data-t="title">“Have you brushed your teeth?” Now the wall asks.</h1>
+    <p class="lead" data-t="lead">Kids-TaDa is a screen in your home where children see what there is to do and tick it off themselves. They earn coins, you repeat yourself less.</p>
+    <p class="go"><a class="btn sun" href="demo/" data-demo data-t="tryScreen">Try the demo</a> <a class="btn line" href="#install" data-t="install">Install it at home</a></p>
+    <p class="small" data-t="free">Free and open source. No account with us, no ads.</p>
+  </div>
+  <figure class="tablet">
+    <div class="glass"><iframe title="Kids-TaDa" data-src="demo/" width="800" height="1280"></iframe><img src="pictures/screen.webp" alt="" width="800" height="1280"></div>
+    <figcaption data-t="tabletNote">This is the real thing, with a made-up family. Tick something.</figcaption>
+  </figure>
+</section>
+
+<section class="day">
+  <h2 data-t="dayTitle">How an afternoon goes</h2>
+  <ol>
+    <li><span class="tick" aria-hidden="true"></span><div><h3 data-t="day1">You write the list, once</h3><p data-t="day1Text">“After school: empty the bag, feed the cat, piano.” On your phone, for the days you choose. Lists from Google Tasks work too.</p></div></li>
+    <li><span class="tick" aria-hidden="true"></span><div><h3 data-t="day2">Your child ticks it off</h3><p data-t="day2Text">Every task brings a coin and a happy GIF that you approved first. Coins buy what you decide: an ice cream, a film, a later bedtime.</p></div></li>
+    <li><span class="tick" aria-hidden="true"></span><div><h3 data-t="day3">The finished list pays out</h3><p data-t="day3Text">Twenty more minutes on the tablet, the PC or Steam, given by itself if you want it that way.</p></div></li>
+  </ol>
+</section>
+
+<section class="parents" id="parents">
+  <div class="phone"><div class="glass"><iframe title="Kids-TaDa Admin" data-src="admin/" loading="lazy" width="390" height="800"></iframe></div></div>
+  <div class="say">
+    <h2 data-t="parentsTitle">Everything else happens on your phone</h2>
+    <p data-t="parentsText">Admin is the parents’ side. Choose a page and it opens in the phone. It is a demo, so nothing you change is kept.</p>
+    <div class="pages">
+      <button type="button" data-page="today" aria-pressed="true"><b data-t="pToday">Today</b><span data-t="pTodayText">What waits for your decision, and where each child is.</span></button>
+      <button type="button" data-page="family/lists"><b data-t="pLists">Lists</b><span data-t="pListsText">The tasks, the days, the order.</span></button>
+      <button type="button" data-page="family/screen/screens"><b data-t="pScreens">Screens</b><span data-t="pScreensText">Limits for Family Link, Family Safety and Steam.</span></button>
+      <button type="button" data-page="family/stats"><b data-t="pStats">Stats</b><span data-t="pStatsText">Tasks, coins and play time over the weeks.</span></button>
+      <button type="button" data-page="homework/school"><b data-t="pSchool">School</b><span data-t="pSchoolText">Homework and grades from Pronote or Schulmanager.</span></button>
+      <button type="button" data-page="documents/scans"><b data-t="pScans">Scans</b><span data-t="pScansText">Worksheets, sorted by child and subject.</span></button>
+    </div>
+    <p><a class="btn line dark" href="admin/" data-demo data-t="openAdmin">Open Admin full size</a></p>
+  </div>
+</section>
+
+<section class="home">
+  <h2 data-t="homeTitle">It lives in your home</h2>
+  <div class="facts">
+    <p><b data-t="home1">Your own server.</b> <span data-t="home1Text">Tasks, coins and grades are kept on your NAS. There is no Kids-TaDa cloud.</span></p>
+    <p><b data-t="home2">Only what you switch on.</b> <span data-t="home2Text">School, Steam, Family Link, scanner, OneDrive: every connection is optional and off until you want it.</span></p>
+    <p><b data-t="home3">Open to read.</b> <span data-t="home3Text">The whole code is on GitHub under the AGPL licence. Change it, and send back what others would like.</span></p>
+  </div>
+</section>
+
+<section class="modules" id="modules">
+  <h2 data-t="modTitle">Built from modules</h2>
+  <p data-t="modText">Each module is a Docker container on your server, with one job. The main module holds the tasks and the coins, and asks the others for what it needs. If one stops, the rest goes on.</p>
+  <div class="kinds">
+    <div><h3 data-t="modAlways">Always there</h3>
+      <ul>
+        <li><b data-t="m1">Main module</b> <span data-t="m1Text">Tasks, coins, rewards</span></li>
+        <li><b data-t="m2">Wall screen</b> <span data-t="m2Text">What the children see</span></li>
+        <li><b data-t="m3">Admin</b> <span data-t="m3Text">The parents’ side</span></li>
+        <li><b data-t="m4">Updates</b> <span data-t="m4Text">Installs new versions by itself</span></li>
+      </ul></div>
+    <div class="more"><h3 data-t="modMore">Add what you want</h3>
+      <ul>
+        <li><b data-t="m5">School</b> <span>Pronote, Schulmanager</span></li>
+        <li><b data-t="m6">Screen time</b> <span>Steam, Google Family Link, Microsoft Family Safety</span></li>
+        <li><b data-t="m7">Scanner</b> <span data-t="m7Text">ScanSnap, with sorting by child and subject</span></li>
+        <li><b data-t="m8">Files</b> <span data-t="m8Text">OneDrive folders, kept in step</span></li>
+      </ul></div>
+  </div>
+  <p data-t="modHow">Whoever looks after the server adds a module: write its name in one settings file, run one command, then sign in to the service in Admin. The scanner and OneDrive need a few more settings.</p>
+  <p><a class="btn line dark" href="https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/add-modules.md" data-t="modGuide">How to add a module</a></p>
+</section>
+
+<section class="needs" id="needs">
+  <h2 data-t="needsTitle">What you need</h2>
+  <table>
+    <tr><th scope="row" data-t="nServer">A server</th><td data-t="nServerText">A NAS or small computer that is always on, with Docker and an Intel or AMD processor. We use a Synology DS925+.</td></tr>
+    <tr><th scope="row" data-t="nMemory">Memory</th><td data-t="nMemoryText">4 GB in the server. Kids-TaDa uses 0.2 to 0.6 GB of it.</td></tr>
+    <tr><th scope="row" data-t="nDisk">Disk space</th><td data-t="nDiskText">2 GB free, or 5 GB with every module. An estimate, with some margin.</td></tr>
+    <tr><th scope="row" data-t="nScreen">A screen</th><td data-t="nScreenText">A 10 to 14 inch tablet, hung vertically: Android with Chrome 84 or later, or an iPad with iOS 14.5 or later.</td></tr>
+  </table>
+</section>
+
+<section class="install" id="install">
+  <h2 data-t="installTitle">Install it</h2>
+  <p data-t="installText">On your server, with Docker. You need no Google account and no line of configuration to start; the screen then guides you.</p>
+  <pre tabindex="0"><code>git clone https://github.com/rbrackma/kids-tada.git
+cd kids-tada && cp .env.example .env
+sudo sh scripts/build-from-source.sh</code></pre>
+  <p><a class="btn sun" href="https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-started.md" data-t="installGuide">Read the step-by-step guide</a></p>
+</section>
+
+<section class="guides" id="guides">
+  <h2 data-t="guidesTitle">Guides</h2>
+  <p class="small" data-t="guidesNote">In English, on GitHub.</p>
+  <ul id="guide-list"></ul>
+</section>
+</main>
+
+<footer>
+  <p data-t="footer">Made by a family for its own wall.</p>
+  <p><a href="https://github.com/rbrackma/kids-tada">GitHub</a> · <a href="https://github.com/rbrackma/kids-tada/blob/main/CONTRIBUTING.md" data-t="contribute">Contribute</a> · <a href="https://github.com/rbrackma/kids-tada/blob/main/LICENSE">AGPL-3.0</a></p>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>

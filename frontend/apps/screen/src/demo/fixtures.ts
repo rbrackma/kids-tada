@@ -88,13 +88,13 @@ export const DONE_AT_START: Record<string, string> = {
 
 export const START_COINS: Record<string, { balance: number; gained: number; lost: number }> = {
   [EMMA]: { balance: 168, gained: 4, lost: 0 },
-  [LEO]: { balance: 46, gained: 3, lost: 0 },
+  [LEO]: { balance: 37, gained: 3, lost: 0 } // three ticks away from his ice cream,
 }
 
 export const REWARDS: { id: number; childId: string; title: Text; cost: number }[] = [
   { id: 1, childId: EMMA, title: { fr: 'Cinéma 🎬', en: 'Cinema 🎬', de: 'Kino 🎬' }, cost: 200 },
   { id: 2, childId: EMMA, title: { fr: 'Soirée pyjama 🏕️', en: 'Sleepover 🏕️', de: 'Übernachtungsparty 🏕️' }, cost: 350 },
-  { id: 3, childId: LEO, title: { fr: 'Glace 🍦', en: 'Ice cream 🍦', de: 'Eis 🍦' }, cost: 40 },
+  { id: 3, childId: LEO, title: { fr: 'Une glace avec Papa en ville 🍦', en: 'Ice cream with Dad in town 🍦', de: 'Ein Eis mit Papa in der Stadt 🍦' }, cost: 40 },
   { id: 4, childId: LEO, title: { fr: 'Boîte de Lego 🧱', en: 'Lego set 🧱', de: 'Lego-Set 🧱' }, cost: 150 },
 ]
 
@@ -108,7 +108,7 @@ export const BONUSES: { id: number; childId: string; amount: number; timeBand: s
 // ─── Screen time earned by finishing a list (ADR-0046, ADR-0048) ─────────────
 
 export type ScreenTimeRule = {
-  listId: string; provider: 'family_link' | 'steam'; minutes: number; device: string; app: string | null
+  listId: string; provider: 'family_link' | 'steam' | 'family_safety'; minutes: number; device: string; app: string | null
   appChoices: { package: string; label: string }[]; offerWholeDevice: boolean
 }
 
@@ -119,16 +119,13 @@ export const SCREEN_TIME_RULES: ScreenTimeRule[] = [
     offerWholeDevice: true,
   },
   { listId: 'leo-morning', provider: 'family_link', minutes: 20, device: 'Tablet', app: null, appChoices: [], offerWholeDevice: false },
-  // The one the demo's "Try it" card points at: Leo's after-school list earns Steam time.
   { listId: 'leo-afternoon', provider: 'steam', minutes: 15, device: 'Steam', app: 'Rocket League', appChoices: [], offerWholeDevice: false },
+  { listId: 'leo-evening', provider: 'family_safety', minutes: 20, device: 'PC', app: null, appChoices: [], offerWholeDevice: false },
 ]
 
 /** Already earned before the visitor arrives: Leo finished his morning and asked for it. */
 // Already added to the tablet's time when the demo opens: what a finished list looks like.
 export const SCREEN_TIME_AT_START: { listId: string; status: 'granted' }[] = [{ listId: 'leo-morning', status: 'granted' }]
-
-/** What the "Try it" card suggests: finish this list to see a reward being earned. */
-export const TRY_IT_LIST = 'leo-afternoon'
 
 // ─── Super stop / Super j'écoute (ADR-0047) ──────────────────────────────────
 
@@ -139,7 +136,7 @@ export const SUPER_STOP_OPTIONS: { childId: string; label: Text }[] = [
   { childId: LEO, label: { fr: 'la télé', en: 'the TV', de: 'den Fernseher' } },
 ]
 
-/** Running when the visitor arrives: Leo has 12 minutes to tidy up. */
+/** Running on the product page's picture only, where nobody is being guided: Leo has 12 minutes to tidy up. */
 export const LISTEN_AT_START = {
   childId: LEO, minutes: 12, penalty: 3,
   taskIds: ['leo-shoes', 'leo-lego'],

@@ -362,19 +362,6 @@ export const fr = {
     later: 'Plus tard',
     laterHint: 'Revient dans une heure si le problème dure.',
   },
-  demoSite: {
-    tryIt: "Essaie : coche toute la liste {number} de {child} (« {list} ») : elle rapporte {minutes} min de {where}. Le 🎮 à côté d'un prénom montre le temps de jeu sur Steam et Family Link.",
-    earned: "🎉 {child} a fini la liste {number} et gagné {minutes} min de {where} ! Touche la carte bleue sous la liste pour les ajouter.",
-    granted: "✅ {minutes} min de {where} ajoutées pour {child}, automatiquement : aucun parent n'a rien à activer. Touche 🎮 à côté de {child} pour voir le temps qui reste.",
-    steam: "jeu Steam",
-    tablet: "tablette (Family Link)",
-    close: "Fermer",
-    title: 'Démo — données fictives',
-    text: "Emma et Leo sont des enfants inventés ; ce que tu coches reste dans cet onglet.",
-    install: "L'installer chez soi",
-    language: 'Langue',
-    startOver: 'Recommencer',
-  },
   kiosk: {
     nobodyHere: {
       title: 'Personne sur cet écran',

@@ -1,11 +1,11 @@
 name: wf-3-pages
 
-# The kiosk with a made-up household, no backend: https://rbrackma.github.io/kids-tada/
-# (ADR-0057, docs/how-to/publish-the-demo.md). `vite build --mode demo` swaps the kiosk's
-# requests for in-browser sample data; the real kiosk build is untouched.
+# The project's site: the product page, and the kiosk and Admin with a made-up household, no backend:
+# https://rbrackma.github.io/kids-tada/ (ADR-0058, docs/how-to/publish-the-demo.md). `vite build --mode demo`
+# swaps the apps' requests for in-browser sample data; their real builds are untouched.
 #
-# - Every pull request that touches the kiosk, unless it is a draft, builds the demo, so it can't silently break.
-# - On main, the demo is also published -- but only once a maintainer has turned Pages on
+# - Every pull request that touches one of them, unless it is a draft, builds the site, so it can't silently break.
+# - On main, the site is also published -- but only once a maintainer has turned Pages on
 #   (Settings -> Pages -> Source: GitHub Actions, which the free plan allows for public
 #   repositories only) AND set the repository variable PAGES_DEMO=true. Until then the
 #   deploy job is skipped, not failed: a private repository stays green.
@@ -14,14 +14,16 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "frontend/apps/screen/**"
+      - "frontend/apps/**"
+      - "site/**"
       - "frontend/packages/**"
       - "frontend/pnpm-lock.yaml"
       - ".github/workflows/wf-3-pages.yml"
   push:
     branches: [main]
     paths:
-      - "frontend/apps/screen/**"
+      - "frontend/apps/**"
+      - "site/**"
       - "frontend/packages/**"
       - "frontend/pnpm-lock.yaml"
       - ".github/workflows/wf-3-pages.yml"
@@ -62,24 +64,23 @@ jobs:
           set -euxo pipefail
           echo "Executing step wf-3-step-4-install in WF ${GITHUB_WORKFLOW}"
           pnpm install --frozen-lockfile
-      # tsc + vite build --mode demo
-      - name: wf-3-step-5-build-demo
-        id: wf-3-step-5-build-demo
-        working-directory: frontend
+      # vite build --mode demo of both apps, beside the product page
+      - name: wf-3-step-5-build-site
+        id: wf-3-step-5-build-site
         # Where the site is served: /kids-tada/ on rbrackma.github.io (the default), `/` on a
         # custom domain. Set with the repository variable PAGES_BASE.
         env:
           DEMO_BASE: ${{ vars.PAGES_BASE || '/kids-tada/' }}
         run: |
           set -euxo pipefail
-          echo "Executing step wf-3-step-5-build-demo in WF ${GITHUB_WORKFLOW}"
-          pnpm --filter screen build:demo
+          echo "Executing step wf-3-step-5-build-site in WF ${GITHUB_WORKFLOW}"
+          python3 site/build.py --base "${DEMO_BASE}"
       - name: wf-3-step-6-upload-for-pages
         id: wf-3-step-6-upload-for-pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_DEMO == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: frontend/apps/screen/dist-demo
+          path: site/dist
 
   wf-3-job-2-deploy:
     needs: wf-3-job-1-build

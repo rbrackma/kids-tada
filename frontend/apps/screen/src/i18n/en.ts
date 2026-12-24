@@ -358,19 +358,6 @@ export const en: Same<typeof fr> = {
     later: 'Later',
     laterHint: 'Comes back in an hour if the problem lasts.',
   },
-  demoSite: {
-    tryIt: "Try it: tick everything in {child}'s list {number} (“{list}”): it earns {minutes} min of {where}. The 🎮 next to a name shows play time on Steam and Family Link.",
-    earned: "🎉 {child} finished list {number} and earned {minutes} min of {where}! Tap the blue card under the list to add them.",
-    granted: "✅ {minutes} min of {where} added for {child}, automatically: no parent has to switch anything on. Tap 🎮 next to {child} to see the time left.",
-    steam: "Steam gaming",
-    tablet: "tablet time (Family Link)",
-    close: "Close",
-    title: 'Demo — sample data',
-    text: 'Emma and Leo are made-up children; what you tick stays in this browser tab.',
-    install: 'Install it at home',
-    language: 'Language',
-    startOver: 'Start over',
-  },
   kiosk: {
     nobodyHere: {
       title: 'Nobody on this screen',
