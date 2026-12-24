@@ -1,9 +1,9 @@
-"""Memory figures written down every few minutes, kept 30 days, summarised for Admin (ADR-0054)."""
+"""Memory figures written down every few minutes, kept as long as the parent wants, summarised for Admin (ADR-0054)."""
 from datetime import datetime, timedelta
 
 from app.models import MemorySample
 from app.services import memory
-from app.services.memory import BACKEND, NAS_AVAILABLE, summarise, take_sample
+from app.services.memory import BACKEND, NAS_AVAILABLE, set_keep_days, summarise, take_sample
 
 NOW = datetime(2026, 12, 13, 12, 0)
 
@@ -23,10 +23,22 @@ def test_memory_urls_sit_next_to_health():
     assert "kids-tada-kiosk-ui" not in urls  # nginx: no /health, nothing to ask
 
 
-def test_forgets_after_thirty_days(db):
-    take_sample(db, {BACKEND: 100}, now=NOW - timedelta(days=31))
-    take_sample(db, {BACKEND: 120}, now=NOW)
-    assert [s.mib for s in db.query(MemorySample).all()] == [120]
+def test_forgets_after_ninety_days_or_what_the_parent_chose(db):
+    for days in (91, 89, 20):
+        take_sample(db, {BACKEND: days}, now=NOW - timedelta(days=days))
+    take_sample(db, {BACKEND: 0}, now=NOW)
+    assert [s.mib for s in db.query(MemorySample).all()] == [89, 20, 0]
+    set_keep_days(db, 14)
+    take_sample(db, {BACKEND: 1}, now=NOW)
+    assert [s.mib for s in db.query(MemorySample).all()] == [0, 1]
+
+
+def test_a_day_is_the_households_not_utc(db, monkeypatch):
+    monkeypatch.setattr(memory.settings, "timezone", "Europe/Paris")
+    take_sample(db, {BACKEND: 100}, now=datetime(2026, 12, 12, 22, 30))
+    take_sample(db, {BACKEND: 200}, now=datetime(2026, 12, 12, 23, 30))  # already the 13th in Paris
+    (backend,) = summarise(db, now=NOW)
+    assert backend.daily_max == [("2026-12-12", 100), ("2026-12-13", 200)]
 
 
 def test_summary_typical_highest_and_daily(db):

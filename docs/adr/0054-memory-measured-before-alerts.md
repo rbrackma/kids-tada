@@ -32,9 +32,10 @@ be a guess, and a guessed alert that fires for nothing teaches everyone to ignor
   off): its own figure, each module's that answers, and the NAS's available memory
   (`MemAvailable` in `/proc/meminfo`, which inside a container still describes the whole
   NAS — the figure that matters most, since DSM and Plex count too). One row per figure in
-  the backend's database (`memory_samples`), kept 30 days: about 35,000 small rows.
+  the backend's database (`memory_samples`), kept 90 days unless the parent chooses
+  another number in Admin ([ADR-0085](0085-memory-charts-with-axes.md); it was 30 days).
 - **Admin's module panel shows it**: on each card, the latest figure, the usual one (median
-  over 7 days), the 7-day highest, and a small line of each day's highest over 30 days; above
+  over 7 days), the 7-day highest, and a small line of each day's highest over 90 days at most (clearer charts are proposed in ADR-0085); above
   the cards, the NAS's available memory and its 7-day lowest. `GET /memory` serves this.
 - **No alert, no colour.** The figures exist so step 2's limits come from this NAS.
 

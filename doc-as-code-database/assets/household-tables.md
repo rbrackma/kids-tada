@@ -96,6 +96,15 @@ The memory each container uses, noted every few minutes, for the chart in Admin.
 | `container` | Which container | text |  |
 | `mib` | Memory, in MiB | number |  |
 
+### memory_settings
+
+How long the memory figures are kept.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | Always `global`: one line for the household | text | identifies the row |
+| `keep_days` | Days; older figures are deleted | number |  |
+
 ### admin_code
 
 The optional 6-digit code of Admin. No line: no code.

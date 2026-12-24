@@ -17,18 +17,23 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import MemorySample
+from app.models import MemorySample, MemorySettings
 from app.services.modules import REGISTRY
 
 logger = logging.getLogger("uvicorn.error")
 
 BACKEND = "kids-tada-backend"
 NAS_AVAILABLE = "nas-available"
-KEEP_DAYS = 30
+_SETTINGS_ID = "global"
+DEFAULT_KEEP_DAYS = 90
+# Never shorter than what the panel sums up; ten years is plenty.
+MIN_KEEP_DAYS, MAX_KEEP_DAYS = 7, 3650
 SUMMARY_DAYS = 7
+CHART_DAYS = 90  # the small line of each container, however much is kept
 _TIMEOUT_SECONDS = 3.0
 
 
@@ -82,11 +87,22 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+def get_keep_days(db: Session) -> int:
+    row = db.get(MemorySettings, _SETTINGS_ID)
+    return row.keep_days if row is not None else DEFAULT_KEEP_DAYS
+
+
+def set_keep_days(db: Session, days: int) -> None:
+    """Older readings go at the next measurement."""
+    db.merge(MemorySettings(id=_SETTINGS_ID, keep_days=days))
+    db.commit()
+
+
 def take_sample(db: Session, figures: dict[str, int], now: datetime | None = None) -> int:
-    """Writes one row per figure and forgets anything older than KEEP_DAYS."""
+    """Writes one row per figure and forgets what is older than the household keeps."""
     now = now or _now()
     db.add_all(MemorySample(taken_at=now, container=name, mib=mib) for name, mib in figures.items())
-    db.query(MemorySample).filter(MemorySample.taken_at < now - timedelta(days=KEEP_DAYS)).delete()
+    db.query(MemorySample).filter(MemorySample.taken_at < now - timedelta(days=get_keep_days(db))).delete()
     db.commit()
     return len(figures)
 
@@ -101,40 +117,54 @@ class MemorySummary:
     typical_mib: int | None
     highest_mib: int | None
     lowest_mib: int | None
-    # Highest reading of each local day, oldest first, KEEP_DAYS days at most.
+    # Highest reading of each local day, oldest first, CHART_DAYS days at most.
     daily_max: list[tuple[str, int]] = field(default_factory=list)
 
 
 def summarise(db: Session, now: datetime | None = None) -> list[MemorySummary]:
     now = now or _now()
     zone = ZoneInfo(settings.timezone)
-    rows = (
-        db.query(MemorySample)
-        .filter(MemorySample.taken_at >= now - timedelta(days=KEEP_DAYS))
-        .order_by(MemorySample.taken_at)
+    # Admin asks every minute, so the database does the sums: the highest of each hour (UTC), from
+    # which each local day follows. Only the last week is read line by line.
+    hour = func.substr(MemorySample.taken_at, 1, 13)  # "2026-12-13 12": SQLite keeps a time as text
+    hours = (
+        db.query(MemorySample.container, hour, func.max(MemorySample.mib), func.max(MemorySample.taken_at))
+        .filter(MemorySample.taken_at >= now - timedelta(days=min(CHART_DAYS, get_keep_days(db))))
+        .group_by(hour, MemorySample.container)
+        .order_by(hour)
         .all()
     )
-    by_container: dict[str, list[MemorySample]] = {}
-    for row in rows:
-        by_container.setdefault(row.container, []).append(row)
+    daily: dict[str, dict[str, int]] = {}
+    last_at: dict[str, datetime] = {}
+    local_day: dict[str, str] = {}
+    for name, key, highest, last in hours:
+        if key not in local_day:
+            local_day[key] = datetime.fromisoformat(f"{key}:00+00:00").astimezone(zone).date().isoformat()
+        days = daily.setdefault(name, {})
+        days[local_day[key]] = max(days.get(local_day[key], 0), highest)
+        last_at[name] = last
 
+    week: dict[str, list[int]] = {}
+    latest: dict[str, int] = {}
     recent_since = now - timedelta(seconds=max(settings.memory_sample_seconds, 60) * 3)
-    week_since = now - timedelta(days=SUMMARY_DAYS)
-    summaries = []
-    for name, samples in sorted(by_container.items()):
-        week = [s.mib for s in samples if s.taken_at >= week_since]
-        last = samples[-1]
-        daily: dict[str, int] = {}
-        for s in samples:
-            day = s.taken_at.replace(tzinfo=UTC).astimezone(zone).date().isoformat()
-            daily[day] = max(daily.get(day, 0), s.mib)
-        summaries.append(MemorySummary(
+    readings = (
+        db.query(MemorySample.container, MemorySample.taken_at, MemorySample.mib)
+        .filter(MemorySample.taken_at >= now - timedelta(days=SUMMARY_DAYS))
+        .order_by(MemorySample.taken_at)
+    )
+    for name, taken_at, mib in readings:
+        week.setdefault(name, []).append(mib)
+        if taken_at >= recent_since:
+            latest[name] = mib
+    return [
+        MemorySummary(
             container=name,
-            latest_mib=last.mib if last.taken_at >= recent_since else None,
-            latest_at=last.taken_at,
-            typical_mib=round(statistics.median(week)) if week else None,
-            highest_mib=max(week) if week else None,
-            lowest_mib=min(week) if week else None,
-            daily_max=sorted(daily.items()),
-        ))
-    return summaries
+            latest_mib=latest.get(name),
+            latest_at=last_at[name],
+            typical_mib=round(statistics.median(week[name])) if name in week else None,
+            highest_mib=max(week[name]) if name in week else None,
+            lowest_mib=min(week[name]) if name in week else None,
+            daily_max=sorted(days.items()),
+        )
+        for name, days in sorted(daily.items())
+    ]

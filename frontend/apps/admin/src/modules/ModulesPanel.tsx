@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { API, formatBytes, formatRelativeTime, formatVersion, shortSha } from '../shared'
 import { Fold, Rich, WithFlags } from '../ui'
+import { ask } from '../dialog'
+import { call, errorText } from '../request'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
 import { repairAddress, repairedInAdmin } from './repair'
@@ -94,7 +96,7 @@ type MemoryReport = { sampleSeconds: number; summaryDays: number; keepDays: numb
 
 const MEMORY_REFRESH_MS = 60_000
 
-export function useMemory(): MemoryReport | null {
+export function useMemory(): [MemoryReport | null, (days: number) => void] {
   const [report, setReport] = useState<MemoryReport | null>(null)
   useEffect(() => {
     const load = () => fetch(`${API}/memory`)
@@ -113,7 +115,49 @@ export function useMemory(): MemoryReport | null {
     const id = setInterval(load, MEMORY_REFRESH_MS)
     return () => clearInterval(id)
   }, [])
-  return report
+  return [report, days => setReport(r => r && { ...r, keepDays: days })]
+}
+
+const KEEP_MIN = 7, KEEP_MAX = 3650 // as in backend/app/services/memory.py
+
+// How many days of figures are kept: the parent's choice.
+function KeepDays({ days, onSaved }: { days: number; onSaved: (days: number) => void }) {
+  const t = useT()
+  const [typed, setTyped] = useState(String(days))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { setTyped(String(days)) }, [days])
+  const wanted = Number(typed)
+  const usable = /^\d+$/.test(typed) && wanted >= KEEP_MIN && wanted <= KEEP_MAX
+
+  const save = async () => {
+    if (!usable || busy) return
+    if (wanted < days && !await ask(t('modulePanel.keepLess', { days: wanted }), { yes: t('common.save'), danger: true })) return
+    setBusy(true); setError(null)
+    try {
+      await call('/admin/memory/keep-days', 'PUT', { keep_days: wanted })
+      onSaved(wanted)
+    } catch (e) {
+      setError(errorText(e, t))
+    }
+    setBusy(false)
+  }
+
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); save() }}>
+      <label className="flex items-center gap-2">
+        {t('modulePanel.keep')}
+        <input
+          className="field !w-20 text-center" inputMode="numeric" maxLength={4} value={typed}
+          onChange={e => { setTyped(e.target.value.trim()); setError(null) }}
+        />
+        {t('modulePanel.keepDays')}
+      </label>
+      {typed !== String(days) && <button className="btn btn-glass" disabled={!usable || busy}>{t('common.save')}</button>}
+      {typed !== String(days) && !usable && <span role="alert" className="w-full">{t('modulePanel.keepRange', { min: KEEP_MIN, max: KEEP_MAX })}</span>}
+      {error && <span role="alert" className="w-full">⚠️ {error}</span>}
+    </form>
+  )
 }
 
 function mib(value: number | null, t: T, locale: string): string {
@@ -342,7 +386,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   const optionalOff = modules.filter(m => m.optional && m.state === 'off')
   const t = useT()
   const locale = useLocale()
-  const memory = useMemory()
+  const [memory, setKeepDays] = useMemory()
   const nas = memory?.byContainer.get(NAS_AVAILABLE)
   const card = (m: ModuleInfo) => (
     <ModuleCard key={m.container} module={m} memory={memory?.byContainer.get(m.container)} memoryDays={memory?.summaryDays ?? 7} />
@@ -404,7 +448,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
           </span>
           <span className="text-white/80">
             <Rich
-              text={t('modulePanel.measured', { minutes: Math.round(memory!.sampleSeconds / 60), days: memory!.keepDays })}
+              text={t('modulePanel.measured', { minutes: Math.round(memory!.sampleSeconds / 60) })}
               nodes={{
                 link: (
                   <a
@@ -415,6 +459,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
               }}
             />
           </span>
+          <KeepDays days={memory!.keepDays} onSaved={setKeepDays} />
         </div>
       )}
 

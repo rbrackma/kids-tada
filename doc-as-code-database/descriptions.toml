@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "admin_code", "admin_devices"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_settings", "admin_code", "admin_devices"]
 
 [[group]]
 id = "pronote"
@@ -413,6 +413,11 @@ _about = "The memory each container uses, noted every few minutes, for the chart
 taken_at = "When"
 container = "Which container"
 mib = "Memory, in MiB"
+
+[table.backend.memory_settings]
+_about = "How long the memory figures are kept."
+id = "Always `global`: one line for the household"
+keep_days = "Days; older figures are deleted"
 
 # ── the two school modules ───────────────────────────────────────────────────
 

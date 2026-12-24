@@ -39,6 +39,14 @@ def test_memory_report(private_client):
     db.close()
 
     body = client.get("/memory").json()
-    assert body["keep_days"] == 30 and body["summary_days"] == 7
+    assert body["keep_days"] == 90 and body["summary_days"] == 7
     (backend,) = body["containers"]
     assert backend["container"] == BACKEND and backend["latest_mib"] == 180
+
+
+def test_a_parent_chooses_how_long(private_client):
+    client, _ = private_client
+    assert client.put("/admin/memory/keep-days", json={"keep_days": 365}).status_code == 200
+    assert client.get("/memory").json()["keep_days"] == 365
+    for days in (6, 3651):
+        assert client.put("/admin/memory/keep-days", json={"keep_days": days}).status_code == 422

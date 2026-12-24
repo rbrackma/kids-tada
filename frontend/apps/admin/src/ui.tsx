@@ -15,9 +15,10 @@ const FLAGS = {
 export type Country = keyof typeof FLAGS | 'gb'
 
 // `big`: on its own, as a picture, rather than after a word.
-export function Flag({ country, big = false }: { country: Country; big?: boolean }) {
+// `label`: what the flag stands for here when that isn't the country, a language for example.
+export function Flag({ country, label, big = false }: { country: Country; label?: string; big?: boolean }) {
   const t = useT()
-  const name = t(`common.flags.${country}`)
+  const name = label ?? t(`common.flags.${country}`)
   const size = big ? 'inline-block w-[1.5em] h-[1em] align-[-0.12em]' : 'inline-block w-[1.15em] h-[0.8em] align-[-0.08em] ml-[0.3em]'
   if (country === 'gb') {
     return (

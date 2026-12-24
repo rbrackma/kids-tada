@@ -571,7 +571,7 @@ class ScreenTimeReward(Base):
 class MemorySample(Base):
     """One memory reading, taken every few minutes (ADR-0054): a container's own memory in MiB
     (`container` is its name), or the NAS's available memory (`container` = "nas-available").
-    Measure only: nothing alerts on it yet. Kept 30 days."""
+    Measure only: nothing alerts on it yet. Kept as long as MemorySettings says."""
 
     __tablename__ = "memory_samples"
 
@@ -579,6 +579,15 @@ class MemorySample(Base):
     taken_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     container: Mapped[str] = mapped_column(String, nullable=False, index=True)
     mib: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class MemorySettings(Base):
+    """How many days of memory readings are kept (ADR-0054). One row; none means the default."""
+
+    __tablename__ = "memory_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    keep_days: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
 
 
 class TaskSourceSettings(Base):

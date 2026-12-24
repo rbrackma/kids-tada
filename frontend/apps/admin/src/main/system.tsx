@@ -223,8 +223,8 @@ export function LanguageSection({ onSaved }: { onSaved: (language: Language) => 
 
   return (
     <Section
-      icon={<Flag country={LANGUAGE_COUNTRY[current]} big />} title={t('language.title')} help={t('language.help')}
-      aside={<span className="text-sm text-white/85">{t(`common.flags.${LANGUAGE_COUNTRY[current]}`)}</span>}
+      icon={<Flag country={LANGUAGE_COUNTRY[current]} label={LANGUAGE_NAMES[current]} big />} title={t('language.title')} help={t('language.help')}
+      aside={<span className="text-sm text-white/85">{LANGUAGE_NAMES[current]}</span>}
     >
       <div className="card flex flex-col gap-3">
         <div role="group" aria-label={t('language.title')} className="grid grid-cols-3 gap-2">
@@ -233,9 +233,9 @@ export function LanguageSection({ onSaved }: { onSaved: (language: Language) => 
               key={l} type="button" lang={l} aria-pressed={l === current} disabled={saving !== null} onClick={() => save(l)}
               className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 px-1 py-3 ${l === current ? 'border-indigo-600 bg-indigo-50' : 'border-gray-200 hover:border-gray-400'}`}
             >
-              <span className="text-4xl leading-none"><Flag country={LANGUAGE_COUNTRY[l]} big /></span>
+              <span className="text-4xl leading-none"><Flag country={LANGUAGE_COUNTRY[l]} label={LANGUAGE_NAMES[l]} big /></span>
               <span className="text-sm font-bold">{LANGUAGE_NAMES[l]}</span>
-              <span className="text-xs text-gray-600">{saving === l ? t('language.saving') : l === current ? `✓ ${t('language.chosen')}` : t(`common.flags.${LANGUAGE_COUNTRY[l]}`)}</span>
+              <span className="text-xs text-gray-600">{saving === l ? t('language.saving') : l === current ? `✓ ${t('language.chosen')}` : '\u00a0'}</span>
             </button>
           ))}
         </div>

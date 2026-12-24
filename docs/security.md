@@ -90,6 +90,8 @@ It shows the real values on your screen. Close the window afterwards, and never 
 
 Admin → Système → Réglages → 🔒 **Code d'Admin**. Each device asks for the six digits once, then remembers. The kiosk never does.
 
+- **A cookie remembers the device** for 400 days, the longest browsers allow, and each visit to Admin starts them again. The code is asked
+  again once the cookies are cleared, in another browser, in the installed app, and after the code is changed.
 - **After five wrong codes**, nobody can try for 15 minutes. Devices that are already in go on working.
 - **Forgotten?** On the NAS, over SSH: `sudo docker exec kids-tada-backend python -m app.admin_code_off`. Admin opens without a code at
   once, and nothing else changes. The same if a child has set one.

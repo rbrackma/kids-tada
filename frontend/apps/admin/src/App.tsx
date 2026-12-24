@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { LanguageContext, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
+import { LanguageContext, toLanguage, useLanguage, type Language, LANGUAGE_NAMES } from '@kids-tada/i18n'
 import {
   API, ChildSummary, DEFAULT_SUPER_HERO_IMAGES, DOCS_ORIGIN, DeploymentBadge, RewardUnitContext, SuperHeroImages, VersionInfo,
   fetchVersion, unitIcon, useBackendDown,
@@ -14,7 +14,7 @@ import { FaqList } from './main/faq'
 import { InstallHint } from './main/install'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
-import { FAMILY_SUBS, MAIN_SYSTEM_SUBS, SUB_ICONS, useMainModule } from './main/MainModule'
+import { FAMILY_SUBS, SUB_ICONS, useMainModule, type MainSystemSub } from './main/MainModule'
 import { SchoolChoice } from './main/values'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
 import ClassifyManager from './scans/ClassifyManager'
@@ -35,7 +35,7 @@ const NAV = {
   family: FAMILY_SUBS,
   homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
-  system: ['modules', ...MAIN_SYSTEM_SUBS, 'faq'],
+  system: ['children', 'settings', 'faq', 'modules', 'connections', 'offline', 'debug'] satisfies (MainSystemSub | 'faq' | 'modules')[],
 } as const
 export type TabId = keyof typeof NAV
 export type SubId = (typeof NAV)[TabId][number]
@@ -216,7 +216,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
 
   const subTabs = (tab: TabId): TabDef<SubId>[] => (NAV[tab] as readonly SubId[]).map(id => ({
     id,
-    icon: id === 'settings' ? <Flag country={LANGUAGE_COUNTRY[language]} big /> : (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
+    icon: id === 'settings' ? <Flag country={LANGUAGE_COUNTRY[language]} label={LANGUAGE_NAMES[language]} big /> : (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
     label: t(`subs.${id}`),
     badge: main.badges[id],
     inactive: isOff(id),

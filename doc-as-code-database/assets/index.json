@@ -85,6 +85,7 @@
     "reward_unit_settings",
     "hidden_history",
     "memory_samples",
+    "memory_settings",
     "admin_code",
     "admin_devices"
    ]

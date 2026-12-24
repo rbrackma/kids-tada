@@ -35,8 +35,8 @@ const GIPHY_LATER = 'admin.giphy.later'
 
 export const FAMILY_SUBS = ['tasks', 'heroes', 'screen', 'incentives', 'coins', 'lists', 'stats', 'gifs'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
-export const MAIN_SYSTEM_SUBS = ['connections', 'children', 'settings', 'offline', 'debug'] as const
-export type MainSystemSub = (typeof MAIN_SYSTEM_SUBS)[number]
+// Their order on screen is in App.tsx.
+export type MainSystemSub = 'children' | 'settings' | 'connections' | 'offline' | 'debug'
 
 export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
   tasks: '✅', heroes: '🦸', screen: '📱', incentives: '🎁', coins: '🪙', lists: '📋', stats: '📊', gifs: '🎞️',

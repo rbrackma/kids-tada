@@ -86,6 +86,7 @@
 | [0082](0082-screens-one-page-per-system.md) | Écrans in Admin: a page each for Family Link, Family Safety and Steam, one setting for the whole week, then limits per app | **Partly built** (steps 1 and 2) | 2026-12-24 |
 | [0083](0083-install-the-kiosk-and-admin-as-apps.md) | Install the kiosk and Admin as apps: an icon of their own, and the steps for iPhone, iPad and Android said once | Accepted | 2026-12-24 |
 | [0084](0084-https-at-home-with-lets-encrypt.md) | HTTPS at home with Let's Encrypt, without opening a port: first one address for everything, then a name and a certificate | **Partly built** (one address) | 2026-12-24 |
+| [0085](0085-memory-charts-with-axes.md) | Memory charts a parent can read, with axes and dates; the figures kept 90 days, or as long as the parent wants | **Proposed** (how long: built) | 2026-12-24 |
 
 ## Format
 
