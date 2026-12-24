@@ -852,6 +852,8 @@ export const en: Same<typeof fr> = {
     title: 'Apps',
     read: 'See the apps and their limits',
     none: 'Family Link shows no app for this child.',
+    count: '{limited} with a limit, {all} in all',
+    fold: 'Fold the list',
     limited: 'With a limit',
     always: 'Always allowed',
     blocked: 'Blocked',

@@ -856,6 +856,8 @@ export const fr = {
     title: 'Applications',
     read: 'Voir les applications et leurs limites',
     none: 'Family Link ne montre aucune application pour cet enfant.',
+    count: '{limited} avec une limite, {all} en tout',
+    fold: 'Réduire la liste',
     limited: 'Avec une limite',
     always: 'Toujours autorisées',
     blocked: 'Bloquées',

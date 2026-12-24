@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChildSummary } from '../shared'
 import { call, errorText } from '../request'
 import { Note, RowFold } from '../ui'
@@ -6,7 +6,8 @@ import { useT, type T } from '../i18n'
 import { SaveBar, minutesText } from './steam'
 
 // The child's apps and their own daily limits, grouped as in Family Link (ADR-0082). Read when a
-// parent taps the button, not when the page opens: it is one more call to Google.
+// parent taps the button, not when the page opens: it is one more call to Google. The list is long,
+// so it folds back to one line, and opens again without asking Google a second time.
 
 type State = 'limited' | 'always' | 'blocked' | 'free'
 type AppLimit = {
@@ -22,6 +23,8 @@ export function AppLimits({ child }: { child: ChildSummary }) {
   const [apps, setApps] = useState<AppLimit[] | null>(null)
   // What was changed here and not saved yet: package → limit.
   const [draft, setDraft] = useState<Record<string, number | null>>({})
+  const [open, setOpen] = useState(true)
+  const card = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState<'reading' | 'saving' | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
@@ -30,6 +33,7 @@ export function AppLimits({ child }: { child: ChildSummary }) {
     request
       .then(r => {
         setApps(r.apps); setDraft({})
+        if (what === 'reading') setOpen(true)
         if (what === 'saving') setMessage({ ok: true, text: t('familyLink.saved') })
       })
       .catch(e => setMessage({ ok: false, text: errorText(e, t) }))
@@ -54,13 +58,28 @@ export function AppLimits({ child }: { child: ChildSummary }) {
     />
   )
   const free = group('free')
+  // From the bottom of the list, the page would otherwise be left far below the folded card.
+  const fold = () => {
+    setOpen(false)
+    requestAnimationFrame(() => card.current?.scrollIntoView({ block: 'nearest' }))
+  }
   const dirty = Object.keys(draft).length > 0
 
   return (
-    <div className="card mb-3 flex flex-col gap-3 text-sm">
+    <div ref={card} className="card mb-3 flex flex-col gap-3 text-sm scroll-mt-20">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-bold">{t('apps.title')}</h3>
-        {apps && <button type="button" className="btn btn-soft !px-3" onClick={read} disabled={busy !== null}>↻ {t('common.refresh')}</button>}
+        {apps && apps.length > 0 ? (
+          <h3 className="flex-1 min-w-0">
+            <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="w-full min-h-[3rem] flex items-center gap-2 text-left">
+              <span aria-hidden="true" className={`text-lg text-gray-500 transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+              <span className="min-w-0">
+                <span className="block text-base font-bold">{t('apps.title')}</span>
+                <span className="block text-gray-600">{t('apps.count', { limited: group('limited').length, all: apps.length })}</span>
+              </span>
+            </button>
+          </h3>
+        ) : <h3 className="text-base font-bold">{t('apps.title')}</h3>}
+        {apps && (open || apps.length === 0) && <button type="button" className="btn btn-soft !px-3" onClick={read} disabled={busy !== null}>↻ {t('common.refresh')}</button>}
       </div>
       {!apps && (
         <>
@@ -71,15 +90,15 @@ export function AppLimits({ child }: { child: ChildSummary }) {
         </>
       )}
       {apps && apps.length === 0 && <p>{t('apps.none')}</p>}
-      {apps && apps.length > 0 && (
+      {apps && apps.length > 0 && (open || dirty || message) && (
         <>
-          {(['limited', 'always', 'blocked'] as const).map(state => group(state).length > 0 && (
+          {open && (['limited', 'always', 'blocked'] as const).map(state => group(state).length > 0 && (
             <section key={state}>
               <h4 className="font-semibold text-gray-600">{t(`apps.${state}`)}</h4>
               <div className="divide-y divide-gray-200">{group(state).map(row)}</div>
             </section>
           ))}
-          {free.length > 0 && (
+          {open && free.length > 0 && (
             <RowFold
               title={t('apps.free')} summary={<span className="text-gray-600">{free.length}</span>}
               defaultOpen={group('limited').length === 0}
@@ -87,7 +106,8 @@ export function AppLimits({ child }: { child: ChildSummary }) {
               <div className="divide-y divide-gray-200">{free.map(row)}</div>
             </RowFold>
           )}
-          {(group('always').length > 0 || group('blocked').length > 0) && <p className="text-xs text-gray-600">{t('apps.elsewhere')}</p>}
+          {open && (group('always').length > 0 || group('blocked').length > 0) && <p className="text-xs text-gray-600">{t('apps.elsewhere')}</p>}
+          {open && <button type="button" className="btn btn-soft" onClick={fold}>▲ {t('apps.fold')}</button>}
           {/* The list is long: with a change to save, or just saved, this stays in view, above the phone's tabs. */}
           <div className={dirty || message ? 'sticky bottom-20 lg:bottom-2 z-10 -mx-2 px-2 py-2 rounded-xl bg-white shadow-[0_-4px_12px_rgba(0,0,0,0.12)]' : ''}>
             <SaveBar

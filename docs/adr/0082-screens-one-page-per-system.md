@@ -117,4 +117,5 @@ A button on the system's page reads the apps and their limits; they are not read
   a real account. Two rewards on the same app on one day could leave part of the time after midnight: put right.
 - **Every child and the parent account on each page, and Connexions (2026-12-24):** looked at with made-up data, three
   languages.
-- **Step 3:** Family Safety's apps, after the trial.
+- **The app list folds back to one line** (2026-12-24), and opens again without another call to Google.
+- **Step 3:** Family Safety's apps, after the trial, with the same fold.
