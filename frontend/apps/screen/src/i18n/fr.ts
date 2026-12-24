@@ -247,6 +247,7 @@ export const fr = {
       privacy: 'La question contient les noms des modules, rien d’autre de ta maison. Rien ne part avant que tu ouvres un assistant.',
     },
     page: { database: 'Voir la base de données', architecture: 'Voir le schéma' },
+    link: { releases: 'Les versions', workflow: 'Comment les images sont fabriquées', runs: 'Les fabrications', guide: 'Le guide des mises à jour' },
     pointer: "L'aide, les modules et la documentation sont ici",
     pointerDismiss: 'Compris',
   },
@@ -302,36 +303,28 @@ export const fr = {
     stateOk: 'fait',
     stateTodo: 'à faire',
     stateProblem: 'à corriger',
-    stateOptional: 'facultatif',
-    step1: {
+    start: {
       title: 'Démarrer les conteneurs',
       ok: 'Le backend répond.',
       problem: 'Le backend ne répond pas. Sur le NAS ou le PC : vérifie avec la commande ci-dessous, puis regarde ses logs.',
     },
-    step2: {
-      title: 'Google Tasks (facultatif)',
-      okBuiltin: "Google Tasks répond, mais les listes sont celles de Kids-TaDa (Admin → Famille → 📋 Listes). On peut passer à Google Tasks au même endroit.",
-      ok: "Google Tasks répond : c'est la source des listes. Sans Google, elles peuvent aussi se faire dans Admin → Famille → 📋 Listes.",
-      skipped: "Pas besoin : les listes se font dans Admin → Famille → 📋 Listes. Pour les gérer depuis l'appli Google Tasks (y compris hors de la maison), mets les fichiers Google dans secrets/ puis choisis Google Tasks dans Admin → Famille → 📋 Listes.",
-      missing: 'Les listes viennent de Google Tasks, mais les fichiers Google manquent : mets-les (credentials et token) dans secrets/, à côté de compose.yml. Ou passe aux listes Kids-TaDa dans Admin → Famille → 📋 Listes, sans Google.',
-      invalid: "Google refuse le token : il a expiré ou a été révoqué. Génère-le à nouveau (guide, étape 2), ou passe aux listes Kids-TaDa dans Admin → Famille → 📋 Listes.",
-      unreachable: "Google Tasks ne répond pas : vérifie la connexion Internet du NAS, ou que l'API Google Tasks est activée. Ou passe aux listes Kids-TaDa dans Admin → Famille → 📋 Listes.",
-    },
-    step3: {
+    child: {
       title: 'Ajouter le premier enfant',
       ok: '{count} enfant(s) configuré(s).',
       todo: "Sur un téléphone ou un ordinateur, ouvre Admin → Système → 👧 Enfants : un prénom et une couleur suffisent.",
       demo: "En attendant, {name} (mode démo) montre à quoi ça ressemble.",
     },
-    step4: {
-      title: 'Créer la liste dans Google Tasks',
-      titleBuiltin: 'Créer la liste dans Admin → Famille → 📋 Listes',
-      ok: 'Chaque enfant a sa liste.',
-      todo: "Dans Google Tasks, crée une liste nommée « LMMJVSD - {name} - Matin » et ajoute une tâche. (Sans Google : passe aux listes Kids-TaDa dans Admin → Famille → 📋 Listes.)",
-      todoBuiltin: "Dans Admin → Famille → 📋 Listes : « + Nouvelle liste », coche les jours, ajoute une tâche.",
-      child: '{name} : {problem}',
+    lists: {
+      title: 'Ajouter les listes de tâches',
+      okBuiltin: 'Chaque enfant a sa liste. Elles sont faites dans Kids-TaDa : Admin → Famille → 📋 Listes.',
+      okGoogle: 'Chaque enfant a sa liste. Elles viennent de Google Tasks.',
+      todo: 'Au choix, pour chaque enfant :',
+      builtin: '🏠 Dans Kids-TaDa',
+      builtinText: 'Admin → Famille → 📋 Listes, puis « + Nouvelle liste ». Rien d’autre à installer : les listes restent chez vous, dans la base de données de Kids-TaDa.',
+      google: '☁️ Dans Google Tasks',
+      googleText: 'Pour les gérer aussi hors de la maison, dans l’appli de Google. Il faut d’abord connecter un compte Google : Admin → Système → 👧 Enfants.',
     },
-    step5: {
+    tick: {
       title: 'Cocher la première tâche sur le kiosque',
       ok: 'Bravo, ça marche !',
       todo: "Touche une tâche dans la colonne de l'enfant.",

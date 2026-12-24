@@ -243,6 +243,7 @@ export const en: Same<typeof fr> = {
       privacy: 'The question holds the names of the modules, nothing else about your home. Nothing is sent before you open an assistant.',
     },
     page: { database: 'See the database', architecture: 'See the diagram' },
+    link: { releases: 'The releases', workflow: 'How the images are built', runs: 'The builds', guide: 'The guide to updates' },
     pointer: 'Help, modules and documentation live here',
     pointerDismiss: 'Got it',
   },
@@ -298,36 +299,28 @@ export const en: Same<typeof fr> = {
     stateOk: 'done',
     stateTodo: 'to do',
     stateProblem: 'to fix',
-    stateOptional: 'optional',
-    step1: {
+    start: {
       title: 'Start the containers',
       ok: 'The backend answers.',
       problem: "The backend doesn't answer. On the NAS or PC: check with the command below, then read its logs.",
     },
-    step2: {
-      title: 'Google Tasks (optional)',
-      okBuiltin: 'Google Tasks answers, but the lists are Kids-TaDa\'s own (Admin → Family → 📋 Lists). You can switch to Google Tasks in the same place.',
-      ok: 'Google Tasks answers: it is where the lists come from. Without Google, lists can also be made in Admin → Family → 📋 Lists.',
-      skipped: 'Not needed: lists are made in Admin → Family → 📋 Lists. To manage them from the Google Tasks app (from anywhere), put the Google files in secrets/ and choose Google Tasks in Admin → Family → 📋 Lists.',
-      missing: 'Lists come from Google Tasks, but the Google files are missing: put both (credentials and token) in secrets/, next to compose.yml. Or switch to Kids-TaDa lists in Admin → Family → 📋 Lists, with no Google.',
-      invalid: 'Google rejects the token: it expired or was revoked. Generate it again (guide, step 2), or switch to Kids-TaDa lists in Admin → Family → 📋 Lists.',
-      unreachable: "Google Tasks doesn't answer: check the NAS's internet connection, or that the Google Tasks API is enabled. Or switch to Kids-TaDa lists in Admin → Family → 📋 Lists.",
-    },
-    step3: {
+    child: {
       title: 'Add your first child',
       ok: '{count} child(ren) configured.',
       todo: "On a phone or a computer, open Admin → System → 👧 Children: a name and a colour are enough.",
       demo: 'Meanwhile, {name} (demo mode) shows what it looks like.',
     },
-    step4: {
-      title: 'Create the list in Google Tasks',
-      titleBuiltin: 'Create the list in Admin → Family → 📋 Lists',
-      ok: 'Every child has a list.',
-      todo: 'In Google Tasks, create a list named "MTWTFSS - {name} - Morning" and add one task. (Without Google: switch to Kids-TaDa lists in Admin → Family → 📋 Lists.)',
-      todoBuiltin: 'In Admin → Family → 📋 Lists: "+ New list", tick the days, add a task.',
-      child: '{name}: {problem}',
+    lists: {
+      title: 'Add the task lists',
+      okBuiltin: 'Every child has a list. They are made in Kids-TaDa: Admin → Family → 📋 Lists.',
+      okGoogle: 'Every child has a list. They come from Google Tasks.',
+      todo: 'Choose for each child:',
+      builtin: '🏠 In Kids-TaDa',
+      builtinText: 'Admin → Family → 📋 Lists, then “+ New list”. Nothing else to install: the lists stay at home, in Kids-TaDa’s own database.',
+      google: '☁️ In Google Tasks',
+      googleText: 'To manage them away from home too, in Google’s app. Connect a Google account first: Admin → System → 👧 Children.',
     },
-    step5: {
+    tick: {
       title: 'Tick the first task on the kiosk',
       ok: 'Well done, it works!',
       todo: "Tap a task in the child's column.",

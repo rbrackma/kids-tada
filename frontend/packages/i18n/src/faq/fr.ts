@@ -71,6 +71,29 @@ const fr = {
       },
     },
   },
+  updates: {
+    title: '🔄 Les mises à jour',
+    items: {
+      how: {
+        q: 'Comment arrivent les mises à jour ?',
+        a: 'Toutes seules, si tu utilises les images toutes prêtes :\n\n1. Une amélioration est terminée sur GitHub, où vit le projet.\n2. GitHub fabrique les nouvelles images et publie une version numérotée (v1.138.0, par exemple).\n3. Sur ton NAS, un petit programme, Watchtower, regarde toutes les 5 minutes s’il y a du nouveau. Il télécharge les images changées et redémarre leurs conteneurs.\n\nCompte quelques minutes en tout. Pendant le redémarrage, l’écran peut dire que le serveur ne répond pas ; il se recharge ensuite tout seul. Tâches, pièces et réglages restent : ils sont gardés à part.',
+      },
+      new: {
+        q: 'Quoi de neuf dans une version ?',
+        a: 'Chaque version a sa page sur GitHub, avec la liste des changements. Compare son numéro à celui de ton installation : dans Admin, il est sous le menu, à côté de « kids-tada-backend » et « kids-tada-admin-ui » (sur un téléphone, touche ☰).\n\nTant que le projet est privé, GitHub demande un compte qui y a accès.',
+      },
+      database: {
+        q: 'Pourquoi dois-je mettre à jour la base de données ?',
+        a: 'Une nouvelle version a parfois besoin d’une case de plus dans la base, pour garder quelque chose de nouveau. Ce message apparaît alors sur l’écran et en haut d’Admin :',
+        after: 'Touche le bouton vert : c’est fait en quelques secondes. Rien n’est effacé ni modifié, seules des cases vides sont ajoutées. En attendant, ce qui en a besoin peut afficher une erreur ; le reste marche.\n\nSi le message parle d’une intervention manuelle, suis le guide qu’il indique.',
+        picture: 'Exemple du message : la base de données doit être mise à jour, avec un bouton vert',
+      },
+      nothing: {
+        q: 'Rien de nouveau n’arrive. Pourquoi ?',
+        a: '• Il n’y a pas de nouvelle version : regarde la page des versions.\n• GitHub n’a pas pu fabriquer les images : la page des fabrications montre alors une croix rouge.\n• Admin affiche « build de … » à la place d’un numéro : Kids-TaDa a été construit sur le NAS. Watchtower n’y touche pas ; pour mettre à jour, relance « git pull » puis « scripts/build-from-source.sh » sur le NAS.\n• Watchtower est arrêté, ou n’a plus accès aux images : le guide dit comment regarder.\n\nUn nouveau module ou un nouveau réglage peut aussi demander un « git pull » sur le NAS : Watchtower ne change que les images.',
+      },
+    },
+  },
   daily: {
     title: '🏠 Au quotidien',
     items: {

@@ -6,7 +6,8 @@ matching; the built-in provider's own `setup_status`), so the checklist can't sa
 column stays empty.
 
 Google is optional since Kids-TaDa lists (ADR-0063): with them as every child's source and no Google token
-anywhere, step 2 reads "skipped" and the kiosk shows it as optional, not as something to do.
+anywhere, `google` reads "skipped". The kiosk shows no step for Google: it is one of two ways to add the lists
+(step 3), and a child whose Google connection fails says so in `per_child`.
 """
 from __future__ import annotations
 

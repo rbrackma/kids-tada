@@ -167,6 +167,14 @@ The household's answers to the questions this ADR asked when proposed (2026-12-1
 4. **This first.** ❓ Aide comes with this ADR holding one tab, **Getting started**; ADR-0050's
    Modules, Documentation and "Ask an AI" tabs join it later.
 
+## Four steps, child first (2026-12-24)
+
+The checklist and the guide now read: start the containers, **add your first child**, **add the task lists**, tick the
+first task. Google Tasks was a step of its own, marked optional, before there was anybody to make a list for. It is now
+one of the two ways to do step 3, next to lists kept in Kids-TaDa's own database
+([ADR-0063](0063-lists-managed-in-kids-tada-google-tasks-optional.md)). A Google connection that fails is explained
+there, for the child it concerns. The table in §1 shows the first version.
+
 ## Implementation notes
 
 What shipped, and where it differs from the sketch above:

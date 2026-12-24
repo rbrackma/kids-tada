@@ -69,6 +69,29 @@ const en: Same<typeof fr> = {
       },
     },
   },
+  updates: {
+    title: '🔄 Updates',
+    items: {
+      how: {
+        q: 'How do updates arrive?',
+        a: 'By themselves, if you use the ready-made images:\n\n1. An improvement is finished on GitHub, where the project lives.\n2. GitHub builds the new images and publishes a numbered release (v1.138.0, for example).\n3. On your NAS, a small program, Watchtower, looks for something new every 5 minutes. It downloads the images that changed and restarts their containers.\n\nIt takes a few minutes in all. During the restart, the screen may say that the server doesn’t answer; then it reloads by itself. Tasks, coins and settings stay: they are kept separately.',
+      },
+      new: {
+        q: 'What is new in a release?',
+        a: 'Each release has its page on GitHub, with the list of changes. Compare its number with yours: in Admin, it is below the menu, next to “kids-tada-backend” and “kids-tada-admin-ui” (on a phone, tap ☰).\n\nAs long as the project is private, GitHub asks for an account that has access to it.',
+      },
+      database: {
+        q: 'Why do I have to update the database?',
+        a: 'A new release sometimes needs one more field in the database, to keep something new. This message then appears on the screen and at the top of Admin:',
+        after: 'Tap the green button: it takes a few seconds. Nothing is deleted or changed, only empty fields are added. Until then, whatever needs them may show an error; the rest works.\n\nIf the message says something has to be done by hand, follow the guide it points to.',
+        picture: 'Example of the message: the database needs an update, with a green button',
+      },
+      nothing: {
+        q: 'Nothing new arrives. Why?',
+        a: '• There is no new release: look at the releases page.\n• GitHub couldn’t build the images: the builds page then shows a red cross.\n• Admin shows “build from …” instead of a number: Kids-TaDa was built on the NAS. Watchtower leaves it alone; to update, run “git pull” and then “scripts/build-from-source.sh” on the NAS.\n• Watchtower is stopped, or no longer has access to the images: the guide says how to check.\n\nA new module or setting can also need a “git pull” on the NAS: Watchtower only changes the images.',
+      },
+    },
+  },
   daily: {
     title: '🏠 Every day',
     items: {

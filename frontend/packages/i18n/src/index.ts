@@ -10,7 +10,7 @@
 
 import { createContext, useContext, useMemo } from 'react'
 
-export { faqIn } from './faq'
+export { FAQ_URLS, faqIn } from './faq'
 export type { FaqItem, FaqPage, FaqSection } from './faq'
 
 export const LANGUAGES = ['fr', 'en', 'de'] as const

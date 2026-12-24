@@ -42,7 +42,7 @@ const SETUP_STATES = ['token_missing', 'token_invalid', 'api_disabled', 'unreach
 type SetupState = typeof SETUP_STATES[number]
 const asSetupState = (s: string): SetupState => (SETUP_STATES as readonly string[]).includes(s) ? s as SetupState : 'unreachable'
 
-/** The explanation itself, shared by the child's column and the checklist's step 4. */
+/** The explanation itself, shared by the child's column and the checklist's step 3. */
 function SetupDetail({ setup, name, dark }: { setup: TaskSetup; name: string; dark: boolean }) {
   const t = useT()
   const state = asSetupState(setup.state)
@@ -91,8 +91,7 @@ export function EmptyColumnCard({ setup, name }: { setup: TaskSetup; name: strin
 // ─── The checklist ────────────────────────────────────────────────────────────
 
 type SetupStatus = {
-  // 'skipped': Kids-TaDa lists are the source and no Google token is around (ADR-0063).
-  demo: boolean; children: number; google: 'ok' | 'missing' | 'invalid' | 'unreachable' | 'skipped'
+  demo: boolean; children: number
   // Absent from a backend older than ADR-0063, which only knew Google.
   task_source?: 'google' | 'builtin'
   per_child: ({ id: string; name: string } & Record<string, unknown>)[]
@@ -116,16 +115,15 @@ function useSetupStatus(api: string) {
   return { status, reachable }
 }
 
-// 'optional': nothing to do, but it can be done (Google, with Kids-TaDa lists — ADR-0063).
-type StepState = 'ok' | 'todo' | 'problem' | 'optional'
+type StepState = 'ok' | 'todo' | 'problem'
 
 function Step({ n, title, state, children }: { n: number; title: string; state: StepState; children?: ReactNode }) {
   const t = useT()
-  const icon = state === 'ok' ? '✅' : state === 'problem' ? '❌' : state === 'optional' ? '➖' : '⏳'
+  const icon = state === 'ok' ? '✅' : state === 'problem' ? '❌' : '⏳'
   const label = state === 'ok' ? t('onboarding.stateOk') : state === 'problem' ? t('onboarding.stateProblem')
-    : state === 'optional' ? t('onboarding.stateOptional') : t('onboarding.stateTodo')
+    : t('onboarding.stateTodo')
   return (
-    <li className={`flex gap-3 py-2 border-b border-gray-200 last:border-0 ${state === 'ok' || state === 'optional' ? 'opacity-70' : ''}`}>
+    <li className={`flex gap-3 py-2 border-b border-gray-200 last:border-0 ${state === 'ok' ? 'opacity-70' : ''}`}>
       <span className="text-2xl leading-none" aria-hidden="true">{icon}</span>
       <div className="flex-1 flex flex-col gap-1">
         <div className="flex justify-between gap-3">
@@ -146,48 +144,60 @@ function Checklist({ api, demoName }: { api: string; demoName: string | null }) 
   const t = useT()
   const { status, reachable } = useSetupStatus(api)
   const backend: StepState = reachable === false ? 'problem' : status ? 'ok' : 'todo'
-  const builtin = status?.task_source === 'builtin'
-  const google: StepState = !status ? 'todo' : status.google === 'ok' ? 'ok' : status.google === 'skipped' ? 'optional'
-    : status.google === 'missing' ? 'todo' : 'problem'
   const hasChild = !!status && status.children > 0
   const childProblems = (status?.per_child ?? [])
     .map(c => ({ name: c.name, setup: taskSetupFrom(c) }))
     .filter((c): c is { name: string; setup: TaskSetup } => !!c.setup && c.setup.state !== 'ok')
-  const lists: StepState = !hasChild ? 'todo' : childProblems.length === 0 ? 'ok' : 'problem'
+  // No list yet is the next thing to do, not a fault.
+  const broken = childProblems.some(c => c.setup.state !== 'no_builtin_list')
+  const lists: StepState = !hasChild ? 'todo' : childProblems.length === 0 ? 'ok' : broken ? 'problem' : 'todo'
   const ticked: StepState = status?.first_task_ticked ? 'ok' : 'todo'
-  const exampleName = status?.per_child[0]?.name ?? 'John'
 
   return (
     <div className="flex gap-6 items-start">
       <ol className="flex-1 flex flex-col">
-        <Step n={1} title={t('onboarding.step1.title')} state={backend}>
-          {backend === 'ok' ? t('onboarding.step1.ok') : backend === 'todo' ? null : (
-            <><span>{t('onboarding.step1.problem')}</span><Cmd>docker compose ps</Cmd><Cmd>docker compose logs kids-tada-backend</Cmd></>
+        <Step n={1} title={t('onboarding.start.title')} state={backend}>
+          {backend === 'ok' ? t('onboarding.start.ok') : backend === 'todo' ? null : (
+            <><span>{t('onboarding.start.problem')}</span><Cmd>docker compose ps</Cmd><Cmd>docker compose logs kids-tada-backend</Cmd></>
           )}
         </Step>
-        <Step n={2} title={t('onboarding.step2.title')} state={google}>
-          {google === 'ok' ? t(builtin ? 'onboarding.step2.okBuiltin' : 'onboarding.step2.ok')
-            : status?.google === 'skipped' ? t('onboarding.step2.skipped')
-            : status ? t(`onboarding.step2.${status.google === 'ok' ? 'missing' : status.google}`) : null}
-        </Step>
-        <Step n={3} title={t('onboarding.step3.title')} state={hasChild ? 'ok' : 'todo'}>
-          {hasChild ? t('onboarding.step3.ok', { count: status.children }) : (
+        <Step n={2} title={t('onboarding.child.title')} state={hasChild ? 'ok' : 'todo'}>
+          {hasChild ? t('onboarding.child.ok', { count: status.children }) : (
             <>
-              <span>{t('onboarding.step3.todo')}</span>
-              {demoName && <span className="text-gray-500">{t('onboarding.step3.demo', { name: demoName })}</span>}
+              <span>{t('onboarding.child.todo')}</span>
+              {demoName && <span className="text-gray-500">{t('onboarding.child.demo', { name: demoName })}</span>}
             </>
           )}
         </Step>
-        <Step n={4} title={builtin ? t('onboarding.step4.titleBuiltin') : t('onboarding.step4.title')} state={lists}>
-          {lists === 'ok' ? t('onboarding.step4.ok') : childProblems.length > 0 ? childProblems.map(c => (
-            <div key={c.name} className="rounded-xl bg-amber-50 border border-amber-300 p-3">
-              <p className="font-bold">{c.name}</p>
-              <SetupDetail setup={c.setup} name={c.name} dark={false} />
-            </div>
-          )) : builtin ? t('onboarding.step4.todoBuiltin') : t('onboarding.step4.todo', { name: exampleName })}
+        <Step n={3} title={t('onboarding.lists.title')} state={lists}>
+          {lists === 'ok' ? t(status?.task_source === 'builtin' ? 'onboarding.lists.okBuiltin' : 'onboarding.lists.okGoogle') : (
+            <>
+              {childProblems.map(c => (
+                <div key={c.name} className="rounded-xl bg-amber-50 border border-amber-300 p-3">
+                  <p className="font-bold">{c.name}</p>
+                  <SetupDetail setup={c.setup} name={c.name} dark={false} />
+                  {c.setup.state !== 'no_builtin_list' && <p className="mt-1.5 text-sm">{t(fixFor(asSetupState(c.setup.state)))}</p>}
+                </div>
+              ))}
+              {/* Two ways, side by side: neither is the « real » one with the other as an option. */}
+              {!broken && (
+                <>
+                  <span>{t('onboarding.lists.todo')}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {(['builtin', 'google'] as const).map(way => (
+                      <div key={way} className="flex-1 min-w-[14rem] rounded-xl bg-gray-50 border border-gray-200 p-3">
+                        <p className="font-bold">{t(`onboarding.lists.${way}`)}</p>
+                        <p className="text-sm">{t(`onboarding.lists.${way}Text`)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </Step>
-        <Step n={5} title={t('onboarding.step5.title')} state={ticked}>
-          {ticked === 'ok' ? <><span>{t('onboarding.step5.ok')}</span><span className="font-bold">{t('onboarding.step5.next')}</span></> : t('onboarding.step5.todo')}
+        <Step n={4} title={t('onboarding.tick.title')} state={ticked}>
+          {ticked === 'ok' ? <><span>{t('onboarding.tick.ok')}</span><span className="font-bold">{t('onboarding.tick.next')}</span></> : t('onboarding.tick.todo')}
         </Step>
       </ol>
       <div className="shrink-0 flex flex-col items-center gap-2 text-center text-sm text-gray-500 w-32">

@@ -69,6 +69,29 @@ const de: Same<typeof fr> = {
       },
     },
   },
+  updates: {
+    title: '🔄 Updates',
+    items: {
+      how: {
+        q: 'Wie kommen Updates an?',
+        a: 'Von selbst, wenn du die fertigen Images benutzt:\n\n1. Eine Verbesserung ist auf GitHub fertig, wo das Projekt lebt.\n2. GitHub baut die neuen Images und veröffentlicht eine nummerierte Version (zum Beispiel v1.138.0).\n3. Auf deinem NAS schaut ein kleines Programm, Watchtower, alle 5 Minuten nach Neuem. Es lädt die geänderten Images herunter und startet ihre Container neu.\n\nInsgesamt dauert das einige Minuten. Während des Neustarts meldet der Bildschirm vielleicht, dass der Server nicht antwortet; danach lädt er sich selbst neu. Aufgaben, Münzen und Einstellungen bleiben: Sie werden getrennt aufbewahrt.',
+      },
+      new: {
+        q: 'Was ist neu in einer Version?',
+        a: 'Jede Version hat ihre Seite auf GitHub, mit der Liste der Änderungen. Vergleiche ihre Nummer mit deiner: In Admin steht sie unter dem Menü, neben „kids-tada-backend“ und „kids-tada-admin-ui“ (auf dem Handy: ☰).\n\nSolange das Projekt privat ist, verlangt GitHub ein Konto mit Zugang.',
+      },
+      database: {
+        q: 'Warum muss ich die Datenbank aktualisieren?',
+        a: 'Eine neue Version braucht manchmal ein Feld mehr in der Datenbank, um etwas Neues aufzubewahren. Dann erscheint diese Meldung auf dem Bildschirm und oben in Admin:',
+        after: 'Tippe auf den grünen Knopf: Es dauert ein paar Sekunden. Nichts wird gelöscht oder geändert, nur leere Felder kommen dazu. Bis dahin kann das, was sie braucht, einen Fehler zeigen; der Rest läuft.\n\nSteht in der Meldung, dass etwas von Hand zu tun ist, folge der Anleitung, die sie nennt.',
+        picture: 'Beispiel der Meldung: Die Datenbank muss aktualisiert werden, mit einem grünen Knopf',
+      },
+      nothing: {
+        q: 'Es kommt nichts Neues. Warum?',
+        a: '• Es gibt keine neue Version: Sieh auf der Seite der Versionen nach.\n• GitHub konnte die Images nicht bauen: Die Seite der Builds zeigt dann ein rotes Kreuz.\n• Admin zeigt „Build von …“ statt einer Nummer: Kids-TaDa wurde auf dem NAS gebaut. Watchtower lässt es in Ruhe; zum Aktualisieren auf dem NAS „git pull“ und dann „scripts/build-from-source.sh“ ausführen.\n• Watchtower ist gestoppt oder hat keinen Zugang mehr zu den Images: Die Anleitung sagt, wie man nachsieht.\n\nEin neues Modul oder eine neue Einstellung kann auch ein „git pull“ auf dem NAS brauchen: Watchtower tauscht nur die Images aus.',
+      },
+    },
+  },
   daily: {
     title: '🏠 Im Alltag',
     items: {

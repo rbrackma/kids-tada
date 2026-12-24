@@ -33,7 +33,7 @@ def validate_google_tasks_access(token_file: str) -> None:
     if path is None:
         logger.error(
             "Google token file %s not found (looked as written and in %s/). See "
-            "docs/how-to/get-started.md, step 2.", token_file, settings.secrets_dir,
+            "docs/how-to/get-started.md, step 3.", token_file, settings.secrets_dir,
         )
         return
 

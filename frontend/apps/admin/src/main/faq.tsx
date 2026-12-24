@@ -1,4 +1,4 @@
-import { faqIn, useLanguage } from '@kids-tada/i18n'
+import { FAQ_URLS, faqIn, useLanguage } from '@kids-tada/i18n'
 import { DOCS_ORIGIN } from '../shared'
 import { useT } from '../i18n'
 
@@ -20,6 +20,19 @@ export function FaqList() {
                   </summary>
                   <div className="px-4 pb-4 text-gray-700">
                     {item.paragraphs.map(p => <p key={p} className="mb-2 whitespace-pre-line">{p}</p>)}
+                    {item.picture && <img src={`/${item.picture.file}`} alt={item.picture.text} loading="lazy" className="mb-3 w-full max-w-sm rounded-xl border border-gray-300" />}
+                    {item.after.map(p => <p key={p} className="mb-2 whitespace-pre-line">{p}</p>)}
+                    {item.links.length > 0 && (
+                      <ul className="flex flex-col">
+                        {item.links.map(link => (
+                          <li key={link}>
+                            <a href={FAQ_URLS[link]} target="_blank" rel="noreferrer" className="inline-flex items-center min-h-[2.75rem] font-semibold text-indigo-700 underline">
+                              {t(`faq.link.${link}`)} ↗
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {item.page && (
                       <a
                         href={`${DOCS_ORIGIN}/doc-as-code-${item.page}/`} target="_blank" rel="noreferrer"

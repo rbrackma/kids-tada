@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { faqIn, useLanguage, type FaqPage } from '@kids-tada/i18n'
+import { FAQ_URLS, faqIn, useLanguage, type FaqPage } from '@kids-tada/i18n'
 import { HAS_DOC_PAGES } from './DocPages'
+import { LinkQrCode } from './HomeworkLinks'
 import { useT } from './i18n'
 
 /** The « Questions » tab of ❓ Help (ADR-0074). The same questions as in Admin; one answer open at a time. */
@@ -25,6 +26,18 @@ export default function Faq({ onOpenPage }: { onOpenPage: (page: FaqPage) => voi
                 {open === item.id && (
                   <div className="px-5 pb-5 max-w-3xl text-lg">
                     {item.paragraphs.map(p => <p key={p} className="mb-3 whitespace-pre-line">{p}</p>)}
+                    {item.picture && <img src={`${import.meta.env.BASE_URL}${item.picture.file}`} alt={item.picture.text} className="mb-3 w-full max-w-sm rounded-2xl border border-gray-300" />}
+                    {item.after.map(p => <p key={p} className="mb-3 whitespace-pre-line">{p}</p>)}
+                    {item.links.length > 0 && (
+                      <ul className="flex flex-wrap gap-6">
+                        {item.links.map(link => (
+                          <li key={link} className="w-36 flex flex-col items-center gap-1 text-center text-sm text-gray-600">
+                            <LinkQrCode url={FAQ_URLS[link]} size={120} />
+                            <span>{t(`help.link.${link}`)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {item.page && HAS_DOC_PAGES && (
                       <button
                         onClick={() => item.page && onOpenPage(item.page)}
