@@ -94,9 +94,9 @@ babyish.
   the mode's default.
 - The kiosk normalises a cached `/config` that has no `superHeroImages` (written by an older
   kiosk version), so a deploy can't black out the screen.
-- Admin shows small copies of the pictures from `frontend/apps/admin/public/super-heroes/`; the
-  full-size files stay in `frontend/apps/screen/public/`. Adding an image means updating
+- The pictures are SVG files drawn for this project (ADR-0059), the same in `frontend/apps/screen/public/` and in
+  `frontend/apps/admin/public/super-heroes/`. Adding an image means updating
   `SUPER_HERO_IMAGES` plus the two frontend catalogues (`IMAGE_FILES` in `SuperHero.tsx`,
-  `SUPER_HERO_IMAGE_CHOICES` in `incentives.tsx`).
+  `SUPER_HERO_IMAGE_CHOICES` in `heroes.tsx`).
 - Stored in the new `super_hero_image_choices` table (one row per child and mode, no row =
   default), created on start-up. No schema update is needed.

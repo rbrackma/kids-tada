@@ -61,8 +61,9 @@ history rewrite. So rewriting this repository's history isn't enough either.
 - The 13 Giphy GIFs are gone from today's files, not from the history: step B removes them there too.
 - A child added in Admin isn't in `.env`, so no scan knows that name. The household looks for it once by hand (step A).
 - The NAS now builds from source, so step D ends with `scripts/build-from-source.sh`.
-- `super-stop.jpg` carries a stock-photo site's watermark: it can't be published, today or in the history. The origin of the other two
-  super-hero pictures isn't written down anywhere.
+- The three super-hero pictures belonged to others: a stock photo with its watermark, a well-known elephant from children's stories, and a boy
+  who looks like a comic-book hero. Three pictures drawn for Kids-TaDa replace them, also in the screenshots. Step B removes the old ones from the
+  history.
 - `kidstada.fr` still leads to the registrar's server.
 
 Run them in this order. Steps B and C happen on the maintainer's PC. The household's `.env`
@@ -72,11 +73,9 @@ never leaves it.
 
 - [x] Merge PR #114 (made-up names in today's files).
 - [x] Merge the kiosk demo PR (ADR-0058, PR #116). The demo uses made-up children only.
-- [ ] **Pictures:**
+- [x] **Pictures** (2026-12-24):
   - The 13 bundled Giphy GIFs: done, the backend fetches GIFs at runtime.
-  - Check where the super-hero pictures (`super-elephant.png`, `super-listen.jpg`,
-    `super-stop.jpg`) come from. Keep them only if the household owns them or their licence
-    allows it.
+  - The super-hero pictures: done, drawn for this project as SVG files, so the AGPL covers them.
 - [ ] **GitHub email settings** (github.com → Settings → Emails):
   - Tick **Keep my email addresses private** and **Block command line pushes that expose
     my email**.
@@ -109,9 +108,14 @@ cd kids-tada-public.git
 3. Rewrite:
    ```bash
    git filter-repo --replace-text ../replacements.txt --replace-message ../replacements.txt --mailmap ../mailmap \
-     --path frontend/apps/screen/public/gifs --invert-paths
+     --path frontend/apps/screen/public/gifs --path-glob 'frontend/apps/*/public/super-*.jpg' --path-glob 'frontend/apps/*/public/super-*.png' \
+     --path-glob 'frontend/apps/*/public/super-heroes/*.jpg' --path-glob 'frontend/apps/*/public/super-heroes/*.png' --invert-paths \
+     --strip-blobs-with-ids ../old-screenshots.txt
    ```
    - `--replace-message` also cleans commit messages.
+   - `../old-screenshots.txt` lists the earlier versions of the screenshots that showed the old super-hero pictures, one id per line:
+     `git log main --raw --no-abbrev --format= -- docs/how-to/assets/reward-list 'docs/adr/assets/0064/year-review-k*' | awk '{print $3; print $4}' | sort -u`,
+     without the ids that `git ls-tree -r main` still lists and without the line of zeros.
    - The mirror's `refs/pull/*` refs are read-only copies of the PRs. Delete them before the
      push (`git for-each-ref --format='%(refname)' refs/pull | xargs -n1 git update-ref -d`).
    - Delete the old `cla-signatures` branch as well, which starts fresh.

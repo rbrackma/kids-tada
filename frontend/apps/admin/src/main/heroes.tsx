@@ -148,10 +148,10 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
 // Which picture each child's superheroes show on the kiosk — or none at all
 // (text-only banner), e.g. for an older child who finds the pictures babyish.
 const SUPER_HERO_IMAGE_CHOICES: Record<keyof SuperHeroImages, { id: string; file: string; name: 'stop' | 'listen' | 'elephant' }[]> = {
-  stop: [{ id: 'super-stop', file: '/super-heroes/super-stop.jpg', name: 'stop' }],
+  stop: [{ id: 'super-stop', file: '/super-heroes/super-stop.svg', name: 'stop' }],
   listen: [
-    { id: 'super-listen', file: '/super-heroes/super-listen.jpg', name: 'listen' },
-    { id: 'super-elephant', file: '/super-heroes/super-elephant.png', name: 'elephant' },
+    { id: 'super-listen', file: '/super-heroes/super-listen.svg', name: 'listen' },
+    { id: 'super-elephant', file: '/super-heroes/super-elephant.svg', name: 'elephant' },
   ],
 }
 

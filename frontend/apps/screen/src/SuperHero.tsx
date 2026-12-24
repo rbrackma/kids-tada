@@ -83,9 +83,9 @@ export const DEFAULT_SUPER_HERO_IMAGES: SuperHeroImages = { stop: 'super-stop', 
 const NO_IMAGE = 'none'
 // Under the site's base path: `/` on a kiosk, `/kids-tada/` in the public demo (ADR-0058).
 const IMAGE_FILES: Record<string, string> = {
-  'super-stop': `${import.meta.env.BASE_URL}super-stop.jpg`,
-  'super-listen': `${import.meta.env.BASE_URL}super-listen.jpg`,
-  'super-elephant': `${import.meta.env.BASE_URL}super-elephant.png`,
+  'super-stop': `${import.meta.env.BASE_URL}super-stop.svg`,
+  'super-listen': `${import.meta.env.BASE_URL}super-listen.svg`,
+  'super-elephant': `${import.meta.env.BASE_URL}super-elephant.svg`,
 }
 
 // Tolerates a config cached before this field existed (or a partial one).
