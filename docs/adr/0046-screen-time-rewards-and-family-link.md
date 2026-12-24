@@ -2,8 +2,8 @@
 
 **Date:** 2026-10-28
 **Status:** Accepted. Step 1 is implemented — see "Implementation notes (step 1)" at the end. Step 2
-(the spike) has run questions 1 and 2 — see "Spike results (step 2)"; questions 3 and 4 are still
-open. Step 3 is implemented, off by default — see "Implementation notes (step 3)"; its only
+(the spike) has run questions 1 and 2 — see "Spike results (step 2)"; question 3 is still open,
+and question 4 is partly answered. Step 3 is implemented, off by default — see "Implementation notes (step 3)"; its only
 remaining piece is an Admin UI for the cookie paste (a `curl` call today). Three follow-ups are
 also implemented — the live catalog dropdown, a rule offering a mix of app/whole-device choices
 for the child to pick from, and a rule requiring several task lists — see "Implementation notes
@@ -136,7 +136,8 @@ If question 1 fails, step 3 grants device bonus time only, and the rule's "targe
 
 Run on 2026-11-03 against the real family group, from the
 [runbook](../spikes/familylink-write-spike.md). Every write was paired with a restore in the same
-run; nothing was left changed. Questions 1 and 2 are answered; 3 and 4 are still open.
+run; nothing was left changed. Questions 1 and 2 are answered; 3 is still open, and 4 is partly
+answered since (2026-12-21).
 
 **Verified**
 
@@ -163,6 +164,9 @@ run; nothing was left changed. Questions 1 and 2 are answered; 3 and 4 are still
   anecdotal data point so far: a cookie file reused about a day later, from a since-closed browser
   window, came back `401` — confounded by not knowing whether that was the closed window or
   ordinary expiry.
+  **Partly answered (2026-12-21):** a session exported from Firefox was still valid after about
+  24 hours, one from Edge ended after about 2. How long a Firefox one lasts in the end isn't known: see
+  [ADR-0052](0052-familylink-session-kept-alive.md#edge-against-firefox-the-session-lab-2026-12-20).
 
 ## Consequences
 

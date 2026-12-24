@@ -1,7 +1,7 @@
 # ADR-0032: The Classify Service — Proposals Kept, Filing Only on a Child's Accept
 
 **Date:** 2026-09-20
-**Status:** Accepted (the service; the kiosk strip that uses it is [ADR-0033](0033-documents-on-the-kiosk.md), the Admin screen is not built yet)
+**Status:** Accepted (the service; the kiosk strip that uses it is [ADR-0033](0033-documents-on-the-kiosk.md), the Admin screen is [ADR-0034](0034-admin-classification.md))
 
 **See also:** [ADR-0031](0031-rule-based-document-classification.md) (the rules engine this
 runs) · [ADR-0030](0030-scan-to-nas-module.md) (what produces the PDFs) ·

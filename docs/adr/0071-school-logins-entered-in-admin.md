@@ -49,6 +49,6 @@ What stays in `.env` is settings: names, ids, addresses, which modules run.
 - Admin travels over plain `http` on the home Wi-Fi, so a password can be seen there while it is typed. This was
   already so for the Giphy key; [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) is the place to fix it.
 - Anyone who reaches Admin can replace or erase a login, but not read it.
-- Not done yet: the Family Link, Steam, Family Safety and OneDrive sign-ins are still plain files on their module's
-  volume.
+- The Family Link, Steam and Family Safety sign-ins were still plain files at this point:
+  [ADR-0076](0076-sign-ins-in-files-are-encrypted.md) encrypts them too. OneDrive's stays in plain text, and it says why.
 - `secret_store.py` exists three times. Modules share no code on purpose (ADR-0022).

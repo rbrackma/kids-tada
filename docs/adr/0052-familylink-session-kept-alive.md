@@ -68,7 +68,23 @@ expired. That is what a session tied to the PC's browser looks like (recent Edge
 Windows). The journal now counts only refreshes that renew a PSIDTS, the log says when
 Google answered without one, and the how-to proposes a Firefox export to test next.
 
-The next fix is chosen from what it shows after a few sessions. Until then, two things
+### Edge against Firefox: the session lab (2026-12-20)
+
+`scripts/familylink_session_lab.py`, on a PC, each session with its own sign-in:
+
+| Exported from | Kept alive by | Result |
+|---|---|---|
+| Edge (three sessions) | nothing; refreshes like a browser's; the same plus an open tab's traffic | All three ended after about 130 minutes |
+| Firefox | nothing | Still valid at the last check, after 24 h 15 min |
+| Firefox | refreshes like a browser's | Still valid at the last check, after 24 h 13 min |
+
+- **What seems to decide is the browser the cookie comes from**, not the refresh: export from Firefox.
+- **Not known: how long a Firefox session lasts.** The lab stopped with both still valid. Nor does it show that
+  refreshing helps, as the session nobody refreshed lasted just as long.
+- **The checks have gaps** of 4 to 8 hours, when nothing was recorded, and each case is one session. It ran on a PC,
+  not on the NAS.
+
+The next fix is chosen from what the journal shows after a few sessions. Until then, two things
 are known to shorten a session and are avoided: running a second copy of the module (a
 developer PC) with the same cookie, and signing out of Google in the browser the cookie
 was exported from.
@@ -105,4 +121,5 @@ view, and a sideloaded app is one more thing to build, install and keep working.
   which the module already reads.
 - A rotation that Google refuses means the session is over; the existing health check and the
   kiosk's 📱⚠️ report it as before.
-- **Not addressed:** how long Google lets a rotated session live. Part 1's log lines will say.
+- **Not addressed:** how long Google lets a rotated session live: more than 24 hours from Firefox (see the session
+  lab), the end of it not measured.

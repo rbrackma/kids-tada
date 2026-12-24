@@ -47,7 +47,7 @@
 | [0043](0043-admin-modules-panel-and-tabs.md) | Admin — a status panel for every container, and one tab per module | Accepted | 2026-09-22 |
 | [0044](0044-task-provider-seam.md) | A task provider seam — Google Tasks behind an interface first, a container only when it earns one | Accepted (steps 1 and 2 implemented) | 2026-09-22 |
 | [0045](0045-offline-kiosk-export.md) | Offline kiosk export — a single self-contained page for a holiday with no internet | Accepted | 2026-09-22 |
-| [0046](0046-screen-time-rewards-and-family-link.md) | Screen-time rewards — a rule engine first, Family Link behind a provider seam | Accepted (steps 1 and 3 implemented; spike questions 3 and 4 open) | 2026-10-28 |
+| [0046](0046-screen-time-rewards-and-family-link.md) | Screen-time rewards — a rule engine first, Family Link behind a provider seam | Accepted (steps 1 and 3 implemented; spike question 3 open, 4 partly answered) | 2026-10-28 |
 | [0047](0047-super-stop-and-super-listen.md) | Super stop & Super j'écoute — superhero countdowns started from the kiosk, several at once | Accepted | 2026-11-11 |
 | [0048](0048-steam-playtime-rewards.md) | Steam as a second screen-time provider — account-wide playtime, QR sign-in, its own module | Accepted (verified on a real family) | 2026-12-12 |
 | [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Proposed** (future improvement) | 2026-12-12 |

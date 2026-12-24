@@ -59,8 +59,8 @@ never leaves it.
 
 ### A. Before the switch
 
-- [ ] Merge PR #114 (made-up names in today's files).
-- [ ] Merge the kiosk demo PR (ADR-0058). The demo uses made-up children only.
+- [x] Merge PR #114 (made-up names in today's files).
+- [x] Merge the kiosk demo PR (ADR-0058, PR #116). The demo uses made-up children only.
 - [ ] **Pictures:**
   - Either drop the 13 bundled Giphy GIFs and let the backend fetch GIFs at runtime (it
     already can, once Giphy is connected), or keep only GIFs whose licence allows redistribution.
