@@ -1,8 +1,8 @@
 # ADR-0059: Open-Sourcing Kids-TaDa — a Fresh Public Repository, a Clean History, and kidstada.fr
 
 **Date:** 2026-12-20
-**Status:** **Accepted** (2026-12-20). The steps below are a checklist. **Done on 2026-12-24:** A, B and the private half
-of C. The new repository exists and is still private. Making it public is the household's decision.
+**Status:** **Accepted** (2026-12-20). The steps below are a checklist. **Done on 2026-12-24:** A, B, D, and C without the
+container images. The repository is public, with the demo at <https://rbrackma.github.io/kids-tada/>.
 Pull request numbers up to #210 belong to `kids-tada-private`.
 
 **See also:**
@@ -128,8 +128,9 @@ commits they point to get new IDs.
 
 ### C. Switch the repositories
 
-Steps 1 to 3 were done on 2026-12-24, with the new repository **private** and its Actions **disabled**: nothing could be built or
-published, and the household can look through it first. Left: making it public, `cla-signatures`, and steps 4 to 7.
+Steps 1 to 4 were done on 2026-12-24. The repository was private at first, so that the household could look through it. After a last scan of
+everything GitHub held, it was made public. Left: the packages, the first build and the first release (steps 5 to 7); *wf-2-build-and-publish* is
+switched off until then. The required checks on `main` and the website wait too.
 
 1. **Rename** the current repository on GitHub (Settings → General → Repository name):
    `kids-tada` → **`kids-tada-private`**. It stays private.

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.disk import disk
 from app.models import DiskDay
-from app.services.memory import BACKEND, memory_urls
+from app.services.memory import BACKEND, DISK, get_keep_days, memory_urls
 from app.services.modules import REGISTRY
 
 NAS = "nas"
@@ -24,7 +24,6 @@ FREE, TOTAL, PROGRAM, FILES = "free", "total", "program", "files"
 GIFS, EXPORTS = "gifs", "exports"  # any other item is a database file
 # What a parent can do something about, counted apart from the rest of the main module's files.
 FOLDERS = {GIFS: "data/gifs", EXPORTS: "data/exports"}
-KEEP_DAYS = 3650
 MEASURE_SECONDS = 6 * 3600
 MAX_POINTS = 200
 MIN_SPAN_DAYS = 7
@@ -80,11 +79,11 @@ def _today() -> date:
 
 
 def write_down(db: Session, figures: Figures, today: date | None = None) -> None:
-    """The last measurement of a day is the one that stays."""
+    """The last measurement of a day is the one that stays, for as long as the household keeps them."""
     today = today or _today()
     for (container, item), size in figures.items():
         db.merge(DiskDay(day=today, container=container, item=item, bytes=size))
-    db.query(DiskDay).filter(DiskDay.day < today - timedelta(days=KEEP_DAYS)).delete()
+    db.query(DiskDay).filter(DiskDay.day < today - timedelta(days=get_keep_days(db, DISK))).delete()
     db.commit()
 
 

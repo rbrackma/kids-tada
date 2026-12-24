@@ -435,8 +435,8 @@ item = "A database file's name, `files` (the rest of its data folder), `gifs`, `
 bytes = "How many bytes, at the last measurement of that day"
 
 [table.backend.memory_settings]
-_about = "How long the memory figures are kept."
-id = "Always `global`: one line for the household"
+_about = "How long measurements are kept: memory and disk space."
+id = "`global` for the memory, `disk` for the disk space; no line means 90 days"
 keep_days = "Days; older figures are deleted"
 
 # ── the two school modules ───────────────────────────────────────────────────

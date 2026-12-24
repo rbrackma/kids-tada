@@ -606,7 +606,8 @@ class MemoryHour(Base):
 
 
 class MemorySettings(Base):
-    """How many days of memory readings are kept (ADR-0054). One row; none means the default."""
+    """How many days of measurements are kept: row `global` for the memory (ADR-0054), row `disk` for the
+    disk space (ADR-0086). No row means the default."""
 
     __tablename__ = "memory_settings"
 

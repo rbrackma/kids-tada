@@ -40,6 +40,10 @@ export function useHistory<T>(address: string, days: number): {
   return { box, data, setData, error, loading }
 }
 
+/** The periods worth a button: none longer than what is kept, and « all » when that isn't one of them. */
+export const periodsFor = (periods: number[], keepDays: number) =>
+  [...periods.filter(p => p <= keepDays), ...(periods.includes(keepDays) ? [] : [ALL])]
+
 export function Periods({ periods, days, onChange }: { periods: number[]; days: number; onChange: (days: number) => void }) {
   const t = useT()
   return (

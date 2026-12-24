@@ -14,6 +14,9 @@ back. This page says how.
 > offer Kids-TaDa under other terms, such as a commercial licence, while every version stays
 > available under the AGPL.
 
+> **How fast?** Contributions are very welcome, and they are looked at in a family project's spare time. Only so many pull
+> requests can be reviewed and merged in a month, so an answer can take a while. Sorry for the wait, and thank you for your patience!
+
 ## Ways to help
 
 | You have… | Do this |

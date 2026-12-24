@@ -223,7 +223,8 @@ def start_countdown(
         duration_seconds=duration_seconds, penalty_coins=penalty_coins, started_at=_now_naive_utc(),
         mode=mode, source=source,
         listen_tasks=json.dumps(
-            [{"child_id": t["child_id"], "task_id": t["task_id"], "summary": t["summary"]} for t in tasks]
+            [{"child_id": t["child_id"], "task_id": t["task_id"], "summary": t["summary"],
+              "list_label": t.get("list_label", "")} for t in tasks]
         ) if tasks else None,
         extra_tasks=json.dumps([{"label": e, "done": False} for e in extras]) if extras else None,
     )

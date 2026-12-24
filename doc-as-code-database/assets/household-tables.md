@@ -120,11 +120,11 @@ Memory figures older than 90 days: one line per hour instead of six.
 
 ### memory_settings
 
-How long the memory figures are kept.
+How long measurements are kept: memory and disk space.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
-| `id` | Always `global`: one line for the household | text | identifies the row |
+| `id` | `global` for the memory, `disk` for the disk space; no line means 90 days | text | identifies the row |
 | `keep_days` | Days; older figures are deleted | number |  |
 
 ### disk_days

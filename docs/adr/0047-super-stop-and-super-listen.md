@@ -100,3 +100,12 @@ babyish.
   `SUPER_HERO_IMAGE_CHOICES` in `heroes.tsx`).
 - Stored in the new `super_hero_image_choices` table (one row per child and mode, no row =
   default), created on start-up. No schema update is needed.
+
+## Addendum (2026-12-24): the tasks under their lists
+
+The tasks of a Super j'écoute stand under the name of their list, in the pop-up that starts it and on the running banner, as in the
+child's own column. The free-text ones come last, under « En plus ». The name is copied into `listen_tasks` when it starts; one that
+was already running shows its tasks without a title.
+
+The running banner is **low**, about half its first height: the picture, the countdown, the title and what is at stake share one row, and
+the lists follow under it, side by side when they fit. The children's columns get the rest.

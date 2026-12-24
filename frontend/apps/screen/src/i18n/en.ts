@@ -552,6 +552,7 @@ export const en: Same<typeof fr> = {
       loading: 'Loading the tasks…',
       noTasks: 'No task left today — add one below.',
       extraPlaceholder: 'Another task (free text)',
+      extraTitle: 'Extra',
       add: '+ Add',
       start: '🚀 Start ({minutes} min)',
       error: 'Oops, the superhero couldn’t take off. Try again.',

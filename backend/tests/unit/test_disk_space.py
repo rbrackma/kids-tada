@@ -6,7 +6,7 @@ from app import disk as own
 from app.models import DiskDay
 from app.services import disk_space
 from app.services.disk_space import FREE, NAS, TOTAL, history, read_all, write_down
-from app.services.memory import BACKEND
+from app.services.memory import BACKEND, DISK, set_keep_days
 
 NOW = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 TODAY = date(2026, 12, 24)
@@ -21,7 +21,8 @@ def test_every_module_measures_the_same_way():
     assert [name for name, copy in copies.items() if copy.replace(b"\r\n", b"\n") != ours.replace(b"\r\n", b"\n")] == []
 
 
-def test_a_database_counts_with_what_sqlite_keeps_beside_it(tmp_path):
+def test_a_database_counts_with_what_sqlite_keeps_beside_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(own, "program_bytes", lambda: 200)  # not the whole disk of the computer the tests run on
     for name, size in {"steam.db": 100, "steam.db-wal": 20, "secret.key": 3, "gifs/a.gif": 7}.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_bytes(b"x" * size)
@@ -109,5 +110,26 @@ def test_a_long_history_keeps_the_last_figure_of_each_step(db):
 
 def test_the_address_admin_asks(client):
     body = client.get("/disk/history", params={"days": 30}).json()
-    assert {"start", "end", "step_seconds", "measure_seconds", "lines"} == set(body)
+    assert {"start", "end", "step_seconds", "measure_seconds", "keep_days", "lines"} == set(body)
     assert client.get("/disk/history", params={"days": -1}).status_code == 422
+
+
+def test_forgets_after_ninety_days_or_what_the_parent_chose(db):
+    def kept():
+        return [d.bytes for d in db.query(DiskDay).order_by(DiskDay.day)]
+
+    for back in (120, 91, 90, 20, 0):
+        write_down(db, {(STEAM, "steam.db"): back}, TODAY - timedelta(days=back))
+    assert kept() == [90, 20, 0]
+    set_keep_days(db, 14, DISK)
+    write_down(db, {(STEAM, "steam.db"): 1}, TODAY)
+    assert kept() == [1]
+
+
+def test_the_parent_chooses_apart_from_the_memory(client):
+    assert client.get("/disk/history").json()["keep_days"] == 90
+    assert client.put("/admin/disk/keep-days", json={"keep_days": 14}).status_code == 200
+    assert client.get("/disk/history").json()["keep_days"] == 14
+    assert client.get("/memory").json()["keep_days"] == 90
+    assert client.put("/admin/disk/keep-days", json={"keep_days": 3}).status_code == 422
+    client.put("/admin/disk/keep-days", json={"keep_days": 90})

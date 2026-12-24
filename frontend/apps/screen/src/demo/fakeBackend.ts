@@ -166,6 +166,11 @@ function penalize(childId: string, amount: number): void {
   state.coins[childId] = c
 }
 
+function listLabel(taskId: string): string {
+  const list = LISTS.find(l => l.tasks.some(t => t.id === taskId))
+  return list ? tr(list.label) : ''
+}
+
 function taskTitle(taskId: string): string {
   for (const list of LISTS) {
     const task = list.tasks.find(t => t.id === taskId)
@@ -211,7 +216,7 @@ function countdownBody(c: DemoCountdown) {
     duration_seconds: c.durationSeconds, grace_seconds: c.graceSeconds, penalty_coins: c.penalty,
     started_at: c.startedAt, acknowledged: c.acknowledged, penalty_applied: c.penaltyApplied,
     penalty_source: c.penaltySource, cancelled: false, mode: c.mode,
-    listen_tasks: c.listenTaskIds.map(id => ({ child_id: c.childId, task_id: id, summary: taskTitle(id), done: !!state.done[id] })),
+    listen_tasks: c.listenTaskIds.map(id => ({ child_id: c.childId, task_id: id, summary: taskTitle(id), list_label: listLabel(id), done: !!state.done[id] })),
     extra_tasks: c.extras.map(e => ({ label: tr(e.label), done: e.done })),
     applied_penalty_coins: c.applied,
   }

@@ -58,7 +58,9 @@ def test_a_connected_scanner_and_a_saved_scan_show_up(server, settings):
     assert body["scans_since_start"] == 1
 
 
-def test_disk_space_beside_the_health(server):
+def test_disk_space_beside_the_health(server, monkeypatch):
+    # Counting the whole disk of the computer the tests run on takes minutes on a big one.
+    monkeypatch.setattr("app.disk.program_bytes", lambda: 200)
     _, port = server
     assert set(get(port, "/disk")[1]) == {"databases", "files_bytes", "program_bytes"}  # ADR-0086
 
