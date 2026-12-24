@@ -90,3 +90,21 @@ change its status to Accepted.
 
 **On the NAS, sign in again** on its own page. Never copy the sign-in file there: Microsoft changes its key at
 each renewal, so two copies would break each other.
+
+## Limits per app (ADR-0082, step 3): not yet run
+
+**Goal:** see whether Microsoft's activity report has every app with a limit, and what a limit looks like in it, for
+Windows, Xbox and phones. `scripts/familysafety_apps_check.py` only reads, and refuses any other request.
+
+On the NAS, in the deployment directory. No rebuild is needed: it uses the running module and its sign-in.
+
+```
+sudo docker exec -i kids-tada-familysafety python - < scripts/familysafety_apps_check.py
+```
+
+What it prints has no names in it. To compare with the Family Safety app, add `--names` after the `-`; keep that output
+to yourself.
+
+- [ ] Every app with a limit in the Family Safety app is marked `limit/rule`.
+- [ ] An app with a limit that wasn't used in the last days is there too.
+- [ ] The minutes of a rule match the app (`allowance`, in milliseconds).

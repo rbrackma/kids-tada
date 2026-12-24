@@ -67,8 +67,9 @@ A button on the system's page reads the apps and their limits; they are not read
   parent sees and sets the limit without it; the earned minutes stay for today, and the new limit is what comes back
   at midnight.
 - The list of apps is neither stored nor logged. Their pictures come from Google, as in Family Link.
-- **Family Safety:** other projects read them with the sign-in Kids-TaDa already has, from a report that seems to
-  list only apps used recently. To be tried on a real family before anything is built.
+- **Family Safety:** other projects read them with the sign-in Kids-TaDa already has, from an activity
+  report. Their notes say it also lists apps that weren't used, but can miss one. To be tried on a real family before
+  anything is built, with `scripts/familysafety_apps_check.py`, which only reads.
 - **Steam:** Kids-TaDa handles the playtime of the whole account, not of one game.
 - **Xbox stays out.** It needs a second sign-in, which Microsoft can ask for every day.
 
