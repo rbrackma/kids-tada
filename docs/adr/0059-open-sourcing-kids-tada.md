@@ -6,7 +6,7 @@ container images. The repository is public, with the demo at <https://kidstada.f
 Pull request numbers up to #210 belong to `kids-tada-private`.
 **Amended on 2026-12-25:** contributors accept the CLA by ticking a box in the pull request, which a small check of our own reads.
 The ready-made bot never started: GitHub blocks its trigger (`pull_request_target`) on public repositories, and its authors
-archived it. The branch `cla-signatures` is no longer used; nobody had signed there.
+archived it. The branch `cla-signatures`, where nobody had signed, was deleted.
 
 **See also:**
 - **Licence and contributions:** `LICENSE` (AGPL-3.0), `CLA.md`, `.github/workflows/wf-4-cla.yml`, `CONTRIBUTING.md` (PR #112).
