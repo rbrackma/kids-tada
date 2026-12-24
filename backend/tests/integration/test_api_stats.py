@@ -58,3 +58,18 @@ def test_cell_guard():
     assert _cell("@sum") == "'@sum"
     assert _cell(-5) == "-5"
     assert _cell("Cinéma") == "Cinéma"
+
+
+def test_year_review_answers_and_refuses(client, monkeypatch):
+    from app.core.config import ChildConfig, settings
+    from app.services import year_review as year_review_service
+    monkeypatch.setitem(settings.__pydantic_private__, "_children", [
+        ChildConfig("child1", "Lina", "", "#000000", "t.json"),
+    ])
+    assert client.get("/stats/year-review", params={"who": "nobody"}).status_code == 404
+    assert client.get("/stats/year-review", params={"who": "family"}).status_code == 404
+    assert client.get("/stats/year-review", params={"who": "child1", "period": "week"}).status_code == 422
+    asked = []
+    monkeypatch.setattr(year_review_service, "year_review", lambda _db, *args: asked.append(args) or {"child": "child1"})
+    assert client.get("/stats/year-review", params={"who": "child1", "date": "2025-05-01"}).json() == {"child": "child1"}
+    assert asked == [("child1", "year", date(2025, 5, 1))]

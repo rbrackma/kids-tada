@@ -300,6 +300,11 @@ def seed(db, language: str) -> None:
     for i in range(12):
         db.add(m.Reward(child_id="common", title=f"Sortie en famille n° {i + 1}", coin_cost=30 + i, position=10 + i,
                         redeemed_at=naive - timedelta(days=7 * (i + 1))))
+    for i, (owner, title, cost, back) in enumerate([
+        ("child1", "Une place de cinéma", 40, 52), ("child1", "Nouveau livre de la série", 40, 20), ("child2", "Choisir le film", 15, 11),
+        ("common", "Soirée pizza en famille", 80, 4), *[("child2", f"Glace n° {n}", 8, 40 - n) for n in range(1, 10)]]):
+        db.add(m.RewardPurchase(reward_id=900 + i, owner_id=owner, child_id="child2" if owner == "common" else owner, title=title,
+                                coin_cost=cost, purchased_at=naive - timedelta(days=back)))
     for i in range(14):
         db.add(m.CoinBonus(child_id="child1" if i % 2 else "child2", amount=2 + i % 3, time_band="18:00",
                            message="Tu as aidé ta sœur sans qu'on te le demande" if i % 3 == 0 else None,

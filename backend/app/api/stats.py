@@ -1,5 +1,5 @@
-"""Admin's 📊 Stats (ADR-0064): read-only figures over time, the same as CSV (step 2), and what
-is feasible at each child's recent pace (step 4)."""
+"""Admin's 📊 Stats (ADR-0064): read-only figures over time, the same as CSV (step 2), what
+is feasible at each child's recent pace (step 4), and a child's year in review (step 5)."""
 from __future__ import annotations
 
 import csv
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.services import feasible as feasible_service
 from app.services import stats as stats_service
+from app.services import year_review as year_review_service
 
 router = APIRouter(tags=["stats"])
 
@@ -50,6 +51,22 @@ def get_feasible(
         return feasible_service.feasible(db, who)
     except LookupError:
         raise HTTPException(status_code=404, detail="Unknown child") from None
+
+
+@router.get("/stats/year-review")
+def get_year_review(
+    who: str = Query(description="A child's id"),
+    period: str = Query("year", description="year or school_year"),
+    day: date | None = Query(None, alias="date", description="Any day inside the year; by default this year, or in January the last one"),  # noqa: B008 - FastAPI idiom
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """One child's year as a story: only what went well (no coins lost, no penalties)."""
+    try:
+        return year_review_service.year_review(db, who, period, day)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Unknown child") from None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="period must be year or school_year") from None
 
 
 def _cell(value) -> str:

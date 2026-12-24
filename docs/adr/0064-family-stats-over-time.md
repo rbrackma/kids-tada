@@ -214,4 +214,13 @@ One PR each:
    | All the family (desktop) | Lina (phone) |
    |---|---|
    | ![What is feasible](assets/0064/feasible-family-desktop.webp) | ![The same on a phone](assets/0064/feasible-lina-phone.webp) |
-5. **The year in review**: the Admin page, then the optional kiosk card.
+5. **The year in review**: the Admin page, then the optional kiosk card. *Admin page done: 📊 Stats → 📖 "How was your
+   year?" (`#family/stats/year`, `GET /stats/year-review`), per child, by calendar or school year, with a print button.
+   In January it opens on the year that has just ended. It holds only what went well: coins lost and penalties are not
+   even sent. The longest run counts days with every task of every list done; a day without a task (or with the NAS
+   off) neither counts nor breaks it. A child who shares the family pot also sees the pot's rewards. The kiosk card is
+   not built yet.*
+
+   | Lina, on a computer | Hugo, printed |
+   |---|---|
+   | ![A child's year in Admin](assets/0064/year-review-desktop.webp) | ![The same on paper](assets/0064/year-review-print.webp) |

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { useT } from '../i18n'
-import { API, ChildSummary, useRewardUnitIcon } from '../shared'
+import { API, ChildSummary, playMinutes as minutes, useRewardUnitIcon } from '../shared'
 import { ChildPicker, FoldedList, Section } from '../ui'
+import { YEAR_REVIEW, YearReview } from './year_review'
 
 // Famille → 📊 Stats (ADR-0064, step 2): what the incentives did over time, per child or for
 // the family, a period next to the one before. Read-only; the figures are worked out on the
@@ -252,11 +253,25 @@ function FeasibleCard({ who, nameOf }: { who: string; nameOf: (id: string) => st
   )
 }
 
+/** The figures, or a child's year in review at its own address, so the phone's Back button leaves it. */
 export function StatsSection({ children }: { children: ChildSummary[] }) {
+  const [, redraw] = useState(0)
+  const [who, setWho] = useState('family')
+  useEffect(() => {
+    const onChange = () => redraw(n => n + 1)
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  // Read at each render: the page's own menu changes the address without a `hashchange`.
+  return window.location.hash === YEAR_REVIEW
+    ? <YearReview children={children} first={who} />
+    : <StatsFigures children={children} who={who} setWho={setWho} />
+}
+
+function StatsFigures({ children, who, setWho }: { children: ChildSummary[]; who: string; setWho: (who: string) => void }) {
   const t = useT()
   const locale = useLocale()
   const icon = useRewardUnitIcon()
-  const [who, setWho] = useState('family')
   const [period, setPeriod] = useState<Period>('week')
   const [day, setDay] = useState(todayIso())
   const [data, setData] = useState<Stats | null>(null)
@@ -295,10 +310,19 @@ export function StatsSection({ children }: { children: ChildSummary[] }) {
       : fmt(start, { month: 'narrow' })
   const cur = data?.current
   const prev = data?.previous
-  const minutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`)
 
   return (
     <Section icon="📊" title={t('stats.title')} help={t('stats.intro')}>
+      {children.length > 0 && (
+        <a href={YEAR_REVIEW} className="card mb-4 flex items-center gap-3">
+          <span aria-hidden="true" className="text-3xl">📖</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-base font-bold">{t('yearReview.title')}</span>
+            <span className="block text-sm text-gray-700">{t('yearReview.link')}</span>
+          </span>
+          <span aria-hidden="true" className="text-2xl text-gray-500">›</span>
+        </a>
+      )}
       {/* Who and when */}
       <div className="flex flex-col gap-3 mb-4">
         <ChildPicker children={children} value={who} onChange={setWho} everyone={{ id: 'family', name: t('stats.family') }} />

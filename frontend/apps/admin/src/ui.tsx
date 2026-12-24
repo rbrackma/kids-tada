@@ -790,12 +790,12 @@ type PickedChild = { id: string; name: string; color: string }
 
 export function ChildPicker({ children, value, onChange, everyone }: {
   children: PickedChild[]; value: string; onChange: (id: string) => void
-  everyone: { id: string; name: string } // the first button, for all of them
+  everyone?: { id: string; name: string } // the first button, for all of them; none on a page about one child
 }) {
   const t = useT()
   return (
     <div role="group" aria-label={t('common.who')} className="flex flex-wrap gap-2">
-      {[{ ...everyone, color: '' }, ...children].map(c => {
+      {[...(everyone ? [{ ...everyone, color: '' }] : []), ...children].map(c => {
         const chosen = value === c.id
         return (
           <button

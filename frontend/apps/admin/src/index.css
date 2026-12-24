@@ -35,6 +35,13 @@
   :focus-visible { outline: 3px solid rgb(var(--accent)); outline-offset: 2px; }
 }
 
+/* Printing a child's year in review (ADR-0064): the story alone, black on white. */
+@media print {
+  body:has(.year-review) { background: #fff; }
+  body:has(.year-review) :not(:has(.year-review), .year-review, .year-review *) { display: none; }
+  .year-review .card { box-shadow: none; }
+}
+
 @layer components {
   /* The white block everything sits in, and what goes in it. */
   .card { @apply rounded-2xl bg-white text-gray-900 p-4 shadow; }

@@ -88,6 +88,9 @@ export const DOCS_ORIGIN = import.meta.env.DEV
 export type SuperHeroImages = { stop: string; listen: string }
 export const DEFAULT_SUPER_HERO_IMAGES: SuperHeroImages = { stop: 'super-stop', listen: 'super-listen' }
 
+/** "45 min", "1 h 05". */
+export const playMinutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`)
+
 export type ChildSummary = {
   id: string; name: string; coins: number
   coinsGainedToday: number; coinsLostToday: number
