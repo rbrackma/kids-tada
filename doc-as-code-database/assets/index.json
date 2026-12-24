@@ -50,7 +50,11 @@
     "screen_time_rules",
     "screen_time_rewards",
     "handed_back_providers",
-    "play_time_days"
+    "play_time_days",
+    "usage_days",
+    "usage_hours",
+    "usage_apps",
+    "usage_checks"
    ]
   },
   {
@@ -179,7 +183,9 @@
    "tables": [
     "child_links",
     "grants",
-    "daily_baselines"
+    "daily_baselines",
+    "game_baselines",
+    "game_names"
    ]
   },
   {

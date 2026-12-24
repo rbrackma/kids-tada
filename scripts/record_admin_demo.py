@@ -22,7 +22,7 @@ ADMIN = ROOT / "frontend/apps/admin"
 PYTHON = next(p for p in (ROOT / "backend/.venv/Scripts/python.exe", ROOT / "backend/.venv/bin/python") if p.exists())
 PAGES = {
     "today": [""],
-    "family": ["tasks", "heroes", "screen", "screen/screens", "screen/familylink", "screen/family-safety", "screen/steam", "incentives", "coins",
+    "family": ["tasks", "heroes", "screen", "screen/screens", "screen/stats", "screen/familylink", "screen/family-safety", "screen/steam", "incentives", "coins",
                "lists", "lists/child1", "lists/child2", "stats", "gifs"],
     "homework": ["school", "school/child1", "school/child2", "grades"],
     "documents": ["scans", "rules", "files"],
@@ -31,6 +31,10 @@ PAGES = {
 
 # What the family typed, for a visitor who doesn't read French. The app's own texts come translated already.
 WORDS = {
+    "Vidéos": ("Videos", "Videos"), "Dessin et coloriage": ("Drawing", "Malen"), "Musique": ("Music", "Musik"),
+    "Atelier de pixels": ("Pixel workshop", "Pixelwerkstatt"), "Messages": ("Messages", "Nachrichten"), "Course de karts": ("Kart race", "Kartrennen"),
+    "Échecs": ("Chess", "Schach"), "Ville en briques": ("Brick town", "Klötzchenstadt"), "Course de fusées": ("Rocket race", "Raketenrennen"),
+    "Navigateur": ("Browser", "Browser"),
     "Matin": ("Morning", "Morgen"), "Soir": ("Evening", "Abend"), "Rangement": ("Tidying up", "Aufräumen"),
     "Devoirs et cartable": ("Homework and school bag", "Hausaufgaben und Schulranzen"),
     "Se brosser les dents 🪥": ("Brush your teeth 🪥", "Zähne putzen 🪥"), "S'habiller 👕": ("Get dressed 👕", "Anziehen 👕"),
@@ -85,6 +89,7 @@ def wait_for(url: str) -> None:
 def record(browser, language: str) -> None:
     asked = {f"/{what}/history?days={days}" for what in ("memory", "disk") for days in (0, 1, 7, 30, 90, 365)}
     asked |= {f"/stats?who={who}&period={period}&date={date.today()}" for who in ("family", "child1", "child2") for period in ("week", "month", "year")}
+    asked |= {f"/children/{child}/usage?period={period}" for child in ("child1", "child2") for period in ("day", "week", "month")}
     page = browser.new_page(viewport={"width": 1280, "height": 900})
     page.on("request", lambda r: asked.add(r.url.split("/api", 1)[1]) if r.method == "GET" and ":9999/api/" in r.url else None)
     page.goto("http://localhost:9999/")

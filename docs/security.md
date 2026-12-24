@@ -35,7 +35,7 @@ folder Docker looks after, usually under `/volume1/@docker/volumes/`.
 | Steam and Family Safety sign-ins | Volumes `kids-tada-steam-data`, `kids-tada-familysafety-data` | **Encrypted**. Only a sign-in token: you type your password on Steam's or Microsoft's own page |
 | The keys for these three | `secrets/familylink/`, `secrets/steam/`, `secrets/familysafety/`, `signin.key` in each | Each module sees only its own |
 | OneDrive sign-in | Volume `kids-tada-storage-onedrive-…-data` | **Plain text**, a sign-in token as well. It opens that child's OneDrive |
-| Children's names and accounts, tasks, coins, homework, grades, screen time | The databases above | Readable: not passwords, but private |
+| Children's names and accounts, tasks, coins, homework, grades, screen time with the apps and games used | The databases above | Readable: not passwords, but private. A parent can delete the apps and games under Écrans → Écran stats |
 | `.env` | The project folder | Plain text: which modules start, NAS folders. **No password.** An older one also holds names and account ids |
 
 ## What happens behind the scenes

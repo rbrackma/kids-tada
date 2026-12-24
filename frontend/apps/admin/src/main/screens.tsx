@@ -6,6 +6,7 @@ import { useT } from '../i18n'
 
 const HOME = 'family/screen'
 const TODAY = 'today'
+const STATS = 'stats' // Écran stats (ADR-0088)
 
 export type SystemPage = { id: string; name: string; icon: string; on: boolean; node: ReactNode }
 
@@ -20,7 +21,7 @@ export function setAddressPart(index: number, value: string) {
   if (parts.length === index) window.history.replaceState(null, '', `#${[...parts, value].join('/')}`)
 }
 
-export function ScreensPage({ today, systems }: { today: ReactNode; systems: SystemPage[] }) {
+export function ScreensPage({ today, stats, systems }: { today: ReactNode; stats: ReactNode; systems: SystemPage[] }) {
   const t = useT()
   const [, moved] = useState(0)
   useEffect(() => {
@@ -32,7 +33,7 @@ export function ScreensPage({ today, systems }: { today: ReactNode; systems: Sys
 
   // Read each time: a tap on the « Écrans » tile changes the address without an event.
   const asked = addressPart(2)
-  const here = systems.some(s => s.id === asked) ? asked! : TODAY
+  const here = asked === STATS || systems.some(s => s.id === asked) ? asked! : TODAY
   // Loaded when first opened, as each one asks its service; then kept, with a change not saved yet.
   const opened = useRef(new Set<string>())
   opened.current.add(here)
@@ -53,10 +54,12 @@ export function ScreensPage({ today, systems }: { today: ReactNode; systems: Sys
       {shown.length > 0 && (
         <nav aria-label={t('subs.screen')} className="mb-5 flex flex-wrap gap-2">
           {button(TODAY, '📅', t('tabs.today'))}
+          {button(STATS, '📊', t('usage.title'))}
           {shown.map(s => button(s.id, s.icon, s.name))}
         </nav>
       )}
       <div className={here === TODAY ? '' : 'hidden'}>{today}</div>
+      {here === STATS && stats}
       {systems.filter(s => opened.current.has(s.id)).map(s => (
         <div key={s.id} className={here === s.id ? '' : 'hidden'}>{s.node}</div>
       ))}

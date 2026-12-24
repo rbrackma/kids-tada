@@ -61,7 +61,7 @@ const de: Same<typeof fr> = {
     items: {
       kept: {
         q: 'Was speichert Kids-TaDa über meine Kinder?',
-        a: 'Abgehakte Aufgaben, Münzen, Belohnungen und Bildschirmzeit. Mit der Schule: Hausaufgaben, Stundenplan und Noten. Mit Scanner und OneDrive: die Namen der Dateien. Die Seite „Datenbank“ zeigt alles, Tabelle für Tabelle.',
+        a: 'Abgehakte Aufgaben, Münzen, Belohnungen und Bildschirmzeit, mit den genutzten Apps und Spielen (Bildschirm → Bildschirm-Statistik, dort kannst du alles löschen). Mit der Schule: Hausaufgaben, Stundenplan und Noten. Mit Scanner und OneDrive: die Namen der Dateien. Die Seite „Datenbank“ zeigt alles, Tabelle für Tabelle.',
       },
       sent: {
         q: 'Wird etwas irgendwohin gesendet?',

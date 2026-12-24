@@ -8,7 +8,7 @@ without that time, which is the one a parent sets, and `extra` what was added fo
 from __future__ import annotations
 
 import time
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -20,7 +20,12 @@ from app.api.schedule import READ_BACK_DELAYS, _bad_gateway, _person
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import grants
-from app.services.familylink_client import FamilyLinkClient, FamilyLinkError, parse_app_limits
+from app.services.familylink_client import (
+    FamilyLinkClient,
+    FamilyLinkError,
+    parse_app_limits,
+    parse_usage,
+)
 
 router = APIRouter(prefix="/people/{child}", tags=["apps"])
 
@@ -61,6 +66,27 @@ def get_apps(
         return _out(db, child, _apps(client.get_apps_and_usage(person)))
     except FamilyLinkError as exc:
         raise _bad_gateway(exc) from exc
+
+
+@router.get("/usage")
+def get_usage(
+    child: str,
+    since: date,
+    client: FamilyLinkClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """Seconds used per app and day, for the backend's stats (ADR-0088). Today is always there, also
+    when nothing was used yet; an earlier day only if Google tells about it."""
+    person = _person(child)
+    try:
+        days = parse_usage(client.get_apps_and_usage(person), since)
+    except FamilyLinkError as exc:
+        raise _bad_gateway(exc) from exc
+    today = datetime.now(ZoneInfo(settings.familylink_timezone)).date()
+    days.setdefault(today.isoformat(), [])
+    return {"child": child, "days": [
+        {"day": day, "total_seconds": sum(a["seconds"] for a in apps), "apps": apps}
+        for day, apps in sorted(days.items()) if day <= today.isoformat()
+    ]}
 
 
 @router.put("/apps")

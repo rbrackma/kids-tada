@@ -13,6 +13,14 @@ erDiagram
     String child_id PK
     String day PK
   }
+  game_baselines {
+    String child_id PK
+    String day PK
+    Integer appid PK
+  }
+  game_names {
+    Integer appid PK
+  }
   other_screen_time_rewards["screen_time_rewards (backend database)"] {
     String id PK
   }

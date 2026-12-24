@@ -45,6 +45,7 @@ from app.api.steam import router as steam_router
 from app.api.task_lists import router as task_lists_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
+from app.api.usage import router as usage_router
 from app.api.year_review_card import router as year_review_card_router
 from app.core.config import ChildConfig, settings
 from app.core.error_codes import HEADER, coded
@@ -55,6 +56,7 @@ from app.services.countdowns import sweep_expired_countdowns
 from app.services.disk_space import MEASURE_SECONDS
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 from app.services.google_token import encrypt_tokens_in_secrets
+from app.services.usage import READ_EVERY_MINUTES
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -111,6 +113,15 @@ def _steam_play_time_job() -> None:
         logger.exception("Copying Steam play time failed (ADR-0064)")
     finally:
         db.close()
+
+
+def _usage_job() -> None:
+    """What each child used the screens for since the last look (ADR-0088)."""
+    from app.db.session import SessionLocal
+    from app.services.usage import read_all
+
+    with SessionLocal() as db:
+        read_all(db)
 
 
 def _disk_job() -> None:
@@ -186,6 +197,14 @@ async def lifespan(app: FastAPI):
             IntervalTrigger(hours=1),
             id="steam-play-time",
             next_run_time=datetime.now(UTC) + timedelta(seconds=90),
+        )
+    if settings.familylink_provider_url or settings.familysafety_provider_url or settings.steam_provider_url:
+        # On the clock's quarters, so a reading just after midnight closes the day.
+        scheduler.add_job(
+            _usage_job,
+            CronTrigger(minute=f"*/{READ_EVERY_MINUTES}", second=20, timezone=settings.timezone),
+            id="screen-usage",
+            next_run_time=datetime.now(UTC) + timedelta(seconds=120),
         )
     if settings.memory_sample_seconds > 0:
         scheduler.add_job(
@@ -298,6 +317,7 @@ app.include_router(setup_router)
 app.include_router(kiosk_database_router)
 app.include_router(screen_time_router)
 app.include_router(stats_router)
+app.include_router(usage_router)
 app.include_router(steam_router)
 app.include_router(timetable_router)
 app.include_router(year_review_card_router)

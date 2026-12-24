@@ -415,6 +415,30 @@ def parse_time_limits(data: dict) -> dict:
 
 
 
+def parse_usage(data: dict, since: date) -> dict[str, list[dict]]:
+    """Seconds used per app on each day from `since` that Google still tells, for the stats (ADR-0088):
+    {"2026-12-24": [{id, label, icon, seconds}]}. Same answer as parse_app_limits."""
+    known = {a["package"]: a for a in parse_app_limits(data, since)}
+    days: dict[str, dict[str, float]] = {}
+    for session in data.get("appUsageSessions") or []:
+        package = (session.get("appId") or {}).get("androidAppPackageName")
+        try:
+            day = date(**{k: int(session["date"][k]) for k in ("year", "month", "day")})
+            seconds = float(str(session.get("usage", "0s")).removesuffix("s"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if package and day >= since:
+            of_day = days.setdefault(day.isoformat(), {})
+            of_day[package] = of_day.get(package, 0) + seconds
+    return {
+        day: [
+            {"id": p, "label": known.get(p, {}).get("label", p), "icon": known.get(p, {}).get("icon"), "seconds": round(s)}
+            for p, s in sorted(apps.items()) if round(s) > 0
+        ]
+        for day, apps in sorted(days.items())
+    }
+
+
 def parse_app_limits(data: dict, today: date) -> list[dict]:
     """The child's apps by name: `state` is limited, always (allowed outside the limits), blocked
     or free; `minutes` the app's own limit; `used` the minutes today, None when Google sends none.

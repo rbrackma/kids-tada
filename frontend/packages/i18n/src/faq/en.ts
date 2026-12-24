@@ -61,7 +61,7 @@ const en: Same<typeof fr> = {
     items: {
       kept: {
         q: 'What does Kids-TaDa keep about my children?',
-        a: 'Their ticked tasks, coins, rewards and screen time. With the school: homework, timetable and grades. With the scanner and OneDrive: the names of files. The “Database” page shows everything, table by table.',
+        a: 'Their ticked tasks, coins, rewards and screen time, with the apps and games used (Screens → Screen stats, where you can delete it all). With the school: homework, timetable and grades. With the scanner and OneDrive: the names of files. The “Database” page shows everything, table by table.',
       },
       sent: {
         q: 'Is anything sent anywhere?',

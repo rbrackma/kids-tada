@@ -8,7 +8,7 @@ Link module (ADR-0046), whose shape this mirrors.
 
 import logging
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -65,6 +65,7 @@ def _baseline_job() -> None:
     per day are known even on days nobody opens Admin (ADR-0064)."""
     from app.db.session import SessionLocal
     from app.services.baselines import record_baselines
+    from app.services.games import ensure_game_baselines
 
     if not settings.children or not Path(settings.steam_module_credentials_file).exists():
         return
@@ -75,7 +76,11 @@ def _baseline_job() -> None:
         day = datetime.now(UTC).astimezone(ZoneInfo(settings.steam_timezone)).date().isoformat()
         if all(db.get(DailyBaseline, (c.id, day)) is not None for c in settings.children):
             return  # today already started for everyone: no call to Steam
-        record_baselines(db, get_client().get_playtime_totals(), day)
+        games = get_client().get_playtime_games()
+        record_baselines(db, {steamid: sum(g.values()) for steamid, g in games.items()}, day)
+        for child in settings.children:
+            if child.steamid in games:
+                ensure_game_baselines(db, child.id, date.fromisoformat(day), games[child.steamid])
     except SteamError:
         logger.info("Steam play time totals not available right now; trying again later")
     except Exception:

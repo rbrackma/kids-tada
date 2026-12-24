@@ -9,6 +9,7 @@ import OfflineExportSection from './offline_export'
 import { ListsSection } from './lists'
 import { ScreenTimeManager, ToGrant, useScreenTimeRewards } from './screen_time'
 import { ScreensPage } from './screens'
+import { UsagePage } from './usage'
 import { ConnectionsPage } from './connections'
 import { SteamPlaytimeManager } from './steam'
 import { systemControl } from './managed_by'
@@ -404,6 +405,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
       node: (
         <ScreensPage
           today={<ScreenTimeManager children={childrenWithCoins} tasks={tasks} rewards={screenTime} pollMs={TASKS_POLL_INTERVAL_MS} />}
+          stats={<UsagePage children={childrenWithCoins} />}
           systems={[
             {
               id: 'familylink', name: 'Family Link', icon: '📱', on: screenTime.isOn('family_link'),

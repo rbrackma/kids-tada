@@ -63,7 +63,7 @@ const fr = {
     items: {
       kept: {
         q: 'Que garde Kids-TaDa sur mes enfants ?',
-        a: 'Leurs tâches cochées, leurs pièces, leurs récompenses et leur temps d’écran. Avec l’école : devoirs, emploi du temps et notes. Avec le scanner et OneDrive : les noms des fichiers. La page « Base de données » montre tout, table par table.',
+        a: 'Leurs tâches cochées, leurs pièces, leurs récompenses et leur temps d’écran, avec les applications et les jeux utilisés (Écrans → Écran stats, où tu peux tout effacer). Avec l’école : devoirs, emploi du temps et notes. Avec le scanner et OneDrive : les noms des fichiers. La page « Base de données » montre tout, table par table.',
       },
       sent: {
         q: 'Est-ce que ça part quelque part ?',

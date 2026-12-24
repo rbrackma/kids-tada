@@ -10,7 +10,8 @@ under `today`: saving the week again must not make the extra minutes permanent.
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
+from functools import partial
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -20,7 +21,7 @@ from app.api.deps import get_client, get_reader
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import grants
-from app.services.apps import parse_apps
+from app.services.apps import parse_apps, parse_usage
 from app.services.familysafety_client import (
     DAY_MINUTES,
     FamilySafetyAuthError,
@@ -30,6 +31,9 @@ from app.services.familysafety_client import (
     FamilySafetyRefused,
     Override,
 )
+from app.services.pause import pause
+
+USAGE_DAYS_BACK = 6
 
 router = APIRouter(prefix="/people/{child}", tags=["playtime"])
 
@@ -268,6 +272,32 @@ def get_apps(child: str, client: FamilySafetyClient = Depends(get_reader)) -> di
         return {"child": child, "limits_on": client.get_app_limits_on(member), "apps": parse_apps(client.get_app_report(member))}
     except FamilySafetyError as exc:
         raise bad_gateway(exc) from exc
+
+
+@router.get("/usage")
+def get_usage(child: str, since: date, client: FamilySafetyClient = Depends(get_client)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    """Seconds used per app and day on the child's PCs, for the backend's stats (ADR-0088). Two calls per
+    day asked for, so never more than USAGE_DAYS_BACK of them, each made once a minute at most."""
+    member, now = _member(child), grants.local()
+    first = max(since, now.date() - timedelta(days=USAGE_DAYS_BACK))
+    days = []
+    try:
+        for back in range((now.date() - first).days, -1, -1):
+            day = now.date() - timedelta(days=back)
+            days.append(pause.once(("usage", member, day), partial(_used_on, client, member, day, now)))
+    except FamilySafetyError as exc:
+        raise bad_gateway(exc) from exc
+    return {"child": child, "days": days}
+
+
+def _used_on(client: FamilySafetyClient, member: str, day: date, now: datetime) -> dict:
+    start = datetime.combine(day, time(), now.tzinfo)
+    end = start.replace(hour=23, minute=59, second=59)
+    return {
+        "day": day.isoformat(),
+        "total_seconds": client.get_used_minutes(member, start, end) * 60,
+        "apps": parse_usage(client.get_app_usage(member, start, end)),
+    }
 
 
 @router.get("/linked")

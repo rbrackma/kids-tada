@@ -20,6 +20,26 @@ erDiagram
     String provider PK
     Date day PK
   }
+  usage_days {
+    String child_id PK
+    Date day PK
+    String provider PK
+    String app_id PK
+  }
+  usage_hours {
+    String child_id PK
+    DateTime hour PK
+    String provider PK
+    String app_id PK
+  }
+  usage_apps {
+    String provider PK
+    String app_id PK
+  }
+  usage_checks {
+    String child_id PK
+    String provider PK
+  }
   task_lists["task_lists"] {
     String id PK
   }
