@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useT } from './i18n'
 
 // ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
@@ -34,7 +34,7 @@ export type Countdown = {
   penaltySource: string | null
   cancelled: boolean
   mode: CountdownMode | null
-  listenTasks: { childId: string; taskId: string; summary: string; done: boolean }[]
+  listenTasks: { childId: string; taskId: string; summary: string; listLabel: string; done: boolean }[]
   extraTasks: { label: string; done: boolean }[]
   appliedPenaltyCoins: number | null
 }
@@ -44,7 +44,7 @@ type BackendCountdown = {
   duration_seconds: number; grace_seconds: number; penalty_coins: number; started_at: string
   acknowledged: boolean; penalty_applied: boolean; penalty_source: string | null; cancelled: boolean
   mode?: CountdownMode | null
-  listen_tasks?: { child_id: string; task_id: string; summary: string; done: boolean }[]
+  listen_tasks?: { child_id: string; task_id: string; summary: string; list_label?: string; done: boolean }[]
   extra_tasks?: { label: string; done: boolean }[]
   applied_penalty_coins?: number | null
 }
@@ -55,7 +55,7 @@ function fromBackendCountdown(c: BackendCountdown): Countdown {
     durationSeconds: c.duration_seconds, graceSeconds: c.grace_seconds, penaltyCoins: c.penalty_coins,
     startedAt: c.started_at, acknowledged: c.acknowledged, penaltyApplied: c.penalty_applied,
     penaltySource: c.penalty_source, cancelled: c.cancelled, mode: c.mode ?? null,
-    listenTasks: (c.listen_tasks ?? []).map(t => ({ childId: t.child_id, taskId: t.task_id, summary: t.summary, done: t.done })),
+    listenTasks: (c.listen_tasks ?? []).map(t => ({ childId: t.child_id, taskId: t.task_id, summary: t.summary, listLabel: t.list_label ?? '', done: t.done })),
     extraTasks: c.extra_tasks ?? [],
     appliedPenaltyCoins: c.applied_penalty_coins ?? null,
   }
@@ -182,9 +182,10 @@ function FitText({ text, minPx = 24, maxPx = 160, className = '' }: {
 
 // ─── Banner (one per running superhero countdown) ──────────────────────────
 
-export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onAcknowledge, onAdmit, onTickExtra }: {
+export function SuperHeroBanner({ countdown, childLabel, childNames, icon, image = null, onAcknowledge, onAdmit, onTickExtra }: {
   countdown: Countdown
   childLabel: string
+  childNames: Record<string, string>
   icon: string
   image?: string | null // null = text only (Admin's choice for this child)
   onAcknowledge: () => void
@@ -238,9 +239,14 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
 
   const press = (fn: () => void) => { setBusy(true); fn() }
 
-  const tasks = [
-    ...countdown.listenTasks.map(t => ({ label: t.summary, done: t.done, extraIndex: null as number | null })),
-    ...countdown.extraTasks.map((t, i) => ({ label: t.label, done: t.done, extraIndex: i as number | null })),
+  const lists = [
+    ...byList(countdown.listenTasks, childNames).map(l => ({
+      ...l, tasks: l.tasks.map(t => ({ label: t.summary, done: t.done, extraIndex: null as number | null })),
+    })),
+    ...(countdown.extraTasks.length > 0 ? [{
+      key: 'extra', title: t('kiosk.superHero.extraTitle'),
+      tasks: countdown.extraTasks.map((t, i) => ({ label: t.label, done: t.done, extraIndex: i as number | null })),
+    }] : []),
   ]
 
   return (
@@ -258,8 +264,11 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
         ) : (
           <>
             <span className="text-base font-bold">{t('kiosk.superHero.tickThese')}</span>
-            <div className="flex flex-wrap justify-center gap-2 my-1">
-              {tasks.map((t, i) => t.extraIndex !== null && !t.done ? (
+            {lists.map(list => (
+            <div key={list.key} className="w-full flex flex-col gap-1.5 my-0.5">
+              {list.title && <ListTitle className="bg-black/20 text-white/90">{list.title}</ListTitle>}
+              <div className="flex flex-wrap gap-2">
+              {list.tasks.map((t, i) => t.extraIndex !== null && !t.done ? (
                 <button
                   key={i}
                   disabled={busy}
@@ -276,7 +285,9 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
                   {t.done ? '✅' : '⬜'} {t.label}
                 </span>
               ))}
+              </div>
             </div>
+            ))}
           </>
         )}
 
@@ -338,7 +349,23 @@ export function SuperHeroBanner({ countdown, childLabel, icon, image = null, onA
 
 export type SuperHeroChild = { id: string; name: string; color: string; coinPool: boolean; images?: SuperHeroImages }
 
-type PendingTask = { childId: string; taskId: string; summary: string }
+type PendingTask = { childId: string; taskId: string; summary: string; listLabel: string }
+
+// Tasks under the name of their list, as in the child's column. With several children, their name too.
+function byList<T extends { childId: string; listLabel: string }>(tasks: T[], names: Record<string, string>): { key: string; title: string; tasks: T[] }[] {
+  const several = new Set(tasks.map(t => t.childId)).size > 1
+  const lists = new Map<string, { key: string; title: string; tasks: T[] }>()
+  for (const t of tasks) {
+    const key = `${t.childId}/${t.listLabel}`
+    if (!lists.has(key)) lists.set(key, { key, title: [several && names[t.childId], t.listLabel].filter(Boolean).join(' · '), tasks: [] })
+    lists.get(key)!.tasks.push(t)
+  }
+  return [...lists.values()]
+}
+
+function ListTitle({ className, children }: { className: string; children: ReactNode }) {
+  return <div className={`px-2 py-1 rounded-lg text-sm font-semibold text-left ${className}`}>{children}</div>
+}
 
 const POOL = '__pool__'
 
@@ -434,8 +461,8 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
     Promise.all(targetChildIds.map(id =>
       fetch(`${api}/children/${id}/tasks`)
         .then(r => r.ok ? r.json() : { tasks: [] })
-        .then((data: { tasks: { id: string; summary: string; completed: boolean }[] }) =>
-          data.tasks.filter(t => !t.completed).map(t => ({ childId: id, taskId: t.id, summary: t.summary })))
+        .then((data: { tasks: { id: string; summary: string; completed: boolean; section_label?: string | null }[] }) =>
+          data.tasks.filter(t => !t.completed).map(t => ({ childId: id, taskId: t.id, summary: t.summary, listLabel: t.section_label ?? '' })))
         .catch(() => [] as PendingTask[])
     )).then(lists => { if (!cancelled) setTasks(lists.flat()) })
     return () => { cancelled = true }
@@ -477,7 +504,7 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
           duration_seconds: minutes * 60, penalty_coins: penalty,
           mode, source: 'kiosk',
           listen_tasks: mode === 'listen'
-            ? (tasks ?? []).filter(t => pickedTaskIds.has(t.taskId)).map(t => ({ child_id: t.childId, task_id: t.taskId, summary: t.summary }))
+            ? (tasks ?? []).filter(t => pickedTaskIds.has(t.taskId)).map(t => ({ child_id: t.childId, task_id: t.taskId, summary: t.summary, list_label: t.listLabel }))
             : [],
           extra_tasks: mode === 'listen' ? extras : [],
         }),
@@ -494,7 +521,6 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
     `px-4 py-2 rounded-2xl font-semibold transition-all active:scale-95 border-2 ${
       active ? 'bg-indigo-600 text-white border-indigo-600 shadow' : 'bg-white text-gray-700 border-gray-200 hover:border-indigo-300'
     }`
-  const childName = (id: string) => children.find(c => c.id === id)?.name ?? id
 
   return (
     <div className="fixed inset-0 z-[900] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
@@ -607,14 +633,18 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
             ) : tasks.length === 0 ? (
               <span className="text-gray-400">{t('kiosk.superHero.noTasks')}</span>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {tasks.map(t => (
+              byList(tasks, Object.fromEntries(children.map(c => [c.id, c.name]))).map(list => (
+              <div key={list.key} className="flex flex-col gap-2">
+                {list.title && <ListTitle className="bg-gray-100 text-gray-700">{list.title}</ListTitle>}
+                <div className="flex flex-wrap gap-2">
+                {list.tasks.map(t => (
                   <button key={t.taskId} onClick={() => toggleTask(t.taskId)} className={chip(pickedTaskIds.has(t.taskId))}>
                     {pickedTaskIds.has(t.taskId) ? '✅' : '⬜'} {t.summary}
-                    {targetChildIds.length > 1 && <span className="ml-1 text-xs opacity-75">({childName(t.childId)})</span>}
                   </button>
                 ))}
+                </div>
               </div>
+              ))
             )}
             <div className="flex flex-wrap gap-2 items-center">
               {extras.map((e, i) => (

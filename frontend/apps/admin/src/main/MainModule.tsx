@@ -208,7 +208,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
         child_id: isPool ? null : target, pool: isPool, source: 'admin',
         mode: mission.mode, label: mission.label,
         duration_seconds: mission.minutes * 60, penalty_coins: mission.penaltyCoins,
-        listen_tasks: mission.tasks.map(task => ({ child_id: task.childId, task_id: task.id, summary: task.title })),
+        listen_tasks: mission.tasks.map(task => ({ child_id: task.childId, task_id: task.id, summary: task.title, list_label: task.sectionLabel ?? '' })),
         extra_tasks: mission.extras,
       }),
     }).then(res => {

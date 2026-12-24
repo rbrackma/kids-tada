@@ -8,7 +8,8 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 made-up household, in your browser, no install ([how it works](docs/how-to/publish-the-demo.md)).
 
 Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
-`http://<host>:12345`, and follow the checklist it shows. The full walkthrough, with what to
+`http://<host>:12345`, and follow the checklist it shows. The ready-made images aren't public yet: until they are, start it with
+`sudo sh scripts/build-from-source.sh`. The full walkthrough, with what to
 check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
 
 <table>
@@ -463,32 +464,35 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 
 | Setting | Current value | Where to change it | What it means |
 |---|---|---|---|
-| **Actions permissions** | **disabled**: no workflow runs | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Off until the repository is public, so that nothing is built or published before. `python scripts/check.py` before each merge is the only check. |
-| `CI_ON_GITHUB` (Actions variable) | not set | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | Not set, the **wf-1-tests** workflow runs as soon as Actions are on. `off` switches it off on GitHub: pull requests and pushes to `main` show its jobs as *skipped*, which starts no runner and costs no Actions minutes. **Actions → wf-1-tests → Run workflow** still runs everything. The image build is not affected. Details: [Test locally](docs/how-to/test-locally.md). |
-| `PAGES_DEMO` (Actions variable) | not set | same page | Only `true` publishes the kiosk demo to GitHub Pages; without it the deploy job is skipped, not failed ([Publish the demo](docs/how-to/publish-the-demo.md)). |
-| `PAGES_BASE` (Actions variable) | not set | same page | The demo's base path; `/kids-tada/` when unset. |
+| **Actions permissions** | on, all actions allowed; a workflow on an outside contributor's pull request waits for approval | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Free on GitHub's standard machines, because the repository is public. |
+| **wf-2-build-and-publish** | **switched off by hand** | Actions → wf-2-build-and-publish → **Enable workflow** | It can't publish yet: the packages belong to `kids-tada-private` and must give this repository **Write** first. |
+| `CI_ON_GITHUB` (Actions variable) | not set | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | Not set, **wf-1-tests** runs on every pull request and every push to `main`. `off` switches it off: its jobs show as *skipped*. **Actions → wf-1-tests → Run workflow** still runs everything. Details: [Test locally](docs/how-to/test-locally.md). |
+| `PAGES_DEMO` (Actions variable) | `true` | same page | Publishes the kiosk demo to GitHub Pages ([Publish the demo](docs/how-to/publish-the-demo.md)). |
+| `PAGES_BASE` (Actions variable) | not set | same page | The demo's base path; `/kids-tada/` when unset. Becomes `/` with kidstada.fr. |
 | Actions secrets | none | [Settings → Secrets and variables → Actions → Secrets](https://github.com/rbrackma/kids-tada/settings/secrets/actions) | The workflows use only the built-in `GITHUB_TOKEN`. |
 | **Automatically delete head branches** | on | [Settings → General → Pull Requests](https://github.com/rbrackma/kids-tada/settings) | When a pull request merges, GitHub deletes its branch. The commits live on in `main`, so nothing is lost, and the branch list stays free of one-off `claude/*` and feature branches. |
 | Merge buttons | squash, merge commit and rebase all allowed; a squash takes the PR title and the commit messages | same page | |
 | Auto-merge | off | same page | A person presses the button. The exception is **Renovate**, which merges its own update pull requests once their tests have passed ([ADR-0072](docs/adr/0072-dependencies-update-themselves.md)); it doesn't use this setting. |
 | Renovate (GitHub app) | **not installed yet** | [github.com/apps/renovate](https://github.com/apps/renovate) | Opens and merges update pull requests by itself, configured in [`.github/renovate.json5`](.github/renovate.json5). Install it once Actions works again: [Updates that merge themselves](docs/how-to/setup-ci-on-github.md#updates-that-merge-themselves). |
 | "Always suggest updating pull request branches" | off | same page | |
-| Visibility | **private**, until the household says otherwise | [Settings → General → Danger Zone](https://github.com/rbrackma/kids-tada/settings) | On the free plan a private repository gets no branch protection, no rulesets and no GitHub Pages, and its packages start private. |
-| Branch protection / rulesets on `main` | none (not available: private repository on the free plan) | [Settings → Rules](https://github.com/rbrackma/kids-tada/settings/rules) | No required checks: nothing blocks a merge, so a red or skipped check has to be read, not trusted to block. |
+| Visibility | **public** since 2026-12-24 | [Settings → General → Danger Zone](https://github.com/rbrackma/kids-tada/settings) | `kids-tada-private` stays private. |
+| Rulesets on `main` | `main`: changes through a pull request (no approval needed), no force push, no deletion | [Settings → Rules](https://github.com/rbrackma/kids-tada/settings/rules) | No required checks yet: a red check doesn't block a merge, so it has to be read. |
+| Security | secret scanning and push protection, Dependabot alerts, private vulnerability reporting: on | [Settings → Advanced Security](https://github.com/rbrackma/kids-tada/settings/security_analysis) | GitHub refuses a push that contains a known kind of key. |
+| Branch `cla-signatures` | exists, started from `main` | — | **wf-4-cla** writes the signatures of the [contributor agreement](CLA.md) there. |
 | Default workflow permissions | read-only; workflows cannot approve pull requests | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Each workflow asks for what it needs in its own `permissions:` block (the image build: `contents: write` for the version tag, `packages: write`). See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md). |
 | Container images (GHCR packages) | private (an anonymous pull is refused); made by `kids-tada-private` | each package's **Package settings** | This repository needs **Write** on each of them before its first build ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md), step C). The NAS needs `docker login ghcr.io` with a classic token to pull; [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) explains making them public instead. |
-| GitHub Pages | off | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | Needs a public repository on the free plan, then `PAGES_DEMO=true`. |
+| GitHub Pages | on, source GitHub Actions: <https://rbrackma.github.io/kids-tada/> | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | No custom domain yet; `kidstada.fr` follows. |
 | Features | Issues on, Projects on, Wiki off, Discussions off | [Settings → General → Features](https://github.com/rbrackma/kids-tada/settings) | |
-| Website (About box) | not set | the ⚙️ next to **About** on the repository's front page | `https://kidstada.fr`, once it shows the demo. |
-| Webhooks, environments | none | Settings → Webhooks / Environments | |
+| About box | topics `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`; website not set | the ⚙️ next to **About** on the repository's front page | The website will be `https://kidstada.fr`, once it shows the demo. |
+| Webhooks, environments | no webhook; environment `github-pages`, made by GitHub for the demo | Settings → Webhooks / Environments | |
 
 ## Deployment
 
 ### Continuous Integration
 
-GitHub Actions are currently **disabled** for this repository (see
-[How this GitHub repository is configured](#how-this-github-repository-is-configured)), so neither the tests nor the image build below
-run there. `python scripts/check.py` runs the same tests locally.
+The tests run on GitHub for every pull request and every push to `main`; `python scripts/check.py` runs the same ones locally. The image build
+below is switched off until this repository may write to the packages
+([How this GitHub repository is configured](#how-this-github-repository-is-configured)).
 
 [`.github/workflows/wf-2-build-and-publish.yml`](.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml)
 builds and publishes eight images to GitHub Container Registry on every push to `main`
@@ -522,10 +526,9 @@ adds or removes many tests.
 (`compose.yml`'s other service, `kids-tada-watchtower`, and the per-child OneDrive sync engine are
 third-party images, not something this repo builds or publishes. Every image above is named exactly
 like the container that runs it — see [ADR-0042](docs/adr/0042-image-names-follow-container-names.md).
-Each release lists all of them.) This repo is
-**private**, so these packages default to private too — see the how-to above for making
-them public, which is what lets the NAS `docker compose pull` without a `docker login`.
-The links above go live after the first successful workflow run.
+Each release lists all of them.) The packages are
+still **private** — see the how-to above for making them public, which is what lets anyone
+`docker compose pull` without a `docker login`. Until then, [build from source](#running-it).
 
 ### What it costs to run
 

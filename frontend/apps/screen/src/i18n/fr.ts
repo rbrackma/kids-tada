@@ -556,6 +556,7 @@ export const fr = {
       loading: 'Chargement des tâches…',
       noTasks: 'Aucune tâche restante aujourd’hui — ajoute-en une ci-dessous.',
       extraPlaceholder: 'Autre tâche (texte libre)',
+      extraTitle: 'En plus',
       add: '+ Ajouter',
       start: '🚀 Démarrer ({minutes} min)',
       error: 'Oups, le super-héros n’a pas pu partir. Réessaie.',

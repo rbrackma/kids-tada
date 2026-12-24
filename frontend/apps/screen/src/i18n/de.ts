@@ -552,6 +552,7 @@ export const de: Same<typeof fr> = {
       loading: 'Aufgaben werden geladen…',
       noTasks: 'Heute ist keine Aufgabe übrig — füge unten eine hinzu.',
       extraPlaceholder: 'Andere Aufgabe (freier Text)',
+      extraTitle: 'Zusätzlich',
       add: '+ Hinzufügen',
       start: '🚀 Starten ({minutes} Min.)',
       error: 'Hoppla, der Superheld konnte nicht starten. Versuch es nochmal.',

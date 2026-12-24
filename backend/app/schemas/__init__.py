@@ -122,6 +122,7 @@ class ListenTaskIn(BaseModel):
     child_id: str
     task_id: str  # today's occurrence id, as returned by GET /children/{id}/tasks
     summary: str
+    list_label: str = ""  # the name of its list, shown above it
 
 
 class CreateCountdownRequest(BaseModel):
@@ -155,6 +156,7 @@ class ListenTaskOut(BaseModel):
     child_id: str
     task_id: str
     summary: str
+    list_label: str = ""  # empty for one started before lists were kept
     done: bool
 
 

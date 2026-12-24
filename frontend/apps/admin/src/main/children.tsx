@@ -82,10 +82,10 @@ export function ChildrenPage({ onChanged, noHero, onHero }: {
             <div key={c.id} className="card" style={{ borderLeft: `8px solid ${c.color}` }}>
               <RowFold title={<span className="text-base">{c.name}</span>} action={(
                 <button
-                  type="button" aria-label={t('children.removeName', { name: c.name })} aria-expanded={removing === c.id}
+                  type="button" aria-label={t('children.removeName', { name: c.name })} title={t('children.removeName', { name: c.name })} aria-expanded={removing === c.id}
                   onClick={() => setRemoving(id => (id === c.id ? null : c.id))}
                   className="shrink-0 w-11 h-11 rounded-xl bg-gray-100 text-gray-700"
-                ><span aria-hidden="true">🗑</span></button>
+                ><span aria-hidden="true">📦</span></button>
               )}>
                 <ChildForm
                   key={JSON.stringify(c)} initial={c} tokens={data.google_tokens} siblings={data.children.filter(o => o.id !== c.id)} label={t('common.save')}
@@ -186,9 +186,9 @@ function RemoveChild({ child, onlyOnNas, onRemoved, onCancel }: { child: Child; 
   }
   const cancel = <button type="button" className="btn btn-soft flex-1" onClick={onCancel}>{t('common.cancel')}</button>
   return (
-    <div className="mb-3 rounded-xl border-2 border-red-300 bg-red-50 text-gray-900 px-3 py-3 text-sm">
-      <p className="font-bold">{t('children.removeTitle', { name: child.name })}</p>
-      <p className="mt-1">{t('children.removeKept')}</p>
+    <div className="mb-3 rounded-xl border-2 border-amber-300 bg-amber-50 text-gray-900 px-3 py-3 text-sm">
+      <p className="font-bold"><span aria-hidden="true">📦</span> {t('children.removeTitle', { name: child.name })}</p>
+      <p className="mt-1">{t('children.removeKept', { name: child.name })}</p>
       {onlyOnNas ? (
         <div className="mt-3 flex flex-col gap-2">
           <p>🔒 {t('children.lockedText')}</p>
@@ -204,7 +204,7 @@ function RemoveChild({ child, onlyOnNas, onRemoved, onCancel }: { child: Child; 
           {state === 'failed' && <Note>{t('common.failed')}</Note>}
           <div className="flex gap-2">
             {cancel}
-            <button type="submit" disabled={!same || state === 'busy'} className="btn btn-softbad flex-1">{t('children.remove')}</button>
+            <button type="submit" disabled={!same || state === 'busy'} className="btn btn-main flex-1">📦 {t('children.remove')}</button>
           </div>
         </form>
       )}

@@ -21,7 +21,8 @@ def test_every_module_measures_the_same_way():
     assert [name for name, copy in copies.items() if copy.replace(b"\r\n", b"\n") != ours.replace(b"\r\n", b"\n")] == []
 
 
-def test_a_database_counts_with_what_sqlite_keeps_beside_it(tmp_path):
+def test_a_database_counts_with_what_sqlite_keeps_beside_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(own, "program_bytes", lambda: 200)  # not the whole disk of the computer the tests run on
     for name, size in {"steam.db": 100, "steam.db-wal": 20, "secret.key": 3, "gifs/a.gif": 7}.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_bytes(b"x" * size)

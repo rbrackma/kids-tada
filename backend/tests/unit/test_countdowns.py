@@ -560,7 +560,7 @@ class TestSuperListen:
         return start_countdown(
             db, child_id="child1", pool=False, label="", duration_seconds=60, penalty_coins=2,
             mode="listen", source="kiosk",
-            listen_tasks=[{"child_id": "child1", "task_id": "t1_2026-11-11", "summary": "Brosser les dents"}],
+            listen_tasks=[{"child_id": "child1", "task_id": "t1_2026-11-11", "summary": "Brosser les dents", "list_label": "Le matin"}],
             extra_tasks=extras or [],
         )
 
@@ -573,6 +573,17 @@ class TestSuperListen:
             occurrence_date=date(2026, 11, 11), title="Brosser les dents",
         ))
         db.commit()
+
+    def test_keeps_the_name_of_each_tasks_list(self, db, monkeypatch):
+        _children(monkeypatch)
+        import json
+
+        from app.schemas import ListenTaskOut
+        from app.services.countdowns import listen_task_status
+        countdown = self._start(db)
+        assert [t["list_label"] for t in listen_task_status(db, countdown)] == ["Le matin"]
+        countdown.listen_tasks = json.dumps([{"child_id": "child1", "task_id": "t1", "summary": "Lire"}])  # from before
+        assert [ListenTaskOut(**t).list_label for t in listen_task_status(db, countdown)] == [""]
 
     def test_needs_at_least_one_task(self, db, monkeypatch):
         _children(monkeypatch)

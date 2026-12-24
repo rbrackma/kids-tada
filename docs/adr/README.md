@@ -60,7 +60,7 @@
 | [0056](0056-first-run-onboarding.md) | First-run onboarding: a Welcome kiosk, a live setup checklist, demo mode, and columns that explain why they are empty | **Accepted** | 2026-12-19 |
 | [0057](0057-old-tablets-legacy-kiosk-build.md) | The kiosk runs on old tablets: a legacy ES5 build and an on-screen start error | **Accepted** | 2026-12-20 |
 | [0058](0058-public-demo-on-github-pages.md) | A public demo of the kiosk on GitHub Pages, with no backend | **Accepted** | 2026-12-20 |
-| [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted**, partly done (the new repository exists, still private) | 2026-12-20 |
+| [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted**, partly done (the new repository exists, public; images and kidstada.fr follow) | 2026-12-20 |
 | [0060](0060-portrait-kiosk-one-line-top-bar.md) | The kiosk is a portrait screen (10–14", ~768–1024 px wide), and its top bar stays on one line | **Accepted** | 2026-12-20 |
 | [0061](0061-school-holidays-on-the-kiosk.md) | School holidays on the kiosk: one small line until 3 days before school restarts, worked out from the timetable | **Accepted** | 2026-12-20 |
 | [0062](0062-too-old-screen-banner.md) | Screens too old for the kiosk (no flexbox `gap`: before iOS 14.5, Chrome 84) get a red banner with a QR code to the requirements, not a fix | **Accepted** | 2026-12-20 |

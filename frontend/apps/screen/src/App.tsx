@@ -2735,6 +2735,7 @@ export default function App() {
         return countdown.mode ? (
           <SuperHeroBanner
             key={countdown.id} countdown={countdown} childLabel={childLabel} icon={rewardUnitIcon}
+            childNames={Object.fromEntries(children.map(c => [c.id, c.name]))}
             image={superHeroImageUrl(
               countdown.mode,
               (countdown.pool ? children.filter(c => c.coinPool) : targetChild ? [targetChild] : []).map(c => c.superHeroImages),
