@@ -121,6 +121,11 @@ picture, which has its title drawn in.
 - **« What do you want to try? »** A numbered list of 15 short stories, ticked once seen, replaces the *Try it* card. The first is
   an ice cream with Dad: Leo earns it on the kiosk, a parent gives it in Admin. Each step says what just happened, points at what
   to click, and goes away by itself once it is done.
+- **Since then, 17 stories in three groups:** a big tour of the Kiosk and one of Admin first, then what the child starts beside
+  what the parent starts. The dashboard you are on wears a yellow circle and « You are here », each step names it, and crossing
+  over says so in large letters.
+- **GIFs can be set up in the Admin demo:** a fake key, a download and the approval, kept in the tab. Then they show on the kiosk
+  demo. The pictures are drawn in the code, because Giphy's may not be republished.
 - All of it is in `frontend/packages/demo-tour`, which neither real app contains. It finds buttons by the text the app shows, so
   a renamed button follows along, but a redesigned page can leave a step without its ring: play the list through after one.
 

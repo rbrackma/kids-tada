@@ -5,11 +5,11 @@
 //
 // What the visitor does is kept in sessionStorage, so switching language (a reload) keeps it,
 // and a new tab starts from the beginning again.
-import { demoLang, embedded, ICE_CREAM, KIOSK_STATE, read, startTour, usedRewards, write, writeForAdmin, type ChildForAdmin } from '@kids-tada/demo-tour'
+import { demoGifs, demoLang, embedded, gifTitle, ICE_CREAM, installGifPictures, KIOSK_STATE, read, startTour, usedRewards, write, writeForAdmin, type ChildForAdmin } from '@kids-tada/demo-tour'
 import { API } from '../api'
 import { translatorFor } from '../i18n'
 import {
-  BONUSES, CHILDREN, DONE_AT_START, EMMA, GRADES, HOMEWORK, HOMEWORK_AHEAD_COINS, HOMEWORK_MAX_EXTRA_DAYS,
+  BONUSES, CHILDREN, DONE_AT_START, EMMA, FABLE_SONG, GRADES, HOMEWORK, HOMEWORK_AHEAD_COINS, HOMEWORK_MAX_EXTRA_DAYS,
   LEO, LISTEN_AT_START, LISTS, REWARDS, SCREEN_TIME_AT_START, SCREEN_TIME_RULES, START_COINS, SUPER_STOP_OPTIONS,
   TIMETABLE_NEXT, TIMETABLE_TODAY, type DemoLesson, type Text,
 } from './fixtures'
@@ -328,8 +328,9 @@ function childRoute(childId: string, method: string, rest: string[], query: URLS
         sweepCountdowns()
         save()
         return ok(state.countdowns.filter(c => c.childId === childId).map(countdownBody))
-      case 'gifs':
-        return ok([])
+      case 'gifs': // those approved in Admin's demo
+        return ok(demoGifs().approved.filter(id => Math.floor(id / 10) === (childId === EMMA ? 1 : 2))
+          .map(id => ({ id, child_id: childId, title: gifTitle(id, lang), keyword: 'cute cats', url: `/gifs/${id}/file` })))
     }
     return NOT_FOUND
   }
@@ -546,6 +547,7 @@ export function installDemoBackend(): void {
     // Storage unavailable: the pointer shows, nothing else changes.
   }
   save()
+  installGifPictures()
   const realFetch = window.fetch.bind(window)
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = requestUrl(input)
@@ -575,6 +577,8 @@ export function startWalkthrough(): void {
     ice: tr(REWARDS.find(r => r.id === ICE_CREAM)!.title),
     homework: t('kiosk.homework.title'), tasks: t('kiosk.tasks.title'), seeAll: t('kiosk.homework.seeAll'),
     homeworkMine: t('kiosk.homework.mine'), homeworkDone: t('kiosk.homework.done'),
+    goal: tr(REWARDS.find(r => r.childId === EMMA)!.title), video: FABLE_SONG,
+    connections: t('connections.button'), help: t('help.button'), earned: t('playtime.earned.granted'),
     playtimeTitle: t('playtime.title'), playtimeButton: t('playtime.buttonHint'),
     heroLeo: t('kiosk.superHero.launcherLabel', { name: 'Leo' }), listenName: t('kiosk.superHero.listenName'), stopName: t('kiosk.superHero.stopName'),
   })

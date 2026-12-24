@@ -31,8 +31,12 @@ The figures were also deleted after 30 days, too soon to see something that grow
 
 A page of its own, **Système → 📈 Mémoire**:
 
-- **On top, the memory available on the NAS**, in GB from 0 to all there is, with dates below. The line is the average, the pale band
+- **On top, at first, the memory available on the NAS**, in GB from 0 to all there is, with dates below. The line is the average, the pale band
   goes from the lowest to the highest. A dashed line will show the limit of the alert, once there is one (ADR-0054, step 2).
+- **Amended 2026-12-24: the top chart shows what is used, not what is left.** « Available » made the reader do the sum. Now
+  the top of the chart is the NAS's maximum, one line is everything in use (all there is, less what is available) and the
+  orange part is Kids-TaDa, its containers added up. The two screens' web servers and Watchtower aren't measured, so they are
+  not in that part. The stored figures are the same, so the past is redrawn too.
 - **Below, one small chart per container**, all on the same scale, so a big one looks big. One that grows comes first and says by how
   much: the last fifth of the line against the first, from 20 MB and 15 % on.
 - **24 h, 7 days, 30 days, 90 days:** one row of buttons for every chart, none longer than what is kept. *All* appears when the parent

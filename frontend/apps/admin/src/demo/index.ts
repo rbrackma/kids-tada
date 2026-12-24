@@ -1,7 +1,10 @@
 // The « try Admin » demo (`vite --mode demo`): Admin with a made-up family and no backend. Every question is
 // answered from what scripts/record_admin_demo.py recorded, moved to today. The children's tasks, coins and rewards come from
-// the wall screen's demo when it was opened before (packages/demo-tour). Only a reward can be given; nothing else is changed.
-import { demoLang, embedded, ICE_CREAM, readForAdmin, setUsedRewards, startTour, usedRewards, type Lang } from '@kids-tada/demo-tour'
+// the wall screen's demo when it was opened before (packages/demo-tour). Only a reward can be given and the GIFs set up;
+// nothing else is changed.
+import {
+  demoGifs, demoLang, embedded, gifsOf, gifTitle, ICE_CREAM, installGifPictures, readForAdmin, setDemoGifs, setUsedRewards, startTour, usedRewards, type Lang,
+} from '@kids-tada/demo-tour'
 import { makeTranslate } from '@kids-tada/i18n'
 
 type Recording = { day: string; answers: Record<string, unknown> }
@@ -81,14 +84,50 @@ function fromKiosk(path: string): unknown {
   }))
 }
 
+/** Giphy as the visitor has set it up so far: not at all, at first. */
+function gifAnswer(path: string, recorded: unknown, language: Lang): unknown {
+  const { connected, pending, approved } = demoGifs()
+  const list = (ids: number[]) => ids.map(id => ({
+    id, child_id: `child${Math.floor(id / 10)}`, title: gifTitle(id, language), keyword: 'cute cats', url: `/gifs/${id}/file`, downloaded_at: new Date().toISOString().slice(0, 19),
+  }))
+  if (path === '/gifs/pending') return list(pending)
+  if (path === '/gifs/approved') return list(approved)
+  if (path === '/kiosk/giphy/status') return { state: connected ? 'ok' : 'not_set' }
+  if (path === '/gifs/stats') return { ...(recorded as object), pending_count: pending.length, approved_count: approved.length, giphy: connected ? 'ok' : 'not_set' }
+  return undefined
+}
+
+/** What the visitor does with the GIFs. Whatever is typed as a key is accepted, and forgotten at once. */
+function changeGifs(path: string, body: string): unknown {
+  const now = demoGifs()
+  if (path === '/gifs/giphy-key' && body) {
+    setDemoGifs({ ...now, connected: true })
+    return {}
+  }
+  const child = /^\/children\/(child\d)\/gifs\/download$/.exec(path)?.[1]
+  if (child) {
+    const fresh = gifsOf(child).filter(id => !now.pending.includes(id) && !now.approved.includes(id))
+    setDemoGifs({ ...now, pending: [...now.pending, ...fresh] })
+    return { child_id: child, downloaded: fresh.length }
+  }
+  const one = /^\/gifs\/(\d+)\/decide$/.exec(path)?.[1]
+  if (!one && path !== '/gifs/pending/decide') return undefined
+  const { decision, ids = [Number(one)] } = JSON.parse(body) as { decision: 'keep' | 'discard'; ids?: number[] }
+  const others = (all: number[]) => all.filter(id => !ids.includes(id))
+  setDemoGifs({ ...now, pending: others(now.pending), approved: [...others(now.approved), ...(decision === 'keep' ? ids : [])] })
+  return {}
+}
+
 async function words(language: Lang) {
   const texts = { fr: () => import('../i18n/fr'), en: () => import('../i18n/en'), de: () => import('../i18n/de') }
   const catalog = Object.values(await texts[language]())[0]
   const t = makeTranslate(catalog, language)
   return {
-    ...Object.fromEntries((['today', 'family', 'system'] as const).map(id => [`tabs.${id}`, t(`tabs.${id}`)])),
-    ...Object.fromEntries((['incentives', 'lists', 'screen', 'gifs', 'stats', 'modules'] as const).map(id => [`subs.${id}`, t(`subs.${id}`)])),
-    'first.family': 'lists', 'family-safety': 'Family Safety', use: t('rewards.use'),
+    ...Object.fromEntries((['today', 'family', 'homework', 'documents', 'system'] as const).map(id => [`tabs.${id}`, t(`tabs.${id}`)])),
+    ...Object.fromEntries((['incentives', 'lists', 'screen', 'gifs', 'stats', 'school', 'scans', 'modules', 'security'] as const).map(id => [`subs.${id}`, t(`subs.${id}`)])),
+    'first.family': 'lists', 'first.homework': 'school', 'first.documents': 'scans', 'family-safety': 'Family Safety', use: t('rewards.use'),
+    connect: t('gifs.connect.connect'), download: t('gifs.downloadNow'), loadPending: t('gifs.loadPending'),
+    keep: t('gifs.keep'), discard: t('gifs.discard'), keepAll: t('gifs.keepAll'),
     ice: readForAdmin()?.child2?.rewards.find(r => r.id === ICE_CREAM)?.title ?? '',
   }
 }
@@ -97,6 +136,7 @@ export async function startDemo(): Promise<void> {
   const language = demoLang()
   const answers = toToday((await RECORDINGS[language]()).default as Recording)
   const refused = refusal(language)
+  installGifPictures()
   const real = window.fetch.bind(window)
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -111,10 +151,13 @@ export async function startDemo(): Promise<void> {
         setUsedRewards(what === 'redeem' ? [...others, Number(id)] : others)
         return reply(200, {})
       }
+      const changed = changeGifs(path, String(init?.body ?? ''))
+      if (changed && init?.method !== 'DELETE') return reply(200, changed)
       refused()
       return reply(503, { detail: LOCKED[language] })
     }
-    const found = fromKiosk(path) ?? find(answers, path + url.search)
+    const recorded = find(answers, path + url.search)
+    const found = fromKiosk(path) ?? gifAnswer(path, recorded, language) ?? recorded
     return found === undefined ? reply(404, { detail: 'Not in the demo' }) : reply(200, found)
   }
   if (!embedded) startTour('admin', await words(language))

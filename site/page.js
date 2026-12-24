@@ -26,6 +26,11 @@ const TEXTS = {
     nMemory: 'Mémoire', nMemoryText: '4 Go dans le serveur. Kids-TaDa en prend de 0,2 à 0,6 Go.', nDisk: 'Place sur le disque', nDiskText: '2 Go libres, ou 5 Go avec tous les modules. Une estimation, avec de la marge.',
     nScreen: 'Un écran', nScreenText: 'Une tablette de 10 à 14 pouces, accrochée en vertical : Android avec Chrome 84 ou plus récent, ou un iPad avec iOS 14.5 ou plus récent.',
     installTitle: 'L’installer', installText: 'Sur ton serveur, avec Docker. Pas besoin de compte Google ni de configuration pour commencer ; l’écran te guide ensuite.',
+    upTitle: 'Ensuite, il se met à jour tout seul', up1: 'Les nouvelles versions arrivent seules.', up1Text: 'Watchtower, un petit assistant installé avec Kids-TaDa, regarde sur GitHub toutes les cinq minutes. Il prend la nouvelle version et ne redémarre que ce qui a changé.',
+    up2: 'Parfois, une touche.', up2Text: 'Si une version a besoin d’un nouveau champ dans la base de données, l’écran du salon le dit. Une touche l’ajoute, et rien n’est effacé.',
+    up3: 'C’est rare.', up3Text: 'Chez nous, environ 10 des 100 premières mises à jour ont demandé cette touche. Les autres sont passées inaperçues.',
+    upHow: 'Pour en profiter, démarre une fois avec les versions toutes prêtes. Il n’y a rien d’autre à régler :',
+    upSoon: 'Bientôt : les versions toutes prêtes ne sont pas encore publiques. D’ici là, installe avec les trois lignes du haut, et mets à jour avec celles-ci :', upGuide: 'Comment marchent les mises à jour',
     installGuide: 'Lire le guide pas à pas', guidesTitle: 'Guides', guidesNote: 'En anglais, sur GitHub.', footer: 'Fait par une famille pour son propre mur.', contribute: 'Contribuer',
   },
   de: {
@@ -54,6 +59,11 @@ const TEXTS = {
     nMemory: 'Arbeitsspeicher', nMemoryText: '4 GB im Server. Kids-TaDa braucht davon 0,2 bis 0,6 GB.', nDisk: 'Speicherplatz', nDiskText: '2 GB frei oder 5 GB mit allen Modulen. Eine Schätzung mit Reserve.',
     nScreen: 'Einen Bildschirm', nScreenText: 'Ein Tablet mit 10 bis 14 Zoll, hochkant aufgehängt: Android mit Chrome 84 oder neuer, oder ein iPad mit iOS 14.5 oder neuer.',
     installTitle: 'Installieren', installText: 'Auf deinem Server, mit Docker. Zum Start brauchst du kein Google-Konto und keine Konfiguration; danach führt dich der Bildschirm.',
+    upTitle: 'Danach hält es sich selbst aktuell', up1: 'Neue Versionen kommen von allein.', up1Text: 'Watchtower, ein kleiner Helfer, der mit Kids-TaDa installiert wird, schaut alle fünf Minuten auf GitHub nach. Er holt die neue Version und startet nur neu, was sich geändert hat.',
+    up2: 'Manchmal ein Tipp.', up2Text: 'Braucht eine Version ein neues Feld in der Datenbank, sagt es der Bildschirm im Wohnzimmer. Ein Tipp fügt es hinzu, gelöscht wird nichts.',
+    up3: 'Das ist selten.', up3Text: 'Bei uns brauchten etwa 10 der ersten 100 Updates diesen Tipp. Die anderen liefen unbemerkt durch.',
+    upHow: 'Dafür startest du einmal mit den fertigen Versionen. Mehr ist nicht einzustellen:',
+    upSoon: 'Kommt bald: Die fertigen Versionen sind noch nicht öffentlich. Bis dahin installierst du mit den drei Zeilen oben und aktualisierst mit diesen:', upGuide: 'So funktionieren die Updates',
     installGuide: 'Die Anleitung Schritt für Schritt lesen', guidesTitle: 'Anleitungen', guidesNote: 'Auf Englisch, auf GitHub.', footer: 'Von einer Familie für die eigene Wand gemacht.', contribute: 'Mitmachen',
   },
 }

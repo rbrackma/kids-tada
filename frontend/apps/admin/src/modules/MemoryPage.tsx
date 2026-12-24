@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { Fold, Note, Section } from '../ui'
 import { useT } from '../i18n'
-import { MemoryChart, dateText, memorySize, roundTop, type Point } from './chart'
+import { LINE, MemoryChart, PART, dateText, memorySize, roundTop, type Point } from './chart'
 import { Periods, periodsFor, useHistory } from './history'
 import { KeepDays, NAS_AVAILABLE, containerTitle } from './ModulesPanel'
 
-// Système → 📈 Mémoire (ADR-0085): one question per chart. Is the NAS running out of memory? Since
-// when? Which part of Kids-TaDa is growing?
+// Système → 📈 Mémoire (ADR-0085): one question per chart. How full is the NAS's memory, and how much of that is
+// Kids-TaDa? Since when? Which part of Kids-TaDa is growing?
 
 type History = {
   start: number; end: number; step_seconds: number; sample_seconds: number; keep_days: number
@@ -34,6 +34,29 @@ export function growth(points: Point[]): { mib: number; days: number } | null {
 const pick = (points: Point[], value: 1 | 3) =>
   points.reduce((best, p) => ((value === 1 ? p[1] < best[1] : p[3] > best[3]) ? p : best))
 
+/** What was measured is what is still available: in use is all the rest, so its highest is the other's lowest. */
+const inUse = (available: Point[], total: number): Point[] =>
+  available.map(([at, lowest, average, highest]) => [at, Math.max(0, total - highest), Math.max(0, total - average), Math.max(0, total - lowest)])
+
+/** Everything Kids-TaDa uses, step by step. The parts don't peak together, so only their averages can be added up. */
+function together(parts: Point[][]): Point[] {
+  const sums = new Map<number, number>()
+  for (const p of parts.flat()) sums.set(p[0], (sums.get(p[0]) ?? 0) + p[2])
+  return [...sums].sort((a, b) => a[0] - b[0]).map(([at, sum]) => [at, sum, sum, sum])
+}
+
+/** One figure in large, with the colour of its line. */
+function Figure({ colour, value, children }: { colour?: string; value: string; children: string }) {
+  return (
+    <p>
+      <span className="flex items-center gap-2 text-2xl font-extrabold">
+        {colour && <span aria-hidden="true" className="w-3.5 h-3.5 rounded" style={{ background: colour }} />}{value}
+      </span>
+      <span className="block text-xs text-gray-600">{children}</span>
+    </p>
+  )
+}
+
 export default function MemoryPage() {
   const t = useT()
   const locale = useLocale()
@@ -41,7 +64,9 @@ export default function MemoryPage() {
   const { box, data, setData, error, loading } = useHistory<History>('/memory/history', days)
 
   const size = (mib: number) => memorySize(mib, t, locale)
-  const nas = data?.containers.find(c => c.container === NAS_AVAILABLE)?.points ?? []
+  const total = data?.total_mib ?? null
+  const nas = total ? inUse(data?.containers.find(c => c.container === NAS_AVAILABLE)?.points ?? [], total) : []
+  const ours = together((data?.containers ?? []).filter(c => c.container !== NAS_AVAILABLE).map(c => c.points))
   // The one that grows most comes first, then the biggest.
   const lines = (data?.containers ?? [])
     .filter(c => c.container !== NAS_AVAILABLE && c.points.length > 0)
@@ -50,14 +75,18 @@ export default function MemoryPage() {
   // One scale for all of them, so that a big one looks big.
   const top = roundTop(Math.max(1, ...lines.flatMap(l => l.points.map(p => p[3]))))
   const span = data ? data.end - data.start : 0
-  const low = nas.length > 0 ? pick(nas, 1) : null
+  const high = nas.length > 0 ? pick(nas, 3) : null
+  const [nasNow, oursNow] = [nas[nas.length - 1], ours[ours.length - 1]]
   const at = (p: Point) => dateText(p[0], locale, span)
   // Only a figure of now is called « now ».
   const fresh = (p: Point) => data !== null && data.end - p[0] < data.step_seconds + data.sample_seconds * 3
   const frame = data && { start: data.start, end: data.end, step: data.step_seconds }
   const periods = periodsFor(PERIODS, data?.keep_days ?? 90)
 
-  const rows = [...(nas.length > 0 ? [{ container: NAS_AVAILABLE, title: t('memory.nas'), points: nas }] : []), ...lines]
+  const rows = [
+    ...(nas.length > 0 ? [{ container: NAS_AVAILABLE, title: t('memory.inUse'), points: nas }] : []),
+    ...(ours.length > 0 ? [{ container: 'kids-tada', title: 'Kids-TaDa', points: ours }] : []), ...lines,
+  ]
 
   return (
     <div ref={box}>
@@ -66,24 +95,18 @@ export default function MemoryPage() {
       {data && rows.length === 0 && <p className="mb-4 text-sm text-white/85">{t('memory.none')}</p>}
 
       <div className={`transition-opacity ${loading && data ? 'opacity-60' : ''}`}>
-        {frame && low && (
+        {frame && total && high && (
           <Section icon="🧠" title={t('memory.nas')} help={t('memory.nasHelp')}>
             <div className="card">
               <div className="flex flex-wrap gap-x-8 gap-y-1 mb-3">
-                {fresh(nas[nas.length - 1]) && (
-                  <p>
-                    <span className="block text-2xl font-extrabold">{size(nas[nas.length - 1][2])}</span>
-                    <span className="block text-xs text-gray-600">
-                      {data.total_mib ? t('memory.nowOf', { total: size(data.total_mib) }) : t('memory.now')}
-                    </span>
-                  </p>
-                )}
-                <p>
-                  <span className="block text-2xl font-extrabold">{size(low[1])}</span>
-                  <span className="block text-xs text-gray-600">{t('memory.lowestOn', { date: at(low) })}</span>
-                </p>
+                {fresh(nasNow) && <Figure colour={LINE} value={size(nasNow[2])}>{t('memory.nowOf', { total: size(total) })}</Figure>}
+                {oursNow && fresh(oursNow) && <Figure colour={PART} value={size(oursNow[2])}>{t('memory.oursNow')}</Figure>}
+                <Figure value={size(high[3])}>{t('memory.highestOn', { date: at(high) })}</Figure>
               </div>
-              <MemoryChart title={t('memory.nas')} points={nas} {...frame} top={data.total_mib ?? roundTop(pick(nas, 3)[3])} height={250} />
+              <MemoryChart
+                title={t('memory.nas')} points={nas} {...frame} top={total} height={270}
+                ceiling={t('memory.ceiling', { total: size(total) })} part={{ name: 'Kids-TaDa', whole: t('memory.inUse'), points: ours }}
+              />
             </div>
           </Section>
         )}

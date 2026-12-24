@@ -187,7 +187,7 @@ export function LinkQrCode({ url, size = 200 }: { url: string; size?: number }) 
     <svg
       width={size} height={size} viewBox={`0 0 ${path.n} ${path.n}`}
       shapeRendering="crispEdges" role="img" aria-label={t('kiosk.links.qrLabel', { url })}
-      className="rounded-lg bg-white"
+      className="shrink-0 max-w-full rounded-lg bg-white"
     >
       <rect width={path.n} height={path.n} fill="#fff" />
       <path d={path.d} fill="#000" />
@@ -237,10 +237,11 @@ export function HomeworkLinkList({ links = [] }: { links?: string[] }) {
           )
         })}
       </div>
+      {/* In a narrow column the address goes below: squeezed, the code would be too small to scan. */}
       {shown && (
-        <div className="flex items-center gap-4 mt-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-1">
           <LinkQrCode url={shown} />
-          <div className="min-w-0 text-sm text-gray-500 break-all">
+          <div className="flex-1 min-w-[9rem] text-sm text-gray-500 break-all">
             <div className="font-bold text-gray-700 mb-1">{linkName(shown, t)}</div>
             {shown}
           </div>
