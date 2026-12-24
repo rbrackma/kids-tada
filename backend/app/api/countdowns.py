@@ -55,12 +55,17 @@ from app.services.countdowns import (
     update_countdown,
 )
 from app.services.history import TOTAL_HEADER
+from app.services.screens import Seen, seen
 from app.services.tasks import UnknownChildError
 
 router = APIRouter(tags=["countdowns"])
 
+EVERYBODY = Seen()
 
-def _to_out(db: Session, c: Countdown) -> CountdownOut:
+
+def _to_out(db: Session, c: Countdown, here: Seen = EVERYBODY) -> CountdownOut:
+    tasks = listen_task_status(db, c)
+    theirs = [t for t in tasks if t["child_id"] not in here]
     return CountdownOut(
         id=c.id, child_id=c.child_id, pool=c.pool, label=c.label,
         duration_seconds=c.duration_seconds, grace_seconds=grace_seconds_for(c), penalty_coins=c.penalty_coins,
@@ -71,17 +76,18 @@ def _to_out(db: Session, c: Countdown) -> CountdownOut:
         cancelled=c.cancelled_at is not None,
         superseded=c.superseded_at is not None,
         mode=c.mode, source=c.source,
-        listen_tasks=[ListenTaskOut(**t) for t in listen_task_status(db, c)],
+        listen_tasks=[ListenTaskOut(**t) for t in tasks if t["child_id"] in here],
+        tasks_elsewhere=sum(not t["done"] for t in theirs),
         extra_tasks=[ExtraTaskOut(**t) for t in extra_tasks_of(c)],
         applied_penalty_coins=c.applied_penalty_coins,
     )
 
 
-def _action_response(db: Session, countdown: Countdown) -> CountdownActionResponse:
+def _action_response(db: Session, countdown: Countdown, here: Seen = EVERYBODY) -> CountdownActionResponse:
     child_id = penalized_child_id(countdown)
     coins_gained_today, coins_lost_today = get_todays_earned(db, child_id)
     return CountdownActionResponse(
-        countdown=_to_out(db, countdown), balance=get_balance(db, child_id),
+        countdown=_to_out(db, countdown, here), balance=get_balance(db, child_id),
         coins_gained_today=coins_gained_today, coins_lost_today=coins_lost_today,
     )
 
@@ -110,10 +116,15 @@ _CHILD_ACTION_ERRORS = (
 
 @router.post("/countdowns", response_model=CountdownOut)
 def admin_start_countdown(
-    body: CreateCountdownRequest, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    body: CreateCountdownRequest, db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+    here: Seen = Depends(seen),  # noqa: B008
 ) -> CountdownOut:
     """Start a countdown — from the admin page, or from the kiosk's
-    "Appeler un super-héros" button (`source="kiosk"`)."""
+    "Appeler un super-héros" button (`source="kiosk"`). A screen starts none for a child who isn't on it, and
+    a child's own screen none for the whole pot: that one is the others' too (ADR-0079)."""
+    named = {t.child_id for t in body.listen_tasks} | ({body.child_id} if body.child_id else set())
+    if (body.pool and here.own) or any(child_id not in here for child_id in named):
+        raise HTTPException(status_code=403, detail="Not on this screen.")
     try:
         countdown = start_countdown(
             db, child_id=body.child_id, pool=body.pool, label=body.label,
@@ -129,7 +140,7 @@ def admin_start_countdown(
         raise HTTPException(status_code=403, detail="Superheroes are turned off for this child on the kiosk")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    return _to_out(db, countdown)
+    return _to_out(db, countdown, here)
 
 
 @router.get("/countdowns", response_model=list[CountdownOut])
@@ -211,46 +222,46 @@ def admin_enforce_countdown(
 
 
 @router.get("/children/{child_id}/countdown", response_model=CountdownOut | None)
-def get_child_countdown(child_id: str, db: Session = Depends(get_db)) -> CountdownOut | None:  # noqa: B008 - FastAPI DI idiom
+def get_child_countdown(child_id: str, db: Session = Depends(get_db), here: Seen = Depends(seen)) -> CountdownOut | None:  # noqa: B008 - FastAPI DI idiom
     """The single most recent countdown — kept for kiosks not yet reloaded."""
     try:
         countdown = get_active_countdown_for_child(db, child_id)
     except UnknownChildError:
         raise HTTPException(status_code=404, detail="Unknown child")
-    return _to_out(db, countdown) if countdown is not None else None
+    return _to_out(db, countdown, here) if countdown is not None else None
 
 
 @router.get("/children/{child_id}/countdowns", response_model=list[CountdownOut])
-def get_child_countdowns(child_id: str, db: Session = Depends(get_db)) -> list[CountdownOut]:  # noqa: B008 - FastAPI DI idiom
+def get_child_countdowns(child_id: str, db: Session = Depends(get_db), here: Seen = Depends(seen)) -> list[CountdownOut]:  # noqa: B008 - FastAPI DI idiom
     """Every countdown currently showing for this child — several can run at once."""
     try:
         countdowns = list_active_countdowns_for_child(db, child_id)
     except UnknownChildError:
         raise HTTPException(status_code=404, detail="Unknown child")
-    return [_to_out(db, c) for c in countdowns]
+    return [_to_out(db, c, here) for c in countdowns]
 
 
 @router.post("/children/{child_id}/countdowns/{countdown_id}/acknowledge", response_model=CountdownActionResponse)
 def acknowledge(
-    child_id: str, countdown_id: int, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    child_id: str, countdown_id: int, db: Session = Depends(get_db), here: Seen = Depends(seen)  # noqa: B008 - FastAPI DI idiom
 ) -> CountdownActionResponse:
     try:
         countdown = acknowledge_countdown(db, child_id, countdown_id)
     except _CHILD_ACTION_ERRORS as exc:
         raise _child_action_errors(exc)
-    return _action_response(db, countdown)
+    return _action_response(db, countdown, here)
 
 
 @router.post("/children/{child_id}/countdowns/{countdown_id}/admit", response_model=CountdownActionResponse)
 def admit(
-    child_id: str, countdown_id: int, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    child_id: str, countdown_id: int, db: Session = Depends(get_db), here: Seen = Depends(seen)  # noqa: B008 - FastAPI DI idiom
 ) -> CountdownActionResponse:
     """Super stop: the child honestly answers "no, I didn't stop" — normal penalty."""
     try:
         countdown = admit_not_stopped(db, child_id, countdown_id)
     except _CHILD_ACTION_ERRORS as exc:
         raise _child_action_errors(exc)
-    return _action_response(db, countdown)
+    return _action_response(db, countdown, here)
 
 
 @router.post(
@@ -258,13 +269,13 @@ def admit(
     response_model=CountdownActionResponse,
 )
 def tick_extra(
-    child_id: str, countdown_id: int, index: int, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    child_id: str, countdown_id: int, index: int, db: Session = Depends(get_db), here: Seen = Depends(seen)  # noqa: B008 - FastAPI DI idiom
 ) -> CountdownActionResponse:
     try:
         countdown = tick_extra_task(db, child_id, countdown_id, index)
     except _CHILD_ACTION_ERRORS as exc:
         raise _child_action_errors(exc)
-    return _action_response(db, countdown)
+    return _action_response(db, countdown, here)
 
 
 # ─── Super stop options ──────────────────────────────────────────────────────
@@ -276,9 +287,9 @@ def _option_out(o: SuperStopOption) -> SuperStopOptionOut:
 
 @router.get("/super-stop-options", response_model=list[SuperStopOptionOut])
 def get_super_stop_options(
-    child_id: str | None = None, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    child_id: str | None = None, db: Session = Depends(get_db), here: Seen = Depends(seen)  # noqa: B008 - FastAPI DI idiom
 ) -> list[SuperStopOptionOut]:
-    return [_option_out(o) for o in list_super_stop_options(db, child_id)]
+    return [_option_out(o) for o in list_super_stop_options(db, child_id) if o.child_id in here]
 
 
 @router.post("/super-stop-options", response_model=SuperStopOptionOut)

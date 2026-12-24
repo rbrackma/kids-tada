@@ -107,5 +107,5 @@ export default defineConfig(({ mode }) => ({
   build: { minify: 'terser', ...(mode === 'demo' ? { outDir: 'dist-demo' } : {}) },
   ...(mode === 'demo' ? { base: demoBase() } : {}),
   // In the image, nginx does this: frontend/api.nginx.conf.
-  server: { port: 12345, proxy: { '/api': { target: 'http://localhost:8000', rewrite: p => p.slice('/api'.length) } } },
+  server: { port: 12345, proxy: { '/api': { target: 'http://localhost:8000', rewrite: p => p.slice('/api'.length), headers: { 'X-Kids-TaDa-Page': 'kiosk' } } } },
 }))

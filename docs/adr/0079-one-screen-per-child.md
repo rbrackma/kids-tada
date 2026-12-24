@@ -1,8 +1,8 @@
 # ADR-0079: One Screen per Child, by Address
 
 **Date:** 2026-12-23
-**Status:** **Partly built** (2026-12-24): the addresses (part 1) and the switch « Sur l'écran principal » (part 4). Open: a screen gets only its own
-children's data (part 2) and pairing (part 3). One test on a real child's tablet decides how much they matter (see « Test first »).
+**Status:** **Partly built** (2026-12-24): the addresses (part 1), each screen's own data (part 2) and the switch « Sur l'écran principal »
+(part 4). Open: pairing (part 3). One test on a real child's tablet decides how much it matters (see « Test first »).
 
 **See also:** [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (what a child can reach) ·
 [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (home network) ·
@@ -76,14 +76,20 @@ So with « only approved sites », ports and paths are **equally** filterable. P
 
 ### 2. A screen gets its own children's data, and nothing else
 
-All screens now ask one shared address (port 8000) for data, and that address answers for any child. Hiding a column wouldn't
-hide the data. So:
+Hiding a column doesn't hide the data. **As built:**
 
-- the screen's data comes through its own address (`:12345/api/…`), with only what a child's screen needs: reading the
-  day, ticking a task, claiming a reward;
-- every request says which screen it comes from, and the server refuses the other children;
-- ports 8000 and those of the modules are no longer open on the home network. Admin goes through its own address the
-  same way. This is layer 1 of ADR-0049, and without it a child who knows the port still sees everything.
+- **A child's screen asks under its own name:** `/api/for/emma/…`. The backend works out whose screen it is and refuses every
+  address about another child (`backend/app/services/screens.py`). A test goes through all of them.
+- **The kiosk's address (`:12345/api/…`) only answers what a kiosk needs**, the `OPEN` list of [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md)
+  without Admin's own addresses, even while Admin has no code. The two web servers say which page they are; what a browser
+  sends under that name is replaced.
+- **The main screen** no longer gets the data of a child who is hidden from it.
+- **On a child's own screen**, the status of the connections and the database update are refused, and a super-hero mission can only be
+  started for that child, not for the whole pot. A mission for everybody shows that child's tasks, and only how many are left for the others.
+- **Port 8000 answers on the NAS only** (`127.0.0.1`). Ports 12345 and 9999 are the only ones left on the home network.
+
+**What it doesn't do:** prove whose tablet it is. Whoever opens `/leo` or `/` gets that screen, with its data, and port 9999 is Admin.
+The celebration pictures can also be opened by anyone who knows a picture's exact address.
 
 ### 3. « Only on known devices », one switch in Admin
 
@@ -128,7 +134,7 @@ started on that screen.
 ## Order of work
 
 1. Paths, the « nobody » page and the addresses in Admin: useful at once. **Done.**
-2. Data through the screen's own address, ports closed.
+2. Data through the screen's own address, ports closed. **Done.**
 3. Parent lock, then pairing.
 
 ## Questions for the household
@@ -144,7 +150,7 @@ started on that screen.
 - A child renamed in Admin has a new address, to approve again on their device. Admin says so before saving.
 - The kiosk keeps its last data for when the network is down. That copy must be kept per screen, or a tablet once used for
   everybody would still show the others.
-- Until parts 2 and 3 are built, an address is comfort plus the filter, not a lock. The guide must say so.
+- Until part 3 is built, an address is comfort plus the filter, not a lock. The guide must say so.
 
 ## Sources
 

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useT } from './i18n'
+import { OWN_SCREEN } from './ownScreen'
 
 // ─── Super stop & Super j'écoute (superhero countdowns, ADR-0047) ──────────
 //
@@ -37,6 +38,7 @@ export type Countdown = {
   listenTasks: { childId: string; taskId: string; summary: string; listLabel: string; done: boolean }[]
   extraTasks: { label: string; done: boolean }[]
   appliedPenaltyCoins: number | null
+  tasksElsewhere?: number // still to do by children who aren't on this screen
 }
 
 type BackendCountdown = {
@@ -47,6 +49,7 @@ type BackendCountdown = {
   listen_tasks?: { child_id: string; task_id: string; summary: string; list_label?: string; done: boolean }[]
   extra_tasks?: { label: string; done: boolean }[]
   applied_penalty_coins?: number | null
+  tasks_elsewhere?: number
 }
 
 function fromBackendCountdown(c: BackendCountdown): Countdown {
@@ -58,6 +61,7 @@ function fromBackendCountdown(c: BackendCountdown): Countdown {
     listenTasks: (c.listen_tasks ?? []).map(t => ({ childId: t.child_id, taskId: t.task_id, summary: t.summary, listLabel: t.list_label ?? '', done: t.done })),
     extraTasks: c.extra_tasks ?? [],
     appliedPenaltyCoins: c.applied_penalty_coins ?? null,
+    tasksElsewhere: c.tasks_elsewhere ?? 0,
   }
 }
 
@@ -303,6 +307,9 @@ export function SuperHeroBanner({ countdown, childLabel, childNames, icon, image
               </div>
             </div>
           ))}
+          {!!countdown.tasksElsewhere && (
+            <span className="self-end px-3 py-1.5 rounded-xl bg-white/20 font-semibold">👨‍👩‍👧‍👦 {t('kiosk.superHero.elsewhere', { count: countdown.tasksElsewhere })}</span>
+          )}
         </div>
       )}
 
@@ -544,10 +551,13 @@ function SuperHeroDialog({ api, child, children, icon, onClose, onStarted }: {
                 <span style={target === child.id ? {} : { color: child.color }}>{child.name}</span>
                 <span className="block text-xs font-normal opacity-75">{t('kiosk.superHero.familyPot')}</span>
               </button>
-              <button onClick={() => setTarget(POOL)} className={chip(target === POOL)}>
-                {t('kiosk.superHero.allSiblings')}
-                <span className="block text-xs font-normal opacity-75">{t('kiosk.superHero.familyPot')}</span>
-              </button>
+              {/* A mission for everybody is started where everybody sees it (ADR-0079). */}
+              {OWN_SCREEN === null && (
+                <button onClick={() => setTarget(POOL)} className={chip(target === POOL)}>
+                  {t('kiosk.superHero.allSiblings')}
+                  <span className="block text-xs font-normal opacity-75">{t('kiosk.superHero.familyPot')}</span>
+                </button>
+              )}
             </div>
           </div>
         )}

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.error_codes import coded
 from app.db.secret_store import SecretStorageError
 from app.db.session import get_db
-from app.services import admin_code
+from app.services import admin_code, screens
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -51,12 +51,17 @@ OPEN = {
 }
 
 
+# The kiosk's address answers to these only, with or without a code (ADR-0079).
+KIOSK = {(method, path) for method, path in OPEN if not path.startswith("/admin/")}
+
+
 def is_open(method: str, path: str) -> bool:
     return (method, path) in OPEN
 
 
 def require_code(request: Request, db: Session = Depends(get_db)) -> None:  # noqa: B008 - FastAPI DI idiom
     """On every route of the backend (app/main.py)."""
+    screens.check(request, db, KIOSK)
     if is_open(request.method, request.scope["route"].path):
         return
     if admin_code.is_on(db) and not admin_code.knows(db, request.cookies.get(COOKIE)):

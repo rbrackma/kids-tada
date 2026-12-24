@@ -516,6 +516,7 @@ export const de: Same<typeof fr> = {
       timeUp: '⏰ Zeit um, {child} — −{lost} {icon}',
       stopWhat: '✋ Hör auf: {label}',
       tickThese: 'Hake diese Aufgaben ab, bevor der Countdown endet:',
+      elsewhere: { one: 'Noch {count} Aufgabe bei den anderen', other: 'Noch {count} Aufgaben bei den anderen' },
       holdOn: 'Der Countdown hält nicht an — halte durch bis zum Ende, Superheld!',
       lastChance: 'Letzte Chance — sonst −{penalty} {icon}',
       ifNotAll: 'Wenn nicht alles rechtzeitig abgehakt ist: −{penalty} {icon}',

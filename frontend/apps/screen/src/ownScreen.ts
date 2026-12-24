@@ -1,6 +1,7 @@
 // One screen per child, by address (ADR-0079): `/` is the screen everybody shares, `/emma` is Emma's,
 // `/emma-leo` shows both, in that order. The backend makes the addresses (`address` in /config).
-// This decides what is SHOWN. It protects nothing: whoever types another address sees that one.
+// The backend gives such a screen only its own children's data (api.ts). That is no lock: whoever types
+// another address gets that one.
 
 // The demo is one page of a web site, under an address of its own.
 const DEMO = import.meta.env.MODE === 'demo'

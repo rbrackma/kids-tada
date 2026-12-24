@@ -112,6 +112,16 @@ def test_no_module_is_reachable_from_the_home_network(services):
     # Admin reaches them through the backend, which asks for its code (ADR-0084).
     published = {name for name, service in services.items() if service.get("ports")}
     assert published == {"kids-tada-backend", "kids-tada-kiosk-ui", "kids-tada-admin-ui"}
+    # The backend's own port answers on the NAS only: from the network it would give every child's data (ADR-0079).
+    assert [str(p) for p in services["kids-tada-backend"]["ports"]] == ["127.0.0.1:8000:8000"]
+
+
+def test_each_web_server_says_which_page_it_is():
+    front = COMPOSE.parent / "frontend"
+    assert "proxy_set_header X-Kids-TaDa-Page $kids_tada_page;" in (front / "api.nginx.conf").read_text(encoding="utf-8")
+    for app, page in (("screen", "kiosk"), ("admin", "admin")):
+        conf = (front / "apps" / app / "nginx.conf").read_text(encoding="utf-8")
+        assert conf.index(f"set $kids_tada_page {page};") < conf.index("include /etc/nginx/snippets/api.conf;")
 
 
 def test_both_web_servers_pass_api_on_to_the_backend(services):

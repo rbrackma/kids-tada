@@ -30,11 +30,10 @@ services:
       context: ./backend
       args: *build-args
       labels: *local-build
-    # Admin and the kiosk don't need this port (they pass /api on themselves): it is for the API's own
-    # pages (/docs) and for a kiosk page opened before ADR-0084. The modules publish no port at all: Admin
-    # reaches them through the backend, which asks for its code first.
+    # 127.0.0.1: only from the NAS itself (a health check over SSH), not from the home network (ADR-0079). Admin and
+    # the kiosk pass /api on themselves, and the modules publish no port at all.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - kids-tada-backend-data:/app/data
       # Read from this file: see KIDS_TADA_ENV_FILE in backend/Dockerfile.

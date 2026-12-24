@@ -520,6 +520,7 @@ export const fr = {
       timeUp: '⏰ Temps écoulé, {child} — −{lost} {icon}',
       stopWhat: '✋ Arrête : {label}',
       tickThese: 'Coche ces tâches avant la fin du compte à rebours :',
+      elsewhere: { one: 'Encore {count} tâche chez les autres', other: 'Encore {count} tâches chez les autres' },
       holdOn: 'Le compte à rebours ne s’arrête pas — tiens bon jusqu’au bout, super-héros !',
       lastChance: 'Dernière chance — sinon −{penalty} {icon}',
       ifNotAll: 'Si tout n’est pas coché à temps : −{penalty} {icon}',

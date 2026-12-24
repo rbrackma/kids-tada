@@ -24,7 +24,8 @@ const MANUAL_GUIDE_URL = guideUrl('adr/0025-additive-schema-repair.md#by-hand')
 type Raw = { up_to_date: boolean; changes: DatabaseChange[]; manual: DatabaseChange[] }
 const fromRaw = (d: Raw): DatabaseStatus => ({ upToDate: d.up_to_date, changes: d.changes, manual: d.manual })
 
-export function useDatabaseStatus(api: string): {
+/** `asked`: false on a child's own screen (ADR-0079), which has no business with it. */
+export function useDatabaseStatus(api: string, asked: boolean): {
   status: DatabaseStatus | null; apply: (ids?: string[]) => Promise<boolean>
 } {
   const [status, setStatus] = useState<DatabaseStatus | null>(null)
@@ -37,10 +38,11 @@ export function useDatabaseStatus(api: string): {
   }, [api])
 
   useEffect(() => {
+    if (!asked) return
     load()
     const id = setInterval(load, STATUS_REFRESH_MS)
     return () => clearInterval(id)
-  }, [load])
+  }, [load, asked])
 
   const apply = useCallback(async (ids?: string[]) => {
     const params = new URLSearchParams()
