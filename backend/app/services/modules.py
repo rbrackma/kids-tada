@@ -23,7 +23,6 @@ is `off`, not `down`; one that is switched on and silent is `down`. Without that
 """
 
 import logging
-import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -35,6 +34,7 @@ import httpx
 from app.core.config import settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.services import household
+from app.services.pause import pause
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -236,6 +236,8 @@ class ModuleStatus:
     version: str | None = None
     git_sha: str | None = None
     started_at: str | None = None
+    # Runs, but nobody uses it: Pronote's container always does, school or not.
+    unused: bool = False
 
 
 # The scan module looks at its button twice a second, and for a closed scanner every 2 s: a
@@ -405,6 +407,7 @@ def _status(spec: ModuleSpec, probe: Probe | None) -> ModuleStatus:
         return status
     if probe.ok:
         status.state = UP
+        status.unused = spec.container == "kids-tada-school-pronote" and probe.payload.get("children") == 0
         if spec.reports_version:
             status.version = probe.payload.get("version")
             status.git_sha = probe.payload.get("git_sha")
@@ -438,24 +441,37 @@ def module_statuses() -> list[ModuleStatus]:
     return [_status(spec, probes.get(spec.container)) for spec in REGISTRY]
 
 
-# The kiosk asks every few minutes, and from several screens: the modules are asked once.
-_KIOSK_CACHE_SECONDS = 60
-_kiosk_cache: tuple[float, list[dict]] | None = None
+def _kiosk_statuses() -> list[ModuleStatus]:
+    """The optional modules, for a child's screen (ADR-0049). Asked once a minute, however many
+    screens there are. The OneDrive engines are part of the storage module, not one more."""
+    probed = {spec.container for spec in REGISTRY if spec.optional and spec.probe}
+    statuses = pause.once("kiosk-modules", module_statuses)
+    return [m for m in statuses if m.container in probed]
+
+
+def _problem_code(m: ModuleStatus) -> str | None:
+    if m.state == DOWN:
+        return "no_answer"
+    code = (m.warning_note or {}).get("code")
+    # One scan that failed is no broken connection: the next one may work.
+    return None if code == "scan_failed" else code
 
 
 def kiosk_problems() -> list[dict]:
     """What needs a parent, for the kiosk's ⚙️ (ADR-0078): the container, what is wrong as a code,
-    and the guide. No detail of an error: this is a child's screen (ADR-0049)."""
-    global _kiosk_cache
-    if _kiosk_cache is not None and time.monotonic() - _kiosk_cache[0] < _KIOSK_CACHE_SECONDS:
-        return _kiosk_cache[1]
-    problems = [
-        {"container": m.container, "docs": m.docs,
-         "code": "no_answer" if m.state == DOWN else (m.warning_note or {}).get("code")}
-        for m in module_statuses()
-        if m.optional and (m.state == DOWN or m.warning_note)
-        # One scan that failed is no broken connection: the next one may work.
-        and (m.warning_note or {}).get("code") != "scan_failed"
+    and the guide. No detail of an error: this is a child's screen."""
+    return [
+        {"container": m.container, "docs": m.docs, "code": code}
+        for m in _kiosk_statuses()
+        if (code := _problem_code(m))
     ]
-    _kiosk_cache = (time.monotonic(), problems)
-    return problems
+
+
+def kiosk_overview() -> list[dict]:
+    """Every module and its state in this house, for ❓ Help (ADR-0050): `active`, `attention` or
+    `off`. No address, no account, no detail of an error."""
+    return [
+        {"container": m.container, "docs": m.docs,
+         "state": "off" if m.state == OFF or m.unused else "attention" if _problem_code(m) else "active"}
+        for m in _kiosk_statuses()
+    ]

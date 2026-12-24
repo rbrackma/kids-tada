@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.services.modules import kiosk_problems, module_statuses
+from app.services.modules import kiosk_overview, kiosk_problems, module_statuses
 
 router = APIRouter(tags=["modules"])
 
@@ -58,5 +58,5 @@ def list_modules() -> ModulesOut:
 
 @router.get("/kiosk/modules")
 def kiosk_modules() -> dict:
-    """The modules that need a parent, for the kiosk's ⚙️."""
-    return {"problems": kiosk_problems()}
+    """For the kiosk: the modules that need a parent (⚙️), and all of them with their state (❓ Help)."""
+    return {"problems": kiosk_problems(), "modules": kiosk_overview()}

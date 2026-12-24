@@ -225,13 +225,33 @@ class TestRunningButNotDoingItsJob:
         assert status(container).state == UP  # reachable, just not doing its job: not a fake DOWN
         assert status(container).warning_note["code"] == code
 
-    def test_the_kiosk_hears_only_codes_and_guides(self, world, monkeypatch):
-        monkeypatch.setattr(modules, "_kiosk_cache", None)
+    def test_the_kiosk_hears_only_codes_and_guides(self, world):
         world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": True, "children": 0}
 
         assert modules.kiosk_problems() == [
             {"container": "kids-tada-steam", "docs": "docs/how-to/enable-steam.md", "code": "no_child_linked"},
         ]
+
+    def test_help_shows_every_module_with_its_state(self, world, monkeypatch):
+        monkeypatch.setenv("COMPOSE_PROFILES", "storage,familylink,steam,familysafety")
+        world.answers["kids-tada-steam"] = {"status": "ok", "sign_in_valid": False}
+        world.answers["kids-tada-familylink"] = None
+        world.answers["kids-tada-school-pronote"] = {"status": "ok", "children": 0}  # runs, no school
+
+        overview = modules.kiosk_overview()
+
+        assert {m["container"].removeprefix("kids-tada-"): m["state"] for m in overview} == {
+            "school-pronote": "off", "school-schulmanager": "off", "scanner-scansnap": "off",
+            "scanner-classifier": "off", "storage": "active", "familylink": "attention",
+            "steam": "attention", "familysafety": "active",
+        }
+        assert all(set(m) == {"container", "docs", "state"} for m in overview)  # nothing else on a child's screen
+
+    def test_every_module_has_its_texts_in_help(self, world):
+        """The kiosk's own table names them; TypeScript then wants each text in the three languages."""
+        table = (COMPOSE.parent / "frontend/apps/screen/src/ModuleProblem.tsx").read_text(encoding="utf-8")
+
+        assert [m["container"] for m in modules.kiosk_overview() if f"'{m['container']}': {{" not in table] == []
 
     def test_a_healthy_module_has_no_warning(self, world):
         assert all(s.warning == "" for s in module_statuses())

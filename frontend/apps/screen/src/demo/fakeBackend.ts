@@ -480,6 +480,18 @@ function route(method: string, url: URL, body: unknown): Reply {
         })
       case '/kiosk/database':
         return ok({ up_to_date: true, changes: [], manual: [] })
+      case '/kiosk/modules': {
+        const module = (name: string, guide: string, state: string) => ({ container: `kids-tada-${name}`, docs: `docs/how-to/${guide}.md`, state })
+        return ok({
+          problems: [],
+          modules: [
+            module('school-pronote', 'enable-homework', 'active'), module('school-schulmanager', 'enable-schulmanager', 'off'),
+            module('scanner-scansnap', 'enable-scanning', 'active'), module('scanner-classifier', 'enable-scanning', 'active'),
+            module('storage', 'enable-storage', 'off'), module('familylink', 'enable-familylink', 'active'),
+            module('steam', 'enable-steam', 'active'), module('familysafety', 'enable-familysafety', 'off'),
+          ],
+        })
+      }
       case '/kiosk/steam/status':
         return ok({ state: 'ok', until: isoDate(localDate(60)) })
       case '/kiosk/familylink/status':

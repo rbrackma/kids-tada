@@ -7,15 +7,16 @@ import { useT, type Key } from './i18n'
 
 export type ModuleProblem = { container: string; docs: string | null; code: string | null }
 
-const MODULES: Record<string, { icon: string; name: Key; place: Key }> = {
-  'kids-tada-school-pronote': { icon: '🏫', name: 'problems.names.pronote', place: 'problems.places.school' },
-  'kids-tada-school-schulmanager': { icon: '🏫', name: 'problems.names.schulmanager', place: 'problems.places.school' },
-  'kids-tada-scanner-scansnap': { icon: '🖨️', name: 'problems.names.scanner', place: 'problems.places.modules' },
-  'kids-tada-scanner-classifier': { icon: '🗂️', name: 'problems.names.classifier', place: 'problems.places.modules' },
-  'kids-tada-storage': { icon: '☁️', name: 'problems.names.storage', place: 'problems.places.modules' },
-  'kids-tada-familylink': { icon: '📱', name: 'problems.names.familyLink', place: 'problems.places.familyLink' },
-  'kids-tada-steam': { icon: '🎮', name: 'problems.names.steam', place: 'problems.places.steam' },
-  'kids-tada-familysafety': { icon: '💻', name: 'problems.names.familySafety', place: 'problems.places.familySafety' },
+// Every module of the backend's REGISTRY has a line here (test_modules.py checks it).
+export const MODULES: Record<string, { icon: string; name: Key; place: Key; what: Key }> = {
+  'kids-tada-school-pronote': { icon: '🏫', name: 'problems.names.pronote', what: 'help.modules.what.pronote', place: 'problems.places.school' },
+  'kids-tada-school-schulmanager': { icon: '🏫', name: 'problems.names.schulmanager', what: 'help.modules.what.schulmanager', place: 'problems.places.school' },
+  'kids-tada-scanner-scansnap': { icon: '🖨️', name: 'problems.names.scanner', what: 'help.modules.what.scanner', place: 'problems.places.modules' },
+  'kids-tada-scanner-classifier': { icon: '🗂️', name: 'problems.names.classifier', what: 'help.modules.what.classifier', place: 'problems.places.modules' },
+  'kids-tada-storage': { icon: '☁️', name: 'problems.names.storage', what: 'help.modules.what.storage', place: 'problems.places.modules' },
+  'kids-tada-familylink': { icon: '📱', name: 'problems.names.familyLink', what: 'help.modules.what.familyLink', place: 'problems.places.familyLink' },
+  'kids-tada-steam': { icon: '🎮', name: 'problems.names.steam', what: 'help.modules.what.steam', place: 'problems.places.steam' },
+  'kids-tada-familysafety': { icon: '💻', name: 'problems.names.familySafety', what: 'help.modules.what.familySafety', place: 'problems.places.familySafety' },
 }
 const TEXTS = [
   'no_answer', 'no_child_linked', 'school_login_broken', 'school_no_login', 'kiosk_reads_pronote', 'scan_dir_missing',

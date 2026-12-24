@@ -4,7 +4,7 @@ import { DatabaseUpdatePopup, useDatabaseStatus } from './DatabaseUpdate'
 import { GoogleConnection, GoogleConnectionPopup, googleConnectionFrom } from './GoogleConnection'
 import { ConnectionsButton } from './SteamRenewal'
 import {
-  DemoBanner, EmptyColumnCard, HelpButton, HelpOverlay, HelpPointer, WelcomeScreen, taskSetupFrom, useHelpPointer,
+  DemoBanner, EmptyColumnCard, HelpButton, HelpOverlay, HelpPointer, WelcomeScreen, taskSetupFrom, useHelpPointer, type HelpTab,
   type TaskSetup,
 } from './Onboarding'
 import { translatorFor, useT } from './i18n'
@@ -2476,7 +2476,7 @@ export default function App() {
   const [confirmSeconds, setConfirmSeconds] = useState(() => loadCache<number>('confirmSeconds')?.data ?? 0)
   // There are children, but none on this screen: not the same as a first start.
   const [allHidden, setAllHidden] = useState(() => loadCache<boolean>('allHidden')?.data === true)
-  const [helpOpen, setHelpOpen] = useState(false)
+  const [help, setHelp] = useState<HelpTab | null>(null)
   const helpPointer = useHelpPointer()
   const [familyCoins, setFamilyCoins] = useState(0)
   const [familyCoinsGainedToday, setFamilyCoinsGainedToday] = useState(0)
@@ -2726,7 +2726,7 @@ export default function App() {
         </div>
         {/* ❓ Help, with "Getting started" (ADR-0056). Opening it also retires the pointer. */}
         <div className="shrink-0">
-          <HelpButton onOpen={() => { setHelpOpen(true); helpPointer.dismiss() }} />
+          <HelpButton onOpen={() => { setHelp('modules'); helpPointer.dismiss() }} />
         </div>
       </div>
       {activeCountdowns.map(countdown => {
@@ -2760,10 +2760,10 @@ export default function App() {
       )}
       {/* First run (ADR-0056): the demo child is labelled as such; a real household is shown
           once where help lives from now on. */}
-      {demo && children.length > 0 && <DemoBanner name={children[0].name} onNext={() => setHelpOpen(true)} />}
+      {demo && children.length > 0 && <DemoBanner name={children[0].name} onNext={() => setHelp('start')} />}
       {!demo && children.length > 0 && !helpPointer.seen && <HelpPointer onDismiss={helpPointer.dismiss} />}
-      {helpOpen && (
-        <HelpOverlay api={API} demoName={demo ? children[0]?.name ?? null : null} onClose={() => setHelpOpen(false)} />
+      {help && (
+        <HelpOverlay api={API} demoName={demo ? children[0]?.name ?? null : null} firstTab={help} onClose={() => setHelp(null)} />
       )}
       {/* No child configured: the Welcome screen and its checklist instead of empty columns. */}
       {children.length === 0 && allHidden && (

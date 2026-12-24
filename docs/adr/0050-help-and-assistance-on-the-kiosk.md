@@ -4,9 +4,9 @@
 **Status:** **Accepted** (2026-12-13), with the household's answers to the open questions
 recorded under [Decisions taken](#decisions-taken). **Partly built:** the
 ❓ Help button exists, with a "Getting started" tab
-([ADR-0056](0056-first-run-onboarding.md)) and a questions tab
-([ADR-0074](0074-frequently-asked-questions.md)). The Modules, Documentation and "Ask an AI" tabs are not
-built yet. Depends on [ADR-0051](0051-multi-language-ui.md) for its texts.
+([ADR-0056](0056-first-run-onboarding.md)), a questions tab
+([ADR-0074](0074-frequently-asked-questions.md)), and since 2026-12-24 the Modules and "Ask an AI" tabs with their
+phone page ([as built](#as-built-2026-12-24)). The Documentation tab is not built yet. Depends on [ADR-0051](0051-multi-language-ui.md) for its texts.
 
 **See also:** [ADR-0043](0043-admin-modules-panel-and-tabs.md) (the module registry) ·
 [ADR-0048](0048-steam-playtime-rewards.md) (the kiosk's ⚙️ Connexions) ·
@@ -128,6 +128,24 @@ built: the repository itself will be open-sourced later, and GitHub renders its 
   in the same PR.
 - **A new tab in the `child-reachable-surfaces` checklist** (ADR-0049): help pages are read-only,
   hold no secret, and never link into Admin.
+
+## As built, 2026-12-24
+
+Modules and "Ask an AI" follow the decision above, except:
+
+- **The phone page is `http://<kiosk>/?ask=<topic>`**, not `/help/ask`: the public demo is a folder of files, where any other path
+  is a 404. The topic is the container without `kids-tada-` (`steam`, `school-pronote`), or `general`.
+- **`GET /kiosk/modules` already existed** for the ⚙️ ([ADR-0078](0078-settings-in-admin-not-in-env.md)). It gained a list of all modules,
+  with their state only.
+- **A tap on a module opens its two QR codes**, one module at a time: a phone facing a wall of codes reads the wrong one.
+- **The parent's question has a field of its own.** The context that goes along is folded under it, to read before sending.
+- **One question per state, not per module:** set it up, repair it, or an open question. So a module has two texts per language, its
+  name and what it does, not three. TypeScript checks the languages, and `test_modules.py` that no module is forgotten.
+- **"Another assistant"** is the *Copy* button.
+- **Eight modules:** the optional ones. The OneDrive engines count as part of the storage module, and Pronote, whose container always
+  runs, counts as not set up while no child is connected.
+- **The repository's address is not in the question** while the repository is private (`AskPage.tsx`, `ask.context`), and the texts
+  under the guide codes (`help.modules.guideText`) say that GitHub asks for an account. Both change on the day it is public.
 
 ## Consequences
 
