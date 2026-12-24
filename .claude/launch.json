@@ -31,6 +31,19 @@
       "port": 12345
     },
     {
+      "name": "screen-demo",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "screen",
+        "preview:demo",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
+      "port": 4173
+    },
+    {
       "name": "steam",
       "runtimeExecutable": "modules/steam/.venv/Scripts/python",
       "runtimeArgs": [
