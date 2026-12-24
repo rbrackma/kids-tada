@@ -13,7 +13,7 @@ const LANGS: Lang[] = ['fr', 'en', 'de']
 const TEXTS = {
   fr: {
     demo: 'Démo : une famille inventée. Rien ne quitte ton navigateur.', kiosk: 'sur une tablette dans ton salon', admin: 'sur ton téléphone',
-    what: 'Que veux-tu essayer ?', language: 'Langue', again: 'Recommencer', install: 'L’installer chez soi',
+    home: 'Retour au site', what: 'Que veux-tu essayer ?', language: 'Langue', again: 'Recommencer', install: 'L’installer chez soi',
     hello: 'Bienvenue chez Emma et Leo !', left: 'À gauche, ce que les enfants voient : l’écran du salon.', right: 'À droite, ce que toi, parent, tu vois : Admin, sur ton téléphone.',
     any: 'Tu passes de l’un à l’autre quand tu veux, avec ces deux grands boutons.', show: 'Montre-moi quoi essayer', alone: 'Je regarde seul',
     list: 'Choisis une histoire : je te guide pas à pas. Tu ne sais pas où commencer ? Prends la première.', first: 'Commence ici', seen: '{n} sur {all} déjà vues', bravo: 'Bravo, c’est vu !',
@@ -22,7 +22,7 @@ const TEXTS = {
   },
   en: {
     demo: 'Demo: a made-up family. Nothing leaves your browser.', kiosk: 'on a tablet in your living room', admin: 'on your phone',
-    what: 'What do you want to try?', language: 'Language', again: 'Start over', install: 'Install it at home',
+    home: 'Back to the site', what: 'What do you want to try?', language: 'Language', again: 'Start over', install: 'Install it at home',
     hello: 'Welcome to Emma and Leo’s home!', left: 'On the left, what the children see: the screen in the living room.', right: 'On the right, what you see as a parent: Admin, on your phone.',
     any: 'Switch from one to the other whenever you like, with these two big buttons.', show: 'Show me what to try', alone: 'I’ll look around myself',
     list: 'Pick a story and I’ll guide you step by step. Not sure where to start? Take the first one.', first: 'Start here', seen: '{n} of {all} seen', bravo: 'Well done, that’s one more!',
@@ -31,7 +31,7 @@ const TEXTS = {
   },
   de: {
     demo: 'Demo: eine erfundene Familie. Nichts verlässt deinen Browser.', kiosk: 'auf einem Tablet im Wohnzimmer', admin: 'auf deinem Handy',
-    what: 'Was möchtest du ausprobieren?', language: 'Sprache', again: 'Von vorn', install: 'Zu Hause installieren',
+    home: 'Zurück zur Webseite', what: 'Was möchtest du ausprobieren?', language: 'Sprache', again: 'Von vorn', install: 'Zu Hause installieren',
     hello: 'Willkommen bei Emma und Leo!', left: 'Links siehst du, was die Kinder sehen: den Bildschirm im Wohnzimmer.', right: 'Rechts siehst du, was du als Elternteil siehst: Admin auf deinem Handy.',
     any: 'Mit diesen zwei großen Knöpfen wechselst du jederzeit hin und her.', show: 'Zeig mir, was ich ausprobieren kann', alone: 'Ich schaue mich allein um',
     list: 'Such dir eine Geschichte aus, ich führe dich Schritt für Schritt. Du weißt nicht, wo anfangen? Nimm die erste.', first: 'Fang hier an', seen: '{n} von {all} gesehen', bravo: 'Super, wieder eine geschafft!',
@@ -46,6 +46,8 @@ const CSS = `
 [data-demo] button,[data-demo] a{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-decoration:none}
 [data-demo] :focus-visible{outline:3px solid #fcd34d;outline-offset:2px}
 .dt-bar{zoom:var(--z,1);position:sticky;top:0;z-index:40;flex:none;background:#1e1b4b;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px}
+.dt-home{flex:none;display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 14px!important;border:2px solid rgba(255,255,255,.55)!important;border-radius:99px;font-size:15px!important;font-weight:700!important;white-space:nowrap}
+.dt-home:hover{background:rgba(255,255,255,.18)!important}
 .dt-sides{display:flex;gap:8px;flex:1 1 420px;max-width:620px}
 .dt-sides a{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:14px;background:rgba(255,255,255,.12)!important;line-height:1.2}
 .dt-sides a:hover{background:rgba(255,255,255,.22)!important}
@@ -74,7 +76,7 @@ const CSS = `
 .dt-list li button:hover{background:#e0e7ff}.dt-list li button.seen{background:#ecfdf5}
 .dt-list li b{width:24px;text-align:right;font-weight:800}.dt-list li span{flex:1;line-height:1.25}.dt-list li small{font-size:13px;white-space:nowrap}
 .dt-list li em{display:inline-block;font-style:normal;font-size:12px;font-weight:800;background:#fbbf24;color:#451a03;border-radius:99px;padding:1px 8px}
-.dt-phone .dt-sides{flex-basis:100%}.dt-phone .dt-sides a{padding:6px 9px;gap:7px}.dt-phone .dt-sides b{font-size:14.5px}.dt-phone .dt-sides small{font-size:12px}.dt-phone .dt-sides i{font-size:21px}.dt-phone .dt-wide{display:none!important}.dt-phone .dt-more{flex-wrap:nowrap;gap:2px}.dt-phone .dt-more button{padding:4px 7px!important;min-width:32px}.dt-phone [data-demo] .dt-sun,.dt-phone[data-demo] .dt-sun{padding:7px 12px!important;font-size:14px}
+.dt-phone .dt-bar{gap:7px}.dt-phone .dt-home{margin-right:auto;min-height:32px;padding:3px 12px!important;font-size:14px!important}.dt-phone .dt-sides{flex-basis:100%}.dt-phone .dt-sides a{padding:6px 9px;gap:7px}.dt-phone .dt-sides b{font-size:14.5px}.dt-phone .dt-sides small{font-size:12px}.dt-phone .dt-sides i{font-size:21px}.dt-phone .dt-wide{display:none!important}.dt-phone .dt-more{flex-wrap:nowrap;gap:2px}.dt-phone .dt-more button{padding:4px 7px!important;min-width:32px}.dt-phone [data-demo] .dt-sun,.dt-phone[data-demo] .dt-sun{padding:7px 12px!important;font-size:14px}
 `
 const LAYOUT: Record<Side, string> = {
   // The wall screen fills what the bar leaves; Admin scrolls under it, and its own header stops below it.
@@ -126,7 +128,7 @@ export function startTour(side: Side, words: Words): void {
   const bar = add('div', 'dt-bar')
   const sideButton = (where: Side, icon: string, name: string, text: string) =>
     `<a href="${address(where)}" data-side="${where}" ${where === side ? 'aria-current="page"' : ''}><i aria-hidden="true">${icon}</i><span><b>Kids-TaDa ${name}</b><small>${text}</small></span></a>`
-  bar.innerHTML = `<nav class="dt-sides">${sideButton('kiosk', '📺', 'Kiosk', t.kiosk)}${sideButton('admin', '📱', 'Admin', t.admin)}</nav>
+  bar.innerHTML = `<a class="dt-home" href="../?lang=${lang}"><span aria-hidden="true">←</span> ${t.home}</a><nav class="dt-sides">${sideButton('kiosk', '📺', 'Kiosk', t.kiosk)}${sideButton('admin', '📱', 'Admin', t.admin)}</nav>
     <div class="dt-more"><button class="dt-sun" data-do="list">🎯 ${t.what}</button>
     <span role="group" aria-label="${t.language}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === lang}">${l.toUpperCase()}</button>`).join('')}</span>
     <button data-do="again" title="${t.again}" aria-label="${t.again}">↺</button>

@@ -1,7 +1,7 @@
 name: wf-3-pages
 
 # The project's site: the product page, and the kiosk and Admin with a made-up household, no backend:
-# https://rbrackma.github.io/kids-tada/ (ADR-0058, docs/how-to/publish-the-demo.md). `vite build --mode demo`
+# https://kidstada.fr (ADR-0058, docs/how-to/publish-the-demo.md). `vite build --mode demo`
 # swaps the apps' requests for in-browser sample data; their real builds are untouched.
 #
 # - Every pull request that touches one of them, unless it is a draft, builds the site, so it can't silently break.

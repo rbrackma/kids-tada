@@ -1,7 +1,7 @@
 # How-To: Run and Publish the Site and Its Demos
 
 The project's site has three parts: the product page, the kiosk demo and the Admin demo. Both demos show a made-up family, Emma and
-Leo, without a backend. Once published it lives at **https://rbrackma.github.io/kids-tada/**. Why and how it works:
+Leo, without a backend. Once published it lives at **https://kidstada.fr**. Why and how it works:
 [ADR-0058](../adr/0058-public-demo-on-github-pages.md).
 
 ## Run it on your PC
@@ -54,7 +54,7 @@ the kiosk, Admin or `site/` republishes the site.
 Until step 2, the workflow only *builds* the demo (on pull requests and on `main`) and skips the
 deploy: a private repository, or one with Pages off, stays green.
 
-**Check it worked:** open https://rbrackma.github.io/kids-tada/. You see the product page.
+**Check it worked:** open https://kidstada.fr. You see the product page.
 **Try the demo** opens the demo, with two big buttons at the top, Kiosk and Admin.
 
 **If it didn't:**

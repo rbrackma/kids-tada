@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20
 **Status:** **Accepted** (2026-12-20). The steps below are a checklist. **Done on 2026-12-24:** A, B, D, and C without the
-container images. The repository is public, with the demo at <https://rbrackma.github.io/kids-tada/>.
+container images. The repository is public, with the demo at <https://kidstada.fr>.
 Pull request numbers up to #210 belong to `kids-tada-private`.
 
 **See also:**

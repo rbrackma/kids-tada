@@ -11,7 +11,7 @@ This is what runs every day at the author's home.
 | Part | What | Notes |
 |------|------|-------|
 | Network | A **local Wi-Fi network with internet access** | The screen reaches the server over the home network. The server needs internet for Google Tasks, the school module (Pronote or Schulmanager), GIFs and automatic updates |
-| Server | A **Synology NAS with at least 4 GB of RAM** (here a DS925+, [example on Amazon.fr](https://www.amazon.fr/dp/B0F43SZHWV)) | The whole stack uses about 0.6 GB of RAM and a few percent of one CPU core. See *What it costs to run* in the [main README](../README.md#what-it-costs-to-run). Setup: [deploy on a Synology NAS](../docs/how-to/deploy-on-synology-nas.md) |
+| Server | A **Synology NAS with at least 4 GB of RAM** and an Intel or AMD processor | The whole stack uses about 0.6 GB of RAM and a few percent of one CPU core. See *What it costs to run* in the [main README](../README.md#what-it-costs-to-run). Setup: [deploy on a Synology NAS](../docs/how-to/deploy-on-synology-nas.md) |
 | Screen | A **14-inch Android tablet, about 250 €** ([example on Amazon.de](https://www.amazon.de/dp/B09FL2MHQB)) | **Portrait** (vertical), on a stand or wall mount, always on its charger. Runs Fully Kiosk Browser on the kiosk page (`http://<NAS-IP>:12345`). Setup: [Android tablet kiosk](../docs/how-to/setup-android-tablet.md) |
 
 Why a tablet rather than a Raspberry Pi and a separate touchscreen: the tablet is one device with
