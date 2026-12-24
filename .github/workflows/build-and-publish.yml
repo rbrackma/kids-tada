@@ -107,7 +107,7 @@ jobs:
             context: ./modules/familysafety
             dockerfile: ./modules/familysafety/Dockerfile
           - service: kids-tada-kiosk-ui
-            context: ./frontend
+            context: .
             dockerfile: ./frontend/apps/screen/Dockerfile
           - service: kids-tada-admin-ui
             context: .

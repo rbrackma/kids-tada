@@ -4,6 +4,8 @@ import legacy from '@vitejs/plugin-legacy'
 import type { Plugin } from 'vite'
 import qrcode from 'qrcode-generator'
 import { transformSync } from '@babel/core'
+import { createReadStream, statSync } from 'node:fs'
+import path from 'node:path'
 
 // Old tablets make good wall screens, but Vite's default build only runs on Safari 14+:
 // on an older iPad the script fails to parse and the kiosk stays black. plugin-legacy adds
@@ -66,6 +68,25 @@ function es5Polyfills(): Plugin {
   }
 }
 
+// The doc-as-code pages of ❓ Help (ADR-0050), while developing. In the image, nginx serves them.
+const DOC_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.json': 'application/json' }
+
+function docPages(): Plugin {
+  return {
+    name: 'doc-pages',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = (req.url ?? '').split('?')[0].replace(/\/$/, '/index.html')
+        if (!/^\/doc-as-code-(architecture|specifications|database)\/[\w./-]+$/.test(url) || url.includes('..')) return next()
+        const file = path.join(server.config.root, '../../..', url)
+        if (!statSync(file, { throwIfNoEntry: false })?.isFile()) { res.statusCode = 404; res.end(); return }
+        res.setHeader('Content-Type', DOC_TYPES[path.extname(file)] ?? 'text/plain; charset=utf-8')
+        createReadStream(file).pipe(res)
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
@@ -79,6 +100,7 @@ export default defineConfig(({ mode }) => ({
       additionalLegacyPolyfills: ['whatwg-fetch'],
     }),
     es5Polyfills(),
+    docPages(),
   ],
   // terser, not Vite's default (oxc): oxc rewrites the old-tablet bundle with template literals,
   // which iOS 9 can't read. scripts/check-old-tablets.mjs fails when that bundle isn't ES5.

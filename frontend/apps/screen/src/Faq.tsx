@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { faqIn, useLanguage, type FaqPage } from '@kids-tada/i18n'
+import { HAS_DOC_PAGES } from './DocPages'
 import { useT } from './i18n'
 
 /** The « Questions » tab of ❓ Help (ADR-0074). The same questions as in Admin; one answer open at a time. */
@@ -24,7 +25,7 @@ export default function Faq({ onOpenPage }: { onOpenPage: (page: FaqPage) => voi
                 {open === item.id && (
                   <div className="px-5 pb-5 max-w-3xl text-lg">
                     {item.paragraphs.map(p => <p key={p} className="mb-3 whitespace-pre-line">{p}</p>)}
-                    {item.page && (
+                    {item.page && HAS_DOC_PAGES && (
                       <button
                         onClick={() => item.page && onOpenPage(item.page)}
                         className="px-4 py-2 rounded-full bg-blue-600 text-white font-bold active:scale-95 transition-all"

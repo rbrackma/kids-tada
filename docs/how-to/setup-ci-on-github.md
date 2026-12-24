@@ -56,7 +56,7 @@ changes on the NAS.
   | Image = container | Build context | Dockerfile |
   |---|---|---|
   | `kids-tada-backend` | `./backend` | `backend/Dockerfile` |
-  | `kids-tada-kiosk-ui` | `./frontend` | `frontend/apps/screen/Dockerfile` |
+  | `kids-tada-kiosk-ui` | `.` (repo root — also bundles the three `doc-as-code-*/` pages) | `frontend/apps/screen/Dockerfile` |
   | `kids-tada-admin-ui` | `.` (repo root — also bundles `doc-as-code-architecture/`, `doc-as-code-specifications/`, `doc-as-code-database/`, `docs/`) | `frontend/apps/admin/Dockerfile` |
   | `kids-tada-school-pronote` | `./modules/pronote` | `modules/pronote/Dockerfile` |
   | `kids-tada-scanner-scansnap` | `./modules/scan` | `modules/scan/Dockerfile` |

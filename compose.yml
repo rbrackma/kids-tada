@@ -324,8 +324,8 @@ services:
     image: ghcr.io/rbrackma/kids-tada/kids-tada-kiosk-ui:latest
     container_name: kids-tada-kiosk-ui
     build:
-      context: ./frontend
-      dockerfile: apps/screen/Dockerfile
+      context: .
+      dockerfile: frontend/apps/screen/Dockerfile
       args: *build-args
       labels: *local-build
     ports:

@@ -100,8 +100,7 @@ jobs:
         run: |
           for file in $(git ls-files '*Dockerfile'); do
             case "$file" in
-              frontend/apps/admin/*) context=. ;;
-              frontend/*) context=frontend ;;
+              frontend/*) context=. ;;
               *) context=$(dirname "$file") ;;
             esac
             echo "::group::$file"

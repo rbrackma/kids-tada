@@ -4,8 +4,8 @@
 .git/
 .venv/
 venv/
-node_modules/
-dist/
+**/node_modules/
+**/dist/
 .pnpm-store/
 __pycache__/
 *.db

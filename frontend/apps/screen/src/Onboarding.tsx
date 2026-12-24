@@ -4,7 +4,7 @@
 // secret (ADR-0049): list titles at most, never a task, a token or a path.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { FaqPage } from '@kids-tada/i18n'
+import { DocTiles, DocViewer, HAS_DOC_PAGES, HelpDocs, type DocPage } from './DocPages'
 import Faq from './Faq'
 import { HelpAsk, HelpModules } from './HelpModules'
 import { LinkQrCode } from './HomeworkLinks'
@@ -15,11 +15,6 @@ export const GUIDE_URL = `${REPO}/blob/main/docs/how-to/get-started.md`
 const CONTRIBUTING_URL = `${REPO}/blob/main/CONTRIBUTING.md`
 const STATUS_REFRESH_MS = 30_000
 const HELP_POINTER_KEY = 'help_pointer_seen'
-
-// The doc-as-code pages are served by the Admin container, on the same host as the kiosk.
-function docPageUrl(page: string): string {
-  return `${window.location.protocol}//${window.location.hostname}:9999/${page}/`
-}
 
 // ─── Why a column is empty ────────────────────────────────────────────────────
 
@@ -202,51 +197,29 @@ function Checklist({ api, demoName }: { api: string; demoName: string | null }) 
   )
 }
 
-// ─── The three big links ──────────────────────────────────────────────────────
+// ─── The big links ────────────────────────────────────────────────────────────
 
-function Viewer({ url, onClose }: { url: string; onClose: () => void }) {
+/** GitHub refuses to be framed, so it is a QR code only. */
+function GithubTile() {
   const t = useT()
-  return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black/80 flex flex-col p-3 gap-2">
-      <button onClick={onClose} className="self-end text-lg font-bold px-4 py-2 rounded-full bg-white text-gray-800 active:scale-95">
-        ✕ {t('onboarding.viewerClose')}
-      </button>
-      <iframe src={url} title={url} className="flex-1 w-full rounded-2xl bg-white" />
-    </div>,
-    document.body,
-  )
-}
-
-function LinkTile({ icon, title, text, url, openHere }: {
-  icon: string; title: string; text: string; url: string; openHere: boolean
-}) {
-  const t = useT()
-  const [open, setOpen] = useState(false)
-  // The doc-as-code pages open in the kiosk; GitHub refuses to be framed, so it is a QR only.
-  const body = (
-    <>
+  return (
+    <div className="flex-1 min-w-[18rem] flex items-center gap-3 rounded-3xl border-2 border-gray-200 bg-white p-4">
       <div className="flex-1 flex flex-col items-start gap-1 text-left">
-        <span className="text-4xl" aria-hidden="true">{icon}</span>
-        <span className="text-xl font-extrabold leading-tight">{title}</span>
-        <span className="text-sm text-gray-500">{text}</span>
-        <span className="text-xs text-gray-400 mt-1">{openHere ? t('onboarding.tapToOpen') : t('onboarding.scanToOpen')}</span>
+        <span className="text-4xl" aria-hidden="true">🐙</span>
+        <span className="text-xl font-extrabold leading-tight">{t('onboarding.githubTitle')}</span>
+        <span className="text-sm text-gray-500">{t('onboarding.githubText')}</span>
+        <span className="text-xs text-gray-400 mt-1">{t('onboarding.scanToOpen')}</span>
       </div>
-      <LinkQrCode url={url} size={104} />
-    </>
+      <LinkQrCode url={CONTRIBUTING_URL} size={104} />
+    </div>
   )
-  const box = 'flex-1 min-w-[18rem] flex items-center gap-3 rounded-3xl border-2 border-gray-200 bg-white p-4'
-  return openHere ? (
-    <>
-      <button onClick={() => setOpen(true)} className={`${box} hover:border-blue-400 active:scale-[0.98] transition-all`}>{body}</button>
-      {open && <Viewer url={url} onClose={() => setOpen(false)} />}
-    </>
-  ) : <div className={box}>{body}</div>
 }
 
-/** Welcome, the three links, and the live checklist. The whole Welcome screen while no child
- *  is configured; the "Getting started" tab of ❓ Help afterwards. */
-export function GettingStarted({ api, demoName }: { api: string; demoName: string | null }) {
+/** Welcome, the links, and the live checklist. The whole Welcome screen while no child is configured;
+ *  the "Getting started" tab of ❓ Help afterwards, whose documentation has a tab of its own. */
+function GettingStarted({ api, demoName, docs }: { api: string; demoName: string | null; docs: boolean }) {
   const t = useT()
+  const [page, setPage] = useState<DocPage | null>(null)
   return (
     <div className="flex flex-col gap-4 text-gray-800">
       <div className="text-center flex flex-col gap-1">
@@ -254,10 +227,9 @@ export function GettingStarted({ api, demoName }: { api: string; demoName: strin
         <p className="text-lg text-gray-600 max-w-3xl mx-auto">{t('onboarding.intro')}</p>
       </div>
       <div className="flex flex-wrap gap-4">
-        <LinkTile icon="📐" title={t('onboarding.specTitle')} text={t('onboarding.specText')} url={docPageUrl('doc-as-code-specifications')} openHere />
-        <LinkTile icon="🏗️" title={t('onboarding.docTitle')} text={t('onboarding.docText')} url={docPageUrl('doc-as-code-architecture')} openHere />
-        <LinkTile icon="🗄️" title={t('onboarding.dbTitle')} text={t('onboarding.dbText')} url={docPageUrl('doc-as-code-database')} openHere />
-        <LinkTile icon="🐙" title={t('onboarding.githubTitle')} text={t('onboarding.githubText')} url={CONTRIBUTING_URL} openHere={false} />
+        {docs && HAS_DOC_PAGES && <DocTiles onOpen={setPage} />}
+        <GithubTile />
+        {page && <DocViewer page={page} onClose={() => setPage(null)} />}
       </div>
       <div className="rounded-3xl bg-white border-2 border-gray-200 px-5 py-4">
         <h2 className="text-2xl font-extrabold mb-1">{t('onboarding.nextSteps')}</h2>
@@ -270,7 +242,7 @@ export function GettingStarted({ api, demoName }: { api: string; demoName: strin
 export function WelcomeScreen({ api, demoName }: { api: string; demoName: string | null }) {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-gray-50 p-5">
-      <div className="max-w-6xl mx-auto"><GettingStarted api={api} demoName={demoName} /></div>
+      <div className="max-w-6xl mx-auto"><GettingStarted api={api} demoName={demoName} docs /></div>
     </div>
   )
 }
@@ -291,16 +263,16 @@ export function HelpButton({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-export type HelpTab = 'modules' | 'start' | 'faq' | 'ask'
+export type HelpTab = 'modules' | 'start' | 'faq' | 'docs' | 'ask'
 
 export function HelpOverlay({ api, demoName, firstTab, onClose }: {
   api: string; demoName: string | null; firstTab: HelpTab; onClose: () => void
 }) {
   const t = useT()
   const [tab, setTab] = useState<HelpTab>(firstTab)
-  const [page, setPage] = useState<FaqPage | null>(null)
+  const [page, setPage] = useState<DocPage | null>(null)
   const tabClass = (active: boolean) =>
-    `px-4 py-2 font-bold border-b-4 ${active ? 'text-blue-600 border-blue-500' : 'text-gray-500 border-transparent'}`
+    `px-2.5 lg:px-4 py-2 whitespace-nowrap font-bold border-b-4 ${active ? 'text-blue-600 border-blue-500' : 'text-gray-500 border-transparent'}`
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-gray-50 rounded-3xl shadow-2xl w-full max-w-6xl max-h-[94vh] overflow-y-auto p-6 flex flex-col gap-4" onClick={e => e.stopPropagation()}>
@@ -308,17 +280,17 @@ export function HelpOverlay({ api, demoName, firstTab, onClose }: {
           <h2 className="text-2xl font-bold">❓ {t('help.title')}</h2>
           <button onClick={onClose} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('help.close')}>✕</button>
         </div>
-        {/* ADR-0050's Documentation tab joins these later. */}
-        <div className="flex gap-2 border-b border-gray-200">
-          {(['modules', 'start', 'faq', 'ask'] as const).map(id => (
+        <div className="flex gap-1 lg:gap-2 border-b border-gray-200">
+          {(['modules', 'start', 'faq', 'docs', 'ask'] as const).filter(id => id !== 'docs' || HAS_DOC_PAGES).map(id => (
             <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} className={tabClass(tab === id)}>{t(`help.tab.${id}`)}</button>
           ))}
         </div>
         {tab === 'modules' && <HelpModules api={api} />}
-        {tab === 'start' && <GettingStarted api={api} demoName={demoName} />}
+        {tab === 'start' && <GettingStarted api={api} demoName={demoName} docs={false} />}
         {tab === 'faq' && <Faq onOpenPage={setPage} />}
+        {tab === 'docs' && <HelpDocs onOpen={setPage} />}
         {tab === 'ask' && <HelpAsk />}
-        {page && <Viewer url={docPageUrl(`doc-as-code-${page}`)} onClose={() => setPage(null)} />}
+        {page && <DocViewer page={page} onClose={() => setPage(null)} />}
       </div>
     </div>,
     document.body,

@@ -199,7 +199,14 @@ export const en: Same<typeof fr> = {
     button: 'Help',
     title: 'Help',
     close: 'Close',
-    tab: { modules: 'Modules', start: 'Getting started', faq: 'Questions', ask: 'Ask an AI' },
+    tab: { modules: 'Modules', start: 'Getting started', faq: 'Questions', docs: 'Documentation', ask: 'Ask an AI' },
+    docs: {
+      intro: 'How Kids-TaDa is made and what it keeps, with diagrams. For the curious: nothing to set here.',
+      note: 'In English only. The diagrams and tables need the internet.',
+      onPhone: 'Scan to read it on your phone.',
+      onComputer: 'This address opens on a parent’s computer, not here.',
+      private: 'For now, you have to be signed in to GitHub with an account that can open the project.',
+    },
     modules: {
       loading: 'One moment…',
       unavailable: 'The list of modules isn’t coming: Kids-TaDa isn’t answering, or isn’t up to date. A parent can look under “Getting started”.',

@@ -203,7 +203,14 @@ export const fr = {
     button: 'Aide',
     title: 'Aide',
     close: 'Fermer',
-    tab: { modules: 'Modules', start: 'Bien démarrer', faq: 'Questions', ask: 'Demander à une IA' },
+    tab: { modules: 'Modules', start: 'Bien démarrer', faq: 'Questions', docs: 'Documentation', ask: 'Demander à une IA' },
+    docs: {
+      intro: 'Comment Kids-TaDa est fait et ce qu’il garde, avec des schémas. Pour les curieux : rien à y régler.',
+      note: 'En anglais seulement. Les schémas et les tableaux ont besoin d’Internet.',
+      onPhone: 'Scanne pour le lire sur ton téléphone.',
+      onComputer: 'Cette adresse s’ouvre sur l’ordinateur d’un parent, pas ici.',
+      private: 'Pour l’instant, il faut être connecté à GitHub avec un compte qui a accès au projet.',
+    },
     modules: {
       loading: 'Un instant…',
       unavailable: 'La liste des modules n’arrive pas : Kids-TaDa ne répond pas, ou n’est pas à jour. Un parent peut regarder dans « Bien démarrer ».',

@@ -2,11 +2,11 @@
 
 **Date:** 2026-12-13
 **Status:** **Accepted** (2026-12-13), with the household's answers to the open questions
-recorded under [Decisions taken](#decisions-taken). **Partly built:** the
-❓ Help button exists, with a "Getting started" tab
+recorded under [Decisions taken](#decisions-taken). **Built:** the
+❓ Help button, with a "Getting started" tab
 ([ADR-0056](0056-first-run-onboarding.md)), a questions tab
-([ADR-0074](0074-frequently-asked-questions.md)), and since 2026-12-24 the Modules and "Ask an AI" tabs with their
-phone page ([as built](#as-built-2026-12-24)). The Documentation tab is not built yet. Depends on [ADR-0051](0051-multi-language-ui.md) for its texts.
+([ADR-0074](0074-frequently-asked-questions.md)), and since 2026-12-24 the Modules, Documentation and "Ask an AI" tabs with the
+phone page ([as built](#as-built-2026-12-24)). Depends on [ADR-0051](0051-multi-language-ui.md) for its texts.
 
 **See also:** [ADR-0043](0043-admin-modules-panel-and-tabs.md) (the module registry) ·
 [ADR-0048](0048-steam-playtime-rewards.md) (the kiosk's ⚙️ Connexions) ·
@@ -146,6 +146,17 @@ Modules and "Ask an AI" follow the decision above, except:
   runs, counts as not set up while no child is connected.
 - **The repository's address is not in the question** while the repository is private (`AskPage.tsx`, `ask.context`), and the texts
   under the guide codes (`help.modules.guideText`) say that GitHub asks for an account. Both change on the day it is public.
+
+The Documentation tab, except:
+
+- **Three pages, not two:** the database page came later. The Welcome screen, before the first child, has the same buttons.
+- **The kiosk serves the pages itself** (its image is built from the repository's root, like Admin's). Until now it loaded them from
+  Admin's port.
+- **No link leaves the viewer.** Links between the pages and inside them work. Any other shows a QR code: `docs/` and the pages' own files
+  on GitHub, other sites as they are. Links to `localhost`, such as the API's pages, say that they are for a parent's computer.
+- **On a phone, `http://<kiosk>/docs/…` goes on to GitHub**, so these links also work there.
+- **Offline, the tables are missing too**, not only the diagrams: both are drawn by scripts from a CDN.
+- **The public demo has no Documentation tab** while the repository is private: the demo would publish it.
 
 ## Consequences
 
