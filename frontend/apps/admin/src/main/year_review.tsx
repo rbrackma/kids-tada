@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { useT } from '../i18n'
 import { API, ChildSummary, playMinutes, useRewardUnitIcon } from '../shared'
-import { ChildPicker, Section } from '../ui'
+import { ChildPicker, Note, Section, Switch } from '../ui'
 
 // Famille → 📊 Stats → 📖 (ADR-0064, step 5): one child's year, told as a story to look back on
 // together, and to print. Only what went well: penalties and half-done lists stay in Stats.
@@ -147,6 +147,32 @@ function Story({ review, child }: { review: Review; child: ChildSummary }) {
   )
 }
 
+/** The kiosk's card, around New Year: off until a parent switches it on. */
+function KioskCard() {
+  const t = useT()
+  const [on, setOn] = useState<boolean | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const url = `${API}/admin/year-review-card`
+  const answer = (r: Response) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+  useEffect(() => {
+    fetch(url).then(answer).then(d => setOn(d.enabled)).catch(() => setFailed(true))
+  }, [url])
+  const save = (enabled: boolean) => {
+    setFailed(false)
+    setSaving(true)
+    fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }) })
+      .then(answer).then(d => setOn(d.enabled)).catch(() => setFailed(true)).finally(() => setSaving(false))
+  }
+  if (on === null && !failed) return null
+  return (
+    <div className="card mt-4 flex flex-col gap-3 print:hidden">
+      {on !== null && <Switch on={on} title={t('yearReview.kiosk')} text={t('yearReview.kioskHelp')} disabled={saving} onClick={() => save(!on)} />}
+      {failed && <Note>{t('common.failed')}</Note>}
+    </div>
+  )
+}
+
 export function YearReview({ children, first }: { children: ChildSummary[]; first: string }) {
   const t = useT()
   const [chosen, setChosen] = useState(first)
@@ -206,6 +232,7 @@ export function YearReview({ children, first }: { children: ChildSummary[]; firs
           <button onClick={() => window.print()} className="btn btn-glass w-full mt-4">🖨️ {t('yearReview.print')}</button>
         </>
       )}
+      <KioskCard />
     </Section>
   )
 }

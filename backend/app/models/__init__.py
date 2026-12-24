@@ -392,6 +392,15 @@ class ConfirmDelaySettings(Base):
     seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
 
 
+class YearReviewCardSettings(Base):
+    """Whether the kiosk shows each child their year around New Year (ADR-0064). One row; none means off."""
+
+    __tablename__ = "year_review_card_settings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
 class LanguageSettings(Base):
     """The one household-wide interface language (ADR-0051): fr, en or de.
     The kiosk and Admin read it from GET /config. Household data (task titles,

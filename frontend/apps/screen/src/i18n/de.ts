@@ -163,6 +163,17 @@ export const de: Same<typeof fr> = {
       declined: 'heute nicht',
     },
   },
+  yearReview: {
+    button: "Dein Jahr {year}",
+    heading: "Bravo, {name}!",
+    close: "Schließen",
+    coins: "Du hast {count} {icon} verdient",
+    bestMonth: "Dein bester Monat: {month}, mit {coins} {icon}.",
+    rewards: { one: "Du hast dir {count} Belohnung gegönnt", other: "Du hast dir {count} Belohnungen gegönnt" },
+    pot: 'Kasse',
+    bonuses: { one: "Deine Eltern haben dir {count} Bonus gegeben ({coins} {icon})", other: "Deine Eltern haben dir {count} Boni gegeben ({coins} {icon})" },
+    quoted: "„{message}“",
+  },
   help: {
     button: 'Hilfe',
     title: 'Hilfe',

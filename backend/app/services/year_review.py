@@ -1,8 +1,10 @@
 """The year in review (ADR-0064, step 5): one child's year, told as a story in Admin.
 
 The same figures as 📊 Stats, from the same functions, so the two never disagree. Only what is good
-to look back on together: coins lost, penalties and half-done lists stay in Stats. Nothing here
-writes anything.
+to look back on together: coins lost, penalties and half-done lists stay in Stats.
+
+The kiosk's card is a shorter version of it, off until a parent switches it on in Admin, and only
+there from Christmas to early January.
 """
 from __future__ import annotations
 
@@ -11,12 +13,16 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app.models import RewardPurchase, TaskDayCount
+from app.models import RewardPurchase, TaskDayCount, YearReviewCardSettings
 from app.services import stats
 from app.services.coins import pooled_child_ids
 
 KINDS = ("year", "school_year")
 POT = "common"
+
+_SETTINGS_ID = "global"
+CARD_FROM = (12, 25)  # month, day: both included, over New Year
+CARD_UNTIL = (1, 6)
 
 
 def default_day(kind: str, today: date) -> date:
@@ -98,3 +104,31 @@ def year_review(db: Session, child_id: str, kind: str = "year", day: date | None
         "countdowns_in_time": stats._countdowns(db, ids, period)["in_time"],
         "recorded_since": stats.recorded_since(db),
     }
+
+
+def card_enabled(db: Session) -> bool:
+    row = db.get(YearReviewCardSettings, _SETTINGS_ID)
+    return row is not None and row.enabled
+
+
+def set_card_enabled(db: Session, enabled: bool) -> None:
+    row = db.get(YearReviewCardSettings, _SETTINGS_ID)
+    if row is None:
+        row = YearReviewCardSettings(id=_SETTINGS_ID)
+        db.add(row)
+    row.enabled = enabled
+    db.commit()
+
+
+def card_season(day: date) -> bool:
+    return (day.month, day.day) >= CARD_FROM or (day.month, day.day) <= CARD_UNTIL
+
+
+def kiosk_card(db: Session, child_id: str) -> dict | None:
+    """What the child's own column shows, or None when there is nothing to show today."""
+    if not card_enabled(db) or not card_season(stats.today_local()):
+        return None
+    review = year_review(db, child_id)
+    if not (review["coins"]["earned"] or review["rewards"] or review["bonuses"]["count"]):
+        return None
+    return {"year": int(review["period"]["start"][:4]), **{k: review[k] for k in ("coins", "rewards", "bonuses")}}

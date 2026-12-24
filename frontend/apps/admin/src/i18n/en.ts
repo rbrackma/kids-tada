@@ -403,6 +403,8 @@ export const en: Same<typeof fr> = {
     help: 'Only what went well: penalties and half-done lists stay in the statistics. In January, it is the year that has just ended.',
     back: 'Statistics',
     print: 'Print',
+    kiosk: "Show it on the kiosk",
+    kioskHelp: "From 25 December to 6 January, each child can open their year in their own column: coins, best month, rewards, and bonuses with your messages. The kiosk follows within 5 minutes.",
     heading: 'Well done, {name}!',
     year: 'Your year {year}',
     running: "it isn't over yet",

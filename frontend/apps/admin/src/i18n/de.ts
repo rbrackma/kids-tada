@@ -403,6 +403,8 @@ export const de: Same<typeof fr> = {
     help: 'Nur was gut gelaufen ist: Strafen und halb erledigte Listen bleiben in der Statistik. Im Januar ist es das Jahr, das gerade zu Ende ging.',
     back: 'Statistik',
     print: 'Drucken',
+    kiosk: "Auf dem Kiosk zeigen",
+    kioskHelp: "Vom 25. Dezember bis 6. Januar kann jedes Kind sein Jahr in seiner Spalte öffnen: Münzen, bester Monat, Belohnungen und Boni mit euren Nachrichten. Der Kiosk zieht innerhalb von 5 Minuten nach.",
     heading: 'Bravo, {name}!',
     year: 'Dein Jahr {year}',
     running: 'es ist noch nicht zu Ende',

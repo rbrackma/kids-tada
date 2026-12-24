@@ -218,9 +218,18 @@ One PR each:
    year?" (`#family/stats/year`, `GET /stats/year-review`), per child, by calendar or school year, with a print button.
    In January it opens on the year that has just ended. It holds only what went well: coins lost and penalties are not
    even sent. The longest run counts days with every task of every list done; a day without a task (or with the NAS
-   off) neither counts nor breaks it. A child who shares the family pot also sees the pot's rewards. The kiosk card is
-   not built yet.*
+   off) neither counts nor breaks it. A child who shares the family pot also sees the pot's rewards.*
+
+   *Kiosk card done: off until a parent switches it on, under the same page in Admin. From 25 December to 6 January each
+   child's column has one more line, 📖 "Your year 2026"; a tap opens their year over their own column only, so two
+   children can each read theirs. It shows coins, best month, rewards and bonuses with their messages, and nothing else is
+   sent to the kiosk (`GET /kiosk/children/{id}/year-review`). A child with an empty year has no card. It is
+   never kept in the kiosk's offline copy: without the network, there is no card.*
 
    | Lina, on a computer | Hugo, printed |
    |---|---|
    | ![A child's year in Admin](assets/0064/year-review-desktop.webp) | ![The same on paper](assets/0064/year-review-print.webp) |
+
+   | On the kiosk | Both opened |
+   |---|---|
+   | ![One more line in each column](assets/0064/year-review-kiosk.webp) | ![Each child's year over their own column](assets/0064/year-review-kiosk-open.webp) |

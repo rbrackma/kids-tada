@@ -11,6 +11,7 @@ import { translatorFor, useT } from './i18n'
 
 type T = ReturnType<typeof useT>
 import { PlaytimeButton } from './PlaytimeCard'
+import { YearReviewCard } from './YearReviewCard'
 import {
   Countdown, SuperHeroBanner, SuperHeroChild, SuperHeroImages, SuperHeroLauncher, countdownFromActionResponse, fetchCountdownsForChild,
   normalizeSuperHeroImages, superHeroImageUrl,
@@ -2279,6 +2280,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           </div>
         )}
       </div>
+
+      {/* From Christmas to early January, when a parent switched it on (ADR-0064). */}
+      <YearReviewCard api={API} childId={childId} name={name} accent={accent} icon={icon} />
 
       <RewardBanner rewards={rewards} balance={coins} />
 

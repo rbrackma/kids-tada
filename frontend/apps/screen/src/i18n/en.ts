@@ -163,6 +163,17 @@ export const en: Same<typeof fr> = {
       declined: 'not today',
     },
   },
+  yearReview: {
+    button: "Your year {year}",
+    heading: "Well done, {name}!",
+    close: "Close",
+    coins: "You earned {count} {icon}",
+    bestMonth: "Your best month: {month}, with {coins} {icon}.",
+    rewards: { one: "You treated yourself to {count} reward", other: "You treated yourself to {count} rewards" },
+    pot: 'Pot',
+    bonuses: { one: "Your parents gave you {count} bonus ({coins} {icon})", other: "Your parents gave you {count} bonuses ({coins} {icon})" },
+    quoted: "“{message}”",
+  },
   help: {
     button: 'Help',
     title: 'Help',

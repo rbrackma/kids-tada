@@ -492,6 +492,7 @@ function route(method: string, url: URL, body: unknown): Reply {
         return ok(SUPER_STOP_OPTIONS.map(o => ({ child_id: o.childId, label: tr(o.label) })))
     }
     if (parts[0] === 'kiosk' && parts[1] === 'children' && parts[3] === 'playtime') return ok(playtimeBody(parts[2]))
+    if (parts[0] === 'kiosk' && parts[1] === 'children' && parts[3] === 'year-review') return ok({ card: null })
     return NOT_FOUND
   }
 

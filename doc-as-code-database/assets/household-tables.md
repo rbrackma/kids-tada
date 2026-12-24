@@ -48,6 +48,15 @@ Strict mode: the wait before a tapped task can be confirmed on the kiosk.
 | `enabled` | Whether the kiosk asks | yes / no |  |
 | `seconds` | The wait; kept while it is off | number |  |
 
+### year_review_card_settings
+
+The kiosk's year in review, from 25 December to 6 January.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | Always `global`: one line for the household | text | identifies the row |
+| `enabled` | Whether the kiosk shows it | yes / no |  |
+
 ### language_settings
 
 The language of the kiosk and Admin.

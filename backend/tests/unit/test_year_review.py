@@ -14,7 +14,13 @@ from app.models import (
     TaskOccurrence,
 )
 from app.services import stats
-from app.services.year_review import default_day, year_review
+from app.services.year_review import (
+    card_enabled,
+    default_day,
+    kiosk_card,
+    set_card_enabled,
+    year_review,
+)
 
 DAY = date(2026, 12, 16)
 
@@ -148,3 +154,42 @@ def test_the_rest_of_the_story(db):
     assert review["screen_time"] == {"earned": 45, "steam_played": 70}
     assert review["bonuses"] == {"count": 1, "coins": 3, "messages": [{"date": "2026-12-16", "coins": 3, "message": "Bravo"}]}
     assert review["countdowns_in_time"] == 1
+
+
+# ─── The kiosk's card ────────────────────────────────────────────────────────────────────────
+
+
+def _today(monkeypatch, day):
+    monkeypatch.setattr(stats, "today_local", lambda: day)
+
+
+@pytest.mark.parametrize(("day", "shown"), [
+    (date(2026, 12, 24), False), (date(2026, 12, 25), True), (date(2026, 12, 31), True),
+    (date(2027, 1, 1), True), (date(2027, 1, 6), True), (date(2027, 1, 7), False), (date(2027, 6, 26), False),
+])
+def test_the_card_is_only_there_around_new_year(db, monkeypatch, day, shown):
+    _coin(db, "task", 5, date(2026, 5, 4))
+    set_card_enabled(db, True)
+    _today(monkeypatch, day)
+    card = kiosk_card(db, "child1")
+    assert (card is not None) == shown
+    if shown:
+        assert card["year"] == 2026 and card["coins"]["earned"] == 5
+
+
+def test_the_card_is_off_until_a_parent_switches_it_on(db, monkeypatch):
+    _coin(db, "task", 5, date(2026, 5, 4))
+    _today(monkeypatch, date(2026, 12, 26))
+    assert not card_enabled(db) and kiosk_card(db, "child1") is None
+    set_card_enabled(db, True)
+    assert kiosk_card(db, "child1") is not None
+    set_card_enabled(db, False)
+    assert not card_enabled(db) and kiosk_card(db, "child1") is None
+
+
+def test_the_card_has_only_what_the_adr_allows_and_nothing_of_a_sibling(db, monkeypatch):
+    _coin(db, "task", 5, date(2026, 5, 4), child="child2")
+    set_card_enabled(db, True)
+    _today(monkeypatch, date(2026, 12, 26))
+    assert kiosk_card(db, "child1") is None  # an empty year: no card rather than zeros
+    assert set(kiosk_card(db, "child2")) == {"year", "coins", "rewards", "bonuses"}

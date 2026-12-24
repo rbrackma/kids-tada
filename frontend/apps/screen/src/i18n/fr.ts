@@ -167,6 +167,17 @@ export const fr = {
       declined: "pas aujourd'hui",
     },
   },
+  yearReview: {
+    button: "Ton année {year}",
+    heading: "Bravo {name} !",
+    close: "Fermer",
+    coins: "Tu as gagné {count} {icon}",
+    bestMonth: "Ton meilleur mois : {month}, avec {coins} {icon}.",
+    rewards: { one: "Tu t'es offert {count} récompense", other: "Tu t'es offert {count} récompenses" },
+    pot: 'Cagnotte',
+    bonuses: { one: "Tes parents t'ont donné {count} bonus ({coins} {icon})", other: "Tes parents t'ont donné {count} bonus ({coins} {icon})" },
+    quoted: "« {message} »",
+  },
   help: {
     button: 'Aide',
     title: 'Aide',

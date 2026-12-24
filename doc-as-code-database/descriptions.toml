@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
 
 [[group]]
 id = "pronote"
@@ -368,6 +368,11 @@ document_filing_coins = "Coins for filing a scan under a school subject"
 homework_base_horizon_days = "How many days of homework always show"
 homework_max_extra_days = "How many more days a child may look ahead"
 school_module = "`pronote` or `schulmanager`"
+
+[table.backend.year_review_card_settings]
+_about = "The kiosk's year in review, from 25 December to 6 January."
+id = "Always `global`: one line for the household"
+enabled = "Whether the kiosk shows it"
 
 [table.backend.language_settings]
 _about = "The language of the kiosk and Admin."

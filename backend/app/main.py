@@ -42,6 +42,7 @@ from app.api.steam import router as steam_router
 from app.api.task_lists import router as task_lists_router
 from app.api.tasks import router as tasks_router
 from app.api.timetable import router as timetable_router
+from app.api.year_review_card import router as year_review_card_router
 from app.core.config import ChildConfig, settings
 from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import SessionLocal, get_db, init_db
@@ -273,6 +274,7 @@ app.include_router(screen_time_router)
 app.include_router(stats_router)
 app.include_router(steam_router)
 app.include_router(timetable_router)
+app.include_router(year_review_card_router)
 
 # Approved celebration GIFs — served to the kiosk (and used as thumbnail
 # sources in the Admin "kept GIFs" re-review section). Pending candidates are

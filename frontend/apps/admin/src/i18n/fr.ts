@@ -407,6 +407,8 @@ export const fr = {
     help: "Seulement ce qui s'est bien passé : les pénalités et les listes à moitié faites restent dans les statistiques. En janvier, c'est l'année qui vient de finir.",
     back: 'Statistiques',
     print: 'Imprimer',
+    kiosk: "Montrer sur le kiosque",
+    kioskHelp: "Du 25 décembre au 6 janvier, chaque enfant peut ouvrir son année dans sa colonne : pièces, meilleur mois, récompenses et bonus avec vos messages. Le kiosque suit dans les 5 minutes.",
     heading: 'Bravo {name} !',
     year: 'Ton année {year}',
     running: "elle n'est pas encore finie",

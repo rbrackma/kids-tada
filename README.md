@@ -152,7 +152,7 @@ before this module existed (see [Modules](#modules)).
 main tabs: **Aujourd'hui** (what waits for a parent, each child's day, shortcuts), **Famille** (tasks,
 superheroes, screen time, bonuses and rewards, lists,
 **📊 Stats**: what the incentives did over time, per child or family, with a CSV export and a printable
-"How was your year?" for each child,
+"How was your year?" for each child, which the kiosk can show around New Year,
 [ADR-0064](docs/adr/0064-family-stats-over-time.md), coins and GIFs),
 **École** (homework and grades), **Documents** (scans and OneDrive files) and **Système**. École and Documents are
 greyed out until their modules are switched on, with the steps to do it at the top of the tab. Système → Modules shows one card per
