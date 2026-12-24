@@ -71,3 +71,50 @@ Minutes really played on a day, copied from the module, for the statistics.
 | `day` | Which day | date | identifies the row |
 | `minutes` | How many minutes | number |  |
 | `updated_at` | Last change | date and time |  |
+
+### usage_days
+
+How long a child used an app on a day, for Admin's Écran stats. Kept 400 days.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
+| `day` | Which day | date | identifies the row |
+| `provider` | `family_link`, `steam` or `family_safety` | text | identifies the row |
+| `app_id` | The app's or game's id at the service; empty for the service's own total of the day | text | identifies the row |
+| `seconds` | How long, in seconds | number |  |
+
+### usage_hours
+
+The same per hour: what was added between two readings, so an estimate. Kept 90 days.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
+| `hour` | The hour's start, in UTC | date and time | identifies the row |
+| `provider` | `family_link`, `steam` or `family_safety` | text | identifies the row |
+| `app_id` | The app's or game's id at the service; empty for all of them together | text | identifies the row |
+| `seconds` | How long, in seconds | number |  |
+
+### usage_apps
+
+The names of these apps and games.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `provider` | `family_link`, `steam` or `family_safety` | text | identifies the row |
+| `app_id` | The app's or game's id at the service | text | identifies the row |
+| `label` | Its name; empty while the service hasn't given one | text | can be empty |
+| `icon` | The address of its picture, at Google or Microsoft | text | can be empty |
+
+### usage_checks
+
+When a child's use was last read from a service.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
+| `provider` | `family_link`, `steam` or `family_safety` | text | identifies the row |
+| `state` | `waiting`, `ok`, `failed` or `not_linked` | text |  |
+| `read_at` | The last reading that worked | date and time | can be empty |
+| `not_before` | Set when a parent deletes the figures: no day before this one is read again | date | can be empty |

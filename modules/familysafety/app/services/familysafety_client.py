@@ -530,6 +530,14 @@ class FamilySafetyClient:
             params={"beginTime": (end - timedelta(days=6)).strftime(stamp), "endTime": end.strftime(stamp)},
         )
 
+    def get_app_usage(self, member_id: str, start: datetime, end: datetime) -> object:
+        """The same report between two local moments: what each app was used for then, in milliseconds."""
+        stamp = "%Y-%m-%dT%H:%M:%S%z"
+        return self._request(
+            "GET", f"/v4/activityReport/appUsage/{member_id}", platform="Windows",
+            params={"beginTime": start.strftime(stamp), "endTime": end.strftime(stamp)},
+        )
+
     def get_app_limits_on(self, member_id: str) -> bool | None:
         """Whether Family Safety applies the apps' limits at all. None when it doesn't say."""
         answer = self._request("GET", f"/v2/AppLimits/settings/{member_id}", platform="Windows")

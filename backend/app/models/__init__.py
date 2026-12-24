@@ -747,6 +747,56 @@ class PlayTimeDay(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class UsageDay(Base):
+    """How long a child used an app on a day, as a screen-time service gives it (ADR-0088). An empty
+    `app_id` is that service's own total, there for every day that was read, also a day without a
+    screen. Kept 400 days."""
+
+    __tablename__ = "usage_days"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+    app_id: Mapped[str] = mapped_column(String, primary_key=True)
+    seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class UsageHour(Base):
+    """The same per hour, an estimate: what was added between two readings (ADR-0088). Kept 90 days."""
+
+    __tablename__ = "usage_hours"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    hour: Mapped[datetime] = mapped_column(DateTime, primary_key=True)  # its start, UTC
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+    app_id: Mapped[str] = mapped_column(String, primary_key=True)
+    seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class UsageApp(Base):
+    """An app's or game's name and picture, as its service gives them (ADR-0088)."""
+
+    __tablename__ = "usage_apps"
+
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+    app_id: Mapped[str] = mapped_column(String, primary_key=True)
+    label: Mapped[str | None] = mapped_column(String, nullable=True)
+    icon: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class UsageCheck(Base):
+    """When a child's use was last read from a service, and how that went (ADR-0088)."""
+
+    __tablename__ = "usage_checks"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    provider: Mapped[str] = mapped_column(String, primary_key=True)
+    state: Mapped[str] = mapped_column(String, nullable=False)  # waiting, ok, failed or not_linked
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # UTC
+    # A parent emptied the figures: no day before this one is read again.
+    not_before: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
 class GifSettings(Base):
     """How many approved GIFs are kept at most, chosen in Admin (ADR-0067). A single row, written
     the first time a parent changes it; without it, the default in `services/gifs.py` applies.

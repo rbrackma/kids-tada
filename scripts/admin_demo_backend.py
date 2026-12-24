@@ -42,6 +42,55 @@ def iso(**ago) -> str:
 # ─── The optional modules' answers ───────────────────────────────────────────────────────────
 
 
+def screen_use(db, m, rng: random.Random) -> None:
+    """Écran stats (ADR-0088): Emma on the tablet, Leo on the tablet and the PC, where Steam and Family Safety see the same game.
+    Evenings, more at the weekend, less of it these last weeks. The hours only since 40 days ago."""
+    apps = {
+        ("child1", "family_link"): [("Vidéos", 9), ("Dessin et coloriage", 5), ("Musique", 3), ("Atelier de pixels", 4), ("Messages", 2)],
+        ("child2", "family_link"): [("Vidéos", 4), ("Course de karts", 4), ("Échecs", 1)],
+        ("child2", "steam"): [("Ville en briques", 7), ("Course de fusées", 5)],
+        ("child2", "family_safety"): [("Ville en briques", 7), ("Course de fusées", 5), ("Navigateur", 2)],
+    }
+    for provider, name in sorted({(provider, name) for (_, provider), named in apps.items() for name, _ in named}):
+        db.add(m.UsageApp(provider=provider, app_id=name, label=name, icon=None))
+    now = datetime.now()
+    for back in range(75):
+        day = TODAY - timedelta(days=back)
+        free = day.weekday() in (2, 5, 6)
+        for (child, provider), named in apps.items():
+            if provider == "family_safety":
+                continue  # written with Steam, below
+            seconds, per_hour = {}, {}
+            for hour, share in ((10, 5), (11, 6), (14, 9), (15, 9), (17, 11), (18, 13), (19, 7), (20, 3)) if free else ((7, 2), (17, 12), (18, 14), (19, 8), (20, 3)):
+                if back == 0 and hour > max(now.hour, 11):
+                    continue
+                for name, weight in named:
+                    used = int(share * weight * rng.uniform(0, 1.5) * (16 + back / 12) / (2 if provider == "steam" else 1.6))
+                    if rng.random() < 0.65 and used > 40:
+                        per_hour[hour, name] = min(used, 1500)
+                        seconds[name] = seconds.get(name, 0) + per_hour[hour, name]
+            seen = [(provider, 1.0)] + ([("family_safety", 0.94)] if provider == "steam" else [])
+            for who, part in seen:
+                more = {"Navigateur": rng.randint(120, 900)} if who == "family_safety" else {}
+                figures = {k: int(v * part) for k, v in seconds.items()} | more
+                for name, value in (figures | {"": sum(figures.values())}).items():
+                    db.add(m.UsageDay(child_id=child, day=day, provider=who, app_id=name, seconds=value))
+                if back > 40:
+                    continue
+                sums: dict = {}
+                for (hour, name), value in per_hour.items():
+                    at = datetime(day.year, day.month, day.day, hour).astimezone(UTC).replace(tzinfo=None)
+                    db.add(m.UsageHour(child_id=child, hour=at, provider=who, app_id=name, seconds=int(value * part)))
+                    sums[at] = min(3600, sums.get(at, 0) + int(value * part))
+                for at, value in sums.items():
+                    db.add(m.UsageHour(child_id=child, hour=at, provider=who, app_id="", seconds=value))
+    read = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=6)
+    for child in ("child1", "child2"):
+        for provider in ("family_link", "family_safety", "steam"):
+            linked = (child, provider) in apps
+            db.add(m.UsageCheck(child_id=child, provider=provider, state="ok" if linked else "not_linked", read_at=read if linked else None))
+
+
 def word(text: str, source: str = "builtin", removed: bool = False) -> dict:
     return {"word": text, "source": source, "removed": removed}
 
@@ -341,6 +390,7 @@ def seed(db, language: str) -> None:
                                   claimed_at=naive, held_reason=held, granted_at=naive if i > 1 else None))
     for back in range(40):
         db.add(m.PlayTimeDay(child_id="child2", provider="steam", day=TODAY - timedelta(days=back), minutes=rng.randint(0, 90), updated_at=naive))
+    screen_use(db, m, random.Random(3))
     # Memory over 100 days: the backend grows, the NAS was short of it once, Steam was off for a week.
     seen = datetime.now(UTC).replace(tzinfo=None)
     sizes = {"nas-available": 1600, "kids-tada-backend": 210, "kids-tada-school-pronote": 72, "kids-tada-scanner-classifier": 71,

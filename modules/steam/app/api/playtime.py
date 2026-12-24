@@ -22,6 +22,7 @@ from app.api.deps import get_client, get_reader, read_pin
 from app.core.config import settings
 from app.db.session import get_db
 from app.services.baselines import ensure_baseline, played_days
+from app.services.games import ensure_game_baselines, names, played_games
 from app.services.grants import _grant_lock
 from app.services.steam_client import (
     UNLIMITED_MINUTES,
@@ -243,3 +244,29 @@ def get_played_days(
     (ADR-0064). Read from the module's own daily baselines: no call to Steam."""
     _steamid(child)  # 422 for a child not linked to Steam, like the other endpoints
     return played_days(db, child, since)
+
+
+@router.get("/usage")
+def get_usage(
+    child: str,
+    since: date,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+    client: SteamClient = Depends(get_reader),  # noqa: B008 - FastAPI DI idiom
+) -> dict:
+    """Seconds played per game and day, today included, for the backend's stats (ADR-0088)."""
+    steamid = _steamid(child)
+    try:
+        now = client.get_playtime_games().get(steamid)
+    except SteamError as exc:
+        raise _http_error(exc) from exc
+    today = _now_local().date()
+    if now is None:  # nothing played yet, or no longer in the family: not a day to count from
+        return {"child": child, "days": [{"day": today.isoformat(), "total_seconds": 0, "apps": []}]}
+    ensure_game_baselines(db, child, today, now)
+    days = played_games(db, child, since, today, now)
+    known = names(db, {appid for games in days.values() for appid in games})
+    return {"child": child, "days": [
+        {"day": day, "total_seconds": sum(games.values()),
+         "apps": [{"id": str(appid), "label": known.get(appid), "icon": None, "seconds": s} for appid, s in sorted(games.items())]}
+        for day, games in days.items()
+    ]}

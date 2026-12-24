@@ -46,7 +46,7 @@ id = "screen-time"
 app = "backend"
 title = "Screen time"
 intro = "Rules a parent sets, and the rewards they bring. The module that talks to Google, Steam or Microsoft then writes its own line in its own database."
-tables = ["screen_time_rules", "screen_time_rewards", "handed_back_providers", "play_time_days"]
+tables = ["screen_time_rules", "screen_time_rewards", "handed_back_providers", "play_time_days", "usage_days", "usage_hours", "usage_apps", "usage_checks"]
 
 [[group]]
 id = "school"
@@ -102,7 +102,7 @@ id = "steam"
 app = "modules/steam"
 title = "Steam"
 intro = "What was given, and how much a child has played. The sign-in is a file next to the database."
-tables = ["child_links", "grants", "daily_baselines"]
+tables = ["child_links", "grants", "daily_baselines", "game_baselines", "game_names"]
 
 [[group]]
 id = "familysafety"
@@ -321,6 +321,29 @@ _about = "Systems a parent manages in their own app again: Kids-TaDa reads them 
 
 [table.backend.play_time_days]
 _about = "Minutes really played on a day, copied from the module, for the statistics."
+
+[table.backend.usage_days]
+_about = "How long a child used an app on a day, for Admin's Écran stats. Kept 400 days."
+app_id = "The app's or game's id at the service; empty for the service's own total of the day"
+seconds = "How long, in seconds"
+
+[table.backend.usage_hours]
+_about = "The same per hour: what was added between two readings, so an estimate. Kept 90 days."
+hour = "The hour's start, in UTC"
+app_id = "The app's or game's id at the service; empty for all of them together"
+seconds = "How long, in seconds"
+
+[table.backend.usage_apps]
+_about = "The names of these apps and games."
+app_id = "The app's or game's id at the service"
+label = "Its name; empty while the service hasn't given one"
+icon = "The address of its picture, at Google or Microsoft"
+
+[table.backend.usage_checks]
+_about = "When a child's use was last read from a service."
+state = "`waiting`, `ok`, `failed` or `not_linked`"
+read_at = "The last reading that worked"
+not_before = "Set when a parent deletes the figures: no day before this one is read again"
 
 [table.backend.homework_completions]
 _about = "One homework item a child ticked on the kiosk."
@@ -691,6 +714,16 @@ restored_at = "When that was done"
 [table."modules/steam".daily_baselines]
 _about = "The play time shown by Steam at the start of a day: today's is the difference."
 total_seconds = "Total play time, in seconds"
+
+[table."modules/steam".game_baselines]
+_about = "The same per game, for Admin's Écran stats. Kept two weeks."
+appid = "The game's number at Steam"
+total_seconds = "Total play time of this game, in seconds"
+
+[table."modules/steam".game_names]
+_about = "The games' names, from Steam's public shop."
+appid = "The game's number at Steam"
+name = "Its name"
 
 [table."modules/familysafety".child_links]
 _about = "Which Family Safety account is which child's, chosen in Admin."

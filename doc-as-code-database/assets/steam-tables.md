@@ -38,3 +38,23 @@ The play time shown by Steam at the start of a day: today's is the difference.
 | `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
 | `day` | Which day | text | identifies the row |
 | `total_seconds` | Total play time, in seconds | number |  |
+
+### game_baselines
+
+The same per game, for Admin's Écran stats. Kept two weeks.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child, by their id (`child1`…), never the name | text | identifies the row |
+| `day` | Which day | text | identifies the row |
+| `appid` | The game's number at Steam | number | identifies the row |
+| `total_seconds` | Total play time of this game, in seconds | number |  |
+
+### game_names
+
+The games' names, from Steam's public shop.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `appid` | The game's number at Steam | number | identifies the row |
+| `name` | Its name | text |  |

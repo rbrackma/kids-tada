@@ -20,6 +20,17 @@ def parse_apps(report: object) -> list[dict]:
     return sorted(apps, key=lambda a: a["label"].casefold())
 
 
+def parse_usage(report: object) -> list[dict]:
+    """[{id, label, icon, seconds}] of the apps used in the report's time (ADR-0088)."""
+    used = {
+        str(e["appId"]): e["usage"] // 1000
+        for e in (report.get("appActivity") or [] if isinstance(report, dict) else [])
+        if isinstance(e, dict) and e.get("appId") and isinstance(e.get("usage"), int) and e["usage"] >= 1000
+    }
+    return [{"id": a["id"], "label": a["label"], "icon": a["icon"], "seconds": used[a["id"]]}
+            for a in parse_apps(report) if a["id"] in used]
+
+
 def _app(entry: dict) -> dict:
     policy = entry.get("policy") if isinstance(entry.get("policy"), dict) else {}
     icon = entry.get("iconUrl")

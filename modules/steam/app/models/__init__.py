@@ -71,6 +71,27 @@ class DailyBaseline(Base):
     total_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class GameBaseline(Base):
+    """The same per game, for the time each game was played (ADR-0088). A game with no row on a day
+    that has others was first played that day. Kept two weeks: the backend has copied the rest."""
+
+    __tablename__ = "game_baselines"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
+    day: Mapped[str] = mapped_column(String, primary_key=True)  # local date, YYYY-MM-DD
+    appid: Mapped[int] = mapped_column(Integer, primary_key=True)
+    total_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class GameName(Base):
+    """A game's name, from Steam's public shop page, asked once."""
+
+    __tablename__ = "game_names"
+
+    appid: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+
+
 class ChildLink(Base):
     """Which Steam account is which kiosk child's, chosen in Admin (ADR-0078).
 

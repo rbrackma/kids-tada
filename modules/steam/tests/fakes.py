@@ -24,7 +24,13 @@ class FakeSteam:
         self.writes = []
         self.totals = {}  # steamid -> seconds played, all games (GetPlaytimeSummary)
 
+    def get_playtime_games(self):
+        return {steamid: total if isinstance(total, dict) else {620: total} for steamid, total in self._totals().items()}
+
     def get_playtime_totals(self):
+        return {steamid: sum(games.values()) for steamid, games in self.get_playtime_games().items()}
+
+    def _totals(self):
         if self.totals is None:
             from app.services.steam_client import SteamError
 
