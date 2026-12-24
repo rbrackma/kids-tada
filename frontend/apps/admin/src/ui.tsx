@@ -162,10 +162,10 @@ export function BottomNav<T extends string>({ tabs, active, onChange, label }: {
   )
 }
 
-// One to four sub-sections share a line; more go on two, never past the edge of the screen.
+// One to four sub-sections share a line; more go on two or three, never past the edge of the screen.
 function tileColumns(count: number): string {
   if (count === 2) return 'grid-cols-2'
-  if (count === 3 || count === 5 || count === 6) return 'grid-cols-3'
+  if (count === 3 || count === 5 || count === 6 || count === 9) return 'grid-cols-3'
   return 'grid-cols-4'
 }
 

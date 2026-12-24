@@ -167,6 +167,11 @@ The household's answers to the questions this ADR asked when proposed (2026-12-1
 4. **This first.** ❓ Aide comes with this ADR holding one tab, **Getting started**; ADR-0050's
    Modules, Documentation and "Ask an AI" tabs join it later.
 
+## Demo mode is off unless asked for (2026-12-24)
+
+`DEMO_MODE` is `false` without a line in `.env`: a new household meets the Welcome screen and its checklist, not a child it
+doesn't know. `DEMO_MODE=true` brings John back.
+
 ## Four steps, child first (2026-12-24)
 
 The checklist and the guide now read: start the containers, **add your first child**, **add the task lists**, tick the

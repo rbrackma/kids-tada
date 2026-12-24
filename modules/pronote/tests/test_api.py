@@ -251,3 +251,8 @@ def test_memory_is_cheap_and_reports_its_own_figure(client):
     body = client.get("/memory").json()
     assert set(body) == {"memory_mib"}
     assert body["memory_mib"] is None or body["memory_mib"] > 0
+
+
+def test_disk_names_each_database_file(client):
+    body = client.get("/disk").json()  # what the backend writes down a few times a day (ADR-0086)
+    assert set(body) == {"databases", "files_bytes", "program_bytes"}

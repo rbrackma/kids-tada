@@ -25,6 +25,7 @@ from app.api.logins import router as logins_router
 from app.api.timetable import router as timetable_router
 from app.core.config import settings
 from app.db.session import SessionLocal, get_db, init_db
+from app.disk import disk
 from app.services import logins
 
 logger = logging.getLogger("uvicorn.error")
@@ -96,6 +97,12 @@ def _memory_mib() -> int | None:
 def memory() -> dict:
     """Cheap, unlike /health (no outside call): what the backend polls (ADR-0054)."""
     return {"memory_mib": _memory_mib()}
+
+
+@app.get("/disk")
+def disk_space() -> dict:
+    """What this container takes on the disk; the backend asks a few times a day (ADR-0086)."""
+    return disk()
 
 
 @app.get("/health")

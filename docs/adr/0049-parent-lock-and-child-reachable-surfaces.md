@@ -94,7 +94,7 @@ Its checklist:
 
 ## The code of Admin, as built (2026-12-24)
 
-- **Optional, set in Admin:** Système → Réglages → 🔒 « Code d'Admin ». Six digits, typed twice; 000000 and 123456 are refused.
+- **Optional, set in Admin:** Système → 🔒 Sécurité → « Code d'Admin ». Six digits, typed twice; 000000 and 123456 are refused.
   The proposal wanted it set only on the NAS, so that a child can't set one first. A parent wants a switch, and the command
   below undoes a child's code as well.
 - **Asked once per device.** The device gets a cookie with a long random value. No page can read it (`HttpOnly`), and no other website

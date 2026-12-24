@@ -113,6 +113,7 @@ def test_health_tells_an_expired_sign_in_from_microsofts_trouble(web, ms):
     pause.forget()  # a minute later
     assert web.get("/health").json()["sign_in_valid"] is False
     assert web.get("/memory").status_code == 200
+    assert set(web.get("/disk").json()) == {"databases", "files_bytes", "program_bytes"}  # ADR-0086
 
 
 def _week(schedule, **changes):

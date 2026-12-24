@@ -11,6 +11,9 @@ erDiagram
   household_settings {
     String id PK
   }
+  child_confirm_delays {
+    String child_id PK
+  }
   confirm_delay_settings {
     String id PK
   }
@@ -36,6 +39,11 @@ erDiagram
   }
   memory_settings {
     String id PK
+  }
+  disk_days {
+    Date day PK
+    String container PK
+    String item PK
   }
   admin_code {
     String id PK

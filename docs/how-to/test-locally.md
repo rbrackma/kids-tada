@@ -75,7 +75,7 @@ Google requires this before you can create an OAuth client.
 
 ## 2. Environment Variables
 
-Copy the example file and fill in each child's task-list prefix from step 5:
+Every line of the example is optional, so this is only for Docker, or to change something:
 
 ```bash
 cp .env.example .env

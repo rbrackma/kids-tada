@@ -427,9 +427,9 @@ def undo_homework(db: Session, child_id: str, homework_id: str) -> tuple[int, in
 
 def list_completions(
     db: Session, limit: int = 50, scope: str | None = None,
-    before: datetime | None = None, before_id: str | None = None,
+    before: datetime | None = None, before_id: str | None = None, child_id: str | None = None,
 ) -> list[HomeworkCompletion]:
-    """Most recent homework completions across all children, for Admin, newest first.
+    """Most recent homework completions, of one child or of all, for Admin, newest first.
 
     `scope` "current" (ticked today) or "history" (before today); None, both. `before` /
     `before_id` continue a page where the last one stopped: its last row's completion time and
@@ -440,6 +440,8 @@ def list_completions(
     query = db.query(HomeworkCompletion).filter(
         history.not_hidden(history.HOMEWORK, HomeworkCompletion.id)
     )
+    if child_id is not None:
+        query = query.filter(HomeworkCompletion.child_id == child_id)
     if scope == "current":
         query = query.filter(HomeworkCompletion.completed_at >= start_of_today_utc_naive())
     elif scope == "history":
@@ -457,13 +459,14 @@ def list_completions(
     )
 
 
-def count_completion_history(db: Session) -> int:
+def count_completion_history(db: Session, child_id: str | None = None) -> int:
     from app.services.coins import start_of_today_utc_naive
 
-    return db.query(HomeworkCompletion).filter(
+    query = db.query(HomeworkCompletion).filter(
         history.not_hidden(history.HOMEWORK, HomeworkCompletion.id),
         HomeworkCompletion.completed_at < start_of_today_utc_naive(),
-    ).count()
+    )
+    return (query if child_id is None else query.filter(HomeworkCompletion.child_id == child_id)).count()
 
 
 def delete_completion_from_history(db: Session, homework_id: str) -> None:
@@ -474,11 +477,13 @@ def delete_completion_from_history(db: Session, homework_id: str) -> None:
     db.commit()
 
 
-def delete_completion_history(db: Session) -> int:
-    """Every completion from before today."""
+def delete_completion_history(db: Session, child_id: str | None = None) -> int:
+    """Every completion from before today, of one child or of all."""
     from app.services.coins import start_of_today_utc_naive
 
     old = db.query(HomeworkCompletion.id).filter(HomeworkCompletion.completed_at < start_of_today_utc_naive())
+    if child_id is not None:
+        old = old.filter(HomeworkCompletion.child_id == child_id)
     deleted = history.hide(db, history.HOMEWORK, [row.id for row in old])
     db.commit()
     return deleted

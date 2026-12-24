@@ -115,7 +115,11 @@ searches and stops at 100.
   Open, it holds every action: minutes, pause, another place, delete.
 - No child switch at the top of the pages. With one block per child everything fits below each other,
   and a hidden child is one a parent forgets. Changed for the limits of Écrans, one page per system
-  ([ADR-0082](0082-screens-one-page-per-system.md)).
+  ([ADR-0082](0082-screens-one-page-per-system.md)), and on 2026-12-24 for Devoirs: each child has their own login at the school,
+  so the children are at the top, and what applies to all of them is at the bottom.
+- On 2026-12-24 Système → Réglages was split up: « Sécurité » holds Admin's code, « Langue » the language and the time zone, and strict
+  mode went to each child ([ADR-0010](0010-strict-mode-30s-confirmation.md)). « Installer comme appli » is a page behind its link on the
+  left. The old address `#system/settings` opens « Langue ».
 
 ## Alternatives considered
 

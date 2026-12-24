@@ -16,7 +16,7 @@ specifics (SSH, `sudo`, Watchtower) are in [Deploy on Synology NAS](deploy-on-sy
 
 ## Step 1 — Start the containers
 
-Get the repository, create `.env` from the example, start everything:
+Get the repository, copy the settings file Docker looks for, start everything:
 
 ```bash
 git clone https://github.com/rbrackma/kids-tada.git
@@ -25,17 +25,19 @@ cp .env.example .env
 docker compose up -d          # on a NAS: sudo docker compose up -d
 ```
 
-Nothing else is needed yet: no Google account, no child. `.env.example` has
-`DEMO_MODE=true`, so the kiosk shows a sample child, **John**, with three made-up tasks.
+Nothing else is needed yet: no Google account, no child. Every line of `.env` is optional and starts with a `#`: leave
+it alone unless your time zone isn't Paris's, or you want an optional module.
 
 **Check it worked:** open the kiosk at `http://<host>:12345` (`localhost` on a PC, the NAS's
-address otherwise). You see John's column and a yellow **Demo mode** banner: tick a task, it
-works. Tap **Next steps →** for the checklist. With `DEMO_MODE=false` you see the Welcome
-screen instead. Either way, step 1 of the checklist is ✅.
+address otherwise). You see the Welcome screen with its checklist, and step 1 is ✅.
 
-| Demo mode | Welcome screen (`DEMO_MODE=false`) |
+**Rather look around first?** Write `DEMO_MODE=true` in `.env` and run `docker compose up -d` again: a sample child,
+**John**, shows three made-up tasks to tick, under a yellow **Demo mode** banner. **Next steps →** leads to the checklist.
+John goes as soon as you add a child.
+
+| Welcome screen | Demo mode (`DEMO_MODE=true`) |
 |---|---|
-| ![Demo mode](assets/get-started/2-demo.webp) | ![Welcome screen](assets/get-started/1-welcome.webp) |
+| ![Welcome screen](assets/get-started/1-welcome.webp) | ![Demo mode](assets/get-started/2-demo.webp) |
 
 The three tiles at the top of the Welcome screen open the **specifications** and the
 **documentation** (both as code) right on the kiosk, and give a QR code to the project on

@@ -310,11 +310,11 @@
 
     <h3>Flow 4 — Strict mode: exact timeline</h3>
     <p>
-      When strict mode is turned on from Admin, the completion flow becomes:
+      When strict mode is on for a child (Admin → Système → Enfants), the completion flow becomes:
     </p>
     <ol style="font-size:0.9rem;color:#444;margin:0.5rem 0 0.75rem 1.5rem">
       <li>The child taps the task card → an overlay appears</li>
-      <li>Countdown starts: <code>30 → 29 → … → 0</code> (1 s via <code>setInterval</code>)</li>
+      <li>Countdown starts at the child's own number of seconds (30 at first): <code>30 → 29 → … → 0</code></li>
       <li>The "Confirm" button stays disabled during the countdown</li>
       <li>At <code>countdown = 0</code>: button becomes enabled</li>
       <li>The child taps "Confirm" → <code>POST /children/{id}/tasks/{occurrence_id}/complete</code> is sent</li>
@@ -322,8 +322,7 @@
     </ol>
     <p>
       If the child closes the overlay before the countdown ends, the task stays incomplete.
-      Strict mode is shared across all tabs/devices via <code>localStorage</code> +
-      the <code>storage</code> event.
+      The kiosk reads each child's setting from <code>GET /config</code> (<code>confirm_seconds</code>, 0 when off), within a minute.
     </p>
 
     <h3>Flow 5 — Task undo: now real (rewards still not)</h3>

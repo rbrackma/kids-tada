@@ -215,6 +215,7 @@ def test_memory_is_cheap_and_reports_its_own_figure(api):
     # An int in the container (Linux /proc), None elsewhere — ADR-0054.
     body = api.get("/memory").json()
     assert set(body) == {"memory_mib"}
+    assert set(api.get("/disk").json()) == {"databases", "files_bytes", "program_bytes"}  # ADR-0086
     assert body["memory_mib"] is None or body["memory_mib"] > 0
 
 

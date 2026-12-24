@@ -6,7 +6,7 @@
 #   sudo sh scripts/check-env.sh --clean    # asks, keeps a copy, then takes out the lines that can go
 #
 # Kids-TaDa reads none of the old lines. One « can go » when the child or account it is about is
-# in the database, so nothing is lost with it.
+# in the database, so nothing is lost with it, or when it only says what happens without it.
 set -eu
 
 FILE=.env
@@ -52,6 +52,9 @@ if has '^STEAM_CHILD_'; then steam=$(copied kids-tada-steam STEAM_CHILD_ STEAMID
 if has '^FAMILYLINK_CHILD_'; then familylink=$(copied kids-tada-familylink FAMILYLINK_CHILD_ PERSON_ID ChildLink); fi
 if has '^FAMILYSAFETY_CHILD_'; then familysafety=$(copied kids-tada-familysafety FAMILYSAFETY_CHILD_ MEMBER_ID ChildLink); fi
 
+# Is the value the one used without the line?  $1: name  $2: that value, as a pattern
+usual() { grep -qE "^[[:space:]]*$1[[:space:]]*=[[:space:]]*['\"]?$2['\"]?[[:space:]]*\$" "$FILE"; }
+
 go=""; keep=""; wait=""; unknown=""
 sort_by() { # $1: copied or not   $2: the name
   if [ "$1" = yes ]; then go="$go $2"; else wait="$wait $2"; fi
@@ -73,7 +76,10 @@ for name in $names; do
     FAMILYSAFETY_CHILD_*) sort_by "$familysafety" "$name" ;;
     # Nothing reads these any more.
     GIPHY_*|GIF_*|GTASKS_*|HOMEWORK_AHEAD_BONUS_COINS|SCREEN_SLEEP_AFTER_SECONDS|REPO_BASE_URL|FAMILYLINK_INITIAL_COOKIE) go="$go $name" ;;
-    TIMEZONE|DEMO_MODE|DATABASE_URL|COMPOSE_*|MEMORY_SAMPLE_SECONDS|SECRETS_DIR|KIDS_TADA_*) keep="$keep $name" ;;
+    TIMEZONE) if usual "$name" Europe/Paris; then go="$go $name"; else keep="$keep $name"; fi ;;
+    DEMO_MODE) if usual "$name" "(false|0)"; then go="$go $name"; else keep="$keep $name"; fi ;;
+    DATABASE_URL) if usual "$name" "sqlite:///\./data/kids-tasks\.db"; then go="$go $name"; else keep="$keep $name"; fi ;;
+    COMPOSE_*|MEMORY_SAMPLE_SECONDS|SECRETS_DIR|KIDS_TADA_*) keep="$keep $name" ;;
     SCAN_*|CLASSIFY_*|STORAGE_*|PRONOTE_*|SCHULMANAGER_*|STEAM_*|FAMILYLINK_*|FAMILYSAFETY_*) keep="$keep $name" ;;
     *) unknown="$unknown $name" ;;
   esac
@@ -88,7 +94,7 @@ if [ "$onedrive" = yes ] && ! has '^STORAGE_CHILD1_FOLDER$'; then
   show "MISSING: OneDrive needs it, the child's name exactly as in Admin. Add it to .env" "STORAGE_CHILD1_FOLDER"
 fi
 show "KEEP: Docker or a module needs them" "$keep"
-show "CAN GO: in Admin now, or no longer used" "$go"
+show "CAN GO: in Admin now, no longer used, or what Kids-TaDa does without it" "$go"
 show "NOT YET: not found in Admin. Set it there first, or start its container" "$wait"
 show "NOT KNOWN to Kids-TaDa: yours to decide" "$unknown"
 echo

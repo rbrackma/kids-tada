@@ -14,6 +14,8 @@ from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .disk import disk
+
 log = logging.getLogger(__name__)
 
 HEALTH_PORT = 8007
@@ -90,10 +92,11 @@ def serve(status: ScanStatus, port: int = HEALTH_PORT) -> ThreadingHTTPServer:
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # the name http.server calls
-            if self.path.split("?", 1)[0] not in ("/health", "/version.json"):
+            path = self.path.split("?", 1)[0]
+            if path not in ("/health", "/version.json", "/disk"):
                 self.send_error(404)
                 return
-            body = json.dumps(status.snapshot()).encode()
+            body = json.dumps(disk() if path == "/disk" else status.snapshot()).encode()  # /disk: ADR-0086
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

@@ -19,7 +19,7 @@ tablets can put a page on the home screen like an app, but few people know where
 2. **The steps are said once, where they are useful:** on a phone or tablet that shows the page in a browser. On the
    kiosk, a strip under the top bar, after the pointer to ❓ Help; in Admin, a card on « Aujourd'hui ». Closed once, it
    stays away. Not on a computer, not in the demo, not in the installed app or Fully Kiosk Browser.
-3. **They can always be found again:** kiosk ❓ Help → « Bien démarrer »; Admin → Système → Réglages, also from ☰.
+3. **They can always be found again:** kiosk ❓ Help → « Bien démarrer »; Admin → the links on the left (☰ on a phone).
 4. **Four steps, for iPhone / iPad (Safari) and Android (Chrome)**, opening on the device in hand.
 
 ## Consequences

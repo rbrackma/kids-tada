@@ -38,9 +38,19 @@ The coins, the homework window and the school module, changed in Admin. One row.
 | `homework_max_extra_days` | How many more days a child may look ahead | number |  |
 | `school_module` | `pronote` or `schulmanager` | text |  |
 
+### child_confirm_delays
+
+Strict mode, for each child: the wait before a task they tapped can be confirmed on the kiosk (Système → Enfants).
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `child_id` | Which child | text | identifies the row |
+| `enabled` | Whether the kiosk asks | yes / no |  |
+| `seconds` | The wait; kept while it is off | number |  |
+
 ### confirm_delay_settings
 
-Strict mode: the wait before a tapped task can be confirmed on the kiosk.
+Strict mode as it was for the whole household. Not written any more: what a child without a line in `child_confirm_delays` still has.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
@@ -116,6 +126,17 @@ How long the memory figures are kept.
 |---|---|---|---|
 | `id` | Always `global`: one line for the household | text | identifies the row |
 | `keep_days` | Days; older figures are deleted | number |  |
+
+### disk_days
+
+How much space each part takes on the NAS's disk, one figure a day (ADR-0086).
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `day` | Which day | date | identifies the row |
+| `container` | Which container, or `nas` for the disk itself | text | identifies the row |
+| `item` | A database file's name, `files` (the rest of its data folder), `program` (the container itself), or the disk's `free` and `total` | text | identifies the row |
+| `bytes` | How many bytes, at the last measurement of that day | number |  |
 
 ### admin_code
 

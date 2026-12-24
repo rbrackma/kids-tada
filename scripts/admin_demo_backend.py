@@ -352,6 +352,21 @@ def seed(db, language: str) -> None:
                 continue
             level = size - (days * 0.6 if name == "kids-tada-backend" else 0) - (900 if name[0] == "n" and 12 < days < 12.2 else 0)
             db.add(m.MemorySample(container=name, taken_at=seen - timedelta(minutes=30 * back + 1), mib=round(level * rng.uniform(0.95, 1.05))))
+    # Disk space over 100 days: the main database grows most, with the memory figures and the GIFs beside it.
+    mib = 1024 ** 2
+    parts = {
+        ("nas", "free"): (1_900_000 * mib, -1500 * mib), ("nas", "total"): (3_600_000 * mib, 0),
+        ("kids-tada-backend", "kids-tasks.db"): (19 * mib, 0.17 * mib), ("kids-tada-backend", "files"): (64 * mib, 0.4 * mib),
+        ("kids-tada-backend", "program"): (246 * mib, 0), ("kids-tada-kiosk-ui", "program"): (84 * mib, 0),
+        ("kids-tada-admin-ui", "program"): (86 * mib, 0), ("kids-tada-scanner-scansnap", "program"): (610 * mib, 0),
+    }
+    for name, file, size in (("school-pronote", "pronote", 1.4), ("scanner-classifier", "classify", 0.9), ("storage", "storage", 0.6),
+                             ("familylink", "familylink", 0.09), ("steam", "steam", 0.07), ("familysafety", "familysafety", 0.06)):
+        parts[(f"kids-tada-{name}", f"{file}.db")] = (size * mib, size * mib / 400)
+        parts[(f"kids-tada-{name}", "program")] = (190 * mib, 0)
+    for back in range(100):
+        for (name, item), (size, a_day) in parts.items():
+            db.add(m.DiskDay(day=TODAY - timedelta(days=back), container=name, item=item, bytes=int(size - a_day * back)))
     for i in range(10):
         child, status = ("child1", "child2")[i % 2], "pending" if i < 6 else "approved"
         db.add(m.GifCandidate(giphy_id=f"g{i}", child_id=child, keyword="chat", title="Chat qui danse", status=status))

@@ -1,56 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LANGUAGES, LANGUAGE_NAMES, toLanguage, useLanguage, type Language } from '@kids-tada/i18n'
 import { API } from '../shared'
-import { Field, Flag, Note, Section, Switch, type Country } from '../ui'
+import { Flag, Note, Section, type Country } from '../ui'
 import { useT } from '../i18n'
 
-// System: kiosk behaviour settings, the language, the debug resets — and the database
+// System: the language, the debug resets — and the database
 // update banner, which App shows at the top of every page.
-
-// ─── Settings ─────────────────────────────────────────────────────────────────
-
-const WAITS = [5, 10, 15, 20, 30, 45, 60, 120]
-
-// Strict mode (ADR-0010): on the kiosk, a tapped task can only be confirmed after a wait.
-export function SettingsSection() {
-  const t = useT()
-  const [wait, setWait] = useState<{ enabled: boolean; seconds: number } | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    fetch(`${API}/admin/confirm-delay`)
-      .then(res => { if (!res.ok) throw new Error(`confirm-delay ${res.status}`); return res.json() })
-      .then(setWait).catch(() => setFailed(true))
-  }, [])
-  const save = (next: { enabled: boolean; seconds: number }) => {
-    setFailed(false)
-    fetch(`${API}/admin/confirm-delay`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) })
-      .then(res => { if (!res.ok) throw new Error(`confirm-delay ${res.status}`); setWait(next) })
-      .catch(() => setFailed(true))
-  }
-  return (
-    <Section icon="⏳" title={t('settings.title')}>
-      <div className="card flex flex-col gap-3">
-        {!wait && !failed && <p className="text-sm">{t('common.loading')}</p>}
-        {wait && (
-          <>
-            <Switch
-              on={wait.enabled} title={t('settings.strict')} text={t('settings.strictHelp')}
-              onClick={() => save({ ...wait, enabled: !wait.enabled })}
-            />
-            {wait.enabled && (
-              <Field label={t('settings.strictWait')}>
-                <select className="field" value={wait.seconds} onChange={e => save({ ...wait, seconds: Number(e.target.value) })}>
-                  {[...new Set([...WAITS, wait.seconds])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{t('settings.seconds', { count: n })}</option>)}
-                </select>
-              </Field>
-            )}
-          </>
-        )}
-        {failed && <Note>{t('common.failed')}</Note>}
-      </div>
-    </Section>
-  )
-}
 
 // ─── Database schema (ADR-0025) ─────────────────────────────────────────────
 //

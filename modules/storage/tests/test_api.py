@@ -30,6 +30,7 @@ class TestHealth:
     def test_memory(self, client):
         body = client.get("/memory").json()
         assert set(body) == {"memory_mib"}
+        assert set(client.get("/disk").json()) == {"databases", "files_bytes", "program_bytes"}  # ADR-0086
         assert body["memory_mib"] is None or body["memory_mib"] > 0
 
 

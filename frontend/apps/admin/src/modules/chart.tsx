@@ -14,18 +14,19 @@ const LINE = '#2a78d6'
 const DAY = 86_400
 
 export function memorySize(mib: number, t: T, locale: string): string {
-  return formatBytes(Math.round(mib) * 1024 ** 2, t, locale)
+  // Whole megabytes for memory; a small database file is less than one.
+  return formatBytes(Math.round((mib < 10 ? mib : Math.round(mib)) * 1024 ** 2), t, locale)
 }
 
 /** Where the lines across go: 0, then round figures up to `top`. */
 function heights(top: number): number[] {
-  const step = [1, 2, 5, 10, 20, 25, 50, 100, 128, 256, 512, 1024, 2048, 4096, 8192, 16384].find(s => top / s <= 4) ?? top / 4
+  const step = [0.025, 0.05, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 128, 256, ...Array.from({ length: 16 }, (_, i) => 512 * 2 ** i)].find(s => top / s <= 4) ?? top / 4
   return Array.from({ length: Math.floor(top / step + 1e-6) + 1 }, (_, i) => i * step)
 }
 
 /** A round figure at or above the highest value, for charts that share one scale. */
 export function roundTop(highest: number): number {
-  return [10, 20, 50, 100, 150, 200, 250, 300, 400, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 16384, 32768].find(v => v >= highest) ?? highest
+  return [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 150, 200, 250, 300, 400, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 16384, 32768].find(v => v >= highest) ?? highest
 }
 
 /** The dates below, or round hours over a day or two: `most` of them at most. */
@@ -39,6 +40,7 @@ function dates(start: number, end: number, most: number): number[] {
     for (; at.getTime() / 1000 <= end; at.setHours(at.getHours() + hours)) if (at.getTime() / 1000 >= start) out.push(at.getTime() / 1000)
     return out
   }
+  if (most <= 2) return [start, end]
   // Back from today, always the same number of days apart.
   const days = Math.max(1, Math.ceil((end - start) / DAY / (most - 1)))
   for (let day = end; day >= start; day -= days * DAY) out.unshift(day)
@@ -164,7 +166,7 @@ export function MemoryChart({ title, points, start, end, step, top, height }: {
           {chosen[1] !== chosen[3] && <div className="text-white/80">{t('memory.between', said)}</div>}
         </div>
       )}
-      <span className="sr-only" aria-live="polite">{said && t('memory.read', said)}</span>
+      <span className="sr-only" aria-live="polite">{said && t(chosen![1] === chosen![3] ? 'memory.readOne' : 'memory.read', said)}</span>
     </div>
   )
 }

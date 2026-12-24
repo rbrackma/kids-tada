@@ -30,7 +30,7 @@ back. This page says how.
 1. **Fork** the repository on GitHub and clone your fork.
 2. **Run it** locally: [Get started](docs/how-to/get-started.md) (Docker), or
    [Test locally](docs/how-to/test-locally.md) (backend and frontends without containers).
-   `DEMO_MODE=true` gives you a working kiosk without any Google account.
+   `DEMO_MODE=true` in `.env` gives you a working kiosk without any Google account.
 3. **Branch** from `main`: `git switch -c fix/short-description`.
 4. **Change.** If it touches a password, a token or a child's data, follow the
    [sensitive data checklist](.claude/skills/sensitive-data/SKILL.md). Then run every check with the one command CI also runs:

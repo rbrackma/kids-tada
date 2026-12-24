@@ -79,6 +79,7 @@
     "household_children",
     "hidden_from_main_screen",
     "household_settings",
+    "child_confirm_delays",
     "confirm_delay_settings",
     "year_review_card_settings",
     "language_settings",
@@ -87,6 +88,7 @@
     "memory_samples",
     "memory_hours",
     "memory_settings",
+    "disk_days",
     "admin_code",
     "admin_devices"
    ]

@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.models import HouseholdChild
 from app.services import household
+from app.services.confirm_delay import MAX_SECONDS, MIN_SECONDS, confirm_delays, set_confirm_delay
 from app.services.pause import pause
 
 router = APIRouter(prefix="/admin/household", tags=["household"])
@@ -57,6 +58,11 @@ class MainScreenIn(BaseModel):
     shown: bool
 
 
+class ConfirmDelay(BaseModel):
+    enabled: bool
+    seconds: int = Field(ge=MIN_SECONDS, le=MAX_SECONDS)
+
+
 class RemoveIn(BaseModel):
     name: str = Field(max_length=100)
 
@@ -67,6 +73,7 @@ class ChildrenOut(BaseModel):
     google_tokens: list[str]
     deletion_only_on_nas: bool
     hidden_from_main_screen: list[str]
+    confirm_delays: dict[str, ConfirmDelay]
 
 
 class TokenIn(BaseModel):
@@ -89,11 +96,14 @@ def _child(db: Session, child_id: str) -> HouseholdChild:
 
 @router.get("/children", response_model=ChildrenOut)
 def list_children(db: Session = DB):
+    children = household.children(db)
+    delays = confirm_delays(db, [c.id for c in children])
     return {
-        "children": household.children(db), "removed": household.removed_children(db),
+        "children": children, "removed": household.removed_children(db),
         "deletion_only_on_nas": settings.child_deletion_only_on_nas,
         "google_tokens": household.google_tokens(),
         "hidden_from_main_screen": sorted(household.hidden_from_main_screen(db)),
+        "confirm_delays": {child_id: {"enabled": on, "seconds": seconds} for child_id, (on, seconds) in delays.items()},
     }
 
 
@@ -126,6 +136,13 @@ def put_on_main_screen(child_id: str, body: MainScreenIn, db: Session = DB) -> N
     """Whether the kiosk everybody shares shows this child. Nothing of theirs is lost."""
     _child(db, child_id)
     household.set_on_main_screen(db, child_id, body.shown)
+
+
+@router.put("/children/{child_id}/confirm-delay", status_code=204)
+def put_confirm_delay(child_id: str, body: ConfirmDelay, db: Session = DB) -> None:
+    """Strict mode for this child (ADR-0010): on or off, and how long the kiosk waits."""
+    _child(db, child_id)
+    set_confirm_delay(db, child_id, body.enabled, body.seconds)
 
 
 @router.post("/children/{child_id}/restore", response_model=ChildOut)

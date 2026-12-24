@@ -93,3 +93,8 @@ def test_admin_status_reports_nothing_pending(client, seeded, monkeypatch, child
 
 def test_health_names_the_provider(client):
     assert client.get("/health").json()["provider"] == "schulmanager"
+
+
+def test_disk_names_each_database_file(client):
+    body = client.get("/disk").json()  # what the backend writes down a few times a day (ADR-0086)
+    assert set(body) == {"databases", "files_bytes", "program_bytes"}

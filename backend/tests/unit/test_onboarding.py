@@ -62,7 +62,7 @@ class TestDemoMode:
 
     def test_adds_john_when_no_child_is_configured(self, tmp_path, monkeypatch):
         monkeypatch.delenv("DEMO_MODE")
-        s = self._settings(tmp_path, "")
+        s = self._settings(tmp_path, "DEMO_MODE=true\n")
         assert [(c.id, c.name, c.is_demo) for c in s.children] == [("demo", "John", True)]
         assert s.demo_active
 
@@ -72,8 +72,9 @@ class TestDemoMode:
         assert s.children == [JOHN]
         assert not s.demo_active
 
-    def test_can_be_switched_off(self, tmp_path):
-        assert self._settings(tmp_path, "DEMO_MODE=false\n").children == []
+    def test_is_off_unless_asked_for(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("DEMO_MODE")
+        assert self._settings(tmp_path, "").children == []
 
     def test_demo_tasks_keep_their_ids(self):
         tasks = task_provider.DemoTaskProvider().list_tasks(JOHN, MONDAY)

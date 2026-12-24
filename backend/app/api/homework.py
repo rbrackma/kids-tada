@@ -249,21 +249,25 @@ def list_homework_completions(
     scope: Literal["current", "history"] | None = None,
     before: datetime | None = None,
     before_id: str | None = None,
+    child_id: str | None = None,
     db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
 ) -> list[HomeworkCompletionOut]:
-    """Recent completions across all children — the Admin undo list (ADR-0024). `scope=current`
+    """Recent completions, of `child_id` or of all children — the Admin undo list (ADR-0024). `scope=current`
     is today's; `scope=history` the older ones, paged with `before` / `before_id` (ADR-0053)."""
     if scope == "history":
-        response.headers[TOTAL_HEADER] = str(count_completion_history(db))
+        response.headers[TOTAL_HEADER] = str(count_completion_history(db, child_id))
     if before is not None and before.tzinfo is not None:
         before = before.astimezone(UTC).replace(tzinfo=None)  # stored as naive UTC
-    return [_completion_out(row) for row in list_completions(db, limit, scope, before, before_id)]
+    return [_completion_out(row) for row in list_completions(db, limit, scope, before, before_id, child_id)]
 
 
 @router.delete("/homework/completions/history")
-def admin_delete_homework_completion_history(db: Session = Depends(get_db)) -> dict[str, int]:  # noqa: B008 - FastAPI DI idiom
-    """Empties Admin's history: everything the folded list shows (ADR-0067)."""
-    return {"deleted": delete_completion_history(db)}
+def admin_delete_homework_completion_history(
+    child_id: str | None = None,
+    db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+) -> dict[str, int]:
+    """Empties Admin's history: everything the folded list shows (ADR-0067), so only `child_id`'s when given."""
+    return {"deleted": delete_completion_history(db, child_id)}
 
 
 @router.delete("/homework/completions/{entry_id}", status_code=204)

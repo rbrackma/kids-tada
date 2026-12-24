@@ -129,7 +129,7 @@ function LockPage({ lock, onOpened, onLock }: { lock: Lock; onOpened: () => Prom
   )
 }
 
-/** Système → Réglages: the code, on or off. */
+/** Système → Sécurité: the code, on or off. */
 export function LockSection() {
   const t = useT()
   const [on, setOn] = useState<boolean | null>(null)

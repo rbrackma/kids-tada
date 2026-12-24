@@ -11,7 +11,7 @@ import { THEMES, themeStyle } from './theme'
 import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
 import { FaqList } from './main/faq'
-import { InstallHint } from './main/install'
+import { InstallHint, InstallSection } from './main/install'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
 import { FAMILY_SUBS, SUB_ICONS, useMainModule, type MainSystemSub } from './main/MainModule'
@@ -19,6 +19,7 @@ import { SchoolChoice } from './main/values'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
 import ClassifyManager from './scans/ClassifyManager'
 import MemoryPage from './modules/MemoryPage'
+import DataPage from './modules/DataPage'
 import StorageManager from './storage/StorageManager'
 import { DialogHost } from './dialog'
 import { LockGate } from './lock'
@@ -36,15 +37,17 @@ const NAV = {
   family: FAMILY_SUBS,
   homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
-  system: ['children', 'settings', 'faq', 'modules', 'memory', 'connections', 'offline', 'debug'] satisfies (MainSystemSub | 'faq' | 'modules' | 'memory')[],
+  system: ['children', 'security', 'language', 'faq', 'modules', 'memory', 'data', 'connections', 'offline', 'debug', 'install'] satisfies (MainSystemSub | 'faq' | 'modules' | 'memory' | 'data' | 'install')[],
 } as const
 export type TabId = keyof typeof NAV
 export type SubId = (typeof NAV)[TabId][number]
 
 const TAB_ICONS: Record<TabId, string> = { today: '🏠', family: '👨‍👩‍👧', homework: '🎒', documents: '📄', system: '⚙️' }
 const MORE_SUB_ICONS: Record<string, string> = {
-  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', memory: '📈', faq: '❓',
+  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', memory: '📈', data: '💾', faq: '❓', install: '📲',
 }
+// Reached from the links on the left (☰ on a phone), so it needs no tile.
+const NO_TILE: SubId[] = ['install']
 
 // What each optional sub-tab needs running. A main tab is switched off when all of its are.
 const NEEDS: Partial<Record<SubId, FeatureId>> = {
@@ -57,15 +60,15 @@ const FRENCH_TABS: Record<string, TabId> = {
 }
 
 // Before ADR-0065 the first tab was `#principal`, and the settings were its `system` sub-tab.
-// « Scans » and « Stockage » were two tabs until they became « Documents ». The language had a
-// sub-tab of its own until ADR-0067 put it with the settings.
+// « Scans » and « Stockage » were two tabs until they became « Documents ». « Réglages » was the
+// language and the code together, until « Sécurité » and strict mode for each child emptied it.
 function legacyRoute(tab: string, sub: string): { tab: TabId; sub?: SubId } | null {
   if (tab === 'scans') return { tab: 'documents', sub: sub === 'rules' ? 'rules' : 'scans' }
   if (tab === 'stockage') return { tab: 'documents', sub: 'files' }
-  if ((tab === 'system' || tab === 'systeme') && sub === 'language') return { tab: 'system', sub: 'settings' }
+  if ((tab === 'system' || tab === 'systeme') && sub === 'settings') return { tab: 'system', sub: 'language' }
   if (tab in FRENCH_TABS) return { tab: FRENCH_TABS[tab], sub: sub as SubId }
   if (tab !== 'principal') return null
-  if (sub === 'system') return { tab: 'system', sub: 'settings' }
+  if (sub === 'system') return { tab: 'system', sub: 'language' }
   return { tab: 'family', sub: sub as SubId }
 }
 
@@ -104,7 +107,7 @@ function Links({ onFaq, onInstall }: { onFaq: () => void; onInstall: () => void 
         </button>
       </li>
       <li>
-        <a href="#system/settings/install" onClick={onInstall} className="flex items-center gap-2.5 min-h-[2.75rem] px-2.5 rounded-lg text-sm text-white hover:bg-white/10">
+        <a href="#system/install" onClick={onInstall} className="flex items-center gap-2.5 min-h-[2.75rem] px-2.5 rounded-lg text-sm text-white hover:bg-white/10">
           <span aria-hidden="true">📲</span>
           <span className="flex-1">{t('install.title')}</span>
         </a>
@@ -217,11 +220,13 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
 
   const subTabs = (tab: TabId): TabDef<SubId>[] => (NAV[tab] as readonly SubId[]).map(id => ({
     id,
-    icon: id === 'settings' ? <Flag country={LANGUAGE_COUNTRY[language]} label={LANGUAGE_NAMES[language]} big /> : (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
+    icon: id === 'language' ? <Flag country={LANGUAGE_COUNTRY[language]} label={LANGUAGE_NAMES[language]} big /> : (SUB_ICONS as Record<string, string>)[id] ?? MORE_SUB_ICONS[id],
     label: t(`subs.${id}`),
     badge: main.badges[id],
     inactive: isOff(id),
   }))
+
+  const tiles = (tab: TabId) => subTabs(tab).filter(s => !NO_TILE.includes(s.id))
 
   // Every tab and sub-tab stays mounted and is only hidden: the modules poll and keep half-typed
   // forms, and switching must not throw either away.
@@ -238,7 +243,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
 
   const subNav = (tab: TabId) => (
     <SubNav
-      tabs={subTabs(tab)} active={route.sub} onChange={sub => open(tab, sub)}
+      tabs={tiles(tab)} active={route.sub} onChange={sub => open(tab, sub)}
       label={t('shell.subNav', { tab: t(`tabs.${tab}`) })}
     />
   )
@@ -308,7 +313,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
             {connection}
           </div>
           <SideNav
-            tabs={tabs} subTabs={subTabs} active={route.tab} activeSub={route.sub} onChange={open}
+            tabs={tabs} subTabs={tiles} active={route.tab} activeSub={route.sub} onChange={open}
             label={t('shell.mainNav')}
           />
           <nav aria-label={t('shell.links')} className="border-t border-white/15 pt-3"><Links onFaq={() => open('system', 'faq')} onInstall={() => setMenuOpen(false)} /></nav>
@@ -348,8 +353,10 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
             {pageIntro}
             {/* Homework provider module — its own container, its own admin surface */}
             <div className={content('homework', 'school')}>
-              {modules.modules.some(m => m.container === 'kids-tada-school-schulmanager' && m.state !== 'off') && <SchoolChoice />}
-              <HomeworkModuleManager children={children} />
+              <HomeworkModuleManager
+                children={children}
+                choice={modules.modules.some(m => m.container === 'kids-tada-school-schulmanager' && m.state !== 'off') && <SchoolChoice />}
+              />
             </div>
             {/* Grades on the kiosk — backend-hosted policy, not module admin (ADR-0028) */}
             <div className={content('homework', 'grades')}><GradeSettingsManager /></div>
@@ -378,8 +385,10 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
               />
             </div>
             <div className={shown('system', 'memory')}><MemoryPage /></div>
+            <div className={shown('system', 'data')}><DataPage /></div>
             {main.system.map(s => <div key={s.id} className={shown('system', s.id)}>{s.node}</div>)}
             <div className={shown('system', 'faq')}><FaqList /></div>
+            <div className={shown('system', 'install')}><InstallSection /></div>
           </div>
         </main>
       </div>

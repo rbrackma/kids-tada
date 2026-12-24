@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .api import router
 from .children import ChildrenSource
 from .db import Store
+from .disk import disk
 from .service import WatchService
 from .settings import Settings
 
@@ -84,6 +85,11 @@ def create_app(settings: Settings | None = None, children: ChildrenSource | None
     def memory() -> dict:
         """Cheap, unlike /health (no outside call): what the backend polls (ADR-0054)."""
         return {"memory_mib": _memory_mib()}
+
+    @app.get("/disk")
+    def disk_space() -> dict:
+        """What this container takes on the disk; the backend asks a few times a day (ADR-0086)."""
+        return disk()
 
     @app.get("/health")
     def health() -> dict:

@@ -142,7 +142,8 @@ export function formatBytes(bytes: number, t: T, locale: string): string {
   if (bytes < 1024) return `${bytes} ${t('common.bytes.b')}`
   if (bytes < 1024 ** 2) return `${number(bytes / 1024, 0)} ${t('common.bytes.kb')}`
   if (bytes < 1024 ** 3) return `${number(bytes / 1024 ** 2, 1)} ${t('common.bytes.mb')}`
-  return `${number(bytes / 1024 ** 3, 1)} ${t('common.bytes.gb')}`
+  if (bytes < 1024 ** 4) return `${number(bytes / 1024 ** 3, 1)} ${t('common.bytes.gb')}`
+  return `${number(bytes / 1024 ** 4, 1)} ${t('common.bytes.tb')}`
 }
 
 // A release is "1.138.0" (CI, ADR-0015). Anything else was built on the NAS from source:

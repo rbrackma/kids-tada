@@ -24,6 +24,7 @@ from app.api.grants import router as grants_router
 from app.api.playtime import router as playtime_router
 from app.core.config import settings
 from app.db.session import SessionLocal, init_db
+from app.disk import disk
 from app.services import child_links
 from app.services.pause import pause
 from app.services.secret_file import encrypt_existing
@@ -187,6 +188,12 @@ def _memory_mib() -> int | None:
 def memory() -> dict:
     """Cheap, unlike /health (no outside call): what the backend polls (ADR-0054)."""
     return {"memory_mib": _memory_mib()}
+
+
+@app.get("/disk")
+def disk_space() -> dict:
+    """What this container takes on the disk; the backend asks a few times a day (ADR-0086)."""
+    return disk()
 
 
 @app.get("/health")

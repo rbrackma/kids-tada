@@ -16,7 +16,7 @@ from tests.integration.test_api_household import api, db  # noqa: F401 - fixture
 
 LOCK = "/admin/lock"
 CODE, OTHER = "402913", "718205"
-CLOSED = "/admin/confirm-delay"
+CLOSED = "/admin/household/children"
 SCREEN = Path(__file__).resolve().parents[3] / "frontend/apps/screen/src"
 
 

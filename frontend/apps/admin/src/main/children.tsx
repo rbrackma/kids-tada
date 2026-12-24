@@ -14,7 +14,8 @@ const GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-s
 const COLOURS = ['#f6bf26', '#e11d74', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#dc2626']
 
 type Child = { id: string; name: string; color: string; coin_pool: boolean; task_list_prefix: string; google_file: string }
-type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean; hidden_from_main_screen?: string[] }
+type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean; hidden_from_main_screen?: string[]; confirm_delays?: Record<string, ConfirmDelay> }
+type ConfirmDelay = { enabled: boolean; seconds: number }
 type Draft = Omit<Child, 'id'>
 
 const ACCOUNTS: { provider: LinkProvider; icon: string; href: string }[] = [
@@ -108,6 +109,9 @@ export function ChildrenPage({ onChanged, noHero, onHero }: {
                     onClick={() => run(onHero(c.id, noHero.includes(c.id)))}
                   />
                 )}
+                {data.confirm_delays?.[c.id] && (
+                  <StrictMode wait={data.confirm_delays[c.id]} onSave={wait => run(send(`/children/${c.id}/confirm-delay`, 'PUT', wait))} />
+                )}
               </div>
               <Accounts child={c} links={links} />
             </div>
@@ -139,6 +143,28 @@ export function ChildrenPage({ onChanged, noHero, onHero }: {
             ))}
           </ul>
         </Section>
+      )}
+    </>
+  )
+}
+
+const WAITS = [5, 10, 15, 20, 30, 45, 60, 120]
+
+// Strict mode (ADR-0010): on the kiosk, a task this child tapped can only be confirmed after a wait.
+function StrictMode({ wait, onSave }: { wait: ConfirmDelay; onSave: (wait: ConfirmDelay) => void }) {
+  const t = useT()
+  return (
+    <>
+      <Switch
+        on={wait.enabled} title={`⏳ ${t('children.strict')}`} text={t(wait.enabled ? 'children.strictOn' : 'children.strictOff')}
+        onClick={() => onSave({ ...wait, enabled: !wait.enabled })}
+      />
+      {wait.enabled && (
+        <Field label={t('children.strictWait')} className="pb-2">
+          <select className="field" value={wait.seconds} onChange={e => onSave({ ...wait, seconds: Number(e.target.value) })}>
+            {[...new Set([...WAITS, wait.seconds])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{t('children.seconds', { count: n })}</option>)}
+          </select>
+        </Field>
       )}
     </>
   )
@@ -203,7 +229,7 @@ function Accounts({ child, links }: { child: Child; links: Partial<Record<LinkPr
   return (
     <ul className="border-t border-gray-200 divide-y divide-gray-100">
       {line('lists', '#family/lists', '📋', t('subs.lists'), t('children.listsText'))}
-      {line('school', '#homework/school', '🏫', t('tabs.homework'), t('children.schoolText'))}
+      {line('school', `#homework/school/${child.id}`, '🏫', t('tabs.homework'), t('children.schoolText'))}
       {ACCOUNTS.map(({ provider, icon, href }) => {
         const name = SERVICES[provider].name
         const mine = links[provider]

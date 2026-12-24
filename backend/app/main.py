@@ -17,9 +17,9 @@ from app.api.admin_code import router as admin_code_router
 from app.api.bonuses import router as bonuses_router
 from app.api.child_links import router as child_links_router
 from app.api.coins import router as coins_router
-from app.api.confirm_delay import router as confirm_delay_router
 from app.api.countdowns import router as countdowns_router
 from app.api.debug import router as debug_router
+from app.api.disk import router as disk_router
 from app.api.documents import router as documents_router
 from app.api.extra_time import router as extra_time_router
 from app.api.familylink import router as familylink_router
@@ -52,6 +52,7 @@ from app.core.version import GIT_SHA, STARTED_AT, VERSION
 from app.db.session import SessionLocal, get_db, init_db
 from app.services import household
 from app.services.countdowns import sweep_expired_countdowns
+from app.services.disk_space import MEASURE_SECONDS
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 from app.services.google_token import encrypt_tokens_in_secrets
 
@@ -110,6 +111,16 @@ def _steam_play_time_job() -> None:
         logger.exception("Copying Steam play time failed (ADR-0064)")
     finally:
         db.close()
+
+
+def _disk_job() -> None:
+    """Writes down the disk space each container and database takes (ADR-0086)."""
+    from app.db.session import SessionLocal
+    from app.services.disk_space import read_all, write_down
+
+    figures = read_all()
+    with SessionLocal() as db:
+        write_down(db, figures)
 
 
 def _memory_sample_job() -> None:
@@ -182,6 +193,10 @@ async def lifespan(app: FastAPI):
             IntervalTrigger(seconds=settings.memory_sample_seconds),
             id="memory-sample",
             next_run_time=datetime.now(UTC) + timedelta(seconds=60),
+        )
+        scheduler.add_job(
+            _disk_job, IntervalTrigger(seconds=MEASURE_SECONDS), id="disk-space",
+            next_run_time=datetime.now(UTC) + timedelta(seconds=150),  # the modules have started too
         )
     scheduler.start()
     yield
@@ -274,8 +289,8 @@ app.include_router(language_router)
 app.include_router(modules_router)
 app.include_router(module_gate_router)
 app.include_router(memory_router)
+app.include_router(disk_router)
 app.include_router(offline_export_router)
-app.include_router(confirm_delay_router)
 app.include_router(reward_unit_router)
 app.include_router(rewards_router)
 app.include_router(schema_router)
@@ -307,7 +322,7 @@ def get_version() -> dict:
 @app.get("/config")
 def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
-    from app.services.confirm_delay import get_confirm_delay
+    from app.services.confirm_delay import confirm_delays
     from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
     from app.services.household import hidden_from_main_screen
     from app.services.language import get_language
@@ -316,7 +331,9 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
     hero_off = super_hero_disabled_child_ids(db)
     hero_images = super_hero_images(db)
     hidden = hidden_from_main_screen(db)
-    confirm, confirm_seconds = get_confirm_delay(db)
+    # Strict mode (ADR-0010): seconds before a tapped task can be confirmed. 0: no question.
+    waits = {child_id: seconds if on else 0
+             for child_id, (on, seconds) in confirm_delays(db, [c.id for c in settings.children]).items()}
     return {
         "children": [
             {
@@ -325,11 +342,10 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
                 "super_hero_images": hero_images[c.id],
                 # All children, always: the kiosk leaves these out, Admin still needs them.
                 "on_main_screen": c.id not in hidden,
+                "confirm_seconds": waits[c.id],
             }
             for c in settings.children
         ],
-        # Strict mode (ADR-0010): seconds before a tapped task can be confirmed. 0: no question.
-        "confirm_seconds": confirm_seconds if confirm else 0,
         "reward_unit": get_reward_unit(db),
         "language": get_language(db),
         # No child added yet: the only one is the sample child (ADR-0056): the kiosk says so.

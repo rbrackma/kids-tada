@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_hours", "memory_settings", "admin_code", "admin_devices"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "child_confirm_delays", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_hours", "memory_settings", "disk_days", "admin_code", "admin_devices"]
 
 [[group]]
 id = "pronote"
@@ -392,8 +392,14 @@ id = "Always `global`: one line for the household"
 language = "`fr`, `en` or `de`"
 
 [table.backend.confirm_delay_settings]
-_about = "Strict mode: the wait before a tapped task can be confirmed on the kiosk."
+_about = "Strict mode as it was for the whole household. Not written any more: what a child without a line in `child_confirm_delays` still has."
 id = "Always `global`: one line for the household"
+enabled = "Whether the kiosk asks"
+seconds = "The wait; kept while it is off"
+
+[table.backend.child_confirm_delays]
+_about = "Strict mode, for each child: the wait before a task they tapped can be confirmed on the kiosk (Système → Enfants)."
+child_id = "Which child"
 enabled = "Whether the kiosk asks"
 seconds = "The wait; kept while it is off"
 
@@ -421,6 +427,12 @@ hour = "Start of the hour (UTC)"
 lowest_mib = "Lowest of the hour, in MiB"
 average_mib = "Average of the hour, in MiB"
 highest_mib = "Highest of the hour, in MiB"
+
+[table.backend.disk_days]
+_about = "How much space each part takes on the NAS's disk, one figure a day (ADR-0086)."
+container = "Which container, or `nas` for the disk itself"
+item = "A database file's name, `files` (the rest of its data folder), `program` (the container itself), or the disk's `free` and `total`"
+bytes = "How many bytes, at the last measurement of that day"
 
 [table.backend.memory_settings]
 _about = "How long the memory figures are kept."

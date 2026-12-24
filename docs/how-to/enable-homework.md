@@ -124,7 +124,7 @@ with `HOMEWORK_PROVIDER_URL=http://127.0.0.1:8001` in `.env`: only outside Docke
 
 ## 3. Connect each child
 
-1. Open **Admin → École → Devoirs**. Under **Connexion**, tap **Connecter** next to the child.
+1. Open **Admin → École → Devoirs**. Tap the child's name at the top, then **Connecter** under **Connexion**.
 2. Fill in the Pronote address, whose account it is, the identifiant and the password.
 3. Tap **Connecter**. The login is tried at the school right away, which takes a few seconds. If it is refused, Admin
    says so and keeps nothing.

@@ -4,10 +4,10 @@ import { Section } from '../ui'
 import { useT } from '../i18n'
 
 // Admin as an app on a parent's phone (ADR-0083): offered once on « Aujourd'hui », then always
-// under Système → Réglages.
+// from the links on the left (☰ on a phone), on a page of its own.
 
 const HINT_KEY = 'admin.installHint'
-const HERE = '#system/settings/install'
+const HERE = '#system/install'
 const DEVICES: InstallDevice[] = ['ios', 'android']
 const STEPS = ['open', 'menu', 'add', 'done'] as const
 
@@ -15,7 +15,7 @@ export function InstallSection() {
   const t = useT()
   const [device, setDevice] = useState<InstallDevice>(() => installDevice() ?? 'ios')
   return (
-    <Section icon="📲" title={t('install.title')} fold="install">
+    <Section icon="📲" title={t('install.title')}>
       <div className="card text-sm flex flex-col gap-3">
         <p className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" className="w-12 h-12 rounded-xl" />

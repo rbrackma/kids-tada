@@ -52,3 +52,12 @@ was invisible to the kiosk (`:12345`), whatever the device.
 - The wait is chosen: 5 seconds to 2 minutes in Admin, 3 to 300 in the API. It starts at 30.
 - It starts off, also for a browser where the old switch was on: that one never did anything.
 - Only tasks ask. Homework, bonuses and rewards don't.
+
+## Addendum (2026-12-24): each child has their own
+
+- The switch and the wait are under each child in Admin → Système → 👧 Enfants, not in the settings any more. One child can tick
+  too fast while another is old enough not to be asked.
+- `child_confirm_delays` holds one row per child (`PUT /admin/household/children/{id}/confirm-delay`); `GET /config` gives each child
+  their own `confirm_seconds`.
+- A child nobody chose for yet has what the household had before (`confirm_delay_settings`, never written any more), so an update
+  changes nothing by itself.

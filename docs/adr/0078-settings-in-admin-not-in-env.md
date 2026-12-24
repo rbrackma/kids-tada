@@ -56,6 +56,11 @@ The household had made that start, so the copying was taken out: two places for 
 locks it: Admin and its API refuse, and `scripts/remove-child.sh` does it on the NAS. This one setting is in `.env` on
 purpose: Admin has no password, so a lock kept there could be opened by whoever it should stop.
 
+**Every line of `.env` is optional** (added 2026-12-24). Without them: `Europe/Paris`, no demo child, and the database in
+`data/kids-tasks.db`. The file is only for what is different in a house. Docker still wants it to exist, even empty: saying
+« not required » needs a newer Docker Compose than many NAS have. `scripts/build-from-source.sh` makes one if there is none, and
+`scripts/check-env.sh` names the lines that only repeat what happens without them.
+
 ## Consequences
 
 - Nothing to restart after a change in Admin.

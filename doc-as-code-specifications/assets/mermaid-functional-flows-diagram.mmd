@@ -304,7 +304,7 @@ flowchart TD
   click KIOSK href "#flow-step6" "React screen app — 60s setInterval poll, see TASKS_POLL_INTERVAL_MS in App.tsx"
   click MERGE href "#flow-step7" "get_todays_tasks() filters to status=needsAction, then overlays local task_occurrences rows for today"
   click TAP href "#flow-step8" "Optimistic UI update: task greyed out immediately on tap"
-  click STRICT href "#flow-step9" "Strict mode toggled in Admin; state shared via localStorage storage events (ADR-0010)"
+  click STRICT href "#flow-step9" "Strict mode, set for each child in Admin → Système → Enfants (ADR-0010)"
   click POST_DONE href "#flow-step10" "Re-verifies the task is still assigned to this child by re-fetching Google Tasks before awarding anything (ADR-0008)"
   click OCC_ROW href "#flow-step11" "Row only created on completion — id = {google_task_id}_{date}, primary key (ADR-0003)"
   click COIN_ADD href "#flow-step12" "UNIQUE(child_id, task_occurrence_id) is the actual idempotency gate — IntegrityError becomes HTTP 409 (ADR-0005)"

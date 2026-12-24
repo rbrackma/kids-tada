@@ -200,3 +200,8 @@ def test_failures_carry_a_code_for_admin(client, fake, tmp_path):
     assert client.get("/admin/status").json()["problem"] == "never"
     (tmp_path / "credentials.json").write_text("{}")
     assert client.get("/admin/status").json()["problem"] == "expired"
+
+
+def test_disk_names_each_database_file(client):
+    body = client.get("/disk").json()  # what the backend writes down a few times a day (ADR-0086)
+    assert set(body) == {"databases", "files_bytes", "program_bytes"}

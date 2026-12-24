@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     # What stays in .env is what has to be known before the database is open, or by Docker
     # (ADR-0078). The children, the coins and the homework window are Admin's:
     # app/services/household.py puts them here at start and after each change.
-    database_url: str = "sqlite:///./kids-tasks.db"
+    database_url: str = "sqlite:///./data/kids-tasks.db"
     timezone: str = "Europe/Paris"
 
     default_coin_value: int = 1
@@ -105,9 +105,9 @@ class Settings(BaseSettings):
     # (ADR-0054). 0 switches it off. Measure only — nothing alerts on it yet.
     memory_sample_seconds: int = 600
 
-    # First-run onboarding (ADR-0056): a sample child, John, with a few built-in tasks, as long as
-    # no child has been added in Admin. DEMO_MODE=false shows an empty Welcome screen instead.
-    demo_mode: bool = True
+    # First-run onboarding (ADR-0056): until a child is added in Admin, the kiosk shows a Welcome
+    # screen. DEMO_MODE=true shows a sample child, John, with a few built-in tasks instead.
+    demo_mode: bool = False
     # true: Admin can't remove a child, only `scripts/remove-child.sh` on the NAS can. In .env on
     # purpose, not in Admin: whoever can open Admin could switch it off there.
     child_deletion_only_on_nas: bool = False

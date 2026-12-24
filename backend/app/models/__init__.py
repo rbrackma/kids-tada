@@ -382,12 +382,23 @@ class RewardUnitSettings(Base):
 
 
 class ConfirmDelaySettings(Base):
-    """Strict mode (ADR-0010): how many seconds before a tapped task can be confirmed on the kiosk.
-    One row; none means off."""
+    """Strict mode as it was for the whole household, before each child had their own (ChildConfirmDelay).
+    Never written any more: what a child nobody chose for yet still has. One row; none means off."""
 
     __tablename__ = "confirm_delay_settings"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+
+
+class ChildConfirmDelay(Base):
+    """Strict mode (ADR-0010): how many seconds before a task this child tapped can be confirmed on the
+    kiosk."""
+
+    __tablename__ = "child_confirm_delays"
+
+    child_id: Mapped[str] = mapped_column(String, primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
 
@@ -601,6 +612,19 @@ class MemorySettings(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
     keep_days: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
+
+
+class DiskDay(Base):
+    """What one part of Kids-TaDa takes on the NAS's disk, once a day (ADR-0086): `item` is a database file's name,
+    `files` (the rest of its data folder) or `program` (the container itself). `container` = "nas" holds
+    the disk's own `free` and `total`. The last measurement of the day stays."""
+
+    __tablename__ = "disk_days"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    container: Mapped[str] = mapped_column(String, primary_key=True)
+    item: Mapped[str] = mapped_column(String, primary_key=True)
+    bytes: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class TaskSourceSettings(Base):

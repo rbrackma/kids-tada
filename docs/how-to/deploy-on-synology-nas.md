@@ -278,10 +278,10 @@ per distinct Google account if different children use different accounts.
 ssh your-user@nas-ip
 cd /volume1/docker/kids-tada
 cp .env.example .env
-nano .env   # only if your time zone or your modules differ
+nano .env   # only for another time zone than Paris, or an optional module
 ```
 
-The file works as it is. Once everything runs (step 3), the children go in **Admin → Système → 👧 Enfants**: see
+Docker looks for the file, but every line in it is optional. Once everything runs (step 3), the children go in **Admin → Système → 👧 Enfants**: see
 [Add a child](add-an-extra-child.md), and [how to name Google lists](add-an-extra-child.md#naming-your-task-lists-adr-0019).
 
 ### 2d. Celebration GIFs (optional, later)

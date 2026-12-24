@@ -5,7 +5,7 @@ description: Use whenever you add or change text a person reads on the kiosk (fr
 
 # Translated texts (French, English, German)
 
-The household picks one language in Admin (Système → 🌐 Réglages); the kiosk and Admin read it
+The household picks one language in Admin (Système → 🌐 Langue); the kiosk and Admin read it
 from `GET /config` (ADR-0051). Texts live in typed catalogs, not in the components.
 
 ## Where a text goes

@@ -14,7 +14,7 @@ def main() -> int:
     init_db()
     with SessionLocal() as db:
         was_on = admin_code.switch_off(db)
-    print("The code is off: Admin opens without it. Choose a new one in Admin, Système, Réglages."
+    print("The code is off: Admin opens without it. Choose a new one in Admin, Système, Sécurité."
           if was_on else "There was no code: Admin already opens without one.")
     return 0
 

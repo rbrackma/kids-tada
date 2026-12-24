@@ -27,6 +27,7 @@ from app.services.countdowns import (
 )
 from app.services.history import HistoryEntryInUseError
 from app.services.homework import (
+    count_completion_history,
     delete_completion_from_history,
     delete_completion_history,
     list_completions,
@@ -115,6 +116,16 @@ def test_one_entry_at_a_time(db, past):
     assert len(list_bonuses(db, "history")) == 2
     assert [c.id for c in list_completions(db, scope="history")] == ["hw0"]
     assert list_reward_history(db) == []
+
+
+def test_one_child_s_homework_history(db, past):
+    db.get(HomeworkCompletion, "hw1").child_id = "child2"
+    db.commit()
+    assert [c.id for c in list_completions(db, scope="history", child_id="child2")] == ["hw1"]
+    assert (count_completion_history(db), count_completion_history(db, "child2")) == (2, 1)
+
+    assert delete_completion_history(db, "child2") == 1
+    assert [c.id for c in list_completions(db, scope="history")] == ["hw0"]
 
 
 def test_deleting_one_of_today_stops_it_first_and_costs_nothing(db, past):

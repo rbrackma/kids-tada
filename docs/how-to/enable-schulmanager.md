@@ -27,12 +27,12 @@ Then, on the NAS:
 sudo docker compose up -d
 ```
 
-Open Admin → **École** → **Devoirs**. Under **Quelle école affiche l'écran ?**, choose **Schulmanager**: Pronote runs
+Open Admin → **École** → **Devoirs**. Further down, under **Quelle école affiche l'écran ?**, choose **Schulmanager**: Pronote runs
 too, and the kiosk reads one of them.
 
 ## 2. Connect each child in Admin
 
-1. Open Admin → **École** → **Devoirs**. Under **Connexion**, tap **Connecter** next to the child.
+1. Open Admin → **École** → **Devoirs**. Tap the child's name at the top, then **Connecter** under **Connexion**.
 2. Enter the email or username and the password, and how the class is graded: **1 to 6** (Noten, most classes) or
    **0 to 15** (Punkte, Oberstufe).
 3. Tap **Connecter**. The login is tried right away. If it covers several children or several schools, Admin shows them:

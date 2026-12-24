@@ -23,10 +23,13 @@ esac
 """
 
 
-def run(tmp_path, **env) -> tuple[int, list[str]]:
+def run(tmp_path, own_env=None, **env) -> tuple[int, list[str]]:
     root = tmp_path / "kids-tada"
     (root / "scripts").mkdir(parents=True)
     shutil.copy(SCRIPT, root / "scripts")
+    shutil.copy(SCRIPT.parents[1] / ".env.example", root)
+    if own_env:
+        (root / ".env").write_text(own_env, encoding="utf-8")
     for command, text in {"docker": DOCKER, "git": "#!/bin/sh\necho main\n"}.items():
         file = tmp_path / "bin" / command
         file.parent.mkdir(exist_ok=True)
@@ -51,6 +54,13 @@ def test_old_containers_go_after_the_build_and_before_the_start(tmp_path):
 def test_only_containers_that_exist_and_are_built_here_are_removed_and_no_volume(tmp_path):
     _, asked = run(tmp_path)
     assert [a for a in asked if a.startswith(("rm", "volume"))] == ["rm kids-tada-backend"]
+
+
+def test_a_missing_env_is_made_and_an_existing_one_left_alone(tmp_path):
+    for own, there in ((None, (SCRIPT.parents[1] / ".env.example").read_text(encoding="utf-8")), ("COMPOSE_PROFILES=steam\n",) * 2):
+        folder = tmp_path / ("with" if own else "without")
+        assert run(folder, own_env=own)[0] == 0
+        assert (folder / "kids-tada" / ".env").read_text(encoding="utf-8") == there
 
 
 def test_a_failed_build_leaves_everything_running(tmp_path):

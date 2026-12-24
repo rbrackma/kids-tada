@@ -15,9 +15,8 @@ import { systemControl } from './managed_by'
 import { FamilySafetyManager } from './family_safety'
 import { FamilyLinkScheduleManager } from './familylink'
 import { StatsSection } from './stats'
-import { InstallSection } from './install'
 import { TodayPage } from './today'
-import { DebugSection, LanguageSection, SettingsSection } from './system'
+import { DebugSection, LanguageSection } from './system'
 import type { Language } from '@kids-tada/i18n'
 import { useT } from '../i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
@@ -33,14 +32,14 @@ import { LockSection } from '../lock'
 // « Non merci » to the GIFs, on this phone or computer.
 const GIPHY_LATER = 'admin.giphy.later'
 
-export const FAMILY_SUBS = ['tasks', 'heroes', 'screen', 'incentives', 'coins', 'lists', 'stats', 'gifs'] as const
+export const FAMILY_SUBS = ['lists', 'tasks', 'screen', 'gifs', 'incentives', 'coins', 'stats', 'heroes'] as const
 export type FamilySub = (typeof FAMILY_SUBS)[number]
 // Their order on screen is in App.tsx.
-export type MainSystemSub = 'children' | 'settings' | 'connections' | 'offline' | 'debug'
+export type MainSystemSub = 'children' | 'security' | 'language' | 'connections' | 'offline' | 'debug'
 
 export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
   tasks: '✅', heroes: '🦸', screen: '📱', incentives: '🎁', coins: '🪙', lists: '📋', stats: '📊', gifs: '🎞️',
-  connections: '🔌', children: '👧', settings: '🌐', offline: '🧳', debug: '🐞',
+  connections: '🔌', children: '👧', security: '🔒', language: '🌐', offline: '🧳', debug: '🐞',
 }
 
 export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen }: {
@@ -514,18 +513,16 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
     { id: 'connections', node: <ConnectionsPage children={children} /> },
     { id: 'children', node: <ChildrenPage onChanged={onChildrenChanged} noHero={children.filter(c => !superHeroOn(c)).map(c => c.id)} onHero={handleToggleSuperHero} /> },
     {
-      id: 'settings',
+      id: 'language',
       node: (
         <>
           {/* Household language for the kiosk and Admin (ADR-0051) */}
           <LanguageSection onSaved={onLanguageSaved} />
-          <LockSection />
-          <SettingsSection />
           <TimeZoneLine />
-          <InstallSection />
         </>
       ),
     },
+    { id: 'security', node: <LockSection /> },
     // Offline kiosk export (ADR-0045) — a holiday-without-internet package
     { id: 'offline', node: <OfflineExportSection children={children} /> },
     { id: 'debug', node: <DebugSection onResetTasks={handleResetTasks} onResetCoins={handleResetCoins} /> },

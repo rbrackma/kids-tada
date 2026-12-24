@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from app.core.config import Settings
+
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "check-env.sh"
 # `docker exec <container> …` succeeds when a file of that name says the container copied its lines.
 FAKE_DOCKER = """#!/bin/sh
@@ -15,7 +17,8 @@ FAKE_DOCKER = """#!/bin/sh
 [ "$1" = exec ] && [ -e "$FAKE_COPIED/$2" ]
 """
 ENV = """# My notes stay
-TIMEZONE=Europe/Paris
+TIMEZONE=Europe/Berlin
+DEMO_MODE=true
 DATABASE_URL=sqlite:///./data/kids-tasks.db
 COMPOSE_PROFILES=steam
 CHILD_1_ID=child1
@@ -75,7 +78,7 @@ def test_it_only_looks(run):
     out = run(containers=ALL).stdout
     assert part(out, "CAN GO") == {
         "CHILD_1_ID", "CHILD_1_NAME", "DEFAULT_COIN_VALUE", "STEAM_CHILD_1_STEAMID", "STEAM_PROVIDER_URL",
-        "PRONOTE_CHILD_1_EDUCONNECT_PASSWORD", "GIPHY_API_KEY",
+        "PRONOTE_CHILD_1_EDUCONNECT_PASSWORD", "GIPHY_API_KEY", "DATABASE_URL",
     }
     assert part(out, "NOT KNOWN") == {"MY_OWN"}
     assert "NOT YET" not in out
@@ -90,7 +93,7 @@ def test_what_a_container_has_not_copied_stays(run):
 def test_clean_keeps_what_is_needed_and_a_copy(run):
     run("--clean", containers=ALL, answer="y\n")
     assert run.file.read_text() == (
-        "# My notes stay\nTIMEZONE=Europe/Paris\nDATABASE_URL=sqlite:///./data/kids-tasks.db\n"
+        "# My notes stay\nTIMEZONE=Europe/Berlin\nDEMO_MODE=true\n"
         "COMPOSE_PROFILES=steam\nCHILD_DELETION_ONLY_ON_NAS=true\nSTEAM_GRANT_METHOD=temporary\nMY_OWN=hidden-value\n"
     )
     assert run.copy.read_text() == ENV
@@ -121,4 +124,14 @@ def test_every_line_of_the_example_is_known(run):
     run.file.write_text("\n".join(line for line in lines if line.split("=")[0].replace("_", "").isalnum()) + "\n", newline="\n")
     out = run(containers=ALL).stdout
     assert part(out, "NOT KNOWN") == set()
-    assert "CAN GO" not in out
+    # Each shows the value used without it, so a household that has these three needs none of them.
+    assert part(out, "CAN GO") == {"TIMEZONE", "DEMO_MODE", "DATABASE_URL"}
+
+
+def test_every_line_of_the_example_is_optional():
+    example = (SCRIPT.parents[1] / ".env.example").read_text(encoding="utf-8").splitlines()
+    assert [line for line in example if line and not line.startswith("#")] == []
+    fields = Settings.model_fields
+    for name in ("TIMEZONE", "DEMO_MODE", "DATABASE_URL"):
+        (line,) = [line for line in example if line.startswith(f"#{name}=")]
+        assert line.split("=", 1)[1] == str(fields[name.lower()].default).replace("False", "false")

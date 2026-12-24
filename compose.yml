@@ -49,6 +49,9 @@ services:
       # The school module's address. Which of the two is used is chosen in Admin → School
       # (ADR-0078). The other modules need no line: COMPOSE_PROFILES in .env starts them, and connects them too.
       HOMEWORK_PROVIDER_URL: http://kids-tada-school-pronote:8001
+      # Said here too: an image from before 2026-12-24 looked elsewhere when .env had no such line,
+      # and would start with an empty database.
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/kids-tasks.db}
     depends_on:
       - kids-tada-school-pronote
     restart: unless-stopped

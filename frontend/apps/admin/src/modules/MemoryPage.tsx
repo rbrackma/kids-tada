@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { Fold, Note, Section, useOnShown } from '../ui'
-import { call, errorText } from '../request'
+import { Fold, Note, Section } from '../ui'
 import { useT } from '../i18n'
 import { MemoryChart, dateText, memorySize, roundTop, type Point } from './chart'
+import { ALL, Periods, useHistory } from './history'
 import { KeepDays, NAS_AVAILABLE, containerTitle } from './ModulesPanel'
 
 // Système → 📈 Mémoire (ADR-0085): one question per chart. Is the NAS running out of memory? Since
@@ -14,9 +14,7 @@ type History = {
   total_mib: number | null; containers: { container: string; points: Point[] }[]
 }
 
-const REFRESH_MS = 60_000
 const PERIODS = [1, 7, 30, 90]
-const ALL = 0
 const DAY = 86_400
 
 /** The periods worth a button: none longer than what is kept, and « all » when that isn't one of them. */
@@ -41,29 +39,8 @@ const pick = (points: Point[], value: 1 | 3) =>
 export default function MemoryPage() {
   const t = useT()
   const locale = useLocale()
-  const box = useRef<HTMLDivElement>(null)
-  const [shown, setShown] = useState(false)
-  useOnShown(box, setShown)
   const [days, setDays] = useState(30)
-  // With the period it answers: the charts keep the last one until the next has arrived.
-  const [data, setData] = useState<History | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const words = useRef(t)
-  words.current = t
-
-  useEffect(() => {
-    if (!shown) return
-    let gone = false
-    const load = () => call<History>(`/memory/history?days=${days}`)
-      .then(h => { if (!gone) { setData(h); setError(null) } })
-      .catch(e => { if (!gone) setError(errorText(e, words.current)) })
-      .finally(() => { if (!gone) setLoading(false) })
-    setLoading(true)
-    load()
-    const id = setInterval(load, REFRESH_MS)
-    return () => { gone = true; clearInterval(id) }
-  }, [shown, days])
+  const { box, data, setData, error, loading } = useHistory<History>('/memory/history', days)
 
   const size = (mib: number) => memorySize(mib, t, locale)
   const nas = data?.containers.find(c => c.container === NAS_AVAILABLE)?.points ?? []
@@ -86,16 +63,7 @@ export default function MemoryPage() {
 
   return (
     <div ref={box}>
-      <div role="group" aria-label={t('memory.period.label')} className="grid gap-2 mb-4" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(0, 1fr))` }}>
-        {periods.map(p => (
-          <button
-            key={p} type="button" onClick={() => setDays(p)} aria-pressed={days === p}
-            className={`btn !px-1 ${days === p ? 'bg-white text-gray-900' : 'btn-glass'}`}
-          >
-            {p === ALL ? t('memory.period.all') : p === 1 ? t('memory.period.day') : t('memory.period.days', { days: p })}
-          </button>
-        ))}
-      </div>
+      <Periods periods={periods} days={days} onChange={setDays} />
       {error && <div className="mb-4"><Note>{error}</Note></div>}
       {data && rows.length === 0 && <p className="mb-4 text-sm text-white/85">{t('memory.none')}</p>}
 

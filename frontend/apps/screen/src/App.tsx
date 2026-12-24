@@ -2437,6 +2437,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
 type ChildConfig = {
   id: string; name: string; color: string; coinPool: boolean; superHeroEnabled: boolean
   superHeroImages: SuperHeroImages // which picture (or text only) each superhero shows — Admin's choice
+  confirmSeconds?: number // strict mode (ADR-0010); a config cached before each child had their own has none
 }
 
 export default function App() {
@@ -2472,7 +2473,6 @@ export default function App() {
     () => (loadCache<ChildConfig[]>('config') ? 'ok' : 'loading')
   )
   const [demo, setDemo] = useState(false)
-  const [confirmSeconds, setConfirmSeconds] = useState(() => loadCache<number>('confirmSeconds')?.data ?? 0)
   // There are children, but none on this screen: not the same as a first start.
   const [allHidden, setAllHidden] = useState(() => loadCache<boolean>('allHidden')?.data === true)
   const [help, setHelp] = useState<HelpTab | null>(null)
@@ -2506,11 +2506,12 @@ export default function App() {
           saveCache('allHidden', nobodyHere)
           const loaded: ChildConfig[] = (shown as any[]).map((c: {
             id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
-            super_hero_images?: { stop?: string; listen?: string }; on_main_screen?: boolean
+            super_hero_images?: { stop?: string; listen?: string }; on_main_screen?: boolean; confirm_seconds?: number
           }) => ({
             id: c.id, name: c.name, color: c.color, coinPool: c.coin_pool ?? false,
             superHeroEnabled: c.super_hero_enabled ?? true,
             superHeroImages: normalizeSuperHeroImages(c.super_hero_images),
+            confirmSeconds: c.confirm_seconds ?? data.confirm_seconds ?? 0, // the second: an older backend's
           }))
           // Same content → keep the old array, so a poll re-renders nothing.
           setChildren(prev => (JSON.stringify(prev) === JSON.stringify(loaded) ? prev : loaded))
@@ -2518,9 +2519,6 @@ export default function App() {
           const unit: string = data.reward_unit ?? 'coin'
           setRewardUnitIcon(unitIcon(unit))
           saveCache('rewardUnit', unit)
-          const wait: number = data.confirm_seconds ?? 0
-          setConfirmSeconds(wait)
-          saveCache('confirmSeconds', wait)
           const lang = toLanguage(data.language)
           setLanguage(lang)
           saveCache('language', lang)
@@ -2790,7 +2788,7 @@ export default function App() {
                 superHero={superHeroByChild.get(child.id)}
                 onSuperHeroStarted={onSuperHeroStarted}
                 onGoogleConnection={handleGoogleConnection}
-                confirmSeconds={confirmSeconds}
+                confirmSeconds={child.confirmSeconds ?? 0}
                 crowded={children.length > 2}
               />
             </div>

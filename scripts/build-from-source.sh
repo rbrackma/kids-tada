@@ -36,6 +36,12 @@ if [ -n "$(git_ status --porcelain --untracked-files=no)" ]; then
   echo "Note: this checkout has uncommitted changes; they are built too, under $version ($sha)."
 fi
 
+# Docker wants a .env, even one that says nothing: every line of the example is optional.
+if [ ! -e .env ]; then
+  (umask 077; cp .env.example .env)
+  echo "Note: there was no .env. Made one from .env.example, where every line is optional."
+fi
+
 # Before the build, because one can outlast Watchtower's 5 minutes; and again after it, because
 # `up` starts every service, Watchtower included.
 docker compose "$@" stop kids-tada-watchtower
