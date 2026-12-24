@@ -106,3 +106,6 @@ babyish.
 The tasks of a Super j'écoute stand under the name of their list, in the pop-up that starts it and on the running banner, as in the
 child's own column. The free-text ones come last, under « En plus ». The name is copied into `listen_tasks` when it starts; one that
 was already running shows its tasks without a title.
+
+The running banner is **low**, about half its first height: the picture, the countdown, the title and what is at stake share one row, and
+the lists follow under it, side by side when they fit. The children's columns get the rest.

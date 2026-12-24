@@ -249,98 +249,98 @@ export function SuperHeroBanner({ countdown, childLabel, childNames, icon, image
     }] : []),
   ]
 
+  // Low on purpose: the children's columns need the height (ADR-0047). One row says who, what and how
+  // long; the lists follow under it, side by side when they fit.
   return (
-    <div className={`flex items-stretch gap-4 px-4 py-3 transition-colors ${bg}`}>
-      {image && (
-        <img src={image} alt={title} className="h-36 w-auto max-w-[9rem] object-contain rounded-2xl bg-white p-1 shrink-0 self-center" />
-      )}
-      <div className="flex-1 flex flex-col items-center gap-1 text-white text-center min-w-0">
-        <span className={`font-black tracking-wide ${image ? 'text-2xl' : 'text-3xl'}`}>
-          {!image && `${MODE_EMOJI[isStop ? 'stop' : 'listen']} `}{title} — {childLabel}
-        </span>
-
-        {isStop ? (
-          <FitText text={t('kiosk.superHero.stopWhat', { label: countdown.label })} className="font-black" />
-        ) : (
-          <>
-            <span className="text-base font-bold">{t('kiosk.superHero.tickThese')}</span>
-            {lists.map(list => (
-            <div key={list.key} className="w-full flex flex-col gap-1.5 my-0.5">
-              {list.title && <ListTitle className="bg-black/20 text-white/90">{list.title}</ListTitle>}
-              <div className="flex flex-wrap gap-2">
-              {list.tasks.map((t, i) => t.extraIndex !== null && !t.done ? (
-                <button
-                  key={i}
-                  disabled={busy}
-                  onClick={() => press(() => onTickExtra(t.extraIndex as number))}
-                  className="px-3 py-1.5 rounded-xl bg-white text-gray-900 font-semibold shadow active:scale-95 transition-all"
-                >
-                  ⬜ {t.label}
-                </button>
-              ) : (
-                <span
-                  key={i}
-                  className={`px-3 py-1.5 rounded-xl font-semibold ${t.done ? 'bg-green-500 text-white' : 'bg-white/20 text-white'}`}
-                >
-                  {t.done ? '✅' : '⬜'} {t.label}
-                </span>
-              ))}
-              </div>
-            </div>
-            ))}
-          </>
-        )}
-
+    <div className={`flex flex-col gap-1.5 px-4 py-2 text-white transition-colors ${bg}`}>
+      <div className="flex items-center gap-4">
+        {image && <img src={image} alt={title} className="h-20 w-auto max-w-[6rem] object-contain rounded-2xl bg-white p-1 shrink-0" />}
         {!(isStop && timeUp) && (
-          <span className={`font-extrabold tabular-nums ${mainRemaining <= URGENT_SECONDS ? 'text-7xl' : 'text-6xl'}`}>
+          <span className={`shrink-0 font-extrabold tabular-nums leading-none ${mainRemaining <= URGENT_SECONDS ? 'text-7xl' : 'text-6xl'}`}>
             {timeUp ? `-${formatMMSS(-mainRemaining)}` : formatMMSS(mainRemaining)}
           </span>
         )}
-
-        {isStop && !timeUp && (
-          <span className="text-sm text-white/85">
-            {t('kiosk.superHero.holdOn')}
+        <div className="flex-1 min-w-0 leading-tight">
+          <span className="block font-black tracking-wide text-2xl leading-tight">
+            {!image && `${MODE_EMOJI[isStop ? 'stop' : 'listen']} `}{title} — {childLabel}
           </span>
-        )}
-        {!isStop && (
-          <span className="text-sm text-white/85">
-            {timeUp ? t('kiosk.superHero.lastChance', { penalty, icon }) : t('kiosk.superHero.ifNotAll', { penalty, icon })}
-          </span>
-        )}
+          {isStop ? (
+            <FitText text={t('kiosk.superHero.stopWhat', { label: countdown.label })} maxPx={56} className="font-black" />
+          ) : (
+            <>
+              <span className="block text-base font-bold leading-tight">{t('kiosk.superHero.tickThese')}</span>
+              <span className="block text-sm text-white/85">
+                {timeUp ? t('kiosk.superHero.lastChance', { penalty, icon }) : t('kiosk.superHero.ifNotAll', { penalty, icon })}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
 
-        {isStop && timeUp && (
-          <div className="flex flex-col items-center gap-2 mt-1">
-            <span className="text-xl font-bold">
-              {t('kiosk.superHero.reallyStopped', { label: countdown.label })}
-            </span>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                disabled={busy}
-                onClick={() => press(onAcknowledge)}
-                className="px-6 py-3 rounded-2xl bg-white text-green-700 font-black text-lg shadow-lg active:scale-95 transition-all disabled:opacity-60"
-              >
-                {t('kiosk.superHero.yes')}
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => press(onAdmit)}
-                className="px-6 py-3 rounded-2xl bg-white/20 text-white font-bold text-lg border-2 border-white active:scale-95 transition-all disabled:opacity-60"
-              >
-                {t('kiosk.superHero.no', { penalty, icon })}
-              </button>
+      {!isStop && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {lists.map(list => (
+            <div key={list.key} className="flex-auto max-w-full flex flex-col gap-1">
+              {list.title && <ListTitle className="!py-0.5 bg-black/20 text-white/90">{list.title}</ListTitle>}
+              <div className="flex flex-wrap gap-2">
+                {list.tasks.map((t, i) => t.extraIndex !== null && !t.done ? (
+                  <button
+                    key={i}
+                    disabled={busy}
+                    onClick={() => press(() => onTickExtra(t.extraIndex as number))}
+                    className="px-3 py-1.5 rounded-xl bg-white text-gray-900 text-left font-semibold shadow active:scale-95 transition-all"
+                  >
+                    ⬜ {t.label}
+                  </button>
+                ) : (
+                  <span
+                    key={i}
+                    className={`px-3 py-1.5 rounded-xl font-semibold ${t.done ? 'bg-green-500 text-white' : 'bg-white/20 text-white'}`}
+                  >
+                    {t.done ? '✅' : '⬜'} {t.label}
+                  </span>
+                ))}
+              </div>
             </div>
-            <span className="text-sm text-white/85 tabular-nums">
-              {t('kiosk.superHero.answerWithin', { time: formatMMSS(answerRemaining), penalty, icon })}
-            </span>
-          </div>
-        )}
+          ))}
+        </div>
+      )}
 
-        {isStop && (
-          <span className="mt-1 text-sm font-bold px-3 py-1 rounded-full bg-yellow-300 text-red-800">
+      {isStop && timeUp && (
+        <div className="flex flex-col items-center gap-2 text-center">
+          <span className="text-xl font-bold">
+            {t('kiosk.superHero.reallyStopped', { label: countdown.label })}
+          </span>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              disabled={busy}
+              onClick={() => press(onAcknowledge)}
+              className="px-6 py-3 rounded-2xl bg-white text-green-700 font-black text-lg shadow-lg active:scale-95 transition-all disabled:opacity-60"
+            >
+              {t('kiosk.superHero.yes')}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => press(onAdmit)}
+              className="px-6 py-3 rounded-2xl bg-white/20 text-white font-bold text-lg border-2 border-white active:scale-95 transition-all disabled:opacity-60"
+            >
+              {t('kiosk.superHero.no', { penalty, icon })}
+            </button>
+          </div>
+          <span className="text-sm text-white/85 tabular-nums">
+            {t('kiosk.superHero.answerWithin', { time: formatMMSS(answerRemaining), penalty, icon })}
+          </span>
+        </div>
+      )}
+
+      {isStop && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-center">
+          {!timeUp && <span className="text-white/85">{t('kiosk.superHero.holdOn')}</span>}
+          <span className="font-bold px-3 py-0.5 rounded-full bg-yellow-300 text-red-800">
             {t('kiosk.superHero.cheatWarning', { cheat: cheatPenalty, icon })}
           </span>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
