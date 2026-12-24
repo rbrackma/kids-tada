@@ -83,9 +83,9 @@ function useRewardUnitIcon(): string {
 // Service-worker-cached app shell (public/sw.js) is what keeps the refresh
 // itself from failing outright; this is the data layer on top of that.
 
-function saveCache<T>(key: string, data: T): void {
+function saveCache<T>(key: string, data: T, savedAt = new Date().toISOString()): void {
   try {
-    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ data, savedAt: new Date().toISOString() }))
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ data, savedAt }))
   } catch {
     // Storage full/unavailable (private mode, quota) — offline resilience is
     // a nice-to-have, never worth breaking the live path over.
@@ -228,6 +228,20 @@ async function fetchTasks(
 }
 
 const TASKS_POLL_INTERVAL_MS = 60_000
+
+function failedRequest(what: string, res: Response): Error & { status: number } {
+  return Object.assign(new Error(`GET ${what} failed: ${res.status}`), { status: res.status })
+}
+
+// One part of the poll that failed (a busy or restarting backend, no network): undefined, « keep what
+// is on screen » (ADR-0081). A 404 is an answer, a backend older than this part: nothing to show.
+async function orKeep<T>(request: Promise<T>, empty: T): Promise<T | undefined> {
+  try {
+    return await request
+  } catch (error) {
+    return (error as { status?: number }).status === 404 ? empty : undefined
+  }
+}
 
 // A completion/claim tap races the backend more than a plain read does — most
 // often when Watchtower restarts the container mid-tap (connection refused, or
@@ -423,7 +437,7 @@ function describeParts(parts: ScreenTimeReward[], t: T): string {
 
 async function fetchScreenTimeRewards(childId: string): Promise<ScreenTimeReward[]> {
   const res = await fetch(`${API}/children/${childId}/screen-time/rewards`)
-  if (!res.ok) throw new Error(`GET screen-time rewards failed: ${res.status}`)
+  if (!res.ok) throw failedRequest('screen-time rewards', res)
   const data: BackendScreenTimeReward[] = await res.json()
   return data.map(r => ({
     id: r.id, taskListId: r.task_list_id, taskLists: r.task_lists,
@@ -581,7 +595,7 @@ async function fetchRewards(ownerId: string): Promise<Reward[]> {
   const path = ownerId === COMMON_BUCKET_ID ? '/rewards/common' : `/children/${ownerId}/rewards`
   // Without the ones used on earlier days: the kiosk never shows them.
   const res = await fetch(`${API}${path}?scope=current`)
-  if (!res.ok) throw new Error(`GET rewards failed: ${res.status}`)
+  if (!res.ok) throw failedRequest('rewards', res)
   const data: BackendReward[] = await res.json()
   return data
     .map(r => ({
@@ -770,7 +784,7 @@ function gradeFromBackend(g: BackendGrade): GradeItem {
 
 async function fetchGrades(childId: string): Promise<GradesView> {
   const res = await fetch(`${API}/children/${childId}/grades`)
-  if (!res.ok) throw new Error(`GET grades failed: ${res.status}`)
+  if (!res.ok) throw failedRequest('grades', res)
   const data: BackendGrades = await res.json()
   return { enabled: data.enabled, available: data.available, items: data.items.map(gradeFromBackend) }
 }
@@ -889,7 +903,7 @@ function documentFromBackend(d: BackendDocument): DocumentItem {
 
 async function fetchDocuments(childId: string): Promise<DocumentsView> {
   const res = await fetch(`${API}/children/${childId}/documents`)
-  if (!res.ok) throw new Error(`GET documents failed: ${res.status}`)
+  if (!res.ok) throw failedRequest('documents', res)
   const data: BackendDocuments = await res.json()
   return {
     enabled: data.enabled, available: data.available, subjects: data.subjects,
@@ -1109,7 +1123,7 @@ function timetableLessonFromBackend(l: BackendLesson): LessonItem {
 
 async function fetchTimetable(childId: string): Promise<TimetableView> {
   const res = await fetch(`${API}/children/${childId}/timetable`)
-  if (!res.ok) throw new Error(`GET timetable failed: ${res.status}`)
+  if (!res.ok) throw failedRequest('timetable', res)
   const data: BackendTimetable = await res.json()
   return {
     enabled: data.enabled,
@@ -1332,7 +1346,7 @@ function homeworkFromCache(cached: Partial<HomeworkView> | undefined): HomeworkV
 async function fetchHomework(childId: string, extraDays: number | null): Promise<HomeworkView> {
   const query = extraDays === null ? '' : `?extra_days=${extraDays}`
   const res = await fetch(`${API}/children/${childId}/homework${query}`)
-  if (!res.ok) throw new Error(`GET homework failed: ${res.status}`)
+  if (!res.ok) throw failedRequest('homework', res)
   const data: BackendHomework = await res.json()
   return {
     enabled: data.enabled,
@@ -1869,33 +1883,44 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
     onCoinsChange(childId, value, gainedToday, lostToday)
   }, [childId, onCoinsChange])
 
+  // What is on screen right now, for a poll of which only some parts answered.
+  const shown = useRef({ rewards, homework, timetable, grades, documents, screenTime, lastSyncedAt })
+  shown.current = { rewards, homework, timetable, grades, documents, screenTime, lastSyncedAt }
+
   const refresh = useCallback(() => {
     Promise.all([
       fetchTasks(childId),
       fetchBonuses(childId),
-      fetchRewards(childId).catch(() => []),
+      orKeep(fetchRewards(childId), []),
       // Homework must never be able to fail the whole poll: the provider module
       // is a separate container, and chores/coins have to keep working when it
       // is down (ADR-0022). An unreachable module already comes back as
-      // available:false rather than an error, so this catch is for the backend
-      // itself being unreachable — which the outer catch then flags as stale.
-      fetchHomework(childId, extraDays).catch(() => EMPTY_HOMEWORK),
+      // available:false rather than an error, so orKeep is for the backend itself
+      // not answering: what was on screen stays, flagged as stale.
+      orKeep(fetchHomework(childId, extraDays), EMPTY_HOMEWORK),
       // Same isolation for the timetable (ADR-0026): its own fetch is caught
       // separately so it can never take homework or chores down with it.
-      fetchTimetable(childId).catch(() => EMPTY_TIMETABLE),
+      orKeep(fetchTimetable(childId), EMPTY_TIMETABLE),
       // Same isolation for grades (ADR-0028): a down grades fetch must never
       // take chores, homework or the timetable down with it either.
-      fetchGrades(childId).catch(() => EMPTY_GRADES),
+      orKeep(fetchGrades(childId), EMPTY_GRADES),
       // And for scanned documents (ADR-0032): the classify module is one more
       // container that can be down without chores or coins noticing.
-      fetchDocuments(childId).catch(() => EMPTY_DOCUMENTS),
+      orKeep(fetchDocuments(childId), EMPTY_DOCUMENTS),
       // Screen-time rewards (ADR-0046) — same isolation: never fails the poll.
-      fetchScreenTimeRewards(childId).catch(() => [] as ScreenTimeReward[]),
+      orKeep(fetchScreenTimeRewards(childId), []),
     ])
       .then(([
-        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues, setup, googleConnection }, bonuses, rewards, homework,
-        timetable, grades, documents, screenTime,
+        { tasks, coins, coinsGainedToday, coinsLostToday, listIssues, setup, googleConnection }, bonuses, ...parts
       ]) => {
+        const incomplete = parts.some(part => part === undefined)
+        const now = shown.current
+        const [
+          rewards = now.rewards, homework = now.homework, timetable = now.timetable,
+          grades = now.grades, documents = now.documents, screenTime = now.screenTime,
+        ] = parts
+        // The time shown and saved is the last one when everything on screen was confirmed.
+        const syncedAt = incomplete ? now.lastSyncedAt : new Date().toISOString()
         setSetup(setup)
         onGoogleConnection(childId, googleConnection)
         setTasks(tasks); updateCoins(coins, coinsGainedToday, coinsLostToday); setBonuses(bonuses); setRewards(rewards)
@@ -1905,12 +1930,12 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         setGrades(grades)
         setDocuments(documents)
         setScreenTime(screenTime)
-        setStale(false)
-        setLastSyncedAt(new Date().toISOString())
+        setStale(incomplete)
+        setLastSyncedAt(syncedAt)
         saveCache<ChildPanelCache>(`child_${childId}`, {
           tasks, coins, coinsGainedToday, coinsLostToday, bonuses, rewards, listIssues, homework, timetable, grades,
           documents, screenTime, setup,
-        })
+        }, syncedAt ?? undefined)
       })
       // Keep showing the last known state (in-memory, or hydrated from cache
       // on mount) until the next poll succeeds — just flag it as unconfirmed.
@@ -2235,15 +2260,6 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
               onStarted={onSuperHeroStarted}
             />
           )}
-          {/* What's on screen came from cache or an old poll, not a confirmed
-              current one — shown instead of silently passing off stale data
-              as live, and stays visible (not just a transient toast) for as
-              long as it stays true. */}
-          {stale && (
-            <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-900/70 text-amber-200">
-              {lastSyncedAt ? t('kiosk.tasks.staleSince', { time: formatSyncTime(lastSyncedAt, locale) }) : t('kiosk.tasks.stale')}
-            </span>
-          )}
         </div>
         {/* Pooled children share one total shown in the banner above — no per-column repeat (ADR-0013) */}
         {!coinPool && (
@@ -2255,6 +2271,15 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           </div>
         )}
       </div>
+
+      {/* What's on screen came from cache or an old poll, or a part of it wasn't answered: shown
+          instead of silently passing off stale data as live, for as long as it stays true. On a
+          line of its own, so it never squeezes the child's name. */}
+      {stale && (
+        <div className="shrink-0 self-start text-xs font-semibold px-2 py-1 rounded-full bg-amber-900/70 text-amber-200">
+          {lastSyncedAt ? t('kiosk.tasks.staleSince', { time: formatSyncTime(lastSyncedAt, locale) }) : t('kiosk.tasks.stale')}
+        </div>
+      )}
 
       {/* From Christmas to early January, when a parent switched it on (ADR-0064). */}
       <YearReviewCard api={API} childId={childId} name={name} accent={accent} icon={icon} />
@@ -2599,8 +2624,12 @@ export default function App() {
   useEffect(() => {
     if (children.length === 0) { setCountdownsById({}); return }
     const load = () => {
-      Promise.all(children.map(c => fetchCountdownsForChild(API, c.id).catch(() => [] as Countdown[]))).then(results => {
-        setCountdownsById(Object.fromEntries(results.flat().map(c => [c.id, c])))
+      Promise.all(children.map(c => fetchCountdownsForChild(API, c.id).catch(() => null))).then(results => {
+        // A child whose request failed keeps the countdown on screen: it is still running (ADR-0081).
+        setCountdownsById(prev => Object.fromEntries(
+          results.map((found, i) => found ?? Object.values(prev).filter(c => (c.pool ? children[i].coinPool : c.childId === children[i].id))).flat()
+            .map(c => [c.id, c]),
+        ))
       })
     }
     loadCountdownsRef.current = load

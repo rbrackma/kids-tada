@@ -1,7 +1,8 @@
 # ADR-0081: Protection Against Floods of Requests
 
 **Date:** 2026-12-23
-**Status:** **Proposed.** Not built. One measurement on the NAS decides a detail (see « Test first »).
+**Status:** **Proposed.** No limit is built yet; what had to come first is: the kiosk keeps what it last showed (2026-12-24).
+One measurement on the NAS decides a detail (see « Test first »).
 
 **See also:** [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (open ports, no login on Admin yet) ·
 [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (home network only) · [Security](../security.md)
@@ -50,8 +51,9 @@ In this order, each useful alone:
 **The kiosk must never be the victim.** A limit that is too low would empty the wall screen, which is worse than the attack. So:
 
 - generous numbers, and a line in the log each time a limit is hit;
-- a kiosk that keeps what it last showed on 429 and 503. Today it does so for the tasks only: homework, grades, timetable,
-  documents, rewards and screen time turn empty when their request fails. **To be fixed before any limit is switched on.**
+- a kiosk that keeps what it last showed on 429 and 503. *Built 2026-12-24: homework, grades, timetable, documents, rewards,
+  screen time and a running countdown stay when their request fails, whatever the reason, as the tasks already did. The column
+  then says « Pas à jour depuis … », except for a countdown alone. Only a 404 empties a part: that is a backend too old to have it.*
 
 ## Test first
 
