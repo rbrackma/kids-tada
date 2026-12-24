@@ -21,6 +21,7 @@ class FakeMicrosoft:
         }
         self.overrides = []
         self.used_ms = 0
+        self.apps, self.app_limits_on = [], True
         self.members = [
             {"id": PARENT, "role": "Admin", "isDigitalSafetyEnabled": False, "user": {"firstName": "Pat"}},
             {"id": CHILD, "role": "User", "isDigitalSafetyEnabled": True, "user": {"firstName": "Sam"}},
@@ -116,4 +117,8 @@ class FakeMicrosoft:
             return 200, self._overrides()
         if path == f"/v4/activityreport/deviceScreenTimeUsage/{CHILD}":
             return 200, {"deviceUsageAggregates": {"totalScreenTime": self.used_ms, "dailyAverage": 0}}
+        if path == f"/v4/activityReport/appUsage/{CHILD}":
+            return 200, {"appActivity": self.apps}
+        if path == f"/v2/AppLimits/settings/{CHILD}":
+            return 200, {"enabled": self.app_limits_on}
         return 404, None

@@ -891,6 +891,16 @@ export const de: Same<typeof fr> = {
     limitOf: 'Tageslimit für {name}',
     elsewhere: 'Eine App blockieren oder immer erlauben: das änderst du in Family Link.',
   },
+  windowsApps: {
+    title: 'Windows-Apps',
+    count: '{limited} mit Limit, {blocked} blockiert, {all} insgesamt',
+    none: 'Family Safety zeigt für dieses Kind keine Windows-App.',
+    off: 'Die App-Limits sind in Family Safety ausgeschaltet: Die Limits hier gelten nicht.',
+    everyDay: '{time} pro Tag',
+    hours: 'nur zu bestimmten Zeiten',
+    unreadable: 'Limit in Family Safety ansehen',
+    elsewhere: 'Ein Limit ändern oder eine App blockieren: das geht in Family Safety. Hier kannst du nur nachsehen. Gezeigt werden nur Windows-PCs.',
+  },
   week: {
     title: 'Zeiten und Limit',
     how: 'Wie die Woche eingestellt wird',

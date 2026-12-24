@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLanguage } from '@kids-tada/i18n'
 import { ChildSummary, moduleApi } from '../shared'
 import { STATUS_LINK } from '../ui'
+import { WindowsApps } from './family_safety_apps'
 import { NotSetUp } from './screens'
 import { SystemPage } from './system_page'
 import { useT } from '../i18n'
@@ -41,7 +42,7 @@ export function FamilySafetyManager({ children, control }: { children: ChildSumm
       provider="family_safety" icon="💻" help={t('familySafety.intro')} control={control} children={children}
       linkedIds={status?.configured_children ?? []} state={state} connected={connected} secret="familysafety"
       problem={t(state === 'down' ? 'familySafety.moduleDown' : silent ? 'familySafety.microsoftSilent' : 'familySafety.notConnected')}
-      reload={load} render={c => (connected ? <ChildPlaytime child={c} service={FAMILY_SAFETY} /> : null)}
+      reload={load} render={c => (connected ? <><ChildPlaytime child={c} service={FAMILY_SAFETY} /><WindowsApps child={c} /></> : null)}
       signIn={<>
         <a className={STATUS_LINK} href={`${LOGIN_URL}?lang=${language}`} target="_blank" rel="noreferrer">{t(connected ? 'familySafety.signInAgain' : 'familySafety.signIn')}</a>
         <a className={STATUS_LINK} href={FAMILY_URL} target="_blank" rel="noreferrer">{t('familySafety.open')} ↗</a>

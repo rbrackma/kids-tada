@@ -521,6 +521,21 @@ class FamilySafetyClient:
         if not self._read_back(lambda: self.get_override(member_id, now), applied):
             raise FamilySafetyNotShown("Microsoft accepted the extra time but doesn't show it.")
 
+    def get_app_report(self, member_id: str) -> object:
+        """Every Windows app with its rule, used or not. Six days: Microsoft refuses 7 and more."""
+        end = datetime.now(UTC)
+        stamp = "%Y-%m-%dT%H:%M:%SZ"
+        return self._request(
+            "GET", f"/v4/activityReport/appUsage/{member_id}", platform="Windows",
+            params={"beginTime": (end - timedelta(days=6)).strftime(stamp), "endTime": end.strftime(stamp)},
+        )
+
+    def get_app_limits_on(self, member_id: str) -> bool | None:
+        """Whether Family Safety applies the apps' limits at all. None when it doesn't say."""
+        answer = self._request("GET", f"/v2/AppLimits/settings/{member_id}", platform="Windows")
+        enabled = answer.get("enabled") if isinstance(answer, dict) else None
+        return enabled if isinstance(enabled, bool) else None
+
     def get_used_minutes(self, member_id: str, start: datetime, end: datetime) -> int:
         """Minutes used on the child's Windows devices between two local moments."""
         stamp = "%Y-%m-%dT%H:%M:%S%z"

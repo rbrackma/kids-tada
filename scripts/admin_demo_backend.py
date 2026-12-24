@@ -148,6 +148,13 @@ MODULES = {
            for m, n, name in (("steam", "7656119000000000", lambda _: ""), ("familysafety", "900", str), ("familylink", "100", str))},
         **{f"/{m}/people/{c}/schedule": playtime(c) for m in ("steam", "familysafety") for c in ("child1", "child2")},
         **{f"/familylink/people/{c}/schedule": family_link(c) for c in ("child1", "child2")},
+        **{f"/familysafety/people/{c}/apps": {"child": c, "limits_on": c == "child1", "apps": [
+            {"id": str(i), "label": label, "icon": None, "state": state, "days": days, "hours": hours}
+            for i, (label, state, days, hours) in enumerate([
+                ("Minecraft", "limited", [120, 60, 60, 60, 60, 60, 120], False), ("Paint", "limited", [90] * 7, True),
+                ("Roblox", "limited", [180, 0, 0, 0, 0, None, 180], False), ("Terraria", "limited", None, False),
+                *[(f"Jeu {n}", "blocked", None, False) for n in range(1, 5)], *[(f"Outil {n}", "free", None, False) for n in range(1, 20)]])]}
+           for c in ("child1", "child2")},
         **{f"/familylink/people/{c}/catalog": {
             "devices": [{"id": "t1", "label": "Galaxy Tab A9"}, {"id": "p1", "label": "Pixel 8a"}],
             "apps": [{"package": f"app.{a.lower()}", "label": a} for a in ("Minecraft", "YouTube", "Duolingo", "Spotify")]}

@@ -233,3 +233,16 @@ def test_failures_carry_a_code_for_admin(web, creds):
     ):
         assert bad_gateway(error).headers == {"X-Error-Code": code}
     assert bad_gateway(FamilySafetyError("x")).headers is None
+
+
+def test_the_apps_are_read_and_never_written(web, ms):
+    ms.apps = [{"appId": "x:1", "displayName": "Chess", "blockState": "NotBlocked", "policy": None}]
+    ms.app_limits_on = False
+    body = web.get("/people/child1/apps").json()
+    assert body["limits_on"] is False and [a["label"] for a in body["apps"]] == ["Chess"]
+    assert ms.writes() == []
+    assert web.get("/people/child9/apps").status_code == 422
+    pause.forget()
+    ms.fail[("GET", "appUsage")] = [403]
+    refused = web.get("/people/child1/apps")
+    assert (refused.status_code, refused.headers["X-Error-Code"]) == (502, "refused")

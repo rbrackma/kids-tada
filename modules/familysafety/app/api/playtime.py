@@ -20,6 +20,7 @@ from app.api.deps import get_client, get_reader
 from app.core.config import settings
 from app.db.session import get_db
 from app.services import grants
+from app.services.apps import parse_apps
 from app.services.familysafety_client import (
     DAY_MINUTES,
     FamilySafetyAuthError,
@@ -256,6 +257,17 @@ def put_today(
         except FamilySafetyError as exc:
             raise bad_gateway(exc) from exc
     return get_schedule(child, db, client)
+
+
+@router.get("/apps")
+def get_apps(child: str, client: FamilySafetyClient = Depends(get_reader)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    """The child's Windows apps and their own limits (ADR-0082). Read-only: changing one is still to be
+    tried on a real family. Read when a parent asks; nothing of the list is stored or logged."""
+    member = _member(child)
+    try:
+        return {"child": child, "limits_on": client.get_app_limits_on(member), "apps": parse_apps(client.get_app_report(member))}
+    except FamilySafetyError as exc:
+        raise bad_gateway(exc) from exc
 
 
 @router.get("/linked")

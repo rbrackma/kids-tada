@@ -54,6 +54,17 @@ history rewrite. So rewriting this repository's history isn't enough either.
 
 ## The steps
 
+**Looked at again on 2026-12-24** (every line of every commit, against `.env` and the usual shapes of keys and tokens):
+
+- Today's files are clean. The history still holds the names (about 25 commits) and the school's ID (2 commits). No secret, except Google's
+  public key named above.
+- The 13 Giphy GIFs are gone from today's files, not from the history: step B removes them there too.
+- A child added in Admin isn't in `.env`, so no scan knows that name. The household looks for it once by hand (step A).
+- The NAS now builds from source, so step D ends with `scripts/build-from-source.sh`.
+- `super-stop.jpg` carries a stock-photo site's watermark: it can't be published, today or in the history. The origin of the other two
+  super-hero pictures isn't written down anywhere.
+- `kidstada.fr` still leads to the registrar's server.
+
 Run them in this order. Steps B and C happen on the maintainer's PC. The household's `.env`
 never leaves it.
 
@@ -62,8 +73,7 @@ never leaves it.
 - [x] Merge PR #114 (made-up names in today's files).
 - [x] Merge the kiosk demo PR (ADR-0058, PR #116). The demo uses made-up children only.
 - [ ] **Pictures:**
-  - Either drop the 13 bundled Giphy GIFs and let the backend fetch GIFs at runtime (it
-    already can, once Giphy is connected), or keep only GIFs whose licence allows redistribution.
+  - The 13 bundled Giphy GIFs: done, the backend fetches GIFs at runtime.
   - Check where the super-hero pictures (`super-elephant.png`, `super-listen.jpg`,
     `super-stop.jpg`) come from. Keep them only if the household owns them or their licence
     allows it.
@@ -72,6 +82,8 @@ never leaves it.
     my email**.
   - Set the PC's git email to the no-reply address:
     `git config --global user.email "6652644+rbrackma@users.noreply.github.com"`
+- [ ] Look for the names no scan knows (a child added in Admin, the family's name): `git log --all --oneline -i -G "<name>"` must
+      list nothing. A name that is found gets its lines in `replacements.txt` too.
 - [ ] Run the personal-data scan again on `main`: the household's `.env` values and the secret
       patterns, as in the scan of 2026-12-20. Nothing may be left.
 
@@ -96,7 +108,8 @@ cd kids-tada-public.git
    `rbrackma <6652644+rbrackma@users.noreply.github.com> <the-old-gmail-address>`
 3. Rewrite:
    ```bash
-   git filter-repo --replace-text ../replacements.txt --replace-message ../replacements.txt --mailmap ../mailmap
+   git filter-repo --replace-text ../replacements.txt --replace-message ../replacements.txt --mailmap ../mailmap \
+     --path frontend/apps/screen/public/gifs --invert-paths
    ```
    - `--replace-message` also cleans commit messages.
    - The mirror's `refs/pull/*` refs are read-only copies of the PRs. Delete them before the
@@ -132,7 +145,7 @@ commits they point to get new IDs.
      - Workflow permissions "Read and write" (the version tag job needs it, see ADR-0015).
      - Fork pull requests need approval.
    - **Variables** (Settings → Secrets and variables → Actions → Variables):
-     `PAGES_DEMO=true`, `PAGES_BASE=/`.
+     `PAGES_DEMO=true`, `PAGES_BASE=/`. Leave out `CI_ON_GITHUB=off`: GitHub's standard machines are free for a public repository.
    - **Security** (free for public repositories): secret scanning, push protection, private
      vulnerability reporting, Dependabot alerts.
    - **Features:** Issues on. Discussions optional.
@@ -156,11 +169,13 @@ The NAS clone points at `rbrackma/kids-tada`, which now has a different history,
 cd /volume1/docker/kids-tada        # the deployment folder
 git fetch origin
 git reset --hard origin/main        # .env and secrets/ are git-ignored: untouched
-docker compose pull && docker compose up -d
+sudo sh scripts/build-from-source.sh
 ```
 
-Image names haven't changed, so Watchtower carries on as before. If the packages are public,
-the NAS no longer needs a registry login.
+The clone on the maintainer's PC needs the same `fetch` and `reset`, or a fresh clone.
+
+Image names haven't changed. Once the packages are public and up to date, `docker compose pull && docker compose up -d` and Watchtower
+can take over again, without a registry login.
 
 ### E. kidstada.fr
 

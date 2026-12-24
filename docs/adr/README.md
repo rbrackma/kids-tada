@@ -83,7 +83,7 @@
 | [0079](0079-one-screen-per-child.md) | A child's own screen by address (`/emma`, `/emma-leo`), what Family Link and Family Safety can filter, and pairing as the real lock | **Proposed** | 2026-12-23 |
 | [0080](0080-secrets-are-read-back-only-on-the-nas.md) | Admin never gives a password, key or token back; to find out why one fails, it is read on the NAS with `scripts/show-secrets.sh` | Accepted | 2026-12-23 |
 | [0081](0081-protection-against-floods-of-requests.md) | What a flood of requests from the Wi-Fi would do, and a layered answer: pause calls to outside services, ceilings per container, a limit per device | **Partly built** (the pause on calls to outside services) | 2026-12-23 |
-| [0082](0082-screens-one-page-per-system.md) | Écrans in Admin: a page each for Family Link, Family Safety and Steam, one setting for the whole week, then limits per app | **Partly built** (steps 1 and 2) | 2026-12-24 |
+| [0082](0082-screens-one-page-per-system.md) | Écrans in Admin: a page each for Family Link, Family Safety and Steam, one setting for the whole week, then limits per app | **Partly built** (Family Safety's apps: to look at only) | 2026-12-24 |
 | [0083](0083-install-the-kiosk-and-admin-as-apps.md) | Install the kiosk and Admin as apps: an icon of their own, and the steps for iPhone, iPad and Android said once | Accepted | 2026-12-24 |
 | [0084](0084-https-at-home-with-lets-encrypt.md) | HTTPS at home with Let's Encrypt, without opening a port: first one address for everything, then a name and a certificate | **Partly built** (one address) | 2026-12-24 |
 | [0085](0085-memory-charts-with-axes.md) | Memory charts a parent can read, with axes and dates; the figures kept 90 days, or as long as the parent wants | **Accepted** | 2026-12-24 |

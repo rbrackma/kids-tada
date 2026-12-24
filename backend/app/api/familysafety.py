@@ -63,6 +63,12 @@ def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 -
     return _call("PUT", f"/people/{child_id}/schedule", body)
 
 
+@router.get("/children/{child_id}/familysafety/apps")
+def get_apps(child_id: str) -> dict:
+    """The child's Windows apps and their limits. Only read for now (ADR-0082)."""
+    return _call("GET", f"/people/{child_id}/apps")
+
+
 @router.put("/children/{child_id}/familysafety/today", dependencies=MANAGED)
 def put_today(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
     return _call("PUT", f"/people/{child_id}/today", body)

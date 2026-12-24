@@ -62,6 +62,14 @@ def test_reads_and_writes_go_to_the_module(client, module):
     ]
 
 
+def test_the_apps_are_only_read(client, module):
+    calls, responses = module
+    responses.append(FakeResponse(200, {"apps": []}))
+    assert client.get("/children/child1/familysafety/apps").json() == {"apps": []}
+    assert calls[-1][:2] == ("GET", "http://kids-tada-familysafety:8008/people/child1/apps")
+    assert client.put("/children/child1/familysafety/apps", json={}).status_code == 405
+
+
 def test_the_modules_errors_come_through(client, module):
     _, responses = module
     responses.append(FakeResponse(422, {"detail": "'from' must be before 'to'."}))

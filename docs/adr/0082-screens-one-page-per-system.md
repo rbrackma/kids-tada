@@ -1,7 +1,7 @@
 # ADR-0082: Écrans — One Page per System, and One Setting for the Whole Week
 
 **Date:** 2026-12-24
-**Status:** Accepted. Steps 1 and 2 built, step 3 waiting for its check on a real account, see [Progress](#progress).
+**Status:** Accepted. Steps 1 and 2 built, and step 3 to look at; changing a Family Safety app from here is still to be tried, see [Progress](#progress).
 
 **See also:**
 - [ADR-0067](0067-admin-phone-first.md): the Admin pages this changes, §7 above all.
@@ -90,8 +90,9 @@ A button on the system's page reads the apps and their limits; they are not read
   at midnight.
 - The list of apps is neither stored nor logged. Their pictures come from Google, as in Family Link.
 - **Family Safety:** other projects read them with the sign-in Kids-TaDa already has, from an activity
-  report. Their notes say it also lists apps that weren't used, but can miss one. To be tried on a real family before
-  anything is built, with `scripts/familysafety_apps_check.py`, which only reads.
+  report. Their notes say it also lists apps that weren't used, but can miss one. Tried on a real family with
+  `scripts/familysafety_apps_check.py`, which only reads (2026-12-24), then built **to look at only**: a limit or a block is changed in
+  Family Safety, until writing one has been tried.
 - **Steam:** Kids-TaDa handles the playtime of the whole account, not of one game.
 - **Xbox stays out.** It needs a second sign-in, which Microsoft can ask for every day.
 
@@ -118,4 +119,10 @@ A button on the system's page reads the apps and their limits; they are not read
 - **Every child and the parent account on each page, and Connexions (2026-12-24):** looked at with made-up data, three
   languages.
 - **The app list folds back to one line** (2026-12-24), and opens again without another call to Google.
-- **Step 3:** Family Safety's apps, after the trial, with the same fold.
+- **Step 3, to look at (2026-12-24):** Family Safety's Windows apps (`GET /people/{child}/apps` in the module), with the same fold.
+  - The check on a real family gave the same apps over one day and over six, used or not, each with its rule. A limit is one allowance per
+    weekday, as for the whole PC. Xbox listed nothing, and phones were refused (HTTP 400).
+  - A rule can be empty, or switched off: such an app is shown without a limit. A limit that can't be read says so, instead of
+    passing for none.
+  - **Not known yet:** whether the list matches the Family Safety app name by name, what the minutes used look like (not shown), and
+    whether a limit can be written.

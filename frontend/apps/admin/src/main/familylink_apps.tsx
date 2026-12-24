@@ -158,8 +158,8 @@ function AppRow({ app, value, changed, disabled, onChange }: {
   )
 }
 
-// The app's picture, from Google as in Family Link; its first letter when there is none.
-function AppIcon({ app }: { app: AppLimit }) {
+// The app's picture, from Google or Microsoft as in their own apps; its first letter when there is none.
+export function AppIcon({ app }: { app: { label: string; icon: string | null } }) {
   const [failed, setFailed] = useState(false)
   if (app.icon && !failed) {
     return <img src={app.icon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="w-10 h-10 shrink-0 rounded-xl" />

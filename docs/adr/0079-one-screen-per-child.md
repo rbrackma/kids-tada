@@ -57,7 +57,7 @@ So with « only approved sites », ports and paths are **equally** filterable. P
 | `http://<nas>:12345/emma` | Emma |
 | `http://<nas>:12345/emma-leo` | Emma and Leo, in that order |
 
-- The name is the first name in small letters, without accents, spaces or hyphens (« Jean-Hugo » → `jeanhugo`), because
+- The name is the first name in small letters, without accents, spaces or hyphens (« Anne-Lise » → `annelise`), because
   the hyphen separates children. Two children with the same name: `emma` and `emma2`.
 - Admin → Système → 👧 Enfants shows each child's address, with a copy button and a QR code.
 - **An address that matches nobody** shows a short page: « Cette adresse n'est à personne », where to look in Admin, in words, and

@@ -91,7 +91,7 @@ change its status to Accepted.
 **On the NAS, sign in again** on its own page. Never copy the sign-in file there: Microsoft changes its key at
 each renewal, so two copies would break each other.
 
-## Limits per app (ADR-0082, step 3): not yet run
+## Limits per app (ADR-0082, step 3): run on 2026-12-24
 
 **Goal:** see whether Microsoft's activity report has every app with a limit, and what a limit looks like in it, for
 Windows, Xbox and phones. `scripts/familysafety_apps_check.py` only reads, and refuses any other request.
@@ -104,6 +104,9 @@ sudo docker exec -i kids-tada-familysafety python - < scripts/familysafety_apps_
 
 What it prints has no names in it. To compare with the Family Safety app, add `--names` after the `-`; keep that output
 to yourself.
+
+**Result:** the same Windows apps over one day and over six, used or not, each with its rule; a blocked one says `BlockedAlways`. A limit is an
+`allowance` for each weekday. Nothing for Xbox; phones are refused (HTTP 400). Reading is enough to show the list in Admin. Still to compare with the app:
 
 - [ ] Every app with a limit in the Family Safety app is marked `limit/rule`.
 - [ ] An app with a limit that wasn't used in the last days is there too.

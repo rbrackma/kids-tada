@@ -895,6 +895,16 @@ export const fr = {
     limitOf: 'Limite par jour pour {name}',
     elsewhere: 'Bloquer une application ou l’autoriser toujours se change dans Family Link.',
   },
+  windowsApps: {
+    title: 'Applications Windows',
+    count: '{limited} avec une limite, {blocked} bloquées, {all} en tout',
+    none: 'Family Safety ne montre aucune application Windows pour cet enfant.',
+    off: 'Les limites par application sont coupées dans Family Safety : celles ci-dessous ne s’appliquent pas.',
+    everyDay: '{time} par jour',
+    hours: 'à certaines heures seulement',
+    unreadable: 'Limite à voir dans Family Safety',
+    elsewhere: 'Pour changer une limite ou bloquer une application, passe par Family Safety. Ici, tu ne peux que regarder. Seuls les PC Windows sont montrés.',
+  },
   week: {
     title: 'Heures et limite',
     how: 'Comment régler la semaine',

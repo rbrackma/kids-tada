@@ -65,6 +65,9 @@ choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du t
 Admin → Famille → 📱 Écrans → **💻 Family Safety** shows and changes the child's Windows limits, for
 the whole week, for school days and weekend, or day by day, and adds time for today.
 
+**Limits per app:** under the hours, **Voir les applications et leurs limites** lists the child's Windows apps: with a limit, blocked, and
+the others. It is only to look at: a limit or a block is changed in Family Safety. Xbox and phones aren't in it.
+
 **To stop managing Family Safety here:** on the same page, in **👤 Compte parent**, switch off
 **Kids Tada gère les limites**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch it on again. To check: the limits disappear from this section, and it says under its title
