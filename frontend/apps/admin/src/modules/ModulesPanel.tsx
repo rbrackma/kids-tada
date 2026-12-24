@@ -122,7 +122,7 @@ export function useMemory(): MemoryReport | null {
 const KEEP_MIN = 7, KEEP_MAX = 3650 // as in backend/app/services/memory.py
 
 // How many days of figures are kept: the parent's choice.
-export function KeepDays({ days, onSaved }: { days: number; onSaved: (days: number) => void }) {
+export function KeepDays({ what, days, onSaved }: { what: 'memory' | 'disk'; days: number; onSaved: (days: number) => void }) {
   const t = useT()
   const [typed, setTyped] = useState(String(days))
   const [busy, setBusy] = useState(false)
@@ -136,7 +136,7 @@ export function KeepDays({ days, onSaved }: { days: number; onSaved: (days: numb
     if (wanted < days && !await ask(t('modulePanel.keepLess', { days: wanted }), { yes: t('common.save'), danger: true })) return
     setBusy(true); setError(null)
     try {
-      await call('/admin/memory/keep-days', 'PUT', { keep_days: wanted })
+      await call(`/admin/${what}/keep-days`, 'PUT', { keep_days: wanted })
       onSaved(wanted)
     } catch (e) {
       setError(errorText(e, t))

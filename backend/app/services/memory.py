@@ -28,7 +28,7 @@ logger = logging.getLogger("uvicorn.error")
 
 BACKEND = "kids-tada-backend"
 NAS_AVAILABLE = "nas-available"
-_SETTINGS_ID = "global"
+MEMORY, DISK = "global", "disk"  # the rows of memory_settings
 DEFAULT_KEEP_DAYS = 90
 # Never shorter than what the panel sums up; ten years is plenty.
 MIN_KEEP_DAYS, MAX_KEEP_DAYS = 7, 3650
@@ -96,14 +96,14 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-def get_keep_days(db: Session) -> int:
-    row = db.get(MemorySettings, _SETTINGS_ID)
+def get_keep_days(db: Session, what: str = MEMORY) -> int:
+    row = db.get(MemorySettings, what)
     return row.keep_days if row is not None else DEFAULT_KEEP_DAYS
 
 
-def set_keep_days(db: Session, days: int) -> None:
+def set_keep_days(db: Session, days: int, what: str = MEMORY) -> None:
     """Older readings go at the next measurement."""
-    db.merge(MemorySettings(id=_SETTINGS_ID, keep_days=days))
+    db.merge(MemorySettings(id=what, keep_days=days))
     db.commit()
 
 

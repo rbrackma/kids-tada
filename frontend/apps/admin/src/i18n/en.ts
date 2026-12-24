@@ -1398,7 +1398,7 @@ export const en: Same<typeof fr> = {
     database: 'database {size}',
     files: 'other files {size}',
     notCounted: 'Not counted: the scans and the OneDrive folders (they are in your own folders on the NAS), the automatic updates, the OneDrive sync, and the old versions and logs Docker keeps.',
-    measured: 'Measured every {hours} hours; the last figure of each day is kept, for 10 years.',
+    measured: 'Measured every {hours} hours; the last figure of each day is kept.',
     none: 'Nothing measured yet. The first figures come a few minutes after the start.',
     gifs: '🎞️ GIFs: {size}',
     gifsHow: 'Remove GIFs to free space. Lowering their maximum number only stops the downloads.',
@@ -1422,7 +1422,9 @@ export const en: Same<typeof fr> = {
     none: 'Nothing measured yet. The first figures come a few minutes after the start.',
     table: { title: 'The figures as a table', part: 'Part', average: 'Average', lowest: 'Lowest', highest: 'Highest' },
     switchedOff: 'Measuring is switched off: MEMORY_SAMPLE_SECONDS is 0 in the .env file on the NAS.',
-    measured: 'Measured every {minutes} min. After 90 days one line per hour is left, with the lowest and the highest. No alert yet.',
+    measured: 'Measured every {minutes} min.',
+    thinned: 'After {days} days one line per hour is left, with the lowest and the highest.',
+    noAlert: 'No alert yet.',
   },
   modulePanel: {
     state: {

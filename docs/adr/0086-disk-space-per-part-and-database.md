@@ -38,7 +38,9 @@ The buttons show 30 days, 90 days, 1 year or everything.
   the NAS with them.
 - `app/disk.py` is the same file in the backend and in every module. A test compares them.
 - **The two web servers** have no Python: they write their size into `version.json` as they start.
-- **The backend asks every 6 hours** and keeps one figure a day, the last, for 10 years (`disk_days`): about 25 short lines a day.
+- **The backend asks every 6 hours** and keeps one figure a day, the last (`disk_days`): about 25 short lines a day.
+- **Kept 90 days by default**, like the memory. The parent types another number under the charts, from 7 days to 10 years
+  (`memory_settings`, row `disk`).
   `MEMORY_SAMPLE_SECONDS=0` switches it off, together with the memory.
 
 ## What the figures don't say

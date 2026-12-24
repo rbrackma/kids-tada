@@ -1402,7 +1402,7 @@ export const fr = {
     database: 'base de données {size}',
     files: 'autres fichiers {size}',
     notCounted: 'Pas compté : les scans et les dossiers OneDrive (ils sont dans tes propres dossiers du NAS), les mises à jour automatiques, la synchronisation OneDrive, les anciennes versions et les journaux que Docker garde.',
-    measured: 'Mesuré toutes les {hours} heures ; le dernier chiffre de chaque jour est gardé, pendant 10 ans.',
+    measured: 'Mesuré toutes les {hours} heures ; le dernier chiffre de chaque jour est gardé.',
     none: 'Rien n’est encore mesuré. Les premiers chiffres arrivent quelques minutes après le démarrage.',
     gifs: '🎞️ GIFs : {size}',
     gifsHow: 'Retire des GIFs pour libérer de la place. Baisser leur nombre maximum arrête seulement les téléchargements.',
@@ -1426,7 +1426,9 @@ export const fr = {
     none: 'Rien n’est encore mesuré. Les premiers chiffres arrivent quelques minutes après le démarrage.',
     table: { title: 'Les chiffres en tableau', part: 'Partie', average: 'Moyenne', lowest: 'Plus bas', highest: 'Plus haut' },
     switchedOff: 'La mesure est coupée : MEMORY_SAMPLE_SECONDS vaut 0 dans le fichier .env du NAS.',
-    measured: 'Mesuré toutes les {minutes} min. Après 90 jours, il reste une ligne par heure, avec le plus bas et le plus haut. Pas encore d’alerte.',
+    measured: 'Mesuré toutes les {minutes} min.',
+    thinned: 'Après {days} jours, il reste une ligne par heure, avec le plus bas et le plus haut.',
+    noAlert: 'Pas encore d’alerte.',
   },
   modulePanel: {
     state: {

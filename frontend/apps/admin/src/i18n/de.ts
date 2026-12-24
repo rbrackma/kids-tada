@@ -1398,7 +1398,7 @@ export const de: Same<typeof fr> = {
     database: 'Datenbank {size}',
     files: 'andere Dateien {size}',
     notCounted: 'Nicht mitgezählt: die Scans und die OneDrive-Ordner (sie liegen in deinen eigenen Ordnern auf dem NAS), die automatischen Updates, die OneDrive-Synchronisierung sowie alte Versionen und Protokolle, die Docker aufbewahrt.',
-    measured: 'Alle {hours} Stunden gemessen; die letzte Zahl jedes Tages bleibt 10 Jahre gespeichert.',
+    measured: 'Alle {hours} Stunden gemessen; die letzte Zahl jedes Tages bleibt gespeichert.',
     none: 'Noch nichts gemessen. Die ersten Zahlen kommen wenige Minuten nach dem Start.',
     gifs: '🎞️ GIFs: {size}',
     gifsHow: 'Entferne GIFs, um Platz zu schaffen. Eine kleinere Höchstzahl stoppt nur die Downloads.',
@@ -1422,7 +1422,9 @@ export const de: Same<typeof fr> = {
     none: 'Noch nichts gemessen. Die ersten Zahlen kommen wenige Minuten nach dem Start.',
     table: { title: 'Die Zahlen als Tabelle', part: 'Teil', average: 'Durchschnitt', lowest: 'Tiefstwert', highest: 'Höchstwert' },
     switchedOff: 'Die Messung ist ausgeschaltet: MEMORY_SAMPLE_SECONDS steht in der Datei .env auf dem NAS auf 0.',
-    measured: 'Alle {minutes} min gemessen. Nach 90 Tagen bleibt eine Zeile pro Stunde, mit dem tiefsten und dem höchsten Wert. Noch ohne Warnung.',
+    measured: 'Alle {minutes} min gemessen.',
+    thinned: 'Nach {days} Tagen bleibt eine Zeile pro Stunde, mit dem tiefsten und dem höchsten Wert.',
+    noAlert: 'Noch ohne Warnung.',
   },
   modulePanel: {
     state: {

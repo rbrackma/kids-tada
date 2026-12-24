@@ -3,7 +3,7 @@ import { useLocale } from '@kids-tada/i18n'
 import { Fold, Note, Section } from '../ui'
 import { useT } from '../i18n'
 import { MemoryChart, dateText, memorySize, roundTop, type Point } from './chart'
-import { ALL, Periods, useHistory } from './history'
+import { Periods, periodsFor, useHistory } from './history'
 import { KeepDays, NAS_AVAILABLE, containerTitle } from './ModulesPanel'
 
 // Système → 📈 Mémoire (ADR-0085): one question per chart. Is the NAS running out of memory? Since
@@ -16,9 +16,7 @@ type History = {
 
 const PERIODS = [1, 7, 30, 90]
 const DAY = 86_400
-
-/** The periods worth a button: none longer than what is kept, and « all » when that isn't one of them. */
-export const periodsFor = (keepDays: number) => [...PERIODS.filter(p => p <= keepDays), ...(PERIODS.includes(keepDays) ? [] : [ALL])]
+const DETAIL_DAYS = 90 // as in backend/app/services/memory.py
 
 const average = (points: Point[]) => points.reduce((sum, p) => sum + p[2], 0) / points.length
 
@@ -57,7 +55,7 @@ export default function MemoryPage() {
   // Only a figure of now is called « now ».
   const fresh = (p: Point) => data !== null && data.end - p[0] < data.step_seconds + data.sample_seconds * 3
   const frame = data && { start: data.start, end: data.end, step: data.step_seconds }
-  const periods = periodsFor(data?.keep_days ?? 90)
+  const periods = periodsFor(PERIODS, data?.keep_days ?? 90)
 
   const rows = [...(nas.length > 0 ? [{ container: NAS_AVAILABLE, title: t('memory.nas'), points: nas }] : []), ...lines]
 
@@ -146,8 +144,14 @@ export default function MemoryPage() {
 
       {data && (
         <div className="mt-6 rounded-xl bg-white/10 text-white text-sm px-3 py-2 flex flex-col gap-2">
-          <KeepDays days={data.keep_days} onSaved={keep => { setData(d => d && { ...d, keep_days: keep }); if (!periodsFor(keep).includes(days)) setDays(periodsFor(keep).slice(-1)[0]) }} />
-          <p className="text-white/80">{data.sample_seconds > 0 ? t('memory.measured', { minutes: Math.max(1, Math.round(data.sample_seconds / 60)) }) : t('memory.switchedOff')}</p>
+          <KeepDays what="memory" days={data.keep_days} onSaved={keep => { setData(d => d && { ...d, keep_days: keep }); if (!periodsFor(PERIODS, keep).includes(days)) setDays(periodsFor(PERIODS, keep).slice(-1)[0]) }} />
+          <p className="text-white/80">{data.sample_seconds > 0
+            ? [
+                t('memory.measured', { minutes: Math.max(1, Math.round(data.sample_seconds / 60)) }),
+                data.keep_days > DETAIL_DAYS && t('memory.thinned', { days: DETAIL_DAYS }),
+                t('memory.noAlert'),
+              ].filter(Boolean).join(' ')
+            : t('memory.switchedOff')}</p>
         </div>
       )}
     </div>

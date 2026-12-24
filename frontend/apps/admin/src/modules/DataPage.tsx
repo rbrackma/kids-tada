@@ -4,19 +4,19 @@ import { Note, Section } from '../ui'
 import { DOCS_ORIGIN, formatBytes } from '../shared'
 import { useT } from '../i18n'
 import { MemoryChart, roundTop, type Point } from './chart'
-import { ALL, Periods, useHistory } from './history'
-import { containerTitle } from './ModulesPanel'
+import { Periods, periodsFor, useHistory } from './history'
+import { KeepDays, containerTitle } from './ModulesPanel'
 
 // Système → 💾 Données (ADR-0086): is the NAS's disk filling up, which database files are there and do
 // they grow, and what does each part of Kids-TaDa take?
 
 type Line = { container: string; item: string; points: [at: number, bytes: number][] }
-type History = { start: number; end: number; step_seconds: number; measure_seconds: number; lines: Line[] }
+type History = { start: number; end: number; step_seconds: number; measure_seconds: number; keep_days: number; lines: Line[] }
 
 const NAS = 'nas'
 const DAY = 86_400
 const MIB = 1024 ** 2
-const PERIODS = [30, 90, 365, ALL]
+const PERIODS = [7, 30, 90, 365]
 
 // Where the documentation of the database describes each file. The main module's tables fill several
 // of its parts, so it gets the overview.
@@ -59,7 +59,7 @@ export default function DataPage() {
   const t = useT()
   const locale = useLocale()
   const [days, setDays] = useState(90)
-  const { box, data, error, loading } = useHistory<History>('/disk/history', days)
+  const { box, data, setData, error, loading } = useHistory<History>('/disk/history', days)
 
   const size = (bytes: number) => formatBytes(bytes, t, locale)
   const lines = (data?.lines ?? []).filter(l => l.points.length > 0)
@@ -77,11 +77,12 @@ export default function DataPage() {
     .sort((a, b) => b.all - a.all)
   const everything = parts.reduce((sum, p) => sum + p.all, 0)
   const biggest = Math.max(1, ...parts.map(p => p.all))
+  const periods = periodsFor(PERIODS, data?.keep_days ?? 90)
   const frame = data && { start: data.start, end: data.end, step: data.step_seconds }
 
   return (
     <div ref={box}>
-      <Periods periods={PERIODS} days={days} onChange={setDays} />
+      <Periods periods={periods} days={days} onChange={setDays} />
       {error && <div className="mb-4"><Note>{error}</Note></div>}
       {data && lines.length === 0 && <p className="mb-4 text-sm text-white/85">{t('data.none')}</p>}
 
@@ -175,6 +176,7 @@ export default function DataPage() {
 
       {data && (
         <div className="mt-6 rounded-xl bg-white/10 text-white text-sm px-3 py-2 flex flex-col gap-2">
+          <KeepDays what="disk" days={data.keep_days} onSaved={keep => { setData(d => d && { ...d, keep_days: keep }); if (!periodsFor(PERIODS, keep).includes(days)) setDays(periodsFor(PERIODS, keep).slice(-1)[0]) }} />
           <p>{t('data.notCounted')}</p>
           <p className="text-white/80">{data.measure_seconds > 0 ? t('data.measured', { hours: Math.round(data.measure_seconds / 3600) }) : t('memory.switchedOff')}</p>
         </div>
