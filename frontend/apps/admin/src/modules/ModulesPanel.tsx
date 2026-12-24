@@ -76,37 +76,38 @@ export function useModules(): {
 // ─── Memory (ADR-0054) ───────────────────────────────────────────────────────────
 //
 // The backend writes down every few minutes how much memory each container uses, and how much
-// the NAS still has available; this shows it with its history. Measure only: nothing turns
+// the NAS still has available. The charts are on their own page (ADR-0085). Measure only: nothing turns
 // orange on memory yet — the figures are here so warning limits can later come from what this
 // NAS really does.
 
 export const NAS_AVAILABLE = 'nas-available'
+const MEMORY_PAGE = '#system/memory'
 
 export type MemoryInfo = {
   container: string; latestMib: number | null; typicalMib: number | null
-  highestMib: number | null; lowestMib: number | null; dailyMax: [string, number][]
+  highestMib: number | null; lowestMib: number | null
 }
 
 type BackendMemory = {
   container: string; latest_mib: number | null; typical_mib: number | null
-  highest_mib: number | null; lowest_mib: number | null; daily_max: [string, number][]
+  highest_mib: number | null; lowest_mib: number | null
 }
 
-type MemoryReport = { sampleSeconds: number; summaryDays: number; keepDays: number; byContainer: Map<string, MemoryInfo> }
+type MemoryReport = { summaryDays: number; byContainer: Map<string, MemoryInfo> }
 
 const MEMORY_REFRESH_MS = 60_000
 
-export function useMemory(): [MemoryReport | null, (days: number) => void] {
+export function useMemory(): MemoryReport | null {
   const [report, setReport] = useState<MemoryReport | null>(null)
   useEffect(() => {
     const load = () => fetch(`${API}/memory`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data: { sample_seconds: number; summary_days: number; keep_days: number; containers: BackendMemory[] }) => {
+      .then((data: { summary_days: number; containers: BackendMemory[] }) => {
         setReport({
-          sampleSeconds: data.sample_seconds, summaryDays: data.summary_days, keepDays: data.keep_days,
+          summaryDays: data.summary_days,
           byContainer: new Map(data.containers.map(m => [m.container, {
             container: m.container, latestMib: m.latest_mib, typicalMib: m.typical_mib,
-            highestMib: m.highest_mib, lowestMib: m.lowest_mib, dailyMax: m.daily_max,
+            highestMib: m.highest_mib, lowestMib: m.lowest_mib,
           }])),
         })
       })
@@ -115,13 +116,13 @@ export function useMemory(): [MemoryReport | null, (days: number) => void] {
     const id = setInterval(load, MEMORY_REFRESH_MS)
     return () => clearInterval(id)
   }, [])
-  return [report, days => setReport(r => r && { ...r, keepDays: days })]
+  return report
 }
 
 const KEEP_MIN = 7, KEEP_MAX = 3650 // as in backend/app/services/memory.py
 
 // How many days of figures are kept: the parent's choice.
-function KeepDays({ days, onSaved }: { days: number; onSaved: (days: number) => void }) {
+export function KeepDays({ days, onSaved }: { days: number; onSaved: (days: number) => void }) {
   const t = useT()
   const [typed, setTyped] = useState(String(days))
   const [busy, setBusy] = useState(false)
@@ -164,40 +165,19 @@ function mib(value: number | null, t: T, locale: string): string {
   return value === null ? '—' : formatBytes(value * 1024 ** 2, t, locale)
 }
 
-// The highest reading of each day, as a small line: a slow climb shows here long before it hurts.
-function Sparkline({ points, title }: { points: [string, number][]; title: string }) {
-  if (points.length < 2) return null
-  const values = points.map(([, v]) => v)
-  const top = Math.max(...values) * 1.1 || 1
-  const w = 120, h = 24
-  const step = w / (points.length - 1)
-  const line = values.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / top) * h).toFixed(1)}`).join(' ')
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title} className="shrink-0">
-      <title>{title}</title>
-      <polyline points={line} fill="none" stroke="#6366f1" strokeWidth="1.5" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 function MemoryLine({ memory, days }: { memory: MemoryInfo; days: number }) {
   const t = useT()
   const locale = useLocale()
   return (
-    <div className="flex items-center gap-2 text-xs text-gray-600">
+    <a href={MEMORY_PAGE} className="flex items-center gap-2 min-h-[2.75rem] text-xs text-gray-600">
       <span className="flex-1">
         🧠 <span className="font-semibold">{mib(memory.latestMib, t, locale)}</span>
-        <span className="text-gray-600"> · {t('modulePanel.memoryUsual', {
+        <span> · {t('modulePanel.memoryUsual', {
           typical: mib(memory.typicalMib, t, locale), days, highest: mib(memory.highestMib, t, locale),
         })}</span>
       </span>
-      <Sparkline
-        points={memory.dailyMax}
-        title={t('modulePanel.memoryChart', {
-          values: memory.dailyMax.map(([d, v]) => `${d.slice(5)} ${mib(v, t, locale)}`).join(', '),
-        })}
-      />
-    </div>
+      <span className="font-semibold text-blue-700 underline">{t('modulePanel.memoryChart')} →</span>
+    </a>
   )
 }
 
@@ -241,10 +221,13 @@ const ABOUT_BY_CONTAINER: Record<string, keyof typeof fr.modulePanel.about> = {
   'kids-tada-familysafety': 'familysafety',
 }
 
-function moduleTitle(m: ModuleInfo, t: T): string {
-  const about = ABOUT_BY_CONTAINER[m.container]
-  return about ? t(`modulePanel.about.${about}.title`) : m.title
+/** A container's name for a parent; its own when this Admin doesn't know it. */
+export function containerTitle(container: string, t: T, otherwise = container): string {
+  const about = ABOUT_BY_CONTAINER[container]
+  return about ? t(`modulePanel.about.${about}.title`) : otherwise
 }
+
+const moduleTitle = (m: ModuleInfo, t: T) => containerTitle(m.container, t, m.title)
 
 function moduleDescription(m: ModuleInfo, t: T): string {
   const about = ABOUT_BY_CONTAINER[m.container]
@@ -386,7 +369,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   const optionalOff = modules.filter(m => m.optional && m.state === 'off')
   const t = useT()
   const locale = useLocale()
-  const [memory, setKeepDays] = useMemory()
+  const memory = useMemory()
   const nas = memory?.byContainer.get(NAS_AVAILABLE)
   const card = (m: ModuleInfo) => (
     <ModuleCard key={m.container} module={m} memory={memory?.byContainer.get(m.container)} memoryDays={memory?.summaryDays ?? 7} />
@@ -446,20 +429,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
             🧠 {t('modulePanel.nasMemory')} <span className="font-semibold">{mib(nas.latestMib, t, locale)}</span>
             <span className="text-white/80"> · {t('modulePanel.nasLowest', { days: memory!.summaryDays, lowest: mib(nas.lowestMib, t, locale) })}</span>
           </span>
-          <span className="text-white/80">
-            <Rich
-              text={t('modulePanel.measured', { minutes: Math.round(memory!.sampleSeconds / 60) })}
-              nodes={{
-                link: (
-                  <a
-                    href={`${REPO}docs/adr/0054-memory-measured-before-alerts.md`} target="_blank" rel="noreferrer"
-                    className="underline hover:text-white"
-                  >ADR-0054</a>
-                ),
-              }}
-            />
-          </span>
-          <KeepDays days={memory!.keepDays} onSaved={setKeepDays} />
+          <a href={MEMORY_PAGE} className="inline-flex items-center min-h-[2.75rem] font-semibold underline">{t('modulePanel.memoryCharts')} →</a>
         </div>
       )}
 

@@ -18,6 +18,7 @@ import { FAMILY_SUBS, SUB_ICONS, useMainModule, type MainSystemSub } from './mai
 import { SchoolChoice } from './main/values'
 import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework'
 import ClassifyManager from './scans/ClassifyManager'
+import MemoryPage from './modules/MemoryPage'
 import StorageManager from './storage/StorageManager'
 import { DialogHost } from './dialog'
 import { LockGate } from './lock'
@@ -35,14 +36,14 @@ const NAV = {
   family: FAMILY_SUBS,
   homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
-  system: ['children', 'settings', 'faq', 'modules', 'connections', 'offline', 'debug'] satisfies (MainSystemSub | 'faq' | 'modules')[],
+  system: ['children', 'settings', 'faq', 'modules', 'memory', 'connections', 'offline', 'debug'] satisfies (MainSystemSub | 'faq' | 'modules' | 'memory')[],
 } as const
 export type TabId = keyof typeof NAV
 export type SubId = (typeof NAV)[TabId][number]
 
 const TAB_ICONS: Record<TabId, string> = { today: '🏠', family: '👨‍👩‍👧', homework: '🎒', documents: '📄', system: '⚙️' }
 const MORE_SUB_ICONS: Record<string, string> = {
-  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', faq: '❓',
+  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', memory: '📈', faq: '❓',
 }
 
 // What each optional sub-tab needs running. A main tab is switched off when all of its are.
@@ -376,6 +377,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
                 unreachable={modules.unreachable} refreshing={modules.refreshing} onRefresh={modules.refresh}
               />
             </div>
+            <div className={shown('system', 'memory')}><MemoryPage /></div>
             {main.system.map(s => <div key={s.id} className={shown('system', s.id)}>{s.node}</div>)}
             <div className={shown('system', 'faq')}><FaqList /></div>
           </div>

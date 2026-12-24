@@ -1,6 +1,6 @@
 {
-  "name": "Kids-TaDa",
-  "short_name": "Kids-TaDa",
+  "name": "Kids-TaDa Kiosk",
+  "short_name": "Kids-TaDa Kiosk",
   "description": "The family's screen: tasks, rewards, school.",
   "start_url": "./",
   "scope": "./",

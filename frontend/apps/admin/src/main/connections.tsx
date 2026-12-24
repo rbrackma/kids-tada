@@ -17,8 +17,9 @@ type Connection = { id: string; icon: string; name: string; page?: string; home:
 const CONNECTIONS: Connection[] = [
   { id: 'familylink', icon: '📱', name: 'Family Link', page: '#family/screen/familylink', home: '#family/screen/familylink/accounts' },
   { id: 'familysafety', icon: '💻', name: 'Family Safety', page: '#family/screen/family-safety', home: '#family/screen/family-safety/accounts' },
-  { id: 'giphy', icon: '🎞️', name: 'Giphy', home: '#family/gifs' },
   { id: 'steam', icon: '🎮', name: 'Steam', page: '#family/screen/steam', home: '#family/screen/steam/accounts' },
+  // Last: it manages nobody's limits, it only gives the kiosk its GIFs.
+  { id: 'giphy', icon: '🎞️', name: 'Giphy', home: '#family/gifs' },
 ]
 const HERE = '#system/connections'
 const GOOD: State[] = ['ok']

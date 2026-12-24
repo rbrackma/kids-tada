@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_settings", "admin_code", "admin_devices"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_hours", "memory_settings", "admin_code", "admin_devices"]
 
 [[group]]
 id = "pronote"
@@ -409,10 +409,18 @@ item_id = "Which entry"
 hidden_at = "When it was deleted"
 
 [table.backend.memory_samples]
-_about = "The memory each container uses, noted every few minutes, for the chart in Admin."
+_about = "The memory each container uses, noted every few minutes, for the charts in Admin. After 90 days they become `memory_hours`."
 taken_at = "When"
 container = "Which container"
 mib = "Memory, in MiB"
+
+[table.backend.memory_hours]
+_about = "Memory figures older than 90 days: one line per hour instead of six."
+container = "Which container"
+hour = "Start of the hour (UTC)"
+lowest_mib = "Lowest of the hour, in MiB"
+average_mib = "Average of the hour, in MiB"
+highest_mib = "Highest of the hour, in MiB"
 
 [table.backend.memory_settings]
 _about = "How long the memory figures are kept."

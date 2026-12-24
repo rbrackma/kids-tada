@@ -334,9 +334,17 @@ def seed(db, language: str) -> None:
                                   claimed_at=naive, held_reason=held, granted_at=naive if i > 1 else None))
     for back in range(40):
         db.add(m.PlayTimeDay(child_id="child2", provider="steam", day=TODAY - timedelta(days=back), minutes=rng.randint(0, 90), updated_at=naive))
-    for name in ("kids-tada-backend", "kids-tada-steam", "nas-available"):
-        for back in range(7 * 4):
-            db.add(m.MemorySample(container=name, taken_at=naive - timedelta(hours=6 * back), mib=rng.randint(90, 160) * (9 if name[0] == "n" else 1)))
+    # Memory over 100 days: the backend grows, the NAS was short of it once, Steam was off for a week.
+    seen = datetime.now(UTC).replace(tzinfo=None)
+    sizes = {"nas-available": 1600, "kids-tada-backend": 210, "kids-tada-school-pronote": 72, "kids-tada-scanner-classifier": 71,
+             "kids-tada-storage": 59, "kids-tada-familylink": 63, "kids-tada-steam": 62}
+    for back in range(100 * 24 * 2):
+        days = back / 48
+        for name, size in sizes.items():
+            if name == "kids-tada-steam" and 20 < days < 27:
+                continue
+            level = size - (days * 0.6 if name == "kids-tada-backend" else 0) - (900 if name[0] == "n" and 12 < days < 12.2 else 0)
+            db.add(m.MemorySample(container=name, taken_at=seen - timedelta(minutes=30 * back + 1), mib=round(level * rng.uniform(0.95, 1.05))))
     for i in range(10):
         child, status = ("child1", "child2")[i % 2], "pending" if i < 6 else "approved"
         db.add(m.GifCandidate(giphy_id=f"g{i}", child_id=child, keyword="chat", title="Chat qui danse", status=status))
@@ -366,6 +374,7 @@ def main() -> None:
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
     import uvicorn
+    from app.api import memory as memory_api
     from app.api import modules as modules_api
     from app.db.session import SessionLocal, init_db
     from app.main import app
@@ -389,6 +398,7 @@ def main() -> None:
                                     warning=warning or "", warning_note={"code": warning, "params": {}} if warning else None))
         return out
     modules_api.module_statuses = modules_service.module_statuses = statuses
+    memory_api.nas_total_mib = lambda: 3780
 
     # No Giphy either: a key starting with « demo » is accepted, any other refused, and nothing is found.
     from app.services import gifs

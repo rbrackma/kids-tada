@@ -35,8 +35,9 @@ be a guess, and a guessed alert that fires for nothing teaches everyone to ignor
   the backend's database (`memory_samples`), kept 90 days unless the parent chooses
   another number in Admin ([ADR-0085](0085-memory-charts-with-axes.md); it was 30 days).
 - **Admin's module panel shows it**: on each card, the latest figure, the usual one (median
-  over 7 days), the 7-day highest, and a small line of each day's highest over 90 days at most (clearer charts are proposed in ADR-0085); above
-  the cards, the NAS's available memory and its 7-day lowest. `GET /memory` serves this.
+  over 7 days) and the 7-day highest; above the cards, the NAS's available memory and its
+  7-day lowest. `GET /memory` serves this. The charts are on their own page, Système → 📈
+  Mémoire (ADR-0085).
 - **No alert, no colour.** The figures exist so step 2's limits come from this NAS.
 
 Containers without a `/health` (the kiosk and Admin nginx images, Watchtower, the scan
@@ -61,7 +62,7 @@ Still open, to settle once step 1 has run for a few weeks:
 
 ## Consequences
 
-- One more scheduled job and one table in the backend; a few KB a day.
+- One more scheduled job and a few tables in the backend; about 200 KB a day.
 - A module image from before this change answers 404 on `/memory`: it is simply not
   measured until Watchtower updates it.
 - The measured figure is the process's resident memory, as `ps` shows it — close to, but not

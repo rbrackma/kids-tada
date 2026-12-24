@@ -13,8 +13,8 @@ tablets can put a page on the home screen like an app, but few people know where
 
 ## Decision
 
-1. **Each page describes itself as an app** (`public/manifest.json`, the tags in `index.html`): its own name, its own
-   icon, opened without the browser's bars. The icon shows two children on
+1. **Each page describes itself as an app** (`public/manifest.json`, the tags in `index.html`): its own name (« Kids-TaDa Kiosk »,
+   « Kids-TaDa Admin »), its own icon, opened without the browser's bars. The icon shows two children on
    their screen; Admin's is the same in dark, with a lock in front.
 2. **The steps are said once, where they are useful:** on a phone or tablet that shows the page in a browser. On the
    kiosk, a strip under the top bar, after the pointer to ❓ Help; in Admin, a card on « Aujourd'hui ». Closed once, it

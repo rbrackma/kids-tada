@@ -87,7 +87,7 @@ Entries a parent deleted from a history. They no longer show, but the statistics
 
 ### memory_samples
 
-The memory each container uses, noted every few minutes, for the chart in Admin.
+The memory each container uses, noted every few minutes, for the charts in Admin. After 90 days they become `memory_hours`.
 
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
@@ -95,6 +95,18 @@ The memory each container uses, noted every few minutes, for the chart in Admin.
 | `taken_at` | When | date and time |  |
 | `container` | Which container | text |  |
 | `mib` | Memory, in MiB | number |  |
+
+### memory_hours
+
+Memory figures older than 90 days: one line per hour instead of six.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `container` | Which container | text | identifies the row |
+| `hour` | Start of the hour (UTC) | date and time | identifies the row |
+| `lowest_mib` | Lowest of the hour, in MiB | number |  |
+| `average_mib` | Average of the hour, in MiB | number |  |
+| `highest_mib` | Highest of the hour, in MiB | number |  |
 
 ### memory_settings
 

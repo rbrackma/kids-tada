@@ -581,6 +581,19 @@ class MemorySample(Base):
     mib: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class MemoryHour(Base):
+    """What is left of the readings older than 90 days (ADR-0085): one line per hour and container,
+    with the lowest and the highest, so a short peak is still seen."""
+
+    __tablename__ = "memory_hours"
+
+    container: Mapped[str] = mapped_column(String, primary_key=True)
+    hour: Mapped[datetime] = mapped_column(DateTime, primary_key=True, index=True)
+    lowest_mib: Mapped[int] = mapped_column(Integer, nullable=False)
+    average_mib: Mapped[int] = mapped_column(Integer, nullable=False)
+    highest_mib: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class MemorySettings(Base):
     """How many days of memory readings are kept (ADR-0054). One row; none means the default."""
 

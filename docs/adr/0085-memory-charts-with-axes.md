@@ -1,15 +1,15 @@
 # ADR-0085: Memory Charts a Parent Can Read
 
 **Date:** 2026-12-24
-**Status:** **Proposed** for the charts. **Built:** how long the figures are kept, 90 days unless the parent chooses otherwise.
+**Status:** **Accepted** and built: proposal 1, on a page of its own, and how long the figures are kept.
 
 **See also:** [ADR-0054](0054-memory-measured-before-alerts.md) (what is measured, and the alerts to come) ·
 [ADR-0065](0065-admin-dashboard-themed-tabs.md) (Admin on a phone and a computer)
 
 ## Context
 
-Admin → Système → 🧩 Modules shows, on each card, a small line of the highest memory of each day. It has no axis, no date and no
-number, so it can't answer what a parent asks:
+Admin → Système → 🧩 Modules showed, on each card, a small line of the highest memory of each day. It had no axis, no date and no
+number, so it couldn't answer what a parent asks:
 
 1. Is the NAS running out of memory?
 2. Since when, and was it once or every night?
@@ -19,36 +19,50 @@ The figures were also deleted after 30 days, too soon to see something that grow
 
 ## Built: how long the figures are kept
 
-- **90 days by default**, also for a household that had 30. The parent types another number in the same place, from 7 days to 10 years.
+- **90 days by default**, also for a household that had 30. The parent types another number under the charts, from 7 days to 10 years.
 - **Choosing fewer days deletes the older figures** at the next measurement. Admin asks first.
 - **What it costs**, with nine figures every 10 minutes: about 19 MB in the database for 90 days, 77 MB for a year.
-- **The database does the sums**, so the page stays quick: 0.3 seconds for 90 days on a computer, instead of 1.1.
 
-## Proposal 1: one question per chart (recommended)
+## Decision: one question per chart (proposal 1)
 
 ![A large chart of the memory available on the NAS, then a small chart per container, on a computer and on a phone](assets/0085/memory-one-question-per-chart.png)
 
-*Drawing with invented figures.*
+*The drawing the choice was made from, with invented figures. The limit of the alert isn't drawn yet: there is no alert.*
 
 A page of its own, **Système → 📈 Mémoire**:
 
-- **On top, the memory available on the NAS**, in GB from 0 to all there is, with dates below. The line is the usual figure, the pale band
-  goes from the lowest to the highest. The dashed line is the limit of the alert, once there is one (ADR-0054, step 2).
-- **Below, one small chart per container**, all on the same scale, so a big one looks big. The one that grows comes first and says by how much.
-- **24 h, 7 days, 30 days, 90 days, all:** one row of buttons for every chart.
-- **Touch or point at a chart** to read the date and the exact figures. The same figures are there as a table.
-- **On the Modules cards** the little line goes. The two numbers stay and lead to the chart.
+- **On top, the memory available on the NAS**, in GB from 0 to all there is, with dates below. The line is the average, the pale band
+  goes from the lowest to the highest. A dashed line will show the limit of the alert, once there is one (ADR-0054, step 2).
+- **Below, one small chart per container**, all on the same scale, so a big one looks big. One that grows comes first and says by how
+  much: the last fifth of the line against the first, from 20 MB and 15 % on.
+- **24 h, 7 days, 30 days, 90 days:** one row of buttons for every chart, none longer than what is kept. *All* appears when the parent
+  keeps another number of days.
+- **Touch or point at a chart**, or use the arrow keys, to read the date and the exact figures. A table gives the average, the lowest and
+  the highest of each.
+- **A gap in a line** means that nothing was measured: the module or the NAS was off.
+- **On the Modules cards** the little line is gone. The two numbers stay and lead to the charts.
 
-## Proposal 2: where the memory goes
+## How it is built
+
+- **Admin draws the charts itself** (SVG, `frontend/apps/admin/src/modules/chart.tsx`), without a chart library: a line and a band. The same piece can
+  later serve the statistics of [ADR-0064](0064-family-stats-over-time.md).
+- **`GET /memory/history?days=90`** answers with 200 points per container at most, whatever the period: lowest, average, highest. It asks
+  for Admin's code like the others. The database does the sums.
+- **Old figures get thinner:** after 90 days, one line per hour (`memory_hours`) instead of six, with the lowest, the average and the
+  highest, so a short peak is still seen.
+
+## Not chosen
+
+### Proposal 2: where the memory goes
 
 ![One stacked chart: DSM and Plex, the backend, the modules, and what is left](assets/0085/memory-where-it-goes.png)
 
 *Drawing with invented figures.*
 
 One chart that adds everything up. It shows at a glance that most of the memory isn't Kids-TaDa's. But a container that grows slowly
-is hard to see in it, and the NAS's total memory must be measured too. It could become a second view of proposal 1.
+is hard to see in it, and the NAS's total memory must be measured too. It could still become a second view.
 
-## Proposal 3: the real Grafana
+### Proposal 3: the real Grafana
 
 | | |
 |---|---|
@@ -57,22 +71,7 @@ is hard to see in it, and the NAS's total memory must be measured too. It could 
 
 Not recommended. Somebody who already runs Grafana could be given the figures one day: that needs one address, not a container.
 
-## How proposal 1 would be built
-
-- **The charts are drawn by Admin itself** (SVG), without a chart library: two shapes, a line and a band. The same piece can later serve
-  the statistics of [ADR-0064](0064-family-stats-over-time.md).
-- **One new address**, `GET /memory/history?days=90`, answers with about 200 points per container whatever the period: lowest,
-  usual, highest. It asks for Admin's code like the others.
-- **Old figures get thinner:** after 90 days, one line per hour instead of six. A year then takes about a third of the room, and a
-  peak is still seen, because the highest and the lowest are kept.
-- **Texts** in French, English and German; colours that people who see colours differently can tell apart.
-
-## To decide
-
-1. Proposal 1, 2, or 1 with 2 as a second view?
-2. A page of its own, or at the top of 🧩 Modules?
-
 ## Consequences
 
 - The database grows with the number of days. The parent chooses.
-- Until a proposal is chosen, the little line stays, now over up to 90 days.
+- An Admin page opened before the update goes on working until it is reloaded.

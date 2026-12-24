@@ -44,6 +44,19 @@ def test_memory_report(private_client):
     assert backend["container"] == BACKEND and backend["latest_mib"] == 180
 
 
+def test_memory_history(private_client):
+    client, session = private_client
+    db = session()
+    take_sample(db, {BACKEND: 180}, now=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1))
+    db.close()
+
+    body = client.get("/memory/history", params={"days": 7}).json()
+    assert body["step_seconds"] == 3600 and body["end"] - body["start"] == 7 * 86400 and body["keep_days"] == 90
+    (backend,) = body["containers"]
+    assert backend["container"] == BACKEND and backend["points"][0][1:] == [180, 180, 180]
+    assert client.get("/memory/history", params={"days": -1}).status_code == 422
+
+
 def test_a_parent_chooses_how_long(private_client):
     client, _ = private_client
     assert client.put("/admin/memory/keep-days", json={"keep_days": 365}).status_code == 200
