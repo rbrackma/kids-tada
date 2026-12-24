@@ -462,6 +462,7 @@ export const de: Same<typeof fr> = {
       todayColumn: 'Heute',
     },
     homework: {
+      toDo: 'Zu erledigen',
       late: 'überfällig',
       today: 'heute',
       tomorrow: 'morgen',
@@ -492,6 +493,8 @@ export const de: Same<typeof fr> = {
       qrLabel: 'QR-Code: {url}',
     },
     tasks: {
+      title: '✅ Aufgaben',
+      show: 'Hausaufgaben oder Aufgaben',
       doneAt: 'erledigt um {time}',
       list: 'Liste {n} - {label}',
       actionFailed: '⚠️ Das hat nicht geklappt, tippe nochmal!',
