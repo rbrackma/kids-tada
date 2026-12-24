@@ -18,6 +18,7 @@ import {
   normalizeSuperHeroImages, superHeroImageUrl,
 } from './SuperHero'
 import Celebration from './Celebration'
+import { AreaTabs, AreaTitle, useAreaLayout, type Area } from './HomeworkAndTasks'
 import { HomeworkLinkBadges, HomeworkLinkList, LinkQrCode } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
 import { CACHE_PREFIX } from './cachePrefix'
@@ -1429,6 +1430,8 @@ function HomeworkRow({ item, compact, onSelect }: {
 }
 
 // The inline strip: enough to act on without opening anything, plus the way in.
+const homeworkDue = (homework: HomeworkView) => homework.items.filter(i => !i.done && !i.ahead)
+
 function HomeworkStrip({ homework, onOpen, onSelect }: {
   homework: HomeworkView; onOpen: () => void; onSelect: (id: string) => void
 }) {
@@ -1437,7 +1440,7 @@ function HomeworkStrip({ homework, onOpen, onSelect }: {
   // so a truncated list is the one thing the strip must not do: homework a
   // child cannot see is homework they will not do, and "+ 2 autres…" reads as
   // optional detail rather than as two more pieces of real work.
-  const dueNow = homework.items.filter(i => !i.done && !i.ahead)
+  const dueNow = homeworkDue(homework)
   // Work-ahead items only appear here once the child has revealed them, and
   // they stay in the panel — they are deliberately extra, not tonight's list.
   const aheadOutstanding = homework.items.filter(i => !i.done && i.ahead)
@@ -1450,10 +1453,7 @@ function HomeworkStrip({ homework, onOpen, onSelect }: {
         className="flex items-center gap-2 px-2 py-1 rounded-lg text-sm font-semibold
           bg-black/20 text-white/80 hover:bg-black/30 active:scale-95 transition-all"
       >
-        <span>{t('kiosk.homework.title')}</span>
-        {dueNow.length > 0 && (
-          <span className="px-1.5 rounded-full bg-white/20 text-xs">{dueNow.length}</span>
-        )}
+        <span>{t('kiosk.homework.toDo')}</span>
         {!homework.available && <span className="text-xs opacity-75">⚠️</span>}
         <span className="ml-auto text-xs opacity-75">{t('kiosk.homework.seeAll')}</span>
       </button>
@@ -2222,11 +2222,28 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
     })
   }, [sections, nowMinutes])
 
+  // ── Homework and tasks, told apart (ADR-0087) ──
+  const { box: areas, layout: roomFor } = useAreaLayout()
+  const hasSchool = holiday
+    ? documents.enabled && documents.items.length > 0
+    : timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)
+      || (documents.enabled && documents.items.length > 0)
+  const layout = roomFor === 'tabs' && (holiday || !homework.enabled) ? 'stacked' : roomFor
+  const left: Record<Area, number> = {
+    homework: homeworkDue(homework).length,
+    tasks: tasks.filter(task => !task.completed).length + bonuses.length,
+  }
+  // Until someone taps a button: homework while some is left or a new grade or scan waits, then the tasks.
+  const [chosenArea, setChosenArea] = useState<Area | null>(null)
+  useEffect(() => { setChosenArea(null) }, [today])
+  const shownArea = chosenArea ?? (left.homework + grades.items.length + documents.items.length > 0 ? 'homework' : 'tasks')
+  const areaClass = (area: Area) => layout === 'tabs' && shownArea !== area ? 'hidden' : 'flex'
+
   const focusKey = sections[focusIndex]?.key ?? null
   useEffect(() => {
     if (!focusKey) return
     sectionRefs.current.get(focusKey)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [focusKey])
+  }, [focusKey, layout, shownArea])
 
   const title = (
     <h1 className={`truncate text-2xl lg:text-3xl font-extrabold text-white ${crowded ? 'max-w-full' : 'min-w-0'}`} title={name}>{name}</h1>
@@ -2295,9 +2312,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
       {/* School holidays (ADR-0061): one small line instead of grades, timetable and homework,
           until 3 days before school restarts. Scanned documents aren't school: they stay. */}
       {holiday && <HolidayLine holiday={holiday} />}
-      {(holiday ? documents.enabled && documents.items.length > 0
-        : (timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)
-          || (documents.enabled && documents.items.length > 0))) && (
+      <div ref={areas} className={`flex-1 min-h-0 flex gap-3 ${layout === 'side' ? 'flex-row' : 'flex-col'}`}>
+      {hasSchool && layout === 'tabs' && <AreaTabs shown={shownArea} left={left} onShow={setChosenArea} />}
+      {hasSchool && (
+        <div className={`${areaClass('homework')} flex-1 min-h-0 min-w-0 flex-col gap-2 rounded-2xl bg-white/10 p-2`}>
+          {!holiday && homework.enabled && layout !== 'tabs' && <AreaTitle left={left.homework}>{t('kiosk.homework.title')}</AreaTitle>}
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
           {/* Grades sit above even the timetable (ADR-0028) — the very top of
               the screen, since a new good grade is a moment worth seeing
@@ -2311,11 +2330,14 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
               time-pressured question than homework. */}
           {!holiday && timetable.enabled && <TimetableStrip timetable={timetable} />}
           {!holiday && homework.enabled && (
-            <HomeworkStrip
-              homework={homework}
-              onOpen={() => setHomeworkOpen(true)}
-              onSelect={setDetailId}
-            />
+            // Little height: before the grades and the timetable, or it would be out of sight (ADR-0087).
+            <div className={layout === 'stacked' ? '' : 'order-first'}>
+              <HomeworkStrip
+                homework={homework}
+                onOpen={() => setHomeworkOpen(true)}
+                onSelect={setDetailId}
+              />
+            </div>
           )}
           {/* Scanned documents to file (ADR-0032) sit last: unlike the timetable and
               homework there is no deadline on them, so they never push those down. Like
@@ -2327,10 +2349,13 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
             />
           )}
         </div>
+        </div>
       )}
 
       {/* Chore column: auto-scrolls its own focus forward (ADR-0027) as sections
           clear or the next one's time arrives — independent of the fixed strip above. */}
+      <div className={`${areaClass('tasks')} flex-1 min-h-0 min-w-0 flex-col gap-2 ${hasSchool ? 'rounded-2xl bg-black/20 p-2' : ''}`}>
+      {hasSchool && layout !== 'tabs' && <AreaTitle left={left.tasks}>{t('kiosk.tasks.title')}</AreaTitle>}
       <div className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto">
         {/* No task at all: the column says why (ADR-0056), list names included, so a parent
             standing at the wall can spot "Jon" for "John". */}
@@ -2358,6 +2383,8 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
               ))}
           />
         ))}
+      </div>
+      </div>
       </div>
 
       {/* A Google Tasks list that doesn't follow the DAYCODE convention (ADR-0019) —

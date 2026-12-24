@@ -88,6 +88,7 @@
 | [0084](0084-https-at-home-with-lets-encrypt.md) | HTTPS at home with Let's Encrypt, without opening a port: first one address for everything, then a name and a certificate | **Partly built** (one address) | 2026-12-24 |
 | [0085](0085-memory-charts-with-axes.md) | Memory charts a parent can read, with axes and dates; the figures kept 90 days, or as long as the parent wants | **Accepted** | 2026-12-24 |
 | [0086](0086-disk-space-per-part-and-database.md) | Disk space in Admin: free on the NAS, each database file and how it grows, and what each container takes | **Accepted** | 2026-12-24 |
+| [0087](0087-homework-and-tasks-told-apart.md) | Homework and tasks told apart on the kiosk; side by side, or with buttons, on a short screen | **Accepted** | 2026-12-24 |
 
 ## Format
 

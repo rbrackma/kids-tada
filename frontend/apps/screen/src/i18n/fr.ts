@@ -466,6 +466,7 @@ export const fr = {
       todayColumn: 'Aujourd\'hui',
     },
     homework: {
+      toDo: 'À faire',
       late: 'en retard',
       today: 'aujourd\'hui',
       tomorrow: 'demain',
@@ -496,6 +497,8 @@ export const fr = {
       qrLabel: 'QR code : {url}',
     },
     tasks: {
+      title: '✅ Tâches',
+      show: 'Devoirs ou tâches',
       doneAt: 'terminé à {time}',
       list: 'Liste {n} - {label}',
       actionFailed: '⚠️ Ça n\'a pas marché, retape dessus !',
