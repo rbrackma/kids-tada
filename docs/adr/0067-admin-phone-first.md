@@ -1,7 +1,7 @@
 # ADR-0067: Admin for a Phone First — a Today Page, Sections as Tiles, and Histories That Can Be Deleted
 
 **Date:** 2026-12-22
-**Status:** Proposed
+**Status:** Accepted. Built (2026-12-22, PR #151), with additions on 2026-12-23.
 
 **See also:**
 - [ADR-0065](0065-admin-dashboard-themed-tabs.md): the tabs and colours this replaces in part.

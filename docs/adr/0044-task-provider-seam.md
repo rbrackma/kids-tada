@@ -3,8 +3,9 @@
 **Date:** 2026-09-22
 **Status:** Accepted. Step 1 (the in-process seam) is implemented — see "Implementation notes
 (step 1)" at the end for exactly what shipped and where it diverges from the sketch below.
-Steps 2 (a second, built-in provider) and 3 (extraction) remain proposed; nothing about them
-is built.
+Step 2 (a second, built-in provider) is built through
+[ADR-0063](0063-lists-managed-in-kids-tada-google-tasks-optional.md). Step 3 (extraction) remains
+proposed; nothing about it is built.
 
 **See also:** [ADR-0022](0022-pluggable-homework-provider-module.md) (the provider pattern this would
 follow) · [ADR-0003](0003-task-completion-state-separation.md) (completion and coins are ours, never

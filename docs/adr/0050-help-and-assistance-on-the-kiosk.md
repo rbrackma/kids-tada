@@ -2,8 +2,11 @@
 
 **Date:** 2026-12-13
 **Status:** **Accepted** (2026-12-13), with the household's answers to the open questions
-recorded under [Decisions taken](#decisions-taken). Not built yet. Depends on
-[ADR-0051](0051-multi-language-ui.md) for its texts.
+recorded under [Decisions taken](#decisions-taken). **Partly built:** the
+❓ Help button exists, with a "Getting started" tab
+([ADR-0056](0056-first-run-onboarding.md)) and a questions tab
+([ADR-0074](0074-frequently-asked-questions.md)). The Modules, Documentation and "Ask an AI" tabs are not
+built yet. Depends on [ADR-0051](0051-multi-language-ui.md) for its texts.
 
 **See also:** [ADR-0043](0043-admin-modules-panel-and-tabs.md) (the module registry) ·
 [ADR-0048](0048-steam-playtime-rewards.md) (the kiosk's ⚙️ Connexions) ·

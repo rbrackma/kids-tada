@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-13
 **Status:** **Accepted** (2026-12-13), with the household's answers to the open questions
-recorded under [Decisions taken](#decisions-taken). Not built yet.
+recorded under [Decisions taken](#decisions-taken). **Built** for the kiosk
+and Admin; some backend messages are still French text (step 4, see [Progress](#progress)).
 
 **See also:** [ADR-0036](0036-configurable-reward-unit-icon.md) (an Admin-chosen household setting,
 the same pattern) · [ADR-0050](0050-help-and-assistance-on-the-kiosk.md) (help texts) ·

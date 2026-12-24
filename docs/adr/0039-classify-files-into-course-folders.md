@@ -1,7 +1,7 @@
 # ADR-0039: Classify Files Into the Child's Own Course Folders
 
 **Date:** 2026-09-20
-**Status:** Proposed
+**Status:** Accepted. Built (2026-09-20), off by default (`CLASSIFY_COURSE_FOLDERS`).
 
 **See also:** [ADR-0032](0032-classify-service-and-filing.md) (the fixed subject list and the
 filing move this changes) · [ADR-0031](0031-rule-based-document-classification.md) (how a

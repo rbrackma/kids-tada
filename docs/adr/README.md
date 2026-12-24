@@ -10,6 +10,9 @@
 | [0006](0006-split-screen-column-authorization.md) | Split-screen column authorization | Accepted | 2026-08-31 |
 | [0007](0007-pir-sensor-screen-wake.md) | PIR sensor for screen wake | Accepted | 2026-08-31 |
 | [0008](0008-server-side-permission-enforcement.md) | Server-side permission enforcement | Accepted | 2026-08-31 |
+| [0009](0009-time-of-day-task-highlighting.md) | Time-of-day task contextual highlighting | Superseded | 2026-08-31 |
+| [0010](0010-strict-mode-30s-confirmation.md) | Strict mode — 30-second confirmation lock | Accepted | 2025-07-14 |
+| [0011](0011-configurable-children-via-env.md) | Configurable children via environment variables | Superseded | 2026-08-31 |
 | [0012](0012-google-tasks-list-prefix-mapping.md) | Google Tasks list-prefix mapping | Accepted | 2026-09-05 |
 | [0013](0013-configurable-coin-pooling.md) | Configurable coin pooling (shared vs. per-child) | Accepted | 2026-09-06 |
 | [0014](0014-task-undo.md) | Task undo (parent correction) | Accepted | 2026-09-06 |
@@ -36,20 +39,20 @@
 | [0035](0035-container-and-volume-naming.md) | Container, service and volume naming — `kids-tada-<role>` | Accepted | 2026-09-20 |
 | [0036](0036-configurable-reward-unit-icon.md) | Configurable reward-unit icon (coin / star / heart) | Accepted | 2026-09-20 |
 | [0037](0037-manual-child-assignment-and-forced-rule.md) | Assigning a document to a child by hand, and a forced-child rule | Accepted | 2026-09-20 |
-| [0038](0038-external-storage-module.md) | External storage module — a two-way OneDrive sync, observed read-only | Proposed | 2026-09-20 |
-| [0039](0039-classify-files-into-course-folders.md) | Classify files into the child's own course folders | Proposed | 2026-09-20 |
+| [0038](0038-external-storage-module.md) | External storage module — a two-way OneDrive sync, observed read-only | Accepted | 2026-09-20 |
+| [0039](0039-classify-files-into-course-folders.md) | Classify files into the child's own course folders | Accepted | 2026-09-20 |
 | [0040](0040-deleting-scans-a-trash.md) | Deleting a scan — a trash with a retention, not a delete | Accepted | 2026-09-21 |
 | [0041](0041-scan-hints-course-colours-and-filing-coins.md) | Scans on the kiosk — hints, course colours, and a coin for filing | Accepted | 2026-09-21 |
 | [0042](0042-image-names-follow-container-names.md) | Image names follow container names; the classifier is `kids-tada-scanner-classifier`; every image is released | Accepted | 2026-09-21 |
 | [0043](0043-admin-modules-panel-and-tabs.md) | Admin — a status panel for every container, and one tab per module | Accepted | 2026-09-22 |
-| [0044](0044-task-provider-seam.md) | A task provider seam — Google Tasks behind an interface first, a container only when it earns one | Accepted (step 1 implemented) | 2026-09-22 |
+| [0044](0044-task-provider-seam.md) | A task provider seam — Google Tasks behind an interface first, a container only when it earns one | Accepted (steps 1 and 2 implemented) | 2026-09-22 |
 | [0045](0045-offline-kiosk-export.md) | Offline kiosk export — a single self-contained page for a holiday with no internet | Accepted | 2026-09-22 |
-| [0046](0046-screen-time-rewards-and-family-link.md) | Screen-time rewards — a rule engine first, Family Link behind a provider seam | Accepted (step 1 implemented) | 2026-10-28 |
+| [0046](0046-screen-time-rewards-and-family-link.md) | Screen-time rewards — a rule engine first, Family Link behind a provider seam | Accepted (steps 1 and 3 implemented; spike questions 3 and 4 open) | 2026-10-28 |
 | [0047](0047-super-stop-and-super-listen.md) | Super stop & Super j'écoute — superhero countdowns started from the kiosk, several at once | Accepted | 2026-11-11 |
 | [0048](0048-steam-playtime-rewards.md) | Steam as a second screen-time provider — account-wide playtime, QR sign-in, its own module | Accepted (verified on a real family) | 2026-12-12 |
 | [0049](0049-parent-lock-and-child-reachable-surfaces.md) | Parent lock, closed module ports, and a safe "renew" QR on the kiosk — against a child reaching Admin | **Proposed** (future improvement) | 2026-12-12 |
-| [0050](0050-help-and-assistance-on-the-kiosk.md) | Help and assistance on the kiosk — modules, documentation, "ask an AI" from a phone | **Accepted** | 2026-12-13 |
-| [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** | 2026-12-13 |
+| [0050](0050-help-and-assistance-on-the-kiosk.md) | Help and assistance on the kiosk — modules, documentation, "ask an AI" from a phone | **Accepted** (partly built) | 2026-12-13 |
+| [0051](0051-multi-language-ui.md) | Multi-language kiosk and Admin — French, English, German | **Accepted** (built; some backend messages left) | 2026-12-13 |
 | [0052](0052-familylink-session-kept-alive.md) | Keeping the Family Link session alive, and renewing it from a phone | **Accepted** (part 1) | 2026-12-13 |
 | [0053](0053-admin-history-lists-paged.md) | History lists in Admin — today open, the rest folded, 10 then 100 at a time | **Accepted** | 2026-12-13 |
 | [0054](0054-memory-measured-before-alerts.md) | Memory — measured first (Admin), alerts on the kiosk's ⚙️ later | **Accepted** (step 1) | 2026-12-13 |
@@ -65,7 +68,7 @@
 | [0064](0064-family-stats-over-time.md) | Family stats over time in Admin (coins earned and spent, coin rate, what is feasible, screen time earned and used, countdowns) and a yearly "how was your year"; functional only | Accepted | 2026-12-20 |
 | [0065](0065-admin-dashboard-themed-tabs.md) | Admin Dashboard: four main tabs (Famille, Système, Devoirs, Documents; five before the 2026-12-21 amendment), each in its own colour, with sub-tabs; a bottom bar on a phone; long lists fold | **Accepted** | 2026-12-20 |
 | [0066](0066-microsoft-family-safety-and-combined-rewards.md) | Microsoft Family Safety as a third screen-time provider (Windows PCs), and one finished list that gives time in several places with one tap (Windows + Steam); adding time works on a real family, a locked PC opening is still to be checked | Proposed | 2026-12-22 |
-| [0067](0067-admin-phone-first.md) | Admin for a phone first: a Today page, five main tabs, sections as tiles, no zooming; superheroes and screen time in their own places; every history can be deleted; grade scale from worst to best; typed superhero tasks cut at 100 characters | Proposed | 2026-12-22 |
+| [0067](0067-admin-phone-first.md) | Admin for a phone first: a Today page, five main tabs, sections as tiles, no zooming; superheroes and screen time in their own places; every history can be deleted; grade scale from worst to best; typed superhero tasks cut at 100 characters | Accepted | 2026-12-22 |
 | [0068](0068-giphy-connected-from-admin.md) | Giphy connected from Admin: the key is pasted, tried and never shown again; `cute cats` until a parent chooses; nothing in `.env` | **Accepted** | 2026-12-23 |
 | [0069](0069-passwords-in-the-database-are-encrypted.md) | Passwords in the database are encrypted; the key is a file in `secrets/`, made by itself, never beside the database | **Accepted** | 2026-12-23 |
 | [0070](0070-hand-a-screen-time-system-back-to-its-own-app.md) | Family Link, Steam or Family Safety handed back to its own app: Kids-TaDa then writes nothing there, rules are kept | **Accepted** | 2026-12-23 |
