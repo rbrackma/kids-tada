@@ -35,10 +35,29 @@ Touch their name. Name, colour and pot can change at any time; coins and history
 
 Under each child, switch off **Sur l'écran principal**. Their column leaves the kiosk within a minute, and the others get
 the room. Tasks, coins and history stay, and you still see the child everywhere in Admin. A super-hero mission running for
-them is called off, without penalty. Switch it on again to bring them back.
+them is called off, without penalty, and Admin starts none for them until they are back. Switch it on again to bring them back.
 
 Below it, **Super-héros** decides whether the child has the 🦸 button beside their name on the kiosk. Without it, you can
 still start a mission for them in Admin. It is the same switch as in Famille → Super-héros.
+
+## A screen of their own
+
+Every child also has an address that shows them alone, for their own tablet: `http://<nas>:12345/emma`. There is nothing to
+switch on ([ADR-0079](../adr/0079-one-screen-per-child.md)).
+
+1. Under the child, touch **📱 Son propre écran**.
+2. Scan the QR code with the child's tablet, or copy the address.
+3. To keep it as an app, follow ❓ Aide → Premiers pas on that tablet: the icon opens the child's own screen.
+
+- **The address is the first name** in small letters, without accents, spaces or hyphens: « Anne-Lise » is `/annelise`. A
+  second Emma is `/emma2`.
+- **Two children on one screen:** put a hyphen between them, `/emma-leo`.
+- **On the wall as well, or not:** that is the switch **Sur l'écran principal**. It changes nothing on the child's own screen.
+- **The ⚙️ and its pop-ups** (a connection to renew, a database to update) stay on the main screen: they are for parents.
+- **After a new first name, the address is new too.** Open it again on the tablet, and allow it again in its parental control.
+
+> **It is not a lock.** Whoever types another address, or none, sees that screen. If the tablet has Family Link, you can try
+> « only approved sites » with exactly this address; whether its app accepts a home address isn't tested yet.
 
 ## Remove a child
 

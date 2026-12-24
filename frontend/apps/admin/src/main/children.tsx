@@ -4,6 +4,7 @@ import { Check, Field, Note, RowFold, Section, Switch } from '../ui'
 import { SourceChoice } from './lists'
 import { useT, type T } from '../i18n'
 import { SERVICES, fetchLinks, useLinksChanged, type LinkProvider, type Links } from './child_links'
+import { OwnScreen } from './own_screen'
 import { SecretHelp } from '../SecretHelp'
 
 // Admin → Système → Enfants (ADR-0078): who the children are. It used to be lines in .env and a
@@ -14,7 +15,7 @@ const GUIDE = 'https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-s
 const COLOURS = ['#f6bf26', '#e11d74', '#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#dc2626']
 
 type Child = { id: string; name: string; color: string; coin_pool: boolean; task_list_prefix: string; google_file: string }
-type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean; hidden_from_main_screen?: string[]; confirm_delays?: Record<string, ConfirmDelay> }
+type Household = { children: Child[]; removed: Child[]; google_tokens: string[]; deletion_only_on_nas?: boolean; hidden_from_main_screen?: string[]; addresses?: Record<string, string>; confirm_delays?: Record<string, ConfirmDelay> }
 type ConfirmDelay = { enabled: boolean; seconds: number }
 type Draft = Omit<Child, 'id'>
 
@@ -101,14 +102,15 @@ export function ChildrenPage({ onChanged, noHero, onHero }: {
                   text={t(data.hidden_from_main_screen?.includes(c.id) ? 'children.mainScreenOff' : 'children.mainScreenOn')}
                   onClick={() => run(send(`/children/${c.id}/main-screen`, 'PUT', { shown: !!data.hidden_from_main_screen?.includes(c.id) }))}
                 />
-                {/* The button is in the child's column: no column, nothing to switch. */}
-                {!data.hidden_from_main_screen?.includes(c.id) && (
-                  <Switch
-                    on={!noHero.includes(c.id)} title={`🦸 ${t('subs.heroes')}`}
-                    text={t(noHero.includes(c.id) ? 'children.heroOff' : 'children.heroOn')}
-                    onClick={() => run(onHero(c.id, noHero.includes(c.id)))}
-                  />
+                {data.addresses?.[c.id] && (
+                  <OwnScreen name={c.name} address={data.addresses[c.id]} other={data.children.filter(o => o.id !== c.id).map(o => data.addresses?.[o.id])[0]} />
                 )}
+                {/* Also for a child who isn't on the main screen: the button is on their own one too. */}
+                <Switch
+                  on={!noHero.includes(c.id)} title={`🦸 ${t('subs.heroes')}`}
+                  text={t(noHero.includes(c.id) ? 'children.heroOff' : 'children.heroOn')}
+                  onClick={() => run(onHero(c.id, noHero.includes(c.id)))}
+                />
                 {data.confirm_delays?.[c.id] && (
                   <StrictMode wait={data.confirm_delays[c.id]} onSave={wait => run(send(`/children/${c.id}/confirm-delay`, 'PUT', wait))} />
                 )}
@@ -293,6 +295,7 @@ function ChildForm({ initial, tokens, siblings, label, isNew = false, onSave, on
       <Field label={t('children.name')}>
         <input className="field" value={draft.name} maxLength={40} autoComplete="off" onChange={e => set({ name: e.target.value })} />
       </Field>
+      {!isNew && draft.name.trim() !== initial.name && <p className="text-sm text-gray-700">📱 {t('children.renamed')}</p>}
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-gray-600">{t('children.colour')}</span>
         <div role="group" aria-label={t('children.colour')} className="flex flex-wrap gap-2">

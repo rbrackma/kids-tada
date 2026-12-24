@@ -113,6 +113,10 @@ const fr = {
         q: 'Est-ce que ça marche sans internet ?',
         a: 'L’écran, les listes créées dans Admin et les pièces, oui, tant que le Wi-Fi de la maison marche. L’école, les nouveaux GIF et le temps d’écran attendent le retour d’internet.',
       },
+      own: {
+        q: 'Mon enfant peut-il avoir son propre écran ?',
+        a: 'Oui : chaque enfant a une adresse qui ne montre que lui ou elle, par exemple sur sa tablette. Elle est dans Admin → Système → Enfants, sous son prénom, avec un QR code.\n\nCe n’est pas un verrou : qui tape l’adresse d’un autre enfant voit son écran.',
+      },
       orange: {
         q: 'Pourquoi ⚙️ est-il orange sur l’écran ?',
         a: 'Une connexion ne marche plus : Google, Steam, Family Link… Touche ⚙️ : chaque carte dit quoi faire, étape par étape.',

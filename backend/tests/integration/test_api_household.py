@@ -251,6 +251,17 @@ def test_a_child_can_leave_the_main_screen_and_come_back(api):
     assert show(api, "child9", False).status_code == 404
 
 
+def test_each_child_has_an_address_of_their_own(api):
+    names = ["Emma", "Anne-Lise", "Émma", "Zoë Lou", "Api", "🦊", "Œdipe"]
+    for name in names:
+        assert api.post("/admin/household/children", json={**LINA, "name": name}).status_code == 201
+    expected = ["emma", "annelise", "emma2", "zoelou", "api2", "enfant", "oedipe"]
+    assert [c["address"] for c in api.get("/config").json()["children"]] == expected
+    # Admin shows the same ones, also for a child who isn't on the main screen.
+    show(api, "child2", False)
+    assert list(api.get("/admin/household/children").json()["addresses"].values()) == expected
+
+
 def test_a_mission_nobody_can_see_ends_without_penalty(api):
     for name in ("Lina", "Hugo"):
         api.post("/admin/household/children", json={**LINA, "name": name, "coin_pool": True})

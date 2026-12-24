@@ -359,6 +359,11 @@ export const de: Same<typeof fr> = {
     laterHint: 'Kommt in einer Stunde wieder, wenn das Problem bleibt.',
   },
   kiosk: {
+    nobodysAddress: {
+      title: 'Diese Adresse gehört niemandem',
+      text: 'Ein Elternteil findet die richtige in Admin: System, dann Kinder, unter dem Namen des Kindes.',
+      guide: 'Die Anleitung für Eltern',
+    },
     nobodyHere: {
       title: 'Niemand auf diesem Bildschirm',
       text: 'Ein Elternteil kann ein Kind in Admin wieder anzeigen: System, dann Kinder.',

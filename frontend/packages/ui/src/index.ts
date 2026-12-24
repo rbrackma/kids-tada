@@ -1,4 +1,5 @@
 // Shared between the kiosk and Admin.
+export { qrPath } from './qr'
 
 // Installing a page as an app (ADR-0083). A guess from the browser's own words, good enough to open
 // the right steps first: both are always there.

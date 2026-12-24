@@ -10,6 +10,8 @@ import logging
 import os
 import re
 import tempfile
+import unicodedata
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -174,6 +176,31 @@ def remove_child(db: Session, child: HouseholdChild) -> None:
 
 def restore_child(db: Session, child: HouseholdChild) -> None:
     update_child(db, child, removed_at=None, position=_next_position(db))
+
+
+# Letters that don't come apart into a plain letter and its accent.
+_PLAIN = str.maketrans({"œ": "oe", "æ": "ae", "ø": "o", "ł": "l", "đ": "d"})
+# What the kiosk's web server already answers with something else.
+_NOT_A_CHILD = {"api", "assets", "docs", "faq"}
+
+
+def _address(name: str) -> str:
+    letters = unicodedata.normalize("NFKD", name.casefold().translate(_PLAIN))
+    return "".join(c for c in letters if c.isalnum()) or "enfant"
+
+
+def addresses(named: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """Each child's own screen, by id: `emma` for http://<nas>:12345/emma (ADR-0079). The only place that
+    makes one: the kiosk and Admin both read it from here. No hyphen in it: `/emma-leo` is two children."""
+    found: dict[str, str] = {}
+    for child_id, name in named:
+        first = address = _address(name)
+        n = 2
+        while address in _NOT_A_CHILD or address in found.values():
+            address = f"{first}{n}"
+            n += 1
+        found[child_id] = address
+    return found
 
 
 def hidden_from_main_screen(db: Session) -> set[str]:

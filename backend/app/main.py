@@ -344,13 +344,14 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
     from app.core.config import settings
     from app.services.confirm_delay import confirm_delays
     from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
-    from app.services.household import hidden_from_main_screen
+    from app.services.household import addresses, hidden_from_main_screen
     from app.services.language import get_language
     from app.services.reward_unit import get_reward_unit
 
     hero_off = super_hero_disabled_child_ids(db)
     hero_images = super_hero_images(db)
     hidden = hidden_from_main_screen(db)
+    address = addresses((c.id, c.name) for c in settings.children)
     # Strict mode (ADR-0010): seconds before a tapped task can be confirmed. 0: no question.
     waits = {child_id: seconds if on else 0
              for child_id, (on, seconds) in confirm_delays(db, [c.id for c in settings.children]).items()}
@@ -362,6 +363,7 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
                 "super_hero_images": hero_images[c.id],
                 # All children, always: the kiosk leaves these out, Admin still needs them.
                 "on_main_screen": c.id not in hidden,
+                "address": address[c.id],  # of the child's own screen (ADR-0079)
                 "confirm_seconds": waits[c.id],
             }
             for c in settings.children

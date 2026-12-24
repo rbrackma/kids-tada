@@ -1,7 +1,8 @@
 # ADR-0079: One Screen per Child, by Address
 
 **Date:** 2026-12-23
-**Status:** **Proposed.** Not built, except the switch « Sur l'écran principal » (part 4). One test on a real child's tablet decides the last detail (see « Test first »).
+**Status:** **Partly built** (2026-12-24): the addresses (part 1) and the switch « Sur l'écran principal » (part 4). Open: a screen gets only its own
+children's data (part 2) and pairing (part 3). One test on a real child's tablet decides how much they matter (see « Test first »).
 
 **See also:** [ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (what a child can reach) ·
 [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (home network) ·
@@ -64,6 +65,15 @@ So with « only approved sites », ports and paths are **equally** filterable. P
   a QR code to the guide. It never lists the children: that would hand out the addresses.
 - On one child's screen: the column takes the whole width.
 
+**As built:**
+
+- The backend makes the addresses (`addresses` in `services/household.py`); `/config` gives them to the kiosk, and Admin shows the same ones.
+- One wrong name in `/emma-xyz` shows the « nobody » page, not half of it.
+- A few names the web server already uses (`api`, `docs`…) get a number: `/api2`.
+- No ⚙️ and no pop-up for a parent on a child's own screen. The family pot shows as on the main screen.
+- Installed as an app, the icon opens the child's address: the web server fills it into the manifest.
+- What a screen keeps for when the network is down is kept per address.
+
 ### 2. A screen gets its own children's data, and nothing else
 
 All screens now ask one shared address (port 8000) for data, and that address answers for any child. Hiding a column wouldn't
@@ -111,12 +121,13 @@ The same three steps in Edge give the missing Family Safety column.
 
 Each child in Admin → Système → 👧 Enfants has a switch, « Sur l'écran principal », on at the start. **Already built**, on its
 own: `/` leaves out the children who are switched off, and nothing else about them changes. The child's own screen
-comes as a second line beside it, with its address, so a child can be on the wall, on their own tablet, on both or on neither.
-Until that second line exists, a hidden child's super-hero missions are refused in Admin: nobody would see them.
+is a second line beside it, with its address, so a child can be on the wall, on their own tablet, or on both.
+A hidden child's super-hero missions are still refused in Admin, which can't tell whether their own screen is open. They can be
+started on that screen.
 
 ## Order of work
 
-1. Paths, the « nobody » page and the addresses in Admin: useful at once.
+1. Paths, the « nobody » page and the addresses in Admin: useful at once. **Done.**
 2. Data through the screen's own address, ports closed.
 3. Parent lock, then pairing.
 

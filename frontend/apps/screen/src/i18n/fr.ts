@@ -363,6 +363,11 @@ export const fr = {
     laterHint: 'Revient dans une heure si le problème dure.',
   },
   kiosk: {
+    nobodysAddress: {
+      title: 'Cette adresse n’est à personne',
+      text: 'Un parent trouve la bonne dans Admin : Système, puis Enfants, sous le prénom de l’enfant.',
+      guide: 'Le guide, pour un parent',
+    },
     nobodyHere: {
       title: 'Personne sur cet écran',
       text: 'Un parent peut remettre un enfant dans Admin : Système, puis Enfants.',

@@ -7,6 +7,9 @@
     "build": "tsc",
     "lint": "eslint src"
   },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  },
   "peerDependencies": {
     "react": "^19.0"
   },
