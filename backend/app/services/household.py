@@ -16,7 +16,14 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core.config import ChildConfig, settings
-from app.models import HiddenFromMainScreen, HouseholdChild, HouseholdSettings, TaskSourceSettings
+from app.models import (
+    ChildConfirmDelay,
+    HiddenFromMainScreen,
+    HouseholdChild,
+    HouseholdSettings,
+    TaskSourceSettings,
+)
+from app.services.confirm_delay import DEFAULT_SECONDS
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -133,13 +140,15 @@ def removed_children(db: Session) -> list[HouseholdChild]:
 
 
 def add_child(db: Session, **values) -> HouseholdChild:
-    """The id is never used twice, so a new child can't inherit a removed one's coins."""
+    """The id is never used twice, so a new child can't inherit a removed one's coins. They start on the
+    main screen, with superheroes and without strict mode, whatever the household once set for all."""
     taken = {row.id for row in db.query(HouseholdChild)}
     n = 1
     while f"child{n}" in taken:
         n += 1
     child = HouseholdChild(id=f"child{n}", position=_next_position(db), **values)
     db.add(child)
+    db.add(ChildConfirmDelay(child_id=child.id, enabled=False, seconds=DEFAULT_SECONDS))
     if child.google_file:  # Google Tasks was picked in the form, whatever the household once chose
         db.add(TaskSourceSettings(id=child.id, source="google"))
     db.commit()

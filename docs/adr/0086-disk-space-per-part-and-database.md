@@ -23,7 +23,11 @@ A page of its own, **Système → 💾 Données**, next to Mémoire:
 1. **Free space on the NAS**, of the disk that holds the databases.
 2. **The databases:** one card per file, with the module that made it, its size, how much it grew and a chart. Each card leads to
    its tables in the database documentation. Each chart has its own scale: the main database is a hundred times bigger than Steam's.
-3. **Each part of Kids-TaDa:** the program, its database and its other files (GIFs, offline copies).
+3. **Each part of Kids-TaDa:** the program, its database and its other files. For the main module, the
+   celebration GIFs and the offline copies are counted apart, each with a link to where a parent can remove some (added the same day,
+   when a household found 580 MB of « other files »).
+
+**Système → 📏 Prérequis** (same day) lists what Kids-TaDa needs, next to the free memory and disk space of this NAS. The README has the same list.
 
 The buttons show 30 days, 90 days, 1 year or everything.
 

@@ -356,7 +356,7 @@ def seed(db, language: str) -> None:
     mib = 1024 ** 2
     parts = {
         ("nas", "free"): (1_900_000 * mib, -1500 * mib), ("nas", "total"): (3_600_000 * mib, 0),
-        ("kids-tada-backend", "kids-tasks.db"): (19 * mib, 0.17 * mib), ("kids-tada-backend", "files"): (64 * mib, 0.4 * mib),
+        ("kids-tada-backend", "kids-tasks.db"): (19 * mib, 0.17 * mib), ("kids-tada-backend", "files"): (mib, 0), ("kids-tada-backend", "gifs"): (520 * mib, 4 * mib), ("kids-tada-backend", "exports"): (59 * mib, 0),
         ("kids-tada-backend", "program"): (246 * mib, 0), ("kids-tada-kiosk-ui", "program"): (84 * mib, 0),
         ("kids-tada-admin-ui", "program"): (86 * mib, 0), ("kids-tada-scanner-scansnap", "program"): (610 * mib, 0),
     }

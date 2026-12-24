@@ -135,7 +135,7 @@ How much space each part takes on the NAS's disk, one figure a day (ADR-0086).
 |---|---|---|---|
 | `day` | Which day | date | identifies the row |
 | `container` | Which container, or `nas` for the disk itself | text | identifies the row |
-| `item` | A database file's name, `files` (the rest of its data folder), `program` (the container itself), or the disk's `free` and `total` | text | identifies the row |
+| `item` | A database file's name, `files` (the rest of its data folder), `gifs`, `exports` (offline copies), `program` (the container itself), or the disk's `free` and `total` | text | identifies the row |
 | `bytes` | How many bytes, at the last measurement of that day | number |  |
 
 ### admin_code

@@ -20,7 +20,10 @@ from app.services.memory import BACKEND, memory_urls
 from app.services.modules import REGISTRY
 
 NAS = "nas"
-FREE, TOTAL, PROGRAM, FILES = "free", "total", "program", "files"  # any other item is a database file
+FREE, TOTAL, PROGRAM, FILES = "free", "total", "program", "files"
+GIFS, EXPORTS = "gifs", "exports"  # any other item is a database file
+# What a parent can do something about, counted apart from the rest of the main module's files.
+FOLDERS = {GIFS: "data/gifs", EXPORTS: "data/exports"}
 KEEP_DAYS = 3650
 MEASURE_SECONDS = 6 * 3600
 MAX_POINTS = 200
@@ -56,16 +59,19 @@ def _items(answer: dict) -> dict[str, int]:
         FILES: answer.get("files_bytes"),
         PROGRAM: answer.get("program_bytes"),
     }
-    return {name: size for name, size in found.items() if isinstance(size, int) and (size > 0 or name.endswith(".db"))}
+    return {name: size for name, size in found.items() if isinstance(size, int) and (size > 0 or name != PROGRAM)}
 
 
 def read_all(fetch: Callable[[str], dict | None] = _fetch) -> Figures:
     urls = disk_urls()
     with ThreadPoolExecutor(max_workers=4) as pool:
         answers = dict(zip(urls, pool.map(fetch, urls.values()), strict=True))
-    answers[BACKEND] = disk()
+    ours = disk()
+    apart = {item: disk(folder)["files_bytes"] for item, folder in FOLDERS.items()}
+    answers[BACKEND] = {**ours, "files_bytes": max(0, ours["files_bytes"] - sum(apart.values()))}
     figures = {(name, item): size for name, answer in answers.items() if answer for item, size in _items(answer).items()}
     nas = shutil.disk_usage("data")  # the volume of the NAS that holds the databases
+    figures |= {(BACKEND, item): size for item, size in apart.items()}
     return figures | {(NAS, FREE): nas.free, (NAS, TOTAL): nas.total}
 
 

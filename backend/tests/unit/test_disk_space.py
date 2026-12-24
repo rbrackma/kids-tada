@@ -56,15 +56,19 @@ def test_the_program_leaves_out_folders_of_the_nas(monkeypatch):
 
 
 def test_reads_every_part_that_answers(monkeypatch, tmp_path):
-    (tmp_path / "data").mkdir()
+    for name, size in {"gifs/approved/child1/a.gif": 30, "exports/kids-tada-offline-1.zip": 8, "gif.key": 2}.items():
+        (tmp_path / "data" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "data" / name).write_bytes(b"x" * size)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(disk_space, "disk_urls", lambda: {STEAM: "u1", "kids-tada-familylink": "u2", "kids-tada-admin-ui": "u3"})
-    monkeypatch.setattr(disk_space, "disk", lambda: {"databases": {"kids-tasks.db": 50}, "files_bytes": 0, "program_bytes": 200})
+    monkeypatch.setattr(own, "program_bytes", lambda: 200)
+    (tmp_path / "data" / "kids-tasks.db").write_bytes(b"x" * 50)
     answers = {"u1": {"databases": {"steam.db": 5}, "files_bytes": 1, "program_bytes": None}, "u3": {"version": "1.0.0", "program_bytes": 60}}
     figures = read_all(fetch=answers.get)
     assert figures.pop((NAS, FREE)) > 0 and figures.pop((NAS, TOTAL)) > 0
     assert figures == {
-        (BACKEND, "kids-tasks.db"): 50, (BACKEND, "program"): 200, (STEAM, "steam.db"): 5, (STEAM, "files"): 1,
+        (BACKEND, "kids-tasks.db"): 50, (BACKEND, "program"): 200,
+        (BACKEND, "gifs"): 30, (BACKEND, "exports"): 8, (BACKEND, "files"): 2, (STEAM, "steam.db"): 5, (STEAM, "files"): 1,
         ("kids-tada-admin-ui", "program"): 60,
     }
 

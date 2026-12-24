@@ -616,7 +616,8 @@ class MemorySettings(Base):
 
 class DiskDay(Base):
     """What one part of Kids-TaDa takes on the NAS's disk, once a day (ADR-0086): `item` is a database file's name,
-    `files` (the rest of its data folder) or `program` (the container itself). `container` = "nas" holds
+    `files` (the rest of its data folder), `gifs` and `exports` (the main module's, apart) or `program`
+    (the container itself). `container` = "nas" holds
     the disk's own `free` and `total`. The last measurement of the day stays."""
 
     __tablename__ = "disk_days"
