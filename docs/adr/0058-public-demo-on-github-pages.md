@@ -1,7 +1,7 @@
 # ADR-0058: A Public Demo of the Kiosk on GitHub Pages, With No Backend
 
 **Date:** 2026-12-20
-**Status:** **Accepted** (2026-12-20)
+**Status:** **Accepted** (2026-12-20); amended 2026-12-24: a whole site with Admin and 15 walkthroughs, which replaces sections 6 and 7
 
 **See also:** [ADR-0021](0021-kiosk-offline-resilience.md) (the kiosk's offline cache) ·
 [ADR-0047](0047-super-stop-and-super-listen.md) (Super stop & Super j'écoute) ·
@@ -107,6 +107,22 @@ tasks. Dates and times use the household language's locale. Household data (name
 subjects) stays as typed (ADR-0051). The crash screen (`KioskErrorBoundary`) sits above the
 language context, so it uses the language App last cached. Still French: the Super listen
 picture, which has its title drawn in.
+
+## Amendment (2026-12-24): a site, Admin too, and 15 things to try
+
+- **The site.** `site/build.py` builds a product page at the root, the kiosk demo under `demo/` and an Admin demo under
+  `admin/`. `wf-3-pages` publishes the three together.
+- **Admin without a backend.** `scripts/record_admin_demo.py` opens every page of the real Admin on the made-up backend and keeps
+  the answers. The demo plays them back, moved to today. A write is refused with a short note, except giving a reward.
+- **One family.** Emma and Leo in both. The two demos share an address, so the kiosk leaves the children's tasks, coins and
+  rewards in `sessionStorage` for Admin, and Admin leaves the rewards given. Nothing goes over the network.
+- **Two big buttons instead of the banner.** *Kids-TaDa Kiosk, on a tablet in your living room* and *Kids-TaDa Admin, on your
+  phone*, with the language and Start over beside them.
+- **« What do you want to try? »** A numbered list of 15 short stories, ticked once seen, replaces the *Try it* card. The first is
+  an ice cream with Dad: Leo earns it on the kiosk, a parent gives it in Admin. Each step says what just happened, points at what
+  to click, and goes away by itself once it is done.
+- All of it is in `frontend/packages/demo-tour`, which neither real app contains. It finds buttons by the text the app shows, so
+  a renamed button follows along, but a redesigned page can leave a step without its ring: play the list through after one.
 
 ## Alternatives considered
 

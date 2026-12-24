@@ -4,8 +4,10 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 
 ## Getting started
 
-**See it first:** the [online demo](https://rbrackma.github.io/kids-tada/) shows the wall screen with a
-made-up household, in your browser, no install ([how it works](docs/how-to/publish-the-demo.md)).
+**See it first:** the [online demo](https://kidstada.fr) shows the wall screen and Admin with a
+made-up family, in your browser, no install, with 15 short walkthroughs ([how it works](docs/how-to/publish-the-demo.md)).
+
+![The demo's two sides: Leo's tasks on the wall screen, and the ice cream he earned in Admin on a phone](docs/how-to/assets/readme/demo-both-sides.webp)
 
 Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
 `http://<host>:12345`, and follow the checklist it shows. The ready-made images aren't public yet: until they are, start it with
@@ -72,7 +74,7 @@ like, send it back. See [CONTRIBUTING.md](CONTRIBUTING.md).
 | **Screen** | 10–14 inches, vertical: Android with Chrome 84+, iPad with iOS 14.5+, or any recent browser | the same |
 | **Network** | Home Wi-Fi; the server needs internet | the same |
 
-- **Measured:** the memory ([What it costs to run](#what-it-costs-to-run)), on a Synology DS925+ with 4 GB, the only server in daily use. Less than 4 GB
+- **Measured:** the memory ([What it costs to run](#what-it-costs-to-run)), on a Synology NAS with 4 GB, the only server in daily use. Less than 4 GB
   hasn't been tried.
 - **Estimated, with some margin:** the disk space. Measured so far is the main module of one household: 349 MB for the program, 3 MB for the database and
   580 MB of other files, mostly GIFs and offline copies. [Building from source](#running-it) needs a few GB more.
@@ -191,7 +193,8 @@ column on the left. Every history can be deleted, one entry or all of it. See
 Most of kids-tada is one backend plus two frontends. Some capabilities instead run as a
 **module**: a separate container the backend talks to over a small, deliberately
 country-agnostic HTTP contract. The backend never learns what is behind it, so swapping
-the implementation changes nothing else.
+the implementation changes nothing else. Which ones are always there, and how to add or remove the others on the NAS:
+[Add or remove a module](docs/how-to/add-modules.md).
 
 | Module | Status | What it adds | Implementation |
 |---|---|---|---|
@@ -263,7 +266,7 @@ In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11)
 | [Get started](docs/how-to/get-started.md) | **Start here**: containers, first child, Google Tasks (optional), first list, first tick, where help lives, with a check and a fix at every step |
 | [Security](docs/security.md) | Where every password is on the NAS, how it is protected, what happens behind the scenes, what isn't covered |
 | [Reward a finished list](docs/how-to/reward-a-finished-list.md) | A list worth 15 min of Steam or Family Link time, start to finish: Admin on the left, the kiosk on the right, frame by frame |
-| [Run and publish the demo](docs/how-to/publish-the-demo.md) | The kiosk with sample data and no backend, locally or on GitHub Pages |
+| [Run and publish the demo](docs/how-to/publish-the-demo.md) | The product page, the kiosk and Admin with a made-up family and no backend, locally or on GitHub Pages |
 | [Contributing](CONTRIBUTING.md) | Fork, run the checks, open an issue or a pull request, send good ideas back |
 | [Architecture decisions](docs/adr/README.md) | All 46 ADRs — the *why* behind every non-obvious design choice |
 | [Functional spec](docs/spec/functional-spec.md) | Static snapshot — the living version is the [interactive Functional Flows page](#interactive-documentation-pages) |
@@ -411,6 +414,7 @@ kids-tada/
 │   │       ├── Dockerfile               # build context is the REPO ROOT — bundles doc-as-code-architecture/, doc-as-code-specifications/, docs/
 │   │       └── nginx.conf
 │   └── packages/
+│       ├── demo-tour/                   # The demos' walkthroughs; not in the real apps
 │       ├── types/                       # Shared TypeScript interfaces
 │       └── ui/                          # Shared React components
 ├── docs/
@@ -430,7 +434,7 @@ kids-tada/
 │   └── workflows/
 │       ├── wf-1-tests.yml               # Every automated check (scripts/check.py)
 │       ├── wf-2-build-and-publish.yml   # Builds every image, pushes to ghcr.io and cuts a release on push to main
-│       ├── wf-3-pages.yml               # The demo on GitHub Pages
+│       ├── wf-3-pages.yml               # The site and its demos on GitHub Pages
 │       └── wf-4-cla.yml                 # The Contributor Licence Agreement
 ├── compose.yml                          # backend + pronote + screen + admin + watchtower — pulls from GHCR by default, --build for local source
 ├── .dockerignore                        # Repo-root build context (used by the admin service)
@@ -467,8 +471,8 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | **Actions permissions** | on, all actions allowed; a workflow on an outside contributor's pull request waits for approval | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Free on GitHub's standard machines, because the repository is public. |
 | **wf-2-build-and-publish** | **switched off by hand** | Actions → wf-2-build-and-publish → **Enable workflow** | It can't publish yet: the packages belong to `kids-tada-private` and must give this repository **Write** first. |
 | `CI_ON_GITHUB` (Actions variable) | not set | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | Not set, **wf-1-tests** runs on every pull request and every push to `main`. `off` switches it off: its jobs show as *skipped*. **Actions → wf-1-tests → Run workflow** still runs everything. Details: [Test locally](docs/how-to/test-locally.md). |
-| `PAGES_DEMO` (Actions variable) | `true` | same page | Publishes the kiosk demo to GitHub Pages ([Publish the demo](docs/how-to/publish-the-demo.md)). |
-| `PAGES_BASE` (Actions variable) | not set | same page | The demo's base path; `/kids-tada/` when unset. Becomes `/` with kidstada.fr. |
+| `PAGES_DEMO` (Actions variable) | `true` | same page | Publishes the site and its demos to GitHub Pages ([Publish the demo](docs/how-to/publish-the-demo.md)). |
+| `PAGES_BASE` (Actions variable) | `/` | same page | The site's base path: `/` on its own domain, `/kids-tada/` when unset. In Git Bash, set it with `printf '/' \| gh variable set PAGES_BASE`: as an argument, `/` turns into a Windows folder. |
 | Actions secrets | none | [Settings → Secrets and variables → Actions → Secrets](https://github.com/rbrackma/kids-tada/settings/secrets/actions) | The workflows use only the built-in `GITHUB_TOKEN`. |
 | **Automatically delete head branches** | on | [Settings → General → Pull Requests](https://github.com/rbrackma/kids-tada/settings) | When a pull request merges, GitHub deletes its branch. The commits live on in `main`, so nothing is lost, and the branch list stays free of one-off `claude/*` and feature branches. |
 | Merge buttons | squash, merge commit and rebase all allowed; a squash takes the PR title and the commit messages | same page | |
@@ -481,9 +485,9 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | Branch `cla-signatures` | exists, started from `main` | — | **wf-4-cla** writes the signatures of the [contributor agreement](CLA.md) there. |
 | Default workflow permissions | read-only; workflows cannot approve pull requests | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Each workflow asks for what it needs in its own `permissions:` block (the image build: `contents: write` for the version tag, `packages: write`). See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md). |
 | Container images (GHCR packages) | private (an anonymous pull is refused); made by `kids-tada-private` | each package's **Package settings** | This repository needs **Write** on each of them before its first build ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md), step C). The NAS needs `docker login ghcr.io` with a classic token to pull; [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) explains making them public instead. |
-| GitHub Pages | on, source GitHub Actions: <https://rbrackma.github.io/kids-tada/> | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | No custom domain yet; `kidstada.fr` follows. |
+| GitHub Pages | on, source GitHub Actions, custom domain `kidstada.fr` (verified), HTTPS enforced: <https://kidstada.fr> | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | The domain is at IONOS: its `A` and `AAAA` entries lead to GitHub, its mail entries stay at IONOS. The `rbrackma.github.io/kids-tada/` address leads there too. |
 | Features | Issues on, Projects on, Wiki off, Discussions off | [Settings → General → Features](https://github.com/rbrackma/kids-tada/settings) | |
-| About box | topics `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`; website not set | the ⚙️ next to **About** on the repository's front page | The website will be `https://kidstada.fr`, once it shows the demo. |
+| About box | topics `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`; website `https://kidstada.fr` | the ⚙️ next to **About** on the repository's front page | What people see first on GitHub. |
 | Webhooks, environments | no webhook; environment `github-pages`, made by GitHub for the demo | Settings → Webhooks / Environments | |
 
 ## Deployment
@@ -532,7 +536,7 @@ still **private** — see the how-to above for making them public, which is what
 
 ### What it costs to run
 
-What each container needs to download and to run, measured on the author's Synology DS925+
+What each container needs to download and to run, measured on a Synology NAS
 (4 GB of RAM, no GPU). RAM and CPU were re-measured on **2026-12-13**, with every module switched
 on, about 30 minutes after the containers had last restarted; downloads are from 2026-09-20. All
 sizes are in MiB. **Port** is the one the container publishes on the NAS; — means none: only
@@ -656,7 +660,7 @@ Watchtower, backups, troubleshooting):
 ## Hardware
 
 What works well: a local Wi-Fi network with internet access, a Synology NAS with at least
-4 GB of RAM (here a DS925+), and a 14-inch Android tablet (about 250 €) as the screen. A Chromebook or a
+4 GB of RAM, and a 14-inch Android tablet (about 250 €) as the screen. A Chromebook or a
 Raspberry Pi with a touchscreen also works. See [hardware/README.md](hardware/README.md).
 
 **Which screens can show the kiosk:** anything with a recent enough browser. That means iPads

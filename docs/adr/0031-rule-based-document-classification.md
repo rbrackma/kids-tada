@@ -20,7 +20,7 @@ Two constraints shaped the approach:
 
 1. **It must stay local.** These are a family's school documents; nothing may leave the
    home network.
-2. **The NAS is small.** The DS925+ has 3.8 GB of RAM, with about 1.4 GB available and swap
+2. **The NAS is small.** It has 3.8 GB of RAM, with about 1.4 GB available and swap
    already in use with the existing containers. A local language model of even 3B
    parameters needs roughly 2 GB or more and would push the kiosk's own containers into
    swap or out of memory. Running one is not realistic on this machine as it stands.

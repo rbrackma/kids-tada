@@ -197,6 +197,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@kids-tada/demo-tour':
+        specifier: workspace:*
+        version: link:../../packages/demo-tour
       '@kids-tada/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -237,6 +240,9 @@ importers:
 
   apps/screen:
     dependencies:
+      '@kids-tada/demo-tour':
+        specifier: workspace:*
+        version: link:../../packages/demo-tour
       '@kids-tada/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -292,6 +298,8 @@ importers:
       whatwg-fetch:
         specifier: ^3.6.20
         version: 3.6.20
+
+  packages/demo-tour: {}
 
   packages/i18n:
     devDependencies:
@@ -1697,11 +1705,6 @@ packages:
   core-js@3.52.0:
     resolution: {integrity: sha512-mlIMGqd1XxzbdIJzEYnhj5V/z4ciyZ4V4xsw13z2ZINqviuET66XPGcqsUIWd4pcu7DIc9Ar/p9iwZV6PNDviA==}
 
-  cssesc@3.0.0:
-    resolution: {integrity: sha512-/Tb/JcjK111nNScGob5MNtsntNM1aCNUDipB/TkwZFhyDrrE47SOx/18wF2bbjgc3ZzCSKW1T5nt5EbFoAz/Vg==}
-    engines: {node: '>=4'}
-    hasBin: true
-
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
@@ -2030,8 +2033,8 @@ packages:
     peerDependencies:
       postcss: ^8.2.14
 
-  postcss-selector-parser@6.1.4:
-    resolution: {integrity: sha512-bIoJLOmjCO1S9XdY/DcnR5hJxvrDir1PbGChrzXG3vw0/FOliy/fA3dmdhQ441kah4gKv+TwckGzex6wNS5cnQ==}
+  postcss-selector-parser@6.1.6:
+    resolution: {integrity: sha512-BK87/Qgti3DIcgS2PaCVoteFIkjIFvCJBizZDIVSjdlFNg4Jv+SRqbN2JONb/qQUH4ZFqfXYF+izg15W2HVRvA==}
     engines: {node: '>=4'}
 
   postcss-value-parser@4.2.0:
@@ -2104,8 +2107,8 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
+  semver@6.3.2:
+    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
   source-map-js@1.3.0:
@@ -2282,7 +2285,7 @@ snapshots:
       debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -2337,7 +2340,7 @@ snapshots:
       '@babel/helper-validator-option': 7.29.17
       browserslist: 4.29.6
       lru-cache: 5.1.1
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-compilation-targets@8.1.5':
     dependencies:
@@ -2356,7 +2359,7 @@ snapshots:
       '@babel/helper-replace-supers': 7.29.17(@babel/core@7.29.21)
       '@babel/helper-skip-transparent-expression-wrappers': 7.29.17
       '@babel/traverse': 7.29.20
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -2376,7 +2379,7 @@ snapshots:
       '@babel/core': 7.29.21
       '@babel/helper-annotate-as-pure': 7.29.17
       regexpu-core: 6.6.0
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-create-regexp-features-plugin@8.1.9(@babel/core@8.1.9)':
     dependencies:
@@ -3345,7 +3348,7 @@ snapshots:
       babel-plugin-polyfill-corejs3: 0.14.2(@babel/core@7.29.21)
       babel-plugin-polyfill-regenerator: 0.6.8(@babel/core@7.29.21)
       core-js-compat: 3.52.0
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -3697,7 +3700,7 @@ snapshots:
       '@babel/compat-data': 7.29.17
       '@babel/core': 7.29.21
       '@babel/helper-define-polyfill-provider': 0.6.8(@babel/core@7.29.21)
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -3766,8 +3769,6 @@ snapshots:
       browserslist: 4.29.6
 
   core-js@3.52.0: {}
-
-  cssesc@3.0.0: {}
 
   csstype@3.2.3: {}
 
@@ -3989,11 +3990,10 @@ snapshots:
   postcss-nested@6.2.0(postcss@8.5.35):
     dependencies:
       postcss: 8.5.35
-      postcss-selector-parser: 6.1.4
+      postcss-selector-parser: 6.1.6
 
-  postcss-selector-parser@6.1.4:
+  postcss-selector-parser@6.1.6:
     dependencies:
-      cssesc: 3.0.0
       util-deprecate: 1.0.2
 
   postcss-value-parser@4.2.0: {}
@@ -4081,7 +4081,7 @@ snapshots:
 
   scheduler@0.28.0: {}
 
-  semver@6.3.1: {}
+  semver@6.3.2: {}
 
   source-map-js@1.3.0: {}
 
@@ -4127,7 +4127,7 @@ snapshots:
       postcss-js: 4.1.0(postcss@8.5.35)
       postcss-load-config: 6.0.1(jiti@1.21.7)(postcss@8.5.35)
       postcss-nested: 6.2.0(postcss@8.5.35)
-      postcss-selector-parser: 6.1.4
+      postcss-selector-parser: 6.1.6
       resolve: 1.22.12
       sucrase: 3.35.1
     transitivePeerDependencies:

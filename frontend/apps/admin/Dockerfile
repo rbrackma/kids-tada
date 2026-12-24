@@ -10,6 +10,7 @@ COPY frontend/package.json frontend/pnpm-workspace.yaml frontend/pnpm-lock.yaml 
 COPY frontend/packages/i18n/package.json packages/i18n/package.json
 COPY frontend/packages/types/package.json packages/types/package.json
 COPY frontend/packages/ui/package.json packages/ui/package.json
+COPY frontend/packages/demo-tour/package.json packages/demo-tour/package.json
 COPY frontend/apps/admin/package.json apps/admin/package.json
 RUN pnpm install --frozen-lockfile
 

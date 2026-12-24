@@ -58,7 +58,7 @@ def playtime(child: str) -> dict:
 
 
 def play_today(path: str) -> dict:
-    """How the day stands: Lina's tablet in use, Hugo's PC nearly used up and no Steam hours today."""
+    """How the day stands: Emma's tablet in use, Leo's PC nearly used up and no Steam hours today."""
     if path.startswith("/familylink"):
         return {"hours": {"mode": "range", "from": "06:30", "to": "21:40"}, "limit_minutes": 75, "used_minutes": 30,
                 "remaining_minutes": 45, "locked": False}
@@ -88,7 +88,7 @@ def scan(i: int, **changes) -> dict:
     return {"id": f"d{i}", "filename": f"2026-12-{20 - i:02d}_17-4{i}-12.pdf", "scanned_at": iso(hours=5 + i * 20),
             "state": "pending", "status": "ready", "child_id": "child1" if i % 2 else "child2",
             "subject": SUBJECTS[i % 5][0], "confidence": 0.93 - i * 0.07, "alternatives": ["Physique-Chimie"],
-            "doc_type": "Contrôle", "reasons": ["child child1: Lina (en-tête)", "équation, fraction"],
+            "doc_type": "Contrôle", "reasons": ["child child1: Emma (en-tête)", "équation, fraction"],
             "filed_subject": None, "filed_path": None, "trashed_at": None, "purge_at": None} | changes
 
 
@@ -101,8 +101,8 @@ def filed_file(i: int, at: str) -> dict:
 
 # port -> {path: answer}. A path is matched without its query; anything else answers {}.
 SCANS_RULES = {
-    "children": [{"id": "child1", "name": "Lina", "aliases": ["Lili", "Lina M."], "forced": False},
-                 {"id": "child2", "name": "Hugo", "aliases": [], "forced": False}],
+    "children": [{"id": "child1", "name": "Emma", "aliases": ["Emmy", "Emma M."], "forced": False},
+                 {"id": "child2", "name": "Leo", "aliases": [], "forced": False}],
     "subjects": [{"name": name, "builtin": True, "customised": i == 0, "language": None,
                   "strong": [word("théorème de Pythagore"), word("équation"), word("Mme Bernard", "custom")],
                   "keywords": [word(w) for w in ("calcul", "fraction", "géométrie", "triangle", "nombre")]
@@ -112,8 +112,8 @@ MODULES = {
     8001: {
         "/admin/status": [{"child_id": c, "name": n, "school_class": k, "status": s, "detail": d, "homework_total": 24,
                            "last_run_at": iso(minutes=12), "last_success_at": iso(minutes=12), "pending_sync": p}
-                          for c, n, k, s, d, p in [("child1", "Lina", "4e B", "ok", "", 0),
-                                                   ("child2", "Hugo", "CM2", "error", "ConnectionError: timed out", 2)]],
+                          for c, n, k, s, d, p in [("child1", "Emma", "4e B", "ok", "", 0),
+                                                   ("child2", "Leo", "CM2", "error", "ConnectionError: timed out", 2)]],
         "/admin/logins": [{"child_id": c, "state": "ok", "type_user": "eleve",
                            "url": "https://demo.index-education.net/pronote/eleve.html"} for c in ("child1", "child2")],
         "/admin/subjects": [{"id": i, "school_year_id": 1, "name": n.upper(), "display_name": n, "color": c,
@@ -131,19 +131,19 @@ MODULES = {
         "/admin/courses": {"enabled": True, "ignore": [], "children": [{
             "id": c, "name": n, "folders": FOLDERS, "subjects": [
                 {"name": s, "suggested": [FOLDERS[i]], "override": None, "effective": [FOLDERS[i]] if i < 4 else []}
-                for i, (s, _) in enumerate(SUBJECTS)]} for c, n in [("child1", "Lina"), ("child2", "Hugo")]]},
+                for i, (s, _) in enumerate(SUBJECTS)]} for c, n in [("child1", "Emma"), ("child2", "Leo")]]},
         "/admin/schema": {"up_to_date": True, "pending": [], "blocked": []},
     },
     8003: {
         "/admin/provider": {"scan_seconds": 300, "children": [
             {"id": c, "name": n, "folder": f"/data/{c}", "exists": True, "baselined": True, "truncated": False, "files": 420}
-            for c, n in [("child1", "Lina"), ("child2", "Hugo")]]},
+            for c, n in [("child1", "Emma"), ("child2", "Leo")]]},
         "/admin/files": [filed_file(i, iso(minutes=9 + i * 11)) for i in range(8)],
     },
     8010: {
         **{f"/{m}/admin/status": SIGNED_IN for m in ("steam", "familysafety", "familylink")},
         **{f"/{m}/admin/links": {"links": {"child1": f"{n}1"}, "accounts": [
-            {"id": f"{n}1", "name": name("Lina"), "child": True}, {"id": f"{n}2", "name": name("Hugo"), "child": True},
+            {"id": f"{n}1", "name": name("Emma"), "child": True}, {"id": f"{n}2", "name": name("Leo"), "child": True},
             {"id": f"{n}3", "name": name("Alex"), "child": False}]}
            for m, n, name in (("steam", "7656119000000000", lambda _: ""), ("familysafety", "900", str), ("familylink", "100", str))},
         **{f"/{m}/people/{c}/schedule": playtime(c) for m in ("steam", "familysafety") for c in ("child1", "child2")},
@@ -440,8 +440,8 @@ def main() -> None:
         from app.models import HouseholdChild
         with SessionLocal() as db:
             db.add_all([
-                HouseholdChild(id="child1", name="Lina", color="#e11d74", position=1),
-                HouseholdChild(id="child2", name="Hugo", color="#2563eb", position=2, coin_pool=True),
+                HouseholdChild(id="child1", name="Emma", color="#8e24aa", position=1),
+                HouseholdChild(id="child2", name="Leo", color="#0288d1", position=2, coin_pool="--no-pot" not in args),
             ])
             seed(db, language)
     if on:

@@ -5,27 +5,17 @@
 //
 // What the visitor does is kept in sessionStorage, so switching language (a reload) keeps it,
 // and a new tab starts from the beginning again.
-import { LANGUAGES, type Language } from '@kids-tada/i18n'
+import { demoLang, embedded, ICE_CREAM, KIOSK_STATE, read, startTour, usedRewards, write, writeForAdmin, type ChildForAdmin } from '@kids-tada/demo-tour'
 import { API } from '../api'
+import { translatorFor } from '../i18n'
 import {
   BONUSES, CHILDREN, DONE_AT_START, EMMA, GRADES, HOMEWORK, HOMEWORK_AHEAD_COINS, HOMEWORK_MAX_EXTRA_DAYS,
   LEO, LISTEN_AT_START, LISTS, REWARDS, SCREEN_TIME_AT_START, SCREEN_TIME_RULES, START_COINS, SUPER_STOP_OPTIONS,
-  TIMETABLE_NEXT, TIMETABLE_TODAY, TRY_IT_LIST, type DemoLesson, type Text,
+  TIMETABLE_NEXT, TIMETABLE_TODAY, type DemoLesson, type Text,
 } from './fixtures'
-
-// ─── The visitor's language ───────────────────────────────────────────────────
-
-/** `?lang=de` first, then the browser's own language, then English. */
-export function demoLanguage(): Language {
-  const asked = new URLSearchParams(window.location.search).get('lang')
-  if (asked && (LANGUAGES as readonly string[]).includes(asked)) return asked as Language
-  const browser = (navigator.language || '').slice(0, 2).toLowerCase()
-  return (LANGUAGES as readonly string[]).includes(browser) ? (browser as Language) : 'en'
-}
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const STATE_KEY = 'kids_tada_demo_state_v1'
 const RESULT_DISPLAY_MS = 20_000 // as backend/app/services/countdowns.py RESULT_DISPLAY_SECONDS
 const LISTEN_GRACE_SECONDS = 60 // GRACE_SECONDS there
 const STOP_ANSWER_SECONDS = 300 // STOP_ANSWER_SECONDS there
@@ -82,7 +72,7 @@ function freshState(): State {
     const rule = SCREEN_TIME_RULES.find(r => r.listId === s.listId)
     state.screenTime.push({ id: state.nextId++, listId: s.listId, status: s.status, app: rule?.app ?? null, claimedAt: null })
   }
-  state.countdowns.push({
+  if (embedded) state.countdowns.push({
     id: state.nextId++, childId: LISTEN_AT_START.childId, mode: 'listen', label: '',
     durationSeconds: LISTEN_AT_START.minutes * 60, graceSeconds: LISTEN_GRACE_SECONDS, penalty: LISTEN_AT_START.penalty,
     startedAt: minutesAgo(1), acknowledged: false, penaltyApplied: false, penaltySource: null, applied: null,
@@ -92,38 +82,23 @@ function freshState(): State {
 }
 
 function loadState(): State {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(STATE_KEY) ?? 'null') as State | null
-    if (saved && saved.day === new Date().toDateString()) return saved
-  } catch {
-    // Unreadable: start over.
-  }
-  return freshState()
+  const saved = read<State>(KIOSK_STATE)
+  return saved && saved.day === new Date().toDateString() ? saved : freshState()
 }
 
 let state = loadState()
 
+/** Keeps what the visitor did, and hands the children's day to the Admin demo. */
 function save(): void {
-  try {
-    sessionStorage.setItem(STATE_KEY, JSON.stringify(state))
-  } catch {
-    // Private mode or full: the demo still works, it just forgets on reload.
-  }
-}
-
-/** "Start over": forget everything the visitor did. */
-export function resetDemo(): void {
-  try {
-    sessionStorage.removeItem(STATE_KEY)
-  } catch {
-    // nothing to forget
-  }
-  state = freshState()
+  write(KIOSK_STATE, state)
+  const body = (child: string, what: string) => childRoute(child, 'GET', [what], new URLSearchParams(), undefined).body
+  writeForAdmin(Object.fromEntries([EMMA, LEO].map((child, i) =>
+    [`child${i + 1}`, { tasks: body(child, 'tasks'), rewards: body(child, 'rewards') } as ChildForAdmin])))
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const lang = demoLanguage()
+const lang = demoLang()
 const tr = (label: Label): string => (typeof label === 'string' ? label : label[lang])
 
 function localDate(offsetDays: number): Date {
@@ -147,8 +122,16 @@ function coinsOf(childId: string) {
   return state.coins[childId] ?? { balance: 0, gained: 0, lost: 0 }
 }
 
-function balanceBody(childId: string) {
+/** The coins to show: without those of the rewards a parent has given in the Admin demo. */
+function shownCoins(childId: string) {
   const c = coinsOf(childId)
+  const used = usedRewards()
+  const spent = REWARDS.filter(r => r.childId === childId && used.includes(r.id)).reduce((n, r) => n + r.cost, 0)
+  return { balance: c.balance - spent, gained: c.gained, lost: c.lost + spent }
+}
+
+function balanceBody(childId: string) {
+  const c = shownCoins(childId)
   return { balance: c.balance, coins_gained_today: c.gained, coins_lost_today: c.lost }
 }
 
@@ -224,35 +207,6 @@ function countdownBody(c: DemoCountdown) {
 
 // ─── Screen time ──────────────────────────────────────────────────────────────
 
-/** A list that earns screen time, as the demo's banner talks about it. */
-export type DemoReward = { child: string; list: string; number: number; minutes: number; provider: 'steam' | 'family_link' }
-
-/** Sent on `window` when the visitor finishes a list that earns screen time: the banner pops up. */
-export const DEMO_EARNED_EVENT = 'kids-tada-demo-earned'
-
-/** Sent on `window` once the visitor tapped the card and the minutes were added: the banner
- *  points at the child's 🎮. */
-export const DEMO_GRANTED_EVENT = 'kids-tada-demo-granted'
-
-function rewardOf(listId: string): DemoReward | null {
-  const list = LISTS.find(l => l.id === listId)
-  const rule = SCREEN_TIME_RULES.find(r => r.listId === listId)
-  if (!list || !rule) return null
-  return {
-    child: CHILDREN.find(c => c.id === list.childId)?.name ?? '',
-    list: tr(list.label),
-    number: LISTS.filter(l => l.childId === list.childId).indexOf(list) + 1,
-    minutes: rule.minutes, provider: rule.provider,
-  }
-}
-
-/** The list the "Try it" card points at, or null once it is done. */
-export function tryItReward(): DemoReward | null {
-  const list = LISTS.find(l => l.id === TRY_IT_LIST)
-  if (!list || list.tasks.every(t => state.done[t.id])) return null
-  return rewardOf(TRY_IT_LIST)
-}
-
 /** Finishing a whole list earns its screen time (ADR-0046), once. */
 function earnScreenTime(listId: string): void {
   const list = LISTS.find(l => l.id === listId)
@@ -260,8 +214,6 @@ function earnScreenTime(listId: string): void {
   if (!list || !rule || state.screenTime.some(r => r.listId === listId)) return
   if (!list.tasks.every(t => state.done[t.id])) return
   state.screenTime.push({ id: state.nextId++, listId, status: 'pending', app: rule.app, claimedAt: null })
-  const detail = rewardOf(listId)
-  if (detail) window.dispatchEvent(new CustomEvent<DemoReward>(DEMO_EARNED_EVENT, { detail }))
 }
 
 function screenTimeBody(childId: string) {
@@ -335,7 +287,7 @@ function childRoute(childId: string, method: string, rest: string[], query: URLS
             id: t.id, summary: tr(t.title), completed: !!state.done[t.id], completed_at: state.done[t.id] ?? null,
             start_iso: null, section_label: tr(list.label), section_id: list.id,
           }))),
-          coins: coinsOf(childId).balance, coins_gained_today: coinsOf(childId).gained, coins_lost_today: coinsOf(childId).lost,
+          coins: shownCoins(childId).balance, coins_gained_today: shownCoins(childId).gained, coins_lost_today: shownCoins(childId).lost,
           list_issues: [],
         })
       case 'bonuses':
@@ -346,7 +298,7 @@ function childRoute(childId: string, method: string, rest: string[], query: URLS
       case 'rewards':
         return ok(REWARDS.filter(r => r.childId === childId).map((r, i) => ({
           id: r.id, child_id: childId, title: tr(r.title), coin_cost: r.cost, position: i,
-          redeemed: false, affordable: coinsOf(childId).balance >= r.cost, created_at: minutesAgo(60 * 24 * 7),
+          redeemed: usedRewards().includes(r.id), affordable: shownCoins(childId).balance >= r.cost, created_at: minutesAgo(60 * 24 * 7),
         })))
       case 'homework':
         return ok(hasSchool ? homeworkBody(query.get('extra_days')) : { enabled: false, available: false, items: [], revealed_extra_days: 0, max_extra_days: 0, ahead_bonus_coins: 0, available_beyond: 0 })
@@ -434,8 +386,6 @@ function childRoute(childId: string, method: string, rest: string[], query: URLS
       reward.status = 'granted'
       reward.claimedAt = Date.now()
       save()
-      const detail = rewardOf(reward.listId)
-      if (detail) window.dispatchEvent(new CustomEvent<DemoReward>(DEMO_GRANTED_EVENT, { detail }))
       return ok({ id: reward.id, status: reward.status })
     }
     case 'countdowns': {
@@ -494,7 +444,7 @@ function route(method: string, url: URL, body: unknown): Reply {
             module('school-pronote', 'enable-homework', 'active'), module('school-schulmanager', 'enable-schulmanager', 'off'),
             module('scanner-scansnap', 'enable-scanning', 'active'), module('scanner-classifier', 'enable-scanning', 'active'),
             module('storage', 'enable-storage', 'off'), module('familylink', 'enable-familylink', 'active'),
-            module('steam', 'enable-steam', 'active'), module('familysafety', 'enable-familysafety', 'off'),
+            module('steam', 'enable-steam', 'active'), module('familysafety', 'enable-familysafety', 'active'),
           ],
         })
       }
@@ -503,7 +453,7 @@ function route(method: string, url: URL, body: unknown): Reply {
       case '/kiosk/familylink/status':
         return ok({ state: 'ok', children: CHILDREN.map(c => c.id) })
       case '/kiosk/familysafety/status':
-        return ok({ state: 'off' })
+        return ok({ state: 'ok', until: isoDate(localDate(60)), children: [LEO] })
       case '/kiosk/giphy/status':
         return ok({ state: 'ok' })
       case '/super-stop-options':
@@ -561,11 +511,15 @@ function playtimeBody(childId: string) {
     limit_minutes: tabletLimit, used_minutes: 15, remaining_minutes: tabletLimit - 15, locked: false,
   }
   const steamLimit = 60 + granted('steam')
-  // Leo plays on Steam and on the tablet: his 🎮 shows both.
+  const pcLimit = 45 + granted('family_safety')
+  // Leo plays on Steam, on the PC and on the tablet: his 🎮 shows all three.
   const providers = childId === LEO
     ? [{
         provider: 'steam', label: 'Steam', state: 'ok', hours: { mode: 'range', from: '17:00', to: '19:00' }, playable: true,
         limit_minutes: steamLimit, played_minutes: 20, played_is_estimate: true, remaining_minutes: steamLimit - 20,
+      }, {
+        provider: 'family_safety', label: 'PC (Family Safety)', state: 'ok', hours: { mode: 'range', from: '16:30', to: '19:30' }, playable: true,
+        limit_minutes: pcLimit, played_minutes: 10, played_is_estimate: true, remaining_minutes: pcLimit - 10,
       }, tablet]
     : [tablet]
   return { child: childId, providers, earn }
@@ -591,6 +545,7 @@ export function installDemoBackend(): void {
   } catch {
     // Storage unavailable: the pointer shows, nothing else changes.
   }
+  save()
   const realFetch = window.fetch.bind(window)
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = requestUrl(input)
@@ -608,4 +563,19 @@ export function installDemoBackend(): void {
       status: reply.status, headers: { 'Content-Type': 'application/json' },
     })
   }
+}
+
+/** The bar above the screen and the list of things to try (packages/demo-tour). Not in the product page's frame. */
+export function startWalkthrough(): void {
+  if (embedded) return
+  const t = translatorFor(lang)
+  startTour('kiosk', {
+    ...Object.fromEntries(LISTS.flatMap(l => l.tasks.map(task => [task.id, tr(task.title)]))),
+    ...Object.fromEntries(HOMEWORK.map(h => [h.id, tr(h.text)])),
+    ice: tr(REWARDS.find(r => r.id === ICE_CREAM)!.title),
+    homework: t('kiosk.homework.title'), tasks: t('kiosk.tasks.title'), seeAll: t('kiosk.homework.seeAll'),
+    homeworkMine: t('kiosk.homework.mine'), homeworkDone: t('kiosk.homework.done'),
+    playtimeTitle: t('playtime.title'), playtimeButton: t('playtime.buttonHint'),
+    heroLeo: t('kiosk.superHero.launcherLabel', { name: 'Leo' }), listenName: t('kiosk.superHero.listenName'), stopName: t('kiosk.superHero.stopName'),
+  })
 }

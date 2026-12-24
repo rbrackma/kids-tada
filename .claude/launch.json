@@ -2,6 +2,16 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "site/build.py",
+        "--no-build",
+        "--serve"
+      ],
+      "port": 4180
+    },
+    {
       "name": "backend",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
