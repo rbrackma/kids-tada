@@ -1,7 +1,7 @@
 # ADR-0082: Écrans — One Page per System, and One Setting for the Whole Week
 
 **Date:** 2026-12-24
-**Status:** Accepted. Step 1 built, see [Progress](#progress).
+**Status:** Accepted. Steps 1 and 2 built, see [Progress](#progress).
 
 **See also:**
 - [ADR-0067](0067-admin-phone-first.md): the Admin pages this changes, §7 above all.
@@ -60,7 +60,13 @@ open Windows PCs only.
 A button on the system's page reads the apps and their limits; they are not read on opening the page.
 
 - **Family Link:** reading and writing a limit were tried on a real account
-  ([spike](../spikes/familylink-write-spike.md)).
+  ([spike](../spikes/familylink-write-spike.md)). The apps are grouped as there: with a limit, always allowed,
+  blocked, and the others folded. A limit is set or taken away. Blocking an app, or always allowing it, stays in
+  Family Link, and a limit is refused on such an app, because writing one would undo that choice.
+- **Time earned today is shown apart.** A finished list raises an app's limit until midnight (ADR-0046). The
+  parent sees and sets the limit without it; the earned minutes stay for today, and the new limit is what comes back
+  at midnight.
+- The list of apps is neither stored nor logged. Their pictures come from Google, as in Family Link.
 - **Family Safety:** other projects read them with the sign-in Kids-TaDa already has, from a report that seems to
   list only apps used recently. To be tried on a real family before anything is built.
 - **Steam:** Kids-TaDa handles the playtime of the whole account, not of one game.
@@ -81,5 +87,7 @@ A button on the system's page reads the apps and their limits; they are not read
 
 - **Step 1 (2026-12-24):** the pages, the week and the name. Looked at in three languages with made-up data; not yet
   saved to real accounts.
-- **Step 2:** Family Link's apps.
+- **Step 2 (2026-12-24):** Family Link's apps (`GET` and `PUT /people/{child}/apps` in the module). Tested against a
+  made-up Google; the minutes used today and the pictures are read by the names other projects use, not yet seen on
+  a real account. Two rewards on the same app on one day could leave part of the time after midnight: put right.
 - **Step 3:** Family Safety's apps, after the trial.

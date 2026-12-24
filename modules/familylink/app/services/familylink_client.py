@@ -29,7 +29,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from app.services.secret_file import SecretUnreadable, read_secret
@@ -228,6 +228,13 @@ class FamilyLinkClient:
         )
         return {"devices": devices, "apps": apps}
 
+    def get_apps_and_usage(self, child_id: str) -> dict:
+        """The same call, as Google answers it: see parse_app_limits."""
+        status, data = self._call("GET", f"people/{child_id}/appsandusage", params=APPSANDUSAGE_PARAMS)
+        if status != 200 or not isinstance(data, dict):
+            raise FamilyLinkError(f"Could not read the apps (HTTP {status})")
+        return data
+
     def set_app_limit(self, child_id: str, package_name: str, minutes: int | None) -> None:
         """minutes=None disables the limit (the app follows the device's own limit)."""
         inner = [[package_name]] if minutes is None else [[package_name], None, [minutes, 1]]
@@ -406,6 +413,41 @@ def parse_time_limits(data: dict) -> dict:
         "days": days,
     }
 
+
+
+def parse_app_limits(data: dict, today: date) -> list[dict]:
+    """The child's apps by name: `state` is limited, always (allowed outside the limits), blocked
+    or free; `minutes` the app's own limit; `used` the minutes today, None when Google sends none.
+    Field names as HAFamilyLink reads them; a missing one leaves its part out."""
+    seconds: dict[str, float] = {}
+    for session in data.get("appUsageSessions") or []:
+        day = session.get("date") or {}
+        if (day.get("year"), day.get("month"), day.get("day")) != (today.year, today.month, today.day):
+            continue
+        package = (session.get("appId") or {}).get("androidAppPackageName")
+        try:
+            seconds[package] = seconds.get(package, 0) + float(str(session.get("usage", "0s")).removesuffix("s"))
+        except ValueError:
+            continue
+    apps = []
+    for app in data.get("apps") or []:
+        package = app.get("packageName")
+        if not package:
+            continue
+        setting = app.get("supervisionSetting") or {}
+        limit = setting.get("usageLimit") or {}
+        minutes = limit.get("dailyUsageLimitMins") if limit.get("enabled", True) else None
+        icon = str(app.get("iconUrl") or "")
+        apps.append({
+            "package": package,
+            "label": app.get("title") or package,
+            "icon": icon if urllib.parse.urlsplit(icon).scheme == "https" else None,
+            "state": "blocked" if setting.get("hidden") else "always" if setting.get("alwaysAllowedAppInfo")
+            else "limited" if minutes is not None else "free",
+            "minutes": minutes,
+            "used": round(seconds[package] / 60) if package in seconds else None,
+        })
+    return sorted(apps, key=lambda a: a["label"].lower())
 
 
 def parse_applied_time_limits(data: dict) -> dict:

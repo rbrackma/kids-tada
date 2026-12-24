@@ -142,6 +142,10 @@ nothing. Only a change that shows in that re-read is reported as saved.
 **last schedule it synced, with its date**, read-only, and says why. It updates again once
 the cookie is [renewed](#renew-the-cookie-when-it-expires).
 
+**Limits per app:** under the hours, **Voir les applications et leurs limites** reads the child's apps from Family
+Link. Choose a limit, or *Pas de limite*, then **Enregistrer dans Family Link**. Time earned today with a list is
+shown under the app and kept. Blocking an app, or always allowing it, is changed in Family Link.
+
 **To stop managing Family Link here:** on the same page, in **Connexion et comptes**, under *Qui décide des limites ?*, choose
 **Seulement Family Link**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
 kept for when you switch back. To check: the limits disappear from this section, and it says under its title

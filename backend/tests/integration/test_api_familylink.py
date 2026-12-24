@@ -83,3 +83,13 @@ def test_session_journal_is_proxied(client, module):
     responses.append(FakeResponse(200, {"check_seconds": 300, "rotate_seconds": 600, "sessions": []}))
     assert client.get("/familylink/sessions").json()["check_seconds"] == 300
     assert calls == [("GET", "http://kids-tada-familylink:8004/admin/sessions", None)]
+
+
+def test_app_limits_are_passed_on_both_ways(client, module):
+    calls, responses = module
+    responses += [FakeResponse(200, {"apps": []}), FakeResponse(200, {"apps": []})]
+    body = {"limits": [{"package": "game", "minutes": 30}]}
+    assert client.get("/children/child2/familylink/apps").json() == {"apps": []}
+    assert client.put("/children/child2/familylink/apps", json=body).status_code == 200
+    url = "http://kids-tada-familylink:8004/people/child2/apps"
+    assert calls == [("GET", url, None), ("PUT", url, body)]

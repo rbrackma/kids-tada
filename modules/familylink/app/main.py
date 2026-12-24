@@ -19,6 +19,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
+from app.api.app_limits import router as app_limits_router
 from app.api.deps import get_reader
 from app.api.grants import router as grants_router
 from app.api.schedule import router as schedule_router
@@ -200,6 +201,7 @@ async def fresh_after_a_change(request: Request, call_next):
 app.include_router(grants_router)
 app.include_router(admin_router)
 app.include_router(schedule_router)
+app.include_router(app_limits_router)
 
 
 def _memory_mib() -> int | None:

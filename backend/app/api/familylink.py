@@ -86,6 +86,17 @@ def put_schedule(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 -
     return _call("PUT", f"/people/{child_id}/schedule", body, timeout=WEEK_TIMEOUT_SECONDS)
 
 
+@router.get("/children/{child_id}/familylink/apps")
+def get_apps(child_id: str) -> dict:
+    """The child's apps and their own limits, read when a parent asks (ADR-0082)."""
+    return _call("GET", f"/people/{child_id}/apps")
+
+
+@router.put("/children/{child_id}/familylink/apps", dependencies=MANAGED)
+def put_apps(child_id: str, body: dict = Body(...)) -> dict:  # noqa: B008 - FastAPI DI idiom
+    return _call("PUT", f"/people/{child_id}/apps", body, timeout=WEEK_TIMEOUT_SECONDS)
+
+
 class BonusIn(BaseModel):
     """Extra screen time for today on one of the child's devices, given from Admin (like
     Steam's "+15 min today"). Any number of minutes, 1 to 12 hours."""

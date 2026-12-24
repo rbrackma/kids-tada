@@ -8,6 +8,7 @@ import { fr } from '../i18n/fr'
 import { Check, DeleteAllButton, DeleteButton, Field, Note, RowFold, STATUS_LINK, Section, StatusLine } from '../ui'
 import { AddMinutes, SaveBar, minutesText } from './steam'
 import { ChildLinks } from './child_links'
+import { AppLimits } from './familylink_apps'
 import { ByChild, Connection, LinkedSummary, NotSetUp } from './screens'
 import { GROUPS, WeekChoice, groupName, useWeekMode } from './week'
 import { ManagedBy, ManagedChip, type SystemControl } from './managed_by'
@@ -64,7 +65,7 @@ export function FamilyLinkScheduleManager({ children, control }: { children: Chi
     <Section icon="📱" title={<>{t('familyLink.title')}<ManagedChip control={control} /></>} help={t('familyLink.help')}>
       <div className="flex flex-col">
       {/* Without a sign-in too: the last settings known, read-only. */}
-      {control.managed !== false && state === 'ready' && <ByChild children={flChildren} render={c => <ChildSchedule child={c} />} />}
+      {control.managed !== false && state === 'ready' && <ByChild children={flChildren} render={c => <><ChildSchedule child={c} />{connected && <AppLimits child={c} />}</>} />}
       <Connection
         first={state !== 'loading' && !connected}
         attention={state !== 'loading' && (!connected || flChildren.length === 0 || control.managed === false)}

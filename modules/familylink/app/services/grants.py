@@ -11,7 +11,8 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-from sqlalchemy.orm import Session
+from sqlalchemy import text
+from sqlalchemy.orm import Query, Session
 
 from app.core.config import settings
 from app.models import Grant
@@ -107,6 +108,30 @@ def grant_reward(
     return grant
 
 
+def _raising(db: Session, child_id: str) -> Query:
+    return (
+        db.query(Grant)
+        .filter(Grant.child_id == child_id, Grant.app_package.isnot(None), Grant.restored_at.is_(None))
+        .order_by(Grant.granted_at, text("rowid"))
+    )
+
+
+def raised_apps(db: Session, child_id: str) -> dict[str, tuple[int | None, int]]:
+    """The apps a reward gives more time today: {package: (its own limit, minutes added)}."""
+    raised: dict[str, tuple[int | None, int]] = {}
+    for grant in _raising(db, child_id):
+        base, extra = raised.get(grant.app_package, (grant.original_limit_minutes, 0))
+        raised[grant.app_package] = (base, extra + grant.minutes)
+    return raised
+
+
+def keep_after_midnight(db: Session, child_id: str, app_package: str, minutes: int | None) -> None:
+    """A parent changed the app's limit: that is what comes back at midnight, not the old one."""
+    for grant in _raising(db, child_id).filter(Grant.app_package == app_package):
+        grant.original_limit_minutes = minutes
+    db.commit()
+
+
 def restore_due_grants(db: Session, client: FamilyLinkClient, now: datetime | None = None) -> list[Grant]:
     """Restores every app-reward grant whose restore_at has passed and that
     has not been restored yet. Called on a timer and once at start-up, so a
@@ -118,6 +143,8 @@ def restore_due_grants(db: Session, client: FamilyLinkClient, now: datetime | No
         .filter(Grant.app_package.isnot(None))
         .filter(Grant.restored_at.is_(None))
         .filter(Grant.restore_at <= now)
+        # Two rewards on one app: the first one's note of the limit is the right one, so it goes last.
+        .order_by(Grant.granted_at.desc(), text("rowid DESC"))
         .all()
     )
     restored = []
