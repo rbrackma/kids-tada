@@ -100,6 +100,11 @@ Admin → Système → Réglages → 🔒 **Code d'Admin**. Each device asks for
 - **What it doesn't cover yet:** the code crosses the Wi-Fi in plain `http` while you type it
   ([ADR-0084](adr/0084-https-at-home-with-lets-encrypt.md) says how that could change).
 
+## A child's own screen
+
+`http://<nas>:12345/emma` shows Emma alone ([ADR-0079](adr/0079-one-screen-per-child.md)). **That is comfort, not a lock:** anybody on
+your Wi-Fi who types another child's address sees that child's screen, and the data behind it isn't separated either.
+
 ## What you can do
 
 - **Set a code on Admin**, above all with children old enough to look for it.

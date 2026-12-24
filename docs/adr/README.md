@@ -60,7 +60,7 @@
 | [0056](0056-first-run-onboarding.md) | First-run onboarding: a Welcome kiosk, a live setup checklist, demo mode, and columns that explain why they are empty | **Accepted** | 2026-12-19 |
 | [0057](0057-old-tablets-legacy-kiosk-build.md) | The kiosk runs on old tablets: a legacy ES5 build and an on-screen start error | **Accepted** | 2026-12-20 |
 | [0058](0058-public-demo-on-github-pages.md) | A public demo of the kiosk on GitHub Pages, with no backend (now a site, with Admin and walkthroughs) | **Accepted** | 2026-12-20 |
-| [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted**, partly done (the new repository exists, public; images and kidstada.fr follow) | 2026-12-20 |
+| [0059](0059-open-sourcing-kids-tada.md) | Open-sourcing Kids-TaDa: a fresh public repository with a cleaned history, public images, and kidstada.fr as the demo's home | **Accepted**, partly done (the repository is public and kidstada.fr is online; the images follow) | 2026-12-20 |
 | [0060](0060-portrait-kiosk-one-line-top-bar.md) | The kiosk is a portrait screen (10–14", ~768–1024 px wide), and its top bar stays on one line | **Accepted** | 2026-12-20 |
 | [0061](0061-school-holidays-on-the-kiosk.md) | School holidays on the kiosk: one small line until 3 days before school restarts, worked out from the timetable | **Accepted** | 2026-12-20 |
 | [0062](0062-too-old-screen-banner.md) | Screens too old for the kiosk (no flexbox `gap`: before iOS 14.5, Chrome 84) get a red banner with a QR code to the requirements, not a fix | **Accepted** | 2026-12-20 |
@@ -80,7 +80,7 @@
 | [0076](0076-sign-ins-in-files-are-encrypted.md) | The Google, Family Link, Steam and Family Safety sign-ins are encrypted in their files, each key in another place; OneDrive can't be | **Accepted** | 2026-12-23 |
 | [0077](0077-extra-time-from-todays-overview.md) | A « Temps en plus » button per system in today's overview; when it is closed, the time also opens it | **Accepted** | 2026-12-23 |
 | [0078](0078-settings-in-admin-not-in-env.md) | Children, linked accounts and coins are set in Admin; `.env` only says what to start, and every problem leads to its repair | **Accepted** | 2026-12-23 |
-| [0079](0079-one-screen-per-child.md) | A child's own screen by address (`/emma`, `/emma-leo`), what Family Link and Family Safety can filter, and pairing as the real lock | **Proposed** | 2026-12-23 |
+| [0079](0079-one-screen-per-child.md) | A child's own screen by address (`/emma`, `/emma-leo`), what Family Link and Family Safety can filter, and pairing as the real lock | **Partly built** (the addresses) | 2026-12-23 |
 | [0080](0080-secrets-are-read-back-only-on-the-nas.md) | Admin never gives a password, key or token back; to find out why one fails, it is read on the NAS with `scripts/show-secrets.sh` | Accepted | 2026-12-23 |
 | [0081](0081-protection-against-floods-of-requests.md) | What a flood of requests from the Wi-Fi would do, and a layered answer: pause calls to outside services, ceilings per container, a limit per device | **Partly built** (the pause on calls to outside services) | 2026-12-23 |
 | [0082](0082-screens-one-page-per-system.md) | Écrans in Admin: a page each for Family Link, Family Safety and Steam, one setting for the whole week, then limits per app | **Partly built** (Family Safety's apps: to look at only) | 2026-12-24 |

@@ -111,6 +111,10 @@ const en: Same<typeof fr> = {
         q: 'Does it work without the internet?',
         a: 'The kiosk, lists made in Admin and coins, yes, as long as the home Wi-Fi works. School, new GIFs and screen time wait until the internet is back.',
       },
+      own: {
+        q: 'Can my child have a screen of their own?',
+        a: 'Yes: each child has an address that shows only them, on their tablet for example. It is in Admin → System → Children, under their name, with a QR code.\n\nIt is not a lock: whoever types another child’s address sees that screen.',
+      },
       orange: {
         q: 'Why is ⚙️ orange on the kiosk?',
         a: 'A connection stopped working: Google, Steam, Family Link… Tap ⚙️: each card says what to do, step by step.',

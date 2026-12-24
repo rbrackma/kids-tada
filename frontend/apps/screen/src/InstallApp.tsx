@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { installDevice, openedAsApp, type InstallDevice } from '@kids-tada/ui'
 import { useT } from './i18n'
+import { OWN_SCREEN } from './ownScreen'
 
 // The kiosk as an app, with its own icon and without the browser's bars (ADR-0083). A tablet or a
 // phone that still shows it in a browser says so once; the steps stay in ❓ Help.
@@ -33,7 +34,7 @@ function InstallSteps() {
             <span aria-hidden="true" className="shrink-0 w-9 h-9 rounded-full bg-blue-100 text-blue-800 font-extrabold flex items-center justify-center">{i + 1}</span>
             <span className="flex-1 min-w-0">
               <span className="block text-lg font-bold">{t(`install.${device}.${step}`)}</span>
-              <span className="block text-base text-gray-600 break-words">{t(`install.${device}.${step}Text`, { address: window.location.origin })}</span>
+              <span className="block text-base text-gray-600 break-words">{t(`install.${device}.${step}Text`, { address: window.location.origin + (OWN_SCREEN === null ? '' : window.location.pathname) })}</span>
             </span>
           </li>
         ))}

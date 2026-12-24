@@ -359,6 +359,11 @@ export const en: Same<typeof fr> = {
     laterHint: 'Comes back in an hour if the problem lasts.',
   },
   kiosk: {
+    nobodysAddress: {
+      title: 'This address is nobody’s',
+      text: 'A parent can find the right one in Admin: System, then Children, under the child’s name.',
+      guide: 'The guide, for a parent',
+    },
     nobodyHere: {
       title: 'Nobody on this screen',
       text: 'A parent can put a child back in Admin: System, then Children.',

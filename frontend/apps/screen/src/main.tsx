@@ -4,6 +4,7 @@ import './index.css'
 import App from './App'
 import AskPage from './AskPage'
 import KioskErrorBoundary from './KioskErrorBoundary'
+import { installOwnScreen } from './ownScreen'
 
 // `vite build --mode demo` (ADR-0058): the public demo, with a made-up household answered in
 // the browser instead of a backend. Replaced at build time, so the kiosk's own build has none
@@ -23,6 +24,8 @@ if (!DEMO && !ask && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   })
 }
+
+installOwnScreen()
 
 function render() {
   const app = (

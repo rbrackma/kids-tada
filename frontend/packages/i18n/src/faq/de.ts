@@ -111,6 +111,10 @@ const de: Same<typeof fr> = {
         q: 'Funktioniert es ohne Internet?',
         a: 'Der Bildschirm, in Admin angelegte Listen und Münzen ja, solange das WLAN zu Hause läuft. Schule, neue GIFs und Bildschirmzeit warten, bis das Internet zurück ist.',
       },
+      own: {
+        q: 'Kann mein Kind einen eigenen Bildschirm haben?',
+        a: 'Ja: Jedes Kind hat eine Adresse, die nur dieses Kind zeigt, zum Beispiel auf seinem Tablet. Sie steht in Admin unter System → Kinder, beim Namen des Kindes, mit QR-Code.\n\nDas ist kein Schloss: Wer die Adresse eines anderen Kindes eintippt, sieht dessen Bildschirm.',
+      },
       orange: {
         q: 'Warum ist ⚙️ auf dem Bildschirm orange?',
         a: 'Eine Verbindung funktioniert nicht mehr: Google, Steam, Family Link … Tippe auf ⚙️: jede Karte sagt Schritt für Schritt, was zu tun ist.',

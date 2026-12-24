@@ -73,6 +73,7 @@ class ChildrenOut(BaseModel):
     google_tokens: list[str]
     deletion_only_on_nas: bool
     hidden_from_main_screen: list[str]
+    addresses: dict[str, str]
     confirm_delays: dict[str, ConfirmDelay]
 
 
@@ -102,6 +103,7 @@ def list_children(db: Session = DB):
         "children": children, "removed": household.removed_children(db),
         "deletion_only_on_nas": settings.child_deletion_only_on_nas,
         "google_tokens": household.google_tokens(),
+        "addresses": household.addresses((c.id, c.name) for c in children),
         "hidden_from_main_screen": sorted(household.hidden_from_main_screen(db)),
         "confirm_delays": {child_id: {"enabled": on, "seconds": seconds} for child_id, (on, seconds) in delays.items()},
     }

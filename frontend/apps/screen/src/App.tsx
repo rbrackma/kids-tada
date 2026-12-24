@@ -22,6 +22,8 @@ import { AreaTabs, AreaTitle, useAreaLayout, type Area } from './HomeworkAndTask
 import { HomeworkLinkBadges, HomeworkLinkList, LinkQrCode } from './HomeworkLinks'
 import { colourForSubject, type SubjectColour } from './documentColours'
 import { CACHE_PREFIX } from './cachePrefix'
+import { guideUrl } from './ConnectionCard'
+import { OWN_SCREEN, childrenOf, ownKey } from './ownScreen'
 import { API } from './api'
 import { schoolHoliday, type Holiday } from './schoolHolidays'
 
@@ -2461,6 +2463,20 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
+// An address that matches nobody (ADR-0079). It never says which ones exist: that would hand them out.
+function NobodysAddress() {
+  const t = useT()
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-4 px-8 text-center text-white">
+      <span aria-hidden="true" className="text-7xl">🔎</span>
+      <p className="text-3xl font-bold">{t('kiosk.nobodysAddress.title')}</p>
+      <p className="text-xl text-white/85 max-w-xl">{t('kiosk.nobodysAddress.text')}</p>
+      <LinkQrCode url={guideUrl('how-to/add-an-extra-child.md#a-screen-of-their-own')} />
+      <p className="text-base text-white/85">📖 {t('kiosk.nobodysAddress.guide')}</p>
+    </div>
+  )
+}
+
 type ChildConfig = {
   id: string; name: string; color: string; coinPool: boolean; superHeroEnabled: boolean
   superHeroImages: SuperHeroImages // which picture (or text only) each superhero shows — Admin's choice
@@ -2474,7 +2490,7 @@ export default function App() {
   const [children, setChildren] = useState<ChildConfig[]>(
     // Normalised: a config cached by a kiosk version before superHeroImages
     // existed must still render (see the kiosk-cache-safe-changes skill).
-    () => (loadCache<ChildConfig[]>('config')?.data ?? []).map(c => ({ ...c, superHeroImages: normalizeSuperHeroImages(c.superHeroImages) }))
+    () => (loadCache<ChildConfig[]>(ownKey('config'))?.data ?? []).map(c => ({ ...c, superHeroImages: normalizeSuperHeroImages(c.superHeroImages) }))
   )
   // `!== false`: a config cached before this flag existed means "offered".
   // Mapped here, once per config change — a fresh array on every render would
@@ -2497,11 +2513,11 @@ export default function App() {
   // First run (ADR-0056): whether /config has answered at all, whether its only child is the
   // DEMO_MODE sample one, and the ❓ Help overlay with its one-time pointer.
   const [configState, setConfigState] = useState<'loading' | 'ok' | 'failed'>(
-    () => (loadCache<ChildConfig[]>('config') ? 'ok' : 'loading')
+    () => (loadCache<ChildConfig[]>(ownKey('config')) ? 'ok' : 'loading')
   )
   const [demo, setDemo] = useState(false)
   // There are children, but none on this screen: not the same as a first start.
-  const [allHidden, setAllHidden] = useState(() => loadCache<boolean>('allHidden')?.data === true)
+  const [allHidden, setAllHidden] = useState(() => OWN_SCREEN === null && loadCache<boolean>('allHidden')?.data === true)
   const [help, setHelp] = useState<HelpTab | null>(null)
   const helpPointer = useHelpPointer()
   const [familyCoins, setFamilyCoins] = useState(0)
@@ -2526,11 +2542,14 @@ export default function App() {
         .then(r => r.json())
         .then(data => {
           // A parent can take a child off this screen (Admin → Système → Enfants).
-          const everybody: { on_main_screen?: boolean }[] = data.children ?? []
-          const shown = everybody.filter(c => c.on_main_screen !== false)
-          const nobodyHere = everybody.length > 0 && shown.length === 0
-          setAllHidden(nobodyHere)
-          saveCache('allHidden', nobodyHere)
+          // On a child's own screen (ADR-0079) that doesn't count: its address says who is on it.
+          const everybody: { on_main_screen?: boolean; address?: string }[] = data.children ?? []
+          const shown = OWN_SCREEN === null ? everybody.filter(c => c.on_main_screen !== false) : childrenOf(OWN_SCREEN, everybody)
+          if (OWN_SCREEN === null) {
+            const nobodyHere = everybody.length > 0 && shown.length === 0
+            setAllHidden(nobodyHere)
+            saveCache('allHidden', nobodyHere)
+          }
           const loaded: ChildConfig[] = (shown as any[]).map((c: {
             id: string; name: string; color: string; coin_pool?: boolean; super_hero_enabled?: boolean
             super_hero_images?: { stop?: string; listen?: string }; on_main_screen?: boolean; confirm_seconds?: number
@@ -2542,7 +2561,7 @@ export default function App() {
           }))
           // Same content → keep the old array, so a poll re-renders nothing.
           setChildren(prev => (JSON.stringify(prev) === JSON.stringify(loaded) ? prev : loaded))
-          saveCache('config', loaded)
+          saveCache(ownKey('config'), loaded)
           const unit: string = data.reward_unit ?? 'coin'
           setRewardUnitIcon(unitIcon(unit))
           saveCache('rewardUnit', unit)
@@ -2700,8 +2719,9 @@ export default function App() {
     <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={rewardUnitIcon}>
     {sleeping && <SleepOverlay onWake={() => setSleeping(false)} />}
-    {!sleeping && <DatabaseUpdatePopup status={database.status} apply={database.apply} />}
-    {!sleeping && (
+    {/* What only a parent can repair stays on the main screen, like the ⚙️ (ADR-0079). */}
+    {!sleeping && OWN_SCREEN === null && <DatabaseUpdatePopup status={database.status} apply={database.apply} />}
+    {!sleeping && OWN_SCREEN === null && (
       <GoogleConnectionPopup
         connections={Object.fromEntries(Object.entries(googleConnections).filter(([id]) => children.some(c => c.id === id)))}
         names={Object.fromEntries(children.map(c => [c.id, c.name]))}
@@ -2727,7 +2747,7 @@ export default function App() {
           </>
         )}
         {/* Steam / Family Link / Family Safety connection status and, for a parent, how to renew them (ADR-0048). */}
-        <ConnectionsButton api={API} children={children} database={database} />
+        {OWN_SCREEN === null && <ConnectionsButton api={API} children={children} database={database} />}
         <button
           onClick={() => window.location.reload()}
           className="shrink-0 text-sm font-normal px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 transition-all"
@@ -2755,8 +2775,9 @@ export default function App() {
       </div>
       {activeCountdowns.map(countdown => {
         const targetChild = children.find(c => c.id === countdown.childId)
+        // On a child's own screen, a mission for the whole pot isn't for that child alone.
         const childLabel = countdown.pool
-          ? children.filter(c => c.coinPool).map(c => c.name).join(' & ') || t('kiosk.countdown.allSiblings')
+          ? OWN_SCREEN !== null ? t('kiosk.countdown.allSiblings') : children.filter(c => c.coinPool).map(c => c.name).join(' & ') || t('kiosk.countdown.allSiblings')
           : targetChild?.name ?? countdown.childId ?? ''
         const accent = countdown.pool ? '#a855f7' : targetChild?.color ?? '#f97316'
         return countdown.mode ? (
@@ -2800,7 +2821,8 @@ export default function App() {
           <p className="text-xl text-white/85">{t('kiosk.nobodyHere.text')}</p>
         </div>
       )}
-      {children.length === 0 && !allHidden && configState !== 'loading' && <WelcomeScreen api={API} demoName={null} />}
+      {children.length === 0 && OWN_SCREEN !== null && configState === 'ok' && <NobodysAddress />}
+      {children.length === 0 && !allHidden && (configState === 'failed' || (configState === 'ok' && OWN_SCREEN === null)) && <WelcomeScreen api={API} demoName={null} />}
       <div className={children.length === 0 ? 'hidden' : 'flex flex-1 min-h-0'}>
         {children.map((child, i) => (
           <React.Fragment key={child.id}>
