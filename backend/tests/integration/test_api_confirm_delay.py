@@ -2,7 +2,8 @@
 
 import pytest
 
-from app.models import ConfirmDelaySettings
+from app.models import ChildConfirmDelay, ConfirmDelaySettings
+from app.services.countdowns import super_hero_disabled_child_ids
 from tests.integration.test_api_household import api, db  # noqa: F401 - fixtures
 
 
@@ -39,11 +40,22 @@ def test_each_child_has_their_own_and_off_keeps_the_number(api):  # noqa: F811
 
 
 def test_what_the_household_had_goes_on_until_a_child_gets_their_own(api, db):  # noqa: F811
+    db.query(ChildConfirmDelay).delete()  # children from before each had their own
     db.add(ConfirmDelaySettings(id="global", enabled=True, seconds=15))
     db.commit()
     assert on_the_kiosk(api) == {"child1": 15, "child2": 15}
     put(api, "child1", False, 15)
     assert on_the_kiosk(api) == {"child1": 0, "child2": 15}
+
+
+def test_a_new_child_starts_without_it_on_the_main_screen_and_with_superheroes(api, db):  # noqa: F811
+    db.add(ConfirmDelaySettings(id="global", enabled=True, seconds=15))
+    db.commit()
+    new = api.post("/admin/household/children", json={"name": "Jade", "color": "#112233"}).json()["id"]
+    assert in_admin(api)[new] == {"enabled": False, "seconds": 30}
+    assert on_the_kiosk(api)[new] == 0
+    assert new not in api.get("/admin/household/children").json()["hidden_from_main_screen"]
+    assert new not in super_hero_disabled_child_ids(db)
 
 
 def test_a_number_that_makes_no_sense_or_an_unknown_child_is_refused(api):  # noqa: F811

@@ -59,6 +59,27 @@ Two children on a portrait wall screen, every feature on. The numbers match the 
 Kids-TaDa is **open source** ([AGPL-3.0](LICENSE)): use it, fork it, and if you build something other households would
 like, send it back. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## System requirements
+
+| | Without the optional modules | With every module |
+|---|---|---|
+| **Server** | A NAS or small computer that is always on, with Docker and a 64-bit Intel or AMD processor (the images are `linux/amd64` only) | the same |
+| **Memory Kids-TaDa uses** | about 0.2 GB | about 0.6 GB, more while a scan is being read |
+| **Memory in the server** | 4 GB recommended | 4 GB recommended |
+| **Free disk space** | 2 GB | 5 GB, plus your own scans and OneDrive folders |
+| **First download** | about 140 MB | about 0.8 GB |
+| **Screen** | 10–14 inches, vertical: Android with Chrome 84+, iPad with iOS 14.5+, or any recent browser | the same |
+| **Network** | Home Wi-Fi; the server needs internet | the same |
+
+- **Measured:** the memory ([What it costs to run](#what-it-costs-to-run)), on a Synology DS925+ with 4 GB, the only server in daily use. Less than 4 GB
+  hasn't been tried.
+- **Estimated, with some margin:** the disk space. Measured so far is the main module of one household: 349 MB for the program, 3 MB for the database and
+  580 MB of other files, mostly GIFs and offline copies. [Building from source](#running-it) needs a few GB more.
+- **On your own server:** Admin → Système → **📏 Prérequis** shows this list next to what your NAS has; **📈 Mémoire** and **💾 Données** show
+  what each part uses over time.
+
+More about screens and servers: [hardware/README.md](hardware/README.md).
+
 ## Architecture
 
 ```mermaid
@@ -560,8 +581,8 @@ How these were measured, so you can compare against your own machine:
   container really needs, and it only reflects what has happened since the container started.
 - Totals are computed from the unrounded figures, so they may differ by a MiB from the sum of the
   rounded rows above.
-- **Disk space used** by the images once unpacked is larger than the download and is not listed
-  here; it has not been measured.
+- **Disk space used** by the images once unpacked is larger than the download. The backend's is 349 MB
+  (2026-12-24); the others are not listed here. Admin → Système → **💾 Données** shows them on your own NAS.
 
 The whole stack sits at roughly 0.6 GB of RAM, which matters on a small NAS.
 

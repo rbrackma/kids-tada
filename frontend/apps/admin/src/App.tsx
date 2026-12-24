@@ -20,6 +20,7 @@ import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework
 import ClassifyManager from './scans/ClassifyManager'
 import MemoryPage from './modules/MemoryPage'
 import DataPage from './modules/DataPage'
+import RequirementsPage from './modules/RequirementsPage'
 import StorageManager from './storage/StorageManager'
 import { DialogHost } from './dialog'
 import { LockGate } from './lock'
@@ -37,14 +38,14 @@ const NAV = {
   family: FAMILY_SUBS,
   homework: ['school', 'grades'],
   documents: ['scans', 'rules', 'files'],
-  system: ['children', 'security', 'language', 'faq', 'modules', 'memory', 'data', 'connections', 'offline', 'debug', 'install'] satisfies (MainSystemSub | 'faq' | 'modules' | 'memory' | 'data' | 'install')[],
+  system: ['children', 'security', 'language', 'faq', 'modules', 'memory', 'data', 'requirements', 'connections', 'offline', 'debug', 'install'] satisfies (MainSystemSub | 'faq' | 'modules' | 'memory' | 'data' | 'requirements' | 'install')[],
 } as const
 export type TabId = keyof typeof NAV
 export type SubId = (typeof NAV)[TabId][number]
 
 const TAB_ICONS: Record<TabId, string> = { today: '🏠', family: '👨‍👩‍👧', homework: '🎒', documents: '📄', system: '⚙️' }
 const MORE_SUB_ICONS: Record<string, string> = {
-  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', memory: '📈', data: '💾', faq: '❓', install: '📲',
+  school: '🏫', grades: '🌟', scans: '🖨️', rules: '🧭', files: '🗂️', modules: '🧩', memory: '📈', data: '💾', requirements: '📏', faq: '❓', install: '📲',
 }
 // Reached from the links on the left (☰ on a phone), so it needs no tile.
 const NO_TILE: SubId[] = ['install']
@@ -386,6 +387,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
             </div>
             <div className={shown('system', 'memory')}><MemoryPage /></div>
             <div className={shown('system', 'data')}><DataPage /></div>
+            <div className={shown('system', 'requirements')}><RequirementsPage /></div>
             {main.system.map(s => <div key={s.id} className={shown('system', s.id)}>{s.node}</div>)}
             <div className={shown('system', 'faq')}><FaqList /></div>
             <div className={shown('system', 'install')}><InstallSection /></div>

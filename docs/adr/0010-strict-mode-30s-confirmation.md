@@ -60,4 +60,4 @@ was invisible to the kiosk (`:12345`), whatever the device.
 - `child_confirm_delays` holds one row per child (`PUT /admin/household/children/{id}/confirm-delay`); `GET /config` gives each child
   their own `confirm_seconds`.
 - A child nobody chose for yet has what the household had before (`confirm_delay_settings`, never written any more), so an update
-  changes nothing by itself.
+  changes nothing by itself. A child added since starts without strict mode, whatever that was.

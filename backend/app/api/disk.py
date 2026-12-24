@@ -16,7 +16,7 @@ router = APIRouter(tags=["modules"])
 class DiskLineOut(BaseModel):
     # A container's name, or "nas".
     container: str
-    # "program", "files", or a database file's name; for the NAS, "free" and "total".
+    # "program", "files", "gifs", "exports", or a database file's name; for the NAS, "free" and "total".
     item: str
     # (start of the day in seconds since 1970, bytes)
     points: list[tuple[int, int]]

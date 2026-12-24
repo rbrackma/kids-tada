@@ -42,6 +42,19 @@ function grown(line: Line): { bytes: number; days: number } | null {
   return days >= 1 && bytes >= 50 * 1024 && bytes >= first[1] * 0.01 ? { bytes, days } : null
 }
 
+// What a parent can make smaller, with the way to where that is done.
+function Tidy({ href, title, text }: { href: string; title: string; text: string }) {
+  return (
+    <a href={href} className="mt-1 flex items-center gap-2 min-h-[2.75rem] rounded-lg bg-gray-100 px-3 py-1.5 text-sm">
+      <span className="flex-1 min-w-0">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-xs text-gray-600">{text}</span>
+      </span>
+      <span aria-hidden="true" className="text-lg text-gray-500">›</span>
+    </a>
+  )
+}
+
 export default function DataPage() {
   const t = useT()
   const locale = useLocale()
@@ -58,7 +71,8 @@ export default function DataPage() {
     .map(container => {
       const of = (keep: (item: string) => boolean) => lines.filter(l => l.container === container && keep(l.item)).reduce((sum, l) => sum + latest(l), 0)
       const program = of(i => i === 'program'), database = of(i => i.endsWith('.db')), files = of(i => i === 'files')
-      return { container, title: containerTitle(container, t), program, database, files, all: program + database + files }
+      const gifs = of(i => i === 'gifs'), exports = of(i => i === 'exports')
+      return { container, title: containerTitle(container, t), program, database, files, gifs, exports, all: program + database + files + gifs + exports }
     })
     .sort((a, b) => b.all - a.all)
   const everything = parts.reduce((sum, p) => sum + p.all, 0)
@@ -149,6 +163,8 @@ export default function DataPage() {
                         p.files > 0 && t('data.files', { size: size(p.files) }),
                       ].filter(Boolean).join(' · ')}
                     </p>
+                    {p.gifs > 0 && <Tidy href="#family/gifs" title={t('data.gifs', { size: size(p.gifs) })} text={t('data.gifsHow')} />}
+                    {p.exports > 0 && <Tidy href="#system/offline" title={t('data.exports', { size: size(p.exports) })} text={t('data.exportsHow')} />}
                   </li>
                 ))}
               </ul>
