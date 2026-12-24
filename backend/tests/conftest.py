@@ -39,9 +39,19 @@ os.environ["KIDS_TADA_ENV_FILE"] = str(_empty_env)
 os.environ["DEMO_MODE"] = "false"
 # Nor the household's secrets folder: the encryption key a test makes stays in a temporary one.
 os.environ["SECRETS_DIR"] = tempfile.mkdtemp(prefix="kids-tada-test-secrets-")
+# Nor a database left in backend/ by a local run.
+os.environ["DATABASE_URL"] = "sqlite:///" + (Path(tempfile.mkdtemp(prefix="kids-tada-test-db-")) / "test.db").as_posix()
 
 import pytest
 from fastapi.testclient import TestClient
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _tables():
+    """Every request looks whether Admin has a code (ADR-0049), also in tests that need no database."""
+    from app.db.session import init_db
+
+    init_db()
 
 
 @pytest.fixture(autouse=True)

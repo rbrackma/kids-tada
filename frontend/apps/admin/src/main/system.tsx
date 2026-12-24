@@ -28,7 +28,7 @@ export function SettingsSection() {
       .catch(() => setFailed(true))
   }
   return (
-    <Section icon="🔒" title={t('settings.title')}>
+    <Section icon="⏳" title={t('settings.title')}>
       <div className="card flex flex-col gap-3">
         {!wait && !failed && <p className="text-sm">{t('common.loading')}</p>}
         {wait && (

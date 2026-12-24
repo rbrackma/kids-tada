@@ -65,9 +65,9 @@ choose **Steam**, then tick **Microsoft Family Safety** under *Donner aussi du t
 Admin → Famille → 📱 Écrans → **💻 Family Safety** shows and changes the child's Windows limits, for
 the whole week, for school days and weekend, or day by day, and adds time for today.
 
-**To stop managing Family Safety here:** on the same page, in **👤 Compte parent**, under *Qui décide des limites ?*, choose
-**Seulement Family Safety**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
-kept for when you switch back. To check: the limits disappear from this section, and it says under its title
+**To stop managing Family Safety here:** on the same page, in **👤 Compte parent**, switch off
+**Kids Tada gère les limites**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
+kept for when you switch it on again. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
 
 ## How the minutes are added
@@ -94,7 +94,7 @@ If you allow it, Windows opens right away, for those minutes only.
 | The sign-in page refuses the address | The code works once and for a few minutes: start again. Or the account isn't a parent of the configured children |
 | `POST /grant` returns **422** | That child isn't linked to an account: step 3 |
 | "Microsoft shows no Windows schedule" | Turn on Screen time for Windows in Family Safety. A single limit shared with Xbox may not be supported |
-| A claim never grants by itself | The child has no account (step 3), or **Seulement Family Safety** is chosen. Admin → Système → 🧩 Modules says what is missing |
+| A claim never grants by itself | The child has no account (step 3), or **Kids Tada gère les limites** is switched off. Admin → Système → 🧩 Modules says what is missing |
 | Windows is open but Steam is blocked | Family Safety can also limit or block an **app**: check *App and game limits* |
 
 If anything fails, the reward is never lost: it waits in Admin's **À accorder**.

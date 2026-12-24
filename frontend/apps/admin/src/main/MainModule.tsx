@@ -23,6 +23,7 @@ import { useT } from '../i18n'
 import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTasks, fetchTasksForChild } from './tasks'
 import { API, ChildSummary, SuperHeroImages, sendDelete } from '../shared'
 import { ask } from '../dialog'
+import { LockSection } from '../lock'
 
 // The main module (kids-tada-backend), as the sections it gives the Admin: « Aujourd'hui », the
 // household under « Famille », and the settings that concern all of Kids Tada under « Système ».
@@ -518,6 +519,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
         <>
           {/* Household language for the kiosk and Admin (ADR-0051) */}
           <LanguageSection onSaved={onLanguageSaved} />
+          <LockSection />
           <SettingsSection />
           <TimeZoneLine />
           <InstallSection />

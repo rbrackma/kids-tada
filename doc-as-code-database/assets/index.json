@@ -84,7 +84,9 @@
     "language_settings",
     "reward_unit_settings",
     "hidden_history",
-    "memory_samples"
+    "memory_samples",
+    "admin_code",
+    "admin_devices"
    ]
   },
   {
@@ -196,6 +198,16 @@
    "anchor": "table-backend-giphy_connection",
    "columns": [
     "api_key"
+   ],
+   "file": "kids-tasks.db",
+   "volume": "kids-tada-backend-data",
+   "key": "secrets/database.key"
+  },
+  {
+   "table": "admin_code",
+   "anchor": "table-backend-admin_code",
+   "columns": [
+    "code_hash"
    ],
    "file": "kids-tasks.db",
    "volume": "kids-tada-backend-data",

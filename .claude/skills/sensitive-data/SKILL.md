@@ -58,6 +58,8 @@ through `app/services/pause.py`:
 - Keep only what a screen shows. Children by id (`child1`), never by name, in databases and logs.
 - The kiosk is read by everyone in the room, and Admin and every published port by everyone on the Wi-Fi (ADR-0049): "a child
   opens this address: what do they see, what can they change?"
+- **A new address of the backend asks for Admin's code by itself.** Add it to `OPEN` (`backend/app/api/admin_code.py`) only if the kiosk
+  or a module needs it, and it neither shows nor changes what is a parent's.
 
 ## In the same pull request
 

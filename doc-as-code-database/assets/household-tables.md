@@ -95,3 +95,25 @@ The memory each container uses, noted every few minutes, for the chart in Admin.
 | `taken_at` | When | date and time |  |
 | `container` | Which container | text |  |
 | `mib` | Memory, in MiB | number |  |
+
+### admin_code
+
+The optional 6-digit code of Admin. No line: no code.
+
+🔒 **Encrypted:** `code_hash`. Unreadable without the key, `secrets/database.key`.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `id` | Always `global`: one line for the household | text | identifies the row |
+| `code_hash` | A fingerprint of the code, scrambled as well. The code can't be read back | scrambled text | 🔒 encrypted |
+| `failures` | Wrong codes in a row | number |  |
+| `wait_until` | After five of them: no code is tried before this time | date and time | can be empty |
+
+### admin_devices
+
+The devices that gave the code, so that it is asked only once.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `fingerprint` | A fingerprint of the random value in the device's cookie | text | identifies the row |
+| `last_seen` | When this device last opened Admin; forgotten after 400 days | date and time |  |

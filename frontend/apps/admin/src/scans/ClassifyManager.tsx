@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
-import { Check, Field, FoldedList, Note, Rich, Section } from '../ui'
+import { Field, FoldedList, Note, Rich, Section, Switch } from '../ui'
 import { errorText, httpError } from '../request'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
@@ -445,10 +445,11 @@ function ChildrenNames({ rules, colors, busy, onAdd, onRemove, onForce }: {
               buttonLabel={t('common.add')} disabled={busy} onAdd={value => onAdd(child.id, value)}
             />
             <div className="mt-2">
-              <Check checked={child.forced} disabled={busy || (hasForced && !child.forced)} onChange={on => onForce(child.id, on)}>
-                {t('scans.names.forced', { name: child.name })}
-                {hasForced && !child.forced && ` ${t('scans.names.forcedElsewhere')}`}
-              </Check>
+              <Switch
+                on={child.forced} disabled={busy || (hasForced && !child.forced)} onClick={() => onForce(child.id, !child.forced)}
+                title={t('scans.names.forced', { name: child.name })}
+                text={hasForced && !child.forced ? t('scans.names.forcedElsewhere') : undefined}
+              />
             </div>
           </div>
         ))}

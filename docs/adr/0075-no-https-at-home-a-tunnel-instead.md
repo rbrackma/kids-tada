@@ -4,7 +4,8 @@
 **Status:** Accepted
 
 **See also:** [How to encrypt what crosses your Wi-Fi](../how-to/encrypt-home-traffic.md) · [Security](../security.md) ·
-[ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (no login on Admin yet)
+[ADR-0049](0049-parent-lock-and-child-reachable-surfaces.md) (the optional code of Admin) ·
+[ADR-0084](0084-https-at-home-with-lets-encrypt.md) (how HTTPS could work, proposed)
 
 ## Context
 

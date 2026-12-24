@@ -44,7 +44,11 @@ const de: Same<typeof fr> = {
       },
       child: {
         q: 'Kann mein Kind Admin öffnen?',
-        a: 'Ja, wenn es im WLAN ist und die Adresse kennt: Admin hat noch kein Passwort. Deine Passwörter kann dort niemand lesen, aber Einstellungen ändern oder Münzen vergeben schon.',
+        a: 'Ja, wenn es im WLAN ist und die Adresse kennt, außer du legst einen Code fest: Admin → System → Optionen → „Admin-Code“. Jedes Gerät fragt einmal danach, der Bildschirm der Kinder nie.\n\nOhne Code kann dort jeder Einstellungen ändern oder Münzen vergeben, aber nicht deine Passwörter lesen. Auch mit Code kann jemand, der sich gut auskennt, einige Module noch direkt erreichen, etwa Steam oder die Schule.',
+      },
+      forgotten: {
+        q: 'Ich habe den Admin-Code vergessen.',
+        a: 'Schalte ihn auf dem NAS aus, per SSH, mit einem Administratorkonto:\n\nsudo docker exec kids-tada-backend python -m app.admin_code_off\n\nAdmin öffnet dann ohne Code, und du kannst einen neuen wählen. Sonst ändert sich nichts.',
       },
       internet: {
         q: 'Ist es aus dem Internet erreichbar?',

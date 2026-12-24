@@ -815,3 +815,23 @@ class HouseholdSettings(Base):
     homework_base_horizon_days: Mapped[int] = mapped_column(Integer, nullable=False)
     homework_max_extra_days: Mapped[int] = mapped_column(Integer, nullable=False)
     school_module: Mapped[str] = mapped_column(String, nullable=False)
+
+
+class AdminCode(Base):
+    """The 6-digit code asked before Admin opens (ADR-0049). A single row; no row means no code."""
+
+    __tablename__ = "admin_code"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
+    code_hash: Mapped[str] = mapped_column(EncryptedString, nullable=False)  # ADR-0069
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    wait_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class AdminDevice(Base):
+    """A device that gave the code. The value itself is only in its cookie."""
+
+    __tablename__ = "admin_devices"
+
+    fingerprint: Mapped[str] = mapped_column(String, primary_key=True)
+    last_seen: Mapped[datetime] = mapped_column(DateTime, nullable=False)

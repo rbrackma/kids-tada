@@ -27,6 +27,7 @@ folder Docker looks after, usually under `/volume1/@docker/volumes/`.
 | Schulmanager logins | Volume `kids-tada-school-schulmanager-data`, in `schulmanager.db` | **Encrypted**, email and password |
 | The key for Giphy | `secrets/database.key` in the project folder | A file only the NAS administrator can read |
 | The key for each school | `secrets/pronote/database.key`, `secrets/schulmanager/database.key` | Same; each module sees only its own |
+| The code of Admin | Volume `kids-tada-backend-data`, in `kids-tasks.db` | A fingerprint only, **encrypted** as well. Nobody can read it back |
 | Google Tasks token | `secrets/google-api-token-….json` | **Encrypted** |
 | The key for Google | Volume `kids-tada-backend-data`, `google.key` | On purpose not in `secrets/`, beside the token |
 | Google app file | `secrets/google-api-credentials-….json` | Plain text. Opens no account by itself, and the NAS doesn't need it: you can delete it there |
@@ -81,11 +82,24 @@ It shows the real values on your screen. Close the window afterwards, and never 
 | The `secrets/` folder alone | **No**: the Google token in it is encrypted, with a key kept elsewhere |
 | A `database.key` alone | No, there is nothing in it to open |
 | The whole NAS, or an administrator account on it | **Yes** |
-| Your Wi-Fi, for example a child on a tablet | They can't read them. But **Admin has no password of its own yet**: anyone on the Wi-Fi can open it, and replace or erase a login ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)) |
+| Your Wi-Fi, for example a child on a tablet | They can't read them. But **unless you set [a code](#a-code-on-admin)**, anyone on the Wi-Fi can open Admin, and replace or erase a login |
 | Your Wi-Fi, and the skill to record its traffic | They could see a password **while you type it**: between your phone and the NAS, Admin uses plain `http`. Afterwards it never crosses the Wi-Fi again. Accept it, or [use a tunnel](how-to/encrypt-home-traffic.md) ([ADR-0075](adr/0075-no-https-at-home-a-tunnel-instead.md)) |
 | A tool that floods Kids-TaDa with requests, on your Wi-Fi | No, but they can make it slow or freeze the kiosk. Calls to the school, Google, Steam, Microsoft and Giphy are paused, so it can hardly use up a quota; the requests themselves have no limit yet. What is planned, and what to do meanwhile: [ADR-0081](adr/0081-protection-against-floods-of-requests.md) |
 
+## A code on Admin
+
+Admin → Système → Réglages → 🔒 **Code d'Admin**. Each device asks for the six digits once, then remembers. The kiosk never does.
+
+- **After five wrong codes**, nobody can try for 15 minutes. Devices that are already in go on working.
+- **Forgotten?** On the NAS, over SSH: `sudo docker exec kids-tada-backend python -m app.admin_code_off`. Admin opens without a code at
+  once, and nothing else changes. The same if a child has set one.
+- **What it doesn't cover yet:** the modules (school, scans, files, screen time) still answer to somebody who knows their own
+  ports ([ADR-0049](adr/0049-parent-lock-and-child-reachable-surfaces.md)), and the code crosses the Wi-Fi in plain `http` while you
+  type it ([ADR-0084](adr/0084-https-at-home-with-lets-encrypt.md) says how that could change).
+
 ## What you can do
+
+- **Set a code on Admin**, above all with children old enough to look for it.
 
 - **Never open the ports to the internet.** Kids-TaDa is made for your home network only.
 - **Back up the keys apart from the databases.** Both in one place is like leaving the key in the door.

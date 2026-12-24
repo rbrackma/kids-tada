@@ -1,8 +1,8 @@
 # ADR-0049: Parent Lock, Closed Module Ports, and a Safe "Renew" QR on the Kiosk
 
 **Date:** 2026-12-12
-**Status:** **Proposed — future improvement, not built.** Written down at the household's
-request; judged too large to do alongside the Steam module (ADR-0048).
+**Status:** **Partly built.** Layer 2, the code on Admin, since 2026-12-24 (see « The code of Admin, as built »).
+The module ports (layer 1) are still open.
 
 **See also:** [ADR-0075](0075-no-https-at-home-a-tunnel-instead.md) (plain `http` at home, the risk accepted) ·
 [ADR-0043](0043-admin-modules-panel-and-tabs.md) (Admin has no authentication, by
@@ -91,6 +91,29 @@ Its checklist:
 - **The scenario is written out:** "the child scans the QR code / opens the URL / guesses the
   port: what do they see, and what can they change?"
 - **Third-party sign-ins** (Steam, Google) check that the account belongs to a parent.
+
+## The code of Admin, as built (2026-12-24)
+
+- **Optional, set in Admin:** Système → Réglages → 🔒 « Code d'Admin ». Six digits, typed twice; 000000 and 123456 are refused.
+  The proposal wanted it set only on the NAS, so that a child can't set one first. A parent wants a switch, and the command
+  below undoes a child's code as well.
+- **Asked once per device.** The device gets a cookie with a long random value. No page can read it (`HttpOnly`), and no other website
+  can use it (`SameSite=Strict`). 400 days is the longest browsers allow; each visit starts them again.
+- **The backend enforces it, not the page.** With a code set, every address answers 401 without the cookie, except those the
+  kiosk and the modules need, listed in `OPEN` (`backend/app/api/admin_code.py`). A new address is closed until it is added there.
+  Tests check that all the others are closed and that the kiosk calls no closed one.
+- **Five wrong codes:** nobody can try for 15 minutes. Devices that are already in don't notice. Changing the code or switching it
+  off asks for the current one; a change signs the other devices out.
+- **Kept as a slow, salted hash, encrypted too** (ADR-0069). If the key is lost, Admin stays closed.
+- **« Oups, j'ai oublié mon code »** on the page explains the way out, for whoever administers the NAS. It works at once:
+  `sudo docker exec kids-tada-backend python -m app.admin_code_off`
+
+**What it doesn't do yet:**
+
+- **The modules' own ports** (8001 to 8006, 8008) answer without the code to whoever knows them: layer 1, planned as step 1 of
+  [ADR-0084](0084-https-at-home-with-lets-encrypt.md).
+- **The Wi-Fi is plain `http`:** the code and the cookie can be read by somebody who records the traffic (ADR-0075).
+- **What the kiosk may do, any device may do:** tick a task, claim a reward, start a superhero.
 
 ## Built since (December 2026)
 

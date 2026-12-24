@@ -225,7 +225,8 @@ encrypted, and never shown again. None of them belongs in `.env`.
 - **On your Wi-Fi, plain `http`:** a password can be seen by somebody recording the traffic, only while you type it in
   Admin. Accept that risk, or [use a tunnel](docs/how-to/encrypt-home-traffic.md)
   ([why no HTTPS](docs/adr/0075-no-https-at-home-a-tunnel-instead.md)).
-- **Home network only:** Admin has no password of its own yet. Never open its ports to the internet.
+- **Home network only:** Admin can ask for [a 6-digit code](docs/security.md#a-code-on-admin), once per device. Even so, never open
+  its ports to the internet.
 
 **[Security, in full](docs/security.md)**: what happens behind the scenes, what isn't protected, and what you can do.
 The short answers are in the app, in three languages: « Aide » → Questions on the kiosk, Système → Questions in Admin.

@@ -23,5 +23,5 @@ The browser still says « Not secure »: it only sees `http`, not the tunnel aro
 **The kiosk tablet** can stay on the normal address. No password is typed on it. What it shows (tasks, homework, grades)
 still crosses the Wi-Fi unencrypted.
 
-**Never open Kids-TaDa's ports on your router** instead. Admin has no password yet: anyone on the internet could
-use it.
+**Never open Kids-TaDa's ports on your router** instead. Admin's optional code is made for a home, not for
+the internet, and the modules don't ask for it.

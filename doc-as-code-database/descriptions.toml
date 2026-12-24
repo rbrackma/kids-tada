@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "admin_code", "admin_devices"]
 
 [[group]]
 id = "pronote"
@@ -263,6 +263,18 @@ _about = "The household's Giphy key, pasted in Admin."
 id = "Always `global`: one line for the household"
 api_key = "The key, scrambled. No page or endpoint ever returns it"
 refused = "True when Giphy no longer accepts it"
+
+[table.backend.admin_code]
+_about = "The optional 6-digit code of Admin. No line: no code."
+id = "Always `global`: one line for the household"
+code_hash = "A fingerprint of the code, scrambled as well. The code can't be read back"
+failures = "Wrong codes in a row"
+wait_until = "After five of them: no code is tried before this time"
+
+[table.backend.admin_devices]
+_about = "The devices that gave the code, so that it is asked only once."
+fingerprint = "A fingerprint of the random value in the device's cookie"
+last_seen = "When this device last opened Admin; forgotten after 400 days"
 
 [table.backend.giphy_pause]
 _about = "A line here means a parent switched Giphy off for now. The key stays."

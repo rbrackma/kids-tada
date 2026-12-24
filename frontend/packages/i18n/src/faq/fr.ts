@@ -46,7 +46,11 @@ const fr = {
       },
       child: {
         q: 'Mon enfant peut-il ouvrir Admin ?',
-        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse : Admin n’a pas encore de mot de passe. On ne peut pas y lire tes mots de passe, mais on peut y changer des réglages ou donner des pièces.',
+        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse, sauf si tu mets un code : Admin → Système → Réglages → « Code d’Admin ». Chaque appareil le demande une fois ; l’écran des enfants, jamais.\n\nSans code, on peut y changer des réglages ou donner des pièces, mais pas lire tes mots de passe. Même avec un code, quelqu’un de très débrouillard peut encore atteindre directement certains modules, comme Steam ou l’école.',
+      },
+      forgotten: {
+        q: 'J’ai oublié le code d’Admin.',
+        a: 'Désactive-le sur le NAS, en SSH, avec un compte administrateur :\n\nsudo docker exec kids-tada-backend python -m app.admin_code_off\n\nAdmin s’ouvre alors sans code, et tu peux en choisir un nouveau. Rien d’autre ne change.',
       },
       internet: {
         q: 'Peut-on y accéder depuis internet ?',

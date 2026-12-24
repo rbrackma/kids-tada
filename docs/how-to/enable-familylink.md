@@ -146,9 +146,9 @@ the cookie is [renewed](#renew-the-cookie-when-it-expires).
 Link. Choose a limit, or *Pas de limite*, then **Enregistrer dans Family Link**. Time earned today with a list is
 shown under the app and kept. Blocking an app, or always allowing it, is changed in Family Link.
 
-**To stop managing Family Link here:** on the same page, in **👤 Compte parent**, under *Qui décide des limites ?*, choose
-**Seulement Family Link**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
-kept for when you switch back. To check: the limits disappear from this section, and it says under its title
+**To stop managing Family Link here:** on the same page, in **👤 Compte parent**, switch off
+**Kids Tada gère les limites**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
+kept for when you switch it on again. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
 
 Family Link's weekly limit applies to the **child**, on all their supervised devices: there is
@@ -212,7 +212,7 @@ Google's cookies can only be read from a desktop browser. The kiosk only points 
 | `POST /grant` returns **502** | Either the cookie is expired (see above) or the Family Link API itself rejected the call — check the container's logs (`docker compose logs kids-tada-familylink`). |
 | An app reward's limit **wasn't restored at midnight** | Check the logs for a restore failure; it retries every `FAMILYLINK_RESTORE_CHECK_SECONDS` (default 15 min) and once more on the next container start, so a transient failure recovers on its own. |
 | Admin's module card never appears | `familylink` isn't in `COMPOSE_PROFILES`, or the container isn't running — `docker compose ps`. |
-| Claiming a reward never grants by itself | The child has no account (step 3), or **Seulement Family Link** is chosen under *Qui décide des limites ?*. Admin → Système → 🧩 Modules says what is missing. |
+| Claiming a reward never grants by itself | The child has no account (step 3), or **Kids Tada gère les limites** is switched off. Admin → Système → 🧩 Modules says what is missing. |
 | A reward was granted, but you want to do it by hand | Leave that child on **— aucun —** under *Quel compte pour quel enfant ?* (step 3). |
 
 Nothing here can affect the kiosk's chores or coins — this module is entirely separate,

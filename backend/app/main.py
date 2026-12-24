@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.api.admin_code import require_code
+from app.api.admin_code import router as admin_code_router
 from app.api.bonuses import router as bonuses_router
 from app.api.child_links import router as child_links_router
 from app.api.coins import router as coins_router
@@ -185,7 +187,8 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown()
 
 
-app = FastAPI(title="kids-tada", version=VERSION, lifespan=lifespan)
+# With a code set, everything but what the kiosk needs asks for it (ADR-0049).
+app = FastAPI(title="kids-tada", version=VERSION, lifespan=lifespan, dependencies=[Depends(require_code)])
 
 
 async def _unhandled_exception_response(request: Request, exc: Exception) -> JSONResponse:
@@ -241,11 +244,14 @@ app.add_middleware(
     # Host-agnostic on purpose: a LAN client hits the Screen/Admin apps by the NAS's
     # own IP or hostname, never "localhost" — only the two frontend ports are fixed.
     allow_origin_regex=r"^https?://[^/]+:(12345|9999)$",
+    # For the cookie of the code. Another website still can't use it: it is SameSite=Strict.
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["X-Total-Count", HEADER],
 )
 
+app.include_router(admin_code_router)
 app.include_router(tasks_router)
 app.include_router(task_lists_router)
 app.include_router(bonuses_router)

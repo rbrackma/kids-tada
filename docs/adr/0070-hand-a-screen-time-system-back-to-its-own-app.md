@@ -34,10 +34,14 @@ left shown on the kiosk.
 *Rejected: switching off the rules one by one.* It doesn't stop the limits from being changed in Admin, and a parent
 would have to remember which ones to switch on again.
 
+**Smaller (2026-12-24).** The question with its two long answers is now one switch, *Kids Tada gère les limites*, with
+one line that says what its position means. Under the title, only « Sans Kids Tada » is still shown. What is
+written when is explained here and in the guides. The rule for all of Admin is in the `on-off-switches` skill.
+
 ## Consequences
 
 - **Time added before the switch still ends as planned.** The modules put a raised limit back after midnight, even
   if the system was handed back in between: otherwise that day's extra time would stay for good. For a Family Link
   *app* limit, this puts back the value from before the reward, even if a parent changed it that same day.
 - The modules' own ports are not covered: the refusal is in the backend, the only one that calls them (ADR-0049).
-- An Admin older or newer than the backend simply doesn't ask the question.
+- An Admin older or newer than the backend simply doesn't show the switch.

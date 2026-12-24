@@ -504,7 +504,8 @@ export function RowFold({ title, summary, action, defaultOpen = false, children 
   )
 }
 
-// A tick box with its text, the whole line being the target.
+// A tick box with its text, the whole line being the target: picks from a list, or a line in a form
+// with a « save » button. Something that is on or off at once is a `Switch` (skill: on-off-switches).
 export function Check({ checked, onChange, disabled, children }: {
   checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode
 }) {
@@ -517,7 +518,7 @@ export function Check({ checked, onChange, disabled, children }: {
 }
 
 // On or off, said in words and drawn: the whole row is the button.
-export function Switch({ on, title, text, onClick, disabled }: { on: boolean; title: string; text?: string; onClick: () => void; disabled?: boolean }) {
+export function Switch({ on, title, text, onClick, disabled }: { on: boolean; title: ReactNode; text?: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onClick} className="w-full min-h-[3.5rem] flex items-center gap-3 text-left">
       <span className="flex-1 min-w-0">

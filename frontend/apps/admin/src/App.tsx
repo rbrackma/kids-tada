@@ -20,6 +20,7 @@ import { GradeSettingsManager, HomeworkModuleManager } from './homework/homework
 import ClassifyManager from './scans/ClassifyManager'
 import StorageManager from './storage/StorageManager'
 import { DialogHost } from './dialog'
+import { LockGate } from './lock'
 
 // Admin is made for a phone first (ADR-0067). Five main tabs, each with its own colour, in a bar
 // under the thumb. « Aujourd'hui » opens first: what waits for a parent, and the day at a glance.
@@ -156,7 +157,9 @@ export default function App() {
   return (
     <LanguageContext.Provider value={language}>
     <RewardUnitContext.Provider value={unitIcon(rewardUnit)}>
-      <Dashboard children={children} nobody={nobody} onChildrenChanged={loadConfig} onRewardUnitSaved={setRewardUnit} onLanguageSaved={setLanguage} />
+      <LockGate>
+        <Dashboard children={children} nobody={nobody} onChildrenChanged={loadConfig} onRewardUnitSaved={setRewardUnit} onLanguageSaved={setLanguage} />
+      </LockGate>
     </RewardUnitContext.Provider>
     </LanguageContext.Provider>
   )

@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react'
 import { useLocale } from '@kids-tada/i18n'
 import { POOL_TARGET } from './coins'
 import { API, ChildSummary, SuperHeroImages, sendDelete, useRewardUnitIcon } from '../shared'
-import { Choice, DeleteButton, Field, Fold, HistoryList, historyPage, type HistoryPage, Note, Section } from '../ui'
+import { Choice, DeleteButton, Field, Fold, HistoryList, historyPage, type HistoryPage, Note, Section, Switch } from '../ui'
 import { useT, type T } from '../i18n'
 import type { Task } from './tasks'
 
@@ -136,11 +136,10 @@ function SuperHeroChildrenEditor({ children, onToggle }: {
   return (
     <div className="card flex flex-col divide-y divide-gray-200 !py-1">
       {children.map(c => (
-        <label key={c.id} className="flex items-center gap-3 min-h-[3.25rem] cursor-pointer">
-          <span className="flex-1 text-sm font-semibold" style={{ color: c.color }}>{c.name}</span>
-          {!c.superHeroEnabled && <span className="text-xs text-gray-600">{t('superHeroes.disabled')}</span>}
-          <input type="checkbox" checked={c.superHeroEnabled} onChange={e => onToggle(c.id, e.target.checked)} />
-        </label>
+        <Switch
+          key={c.id} on={c.superHeroEnabled} title={<span style={{ color: c.color }}>{c.name}</span>}
+          text={c.superHeroEnabled ? undefined : t('superHeroes.disabled')} onClick={() => onToggle(c.id, !c.superHeroEnabled)}
+        />
       ))}
     </div>
   )

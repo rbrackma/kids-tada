@@ -30,3 +30,10 @@ erDiagram
   memory_samples {
     Integer id PK
   }
+  admin_code {
+    String id PK
+    encrypted code_hash
+  }
+  admin_devices {
+    String fingerprint PK
+  }

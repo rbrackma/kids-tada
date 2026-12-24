@@ -144,9 +144,9 @@ the same settings as the **Playtime Limits** page of Steam's family management, 
 - A warning when today's hours are **None**: the child can't play at all that day, so a Steam
   reward earned today can't be used.
 
-**To stop managing Steam here:** on the same page, in **👤 Compte parent**, under *Qui décide des limites ?*, choose
-**Seulement Steam**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
-kept for when you switch back. To check: the limits disappear from this section, and it says under its title
+**To stop managing Steam here:** on the same page, in **👤 Compte parent**, switch off
+**Kids Tada gère les limites**. Kids-TaDa then changes nothing there and finished lists give no time there; your rules are
+kept for when you switch it on again. To check: the limits disappear from this section, and it says under its title
 **⏸ Sans Kids Tada** ([ADR-0070](../adr/0070-hand-a-screen-time-system-back-to-its-own-app.md)).
 
 These controls exist in Admin only, never on the kiosk. Steam's own page keeps working: both edit
@@ -182,7 +182,7 @@ with their own Steam app) is refused and never saved.
 | `POST /grant` returns **422** | That child isn't linked to an account: step 3. |
 | `POST /grant` returns **502** "reads X min, not Y" | Steam accepted the write but didn't apply it. Try another `STEAM_GRANT_METHOD`. |
 | `base_minutes: null` in the grant answer | The child has no limit today, so there was nothing to raise. |
-| A claim never grants by itself | The child has no account (step 3), or **Seulement Steam** is chosen. Admin → Système → 🧩 Modules says what is missing. |
+| A claim never grants by itself | The child has no account (step 3), or **Kids Tada gère les limites** is switched off. Admin → Système → 🧩 Modules says what is missing. |
 | The child doesn't see the extra time | Ask them to restart Steam: a running client may only pick it up on its next start. |
 
 ## Local development
