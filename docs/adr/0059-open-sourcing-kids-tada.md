@@ -1,7 +1,9 @@
 # ADR-0059: Open-Sourcing Kids-TaDa — a Fresh Public Repository, a Clean History, and kidstada.fr
 
 **Date:** 2026-12-20
-**Status:** **Accepted** (2026-12-20). The steps below are a checklist. Tick them as they're done.
+**Status:** **Accepted** (2026-12-20). The steps below are a checklist. **Done on 2026-12-24:** A, B and the private half
+of C. The new repository exists and is still private. Making it public is the household's decision.
+Pull request numbers up to #210 belong to `kids-tada-private`.
 
 **See also:**
 - **Licence and contributions:** `LICENSE` (AGPL-3.0), `CLA.md`, `.github/workflows/wf-4-cla.yml`, `CONTRIBUTING.md` (PR #112).
@@ -47,7 +49,7 @@ history rewrite. So rewriting this repository's history isn't enough either.
      (ADR-0058).
    - `rbrackma.github.io/kids-tada/` redirects to it. A repository's Pages site has one
      address.
-   - The household's other site, `www.example.org` (repository `abc`), isn't affected. Each
+   - The household's other site on GitHub Pages isn't affected. Each
      repository has its own Pages domain, and there is no `rbrackma.github.io` user site.
 4. **Every "where is the project" link** points to `https://kidstada.fr` (demo and overview) or
    `https://github.com/rbrackma/kids-tada` (code, issues, contributing). See step F.
@@ -76,24 +78,26 @@ never leaves it.
 - [x] **Pictures** (2026-12-24):
   - The 13 bundled Giphy GIFs: done, the backend fetches GIFs at runtime.
   - The super-hero pictures: done, drawn for this project as SVG files, so the AGPL covers them.
-- [ ] **GitHub email settings** (github.com → Settings → Emails):
+- [x] **GitHub email settings** (github.com → Settings → Emails):
   - Tick **Keep my email addresses private** and **Block command line pushes that expose
     my email**.
   - Set the PC's git email to the no-reply address:
     `git config --global user.email "6652644+rbrackma@users.noreply.github.com"`
-- [ ] Look for the names no scan knows (a child added in Admin, the family's name): `git log --all --oneline -i -G "<name>"` must
-      list nothing. A name that is found gets its lines in `replacements.txt` too.
-- [ ] Run the personal-data scan again on `main`: the household's `.env` values and the secret
+- [x] Look for the names no scan knows (a child added in Admin, the family's name): `git log --all --oneline -i -G "<name>"` must
+      list nothing, or only commits that step B cleans. A name that is found gets its lines in `replacements.txt` too.
+- [x] Run the personal-data scan again on `main`: the household's `.env` values and the secret
       patterns, as in the scan of 2026-12-20. Nothing may be left.
 
-### B. Rewrite a copy of the history
+### B. Rewrite a copy of the history (done 2026-12-24)
 
 Use [`git filter-repo`](https://github.com/newren/git-filter-repo) (`pip install git-filter-repo`)
-on a fresh mirror clone, never on the working copy:
+on a fresh bare clone, never on the working copy. A bare clone leaves out the read-only copies of the pull requests that
+`--mirror` would bring:
 
 ```bash
-git clone --mirror https://github.com/rbrackma/kids-tada.git kids-tada-public.git
+git clone --bare https://github.com/rbrackma/kids-tada.git kids-tada-public.git
 cd kids-tada-public.git
+git update-ref -d refs/heads/cla-signatures   # starts fresh
 ```
 
 1. **`../replacements.txt`.** Write it outside any repository and never commit it. It has one
@@ -103,24 +107,19 @@ cd kids-tada-public.git
    - The school's Pronote ID: `<school-id>==>0000000a`.
    - Generate the file from `.env` (`CHILD_1_NAME`, `CHILD_2_NAME`, the first label of
      `PRONOTE_CHILD_1_URL`) so the values are never typed.
+   - Personal details found by reading get a line too. A made-up name that sorts like the real one keeps the imports in order.
 2. **`../mailmap`**, also outside the repository:
    `rbrackma <6652644+rbrackma@users.noreply.github.com> <the-old-gmail-address>`
 3. Rewrite:
    ```bash
    git filter-repo --replace-text ../replacements.txt --replace-message ../replacements.txt --mailmap ../mailmap \
-     --path frontend/apps/screen/public/gifs --path-glob 'frontend/apps/*/public/super-*.jpg' --path-glob 'frontend/apps/*/public/super-*.png' \
-     --path-glob 'frontend/apps/*/public/super-heroes/*.jpg' --path-glob 'frontend/apps/*/public/super-heroes/*.png' --invert-paths \
-     --strip-blobs-with-ids ../old-screenshots.txt
+     --strip-blobs-with-ids ../old-pictures.txt
    ```
    - `--replace-message` also cleans commit messages.
-   - `../old-screenshots.txt` lists the earlier versions of the screenshots that showed the old super-hero pictures, one id per line:
-     `git log main --raw --no-abbrev --format= -- docs/how-to/assets/reward-list 'docs/adr/assets/0064/year-review-k*' | awk '{print $3; print $4}' | sort -u`,
-     without the ids that `git ls-tree -r main` still lists and without the line of zeros.
-   - The mirror's `refs/pull/*` refs are read-only copies of the PRs. Delete them before the
-     push (`git for-each-ref --format='%(refname)' refs/pull | xargs -n1 git update-ref -d`).
-   - Delete the old `cla-signatures` branch as well, which starts fresh.
-4. **Verify the rewrite.** Rerun the scan on every commit of the rewritten mirror. It must find
-   none of the `.env` values and no Gmail address, and `git log --format='%ae' | sort -u` must
+   - `../old-pictures.txt` lists every picture in the history that today's `main` no longer has, one id per line: the Giphy GIFs, the
+     borrowed super-heroes and the screenshots that showed them (31 in all).
+4. **Verify the rewrite.** Rerun the scan on every object of the copy: files, file names and messages. It must find
+   none of the replaced values and no Gmail address, and `git log --format='%ae' | sort -u` must
    list only no-reply addresses. Then build it once: `python scripts/check.py` on a checkout
    of the rewritten `main`.
 
@@ -129,16 +128,19 @@ commits they point to get new IDs.
 
 ### C. Switch the repositories
 
+Steps 1 to 3 were done on 2026-12-24, with the new repository **private** and its Actions **disabled**: nothing could be built or
+published, and the household can look through it first. Left: making it public, `cla-signatures`, and steps 4 to 7.
+
 1. **Rename** the current repository on GitHub (Settings → General → Repository name):
    `kids-tada` → **`kids-tada-private`**. It stays private.
-2. **Create** a new, empty, **public** repository `rbrackma/kids-tada`, with no README and no
+2. **Create** a new, empty, private repository `rbrackma/kids-tada`, with no README and no
    licence, since both come with the push.
 3. **Push** the rewritten mirror:
    ```bash
    git push https://github.com/rbrackma/kids-tada.git --mirror
    ```
    Then recreate `cla-signatures` from `main` (`git push origin main:refs/heads/cla-signatures`).
-4. **Settings of the new repository:**
+4. **Make it public** (Settings → General → Danger Zone), on the household's word only. Then its settings:
    - **About:**
      - Website `https://kidstada.fr`.
      - Description: "A wall-mounted task board that makes children autonomous".
@@ -146,6 +148,7 @@ commits they point to get new IDs.
    - **Branch protection on `main`:** pull requests required, with the **All tests passed** and **CLA**
      checks required.
    - **Actions:**
+     - Switch them on (Settings → Actions → General), after step 5's **Write** access.
      - Workflow permissions "Read and write" (the version tag job needs it, see ADR-0015).
      - Fork pull requests need approval.
    - **Variables** (Settings → Secrets and variables → Actions → Variables):
@@ -176,7 +179,8 @@ git reset --hard origin/main        # .env and secrets/ are git-ignored: untouch
 sudo sh scripts/build-from-source.sh
 ```
 
-The clone on the maintainer's PC needs the same `fetch` and `reset`, or a fresh clone.
+The clone on the maintainer's PC needs the same `fetch` and `reset`, or a fresh clone (done 2026-12-24). Delete its old tags first:
+`git tag | xargs git tag -d`, so that the old history can't be pushed by accident.
 
 Image names haven't changed. Once the packages are public and up to date, `docker compose pull && docker compose up -d` and Watchtower
 can take over again, without a registry login.
@@ -227,7 +231,7 @@ and
    curl -sI https://www.kidstada.fr | grep -i location    # → https://kidstada.fr/
    curl -sI https://rbrackma.github.io/kids-tada/ | grep -i location   # → https://kidstada.fr/
    ```
-   Also open `https://www.example.org`: it must still show the `abc` site.
+   Also open the household's other site on GitHub Pages: it must look as before.
 
 ### F. Cross-references: where the project points to itself
 
@@ -254,7 +258,7 @@ and
 
 ## Consequences
 
-- The public repository has the full commit history, cleaned, but none of the 113 past PR
+- The public repository has the full commit history, cleaned, but none of the 210 past PR
   pages and none of the old releases. Those stay in `kids-tada-private`.
 - Commit IDs and tags change once. Anything that pinned a commit ID, such as a link in an
   issue or a note, points into the private archive.
