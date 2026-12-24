@@ -44,7 +44,7 @@ the JavaScript interface, motion detection and scheduled sleep — everything th
 If Fully asks for **Device Admin** rights when it first turns the screen off, accept: on some
 tablets that's the only way an app can switch the screen fully off rather than just dimming it.
 
-Without Fully (plain Chrome), everything below still works except that the 🌙 button can only
+Without Fully (plain Chrome, or [installed as an app](../adr/0083-install-the-kiosk-and-admin-as-apps.md) from ❓ Aide), everything below still works except that the 🌙 button can only
 show a black screen instead of turning the screen off — see the next section.
 
 ---

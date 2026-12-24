@@ -15,6 +15,7 @@ import { systemControl } from './managed_by'
 import { FamilySafetyManager } from './family_safety'
 import { FamilyLinkScheduleManager } from './familylink'
 import { StatsSection } from './stats'
+import { InstallSection } from './install'
 import { TodayPage } from './today'
 import { DebugSection, LanguageSection, SettingsSection } from './system'
 import type { Language } from '@kids-tada/i18n'
@@ -519,6 +520,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
           <LanguageSection onSaved={onLanguageSaved} />
           <SettingsSection />
           <TimeZoneLine />
+          <InstallSection />
         </>
       ),
     },

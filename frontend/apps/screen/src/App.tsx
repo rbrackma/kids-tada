@@ -3,6 +3,7 @@ import { LOCALES, LanguageContext, toLanguage, useLocale, type Language } from '
 import { DatabaseUpdatePopup, useDatabaseStatus } from './DatabaseUpdate'
 import { GoogleConnection, GoogleConnectionPopup, googleConnectionFrom } from './GoogleConnection'
 import { ConnectionsButton } from './SteamRenewal'
+import { InstallHint } from './InstallApp'
 import {
   DemoBanner, EmptyColumnCard, HelpButton, HelpOverlay, HelpPointer, WelcomeScreen, taskSetupFrom, useHelpPointer, type HelpTab,
   type TaskSetup,
@@ -2763,6 +2764,8 @@ export default function App() {
           once where help lives from now on. */}
       {demo && children.length > 0 && <DemoBanner name={children[0].name} onNext={() => setHelp('start')} />}
       {!demo && children.length > 0 && !helpPointer.seen && <HelpPointer onDismiss={helpPointer.dismiss} />}
+      {/* One pointer at a time: this one after the first. */}
+      {!demo && children.length > 0 && helpPointer.seen && <InstallHint />}
       {help && (
         <HelpOverlay api={API} demoName={demo ? children[0]?.name ?? null : null} firstTab={help} onClose={() => setHelp(null)} />
       )}

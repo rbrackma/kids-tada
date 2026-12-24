@@ -11,6 +11,7 @@ import { THEMES, themeStyle } from './theme'
 import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
 import { FaqList } from './main/faq'
+import { InstallHint } from './main/install'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
 import { FAMILY_SUBS, MAIN_SYSTEM_SUBS, SUB_ICONS, useMainModule } from './main/MainModule'
@@ -80,7 +81,7 @@ const CONTAINERS: Record<TabId, string[]> = {
 
 // The kiosk and the documentation. On a computer they close the column on the left; on a phone they
 // are behind « ☰ », so no page starts with four links (ADR-0067).
-function Links({ onFaq }: { onFaq: () => void }) {
+function Links({ onFaq, onInstall }: { onFaq: () => void; onInstall: () => void }) {
   const t = useT()
   const links: { href: string; icon: string; name: string }[] = [
     { href: `${window.location.protocol}//${window.location.hostname}:12345/`, icon: '📺', name: t('shell.kiosk') },
@@ -99,6 +100,12 @@ function Links({ onFaq }: { onFaq: () => void }) {
           <span aria-hidden="true">❓</span>
           <span className="flex-1">{t('shell.faq')}</span>
         </button>
+      </li>
+      <li>
+        <a href="#system/settings/install" onClick={onInstall} className="flex items-center gap-2.5 min-h-[2.75rem] px-2.5 rounded-lg text-sm text-white hover:bg-white/10">
+          <span aria-hidden="true">📲</span>
+          <span className="flex-1">{t('install.title')}</span>
+        </a>
       </li>
       {links.map(l => (
         <li key={l.href}>
@@ -284,7 +291,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
         </div>
         {menuOpen && (
           <nav aria-label={t('shell.links')} className="max-w-2xl mx-auto px-2 pb-3 flex flex-col gap-3 border-t border-white/15">
-            <Links onFaq={() => open('system', 'faq')} />
+            <Links onFaq={() => open('system', 'faq')} onInstall={() => setMenuOpen(false)} />
             {deployment}
           </nav>
         )}
@@ -300,7 +307,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
             tabs={tabs} subTabs={subTabs} active={route.tab} activeSub={route.sub} onChange={open}
             label={t('shell.mainNav')}
           />
-          <nav aria-label={t('shell.links')} className="border-t border-white/15 pt-3"><Links onFaq={() => open('system', 'faq')} /></nav>
+          <nav aria-label={t('shell.links')} className="border-t border-white/15 pt-3"><Links onFaq={() => open('system', 'faq')} onInstall={() => setMenuOpen(false)} /></nav>
           {deployment}
         </aside>
 
@@ -321,6 +328,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
                 <span aria-hidden="true" className="text-2xl text-gray-500">›</span>
               </a>
             )}
+            {!nobody && <InstallHint />}
             {main.today}
           </div>
 

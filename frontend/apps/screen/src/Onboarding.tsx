@@ -8,6 +8,7 @@ import { DocTiles, DocViewer, HAS_DOC_PAGES, HelpDocs, type DocPage } from './Do
 import Faq from './Faq'
 import { HelpAsk, HelpModules } from './HelpModules'
 import { LinkQrCode } from './HomeworkLinks'
+import { InstallCard } from './InstallApp'
 import { useT } from './i18n'
 
 const REPO = 'https://github.com/rbrackma/kids-tada'
@@ -235,6 +236,7 @@ function GettingStarted({ api, demoName, docs }: { api: string; demoName: string
         <h2 className="text-2xl font-extrabold mb-1">{t('onboarding.nextSteps')}</h2>
         <Checklist api={api} demoName={demoName} />
       </div>
+      <InstallCard />
     </div>
   )
 }
