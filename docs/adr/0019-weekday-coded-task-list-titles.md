@@ -100,7 +100,9 @@ must not merge into one section. The kiosk's clock-driven
 active/upcoming/overdue *section* highlighting and its timeline rail are
 removed along with it (there's no section-level time left to drive them);
 a task's own individually-timed title still marks it "upcoming" until its
-time arrives, same as before at the task level.
+time arrives, same as before at the task level. *Changed 2026-12-24: it no longer does. A task
+with a time looks like every other task still to do, with its time on the card; dimmed, it
+looked as if it couldn't be ticked, although it always could.*
 
 ## Consequences
 

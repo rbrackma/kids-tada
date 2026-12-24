@@ -35,7 +35,7 @@ column. It advances from one section to the next when either is true:
   (nothing un-scrolls a finished list back into view) and bring the next one's title up.
 - **The *next* section's own earliest task time has arrived** — a list itself has no time of day
   any more (ADR-0019 removed that), but an individual task's own title-derived `HH:MM` still
-  does, exactly what already drives that task's `active`/`upcoming` styling. The earliest such
+  does (the time shown on its card). The earliest such
   time across a section's tasks stands in for "this list's moment has started." A section with no
   timed task at all never triggers this path — only the all-ticked one applies to it.
 

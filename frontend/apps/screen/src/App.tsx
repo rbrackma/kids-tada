@@ -166,8 +166,6 @@ function DeploymentBadge({ label, info }: { label: string; info: VersionInfo | n
 // (an hourly dropdown in Admin) — unrelated to list scheduling, they render as
 // their own flat, time-sorted list above the task sections.
 
-type VisualState = 'active' | 'upcoming' | 'done'
-
 // ─── Task type ────────────────────────────────────────────────────────────────
 
 type Task = {
@@ -1276,14 +1274,6 @@ function TimetableStrip({ timetable }: { timetable: TimetableView }) {
   )
 }
 
-// ─── Task card ────────────────────────────────────────────────────────────────
-
-const STATE_OPACITY: Record<VisualState, string> = {
-  active:   'opacity-100',
-  upcoming: 'opacity-65',
-  done:     'opacity-35',
-}
-
 // ─── Homework (ADR-0023) ────────────────────────────────────────────────────
 //
 // Homework comes from a provider module the backend fronts (ADR-0022), never
@@ -1621,8 +1611,12 @@ function HomeworkDetail({ item, onClose, onDone }: {
   )
 }
 
-function TaskCard({ task, state, accent, onComplete }: {
-  task: Task; state: VisualState; accent: string; onComplete: (id: string) => void
+// ─── Task card ────────────────────────────────────────────────────────────────
+
+// Every task still to do looks the same, with or without a time: it can be ticked at any moment,
+// and a dimmed card read as « not for me ». The time itself is shown on the card.
+function TaskCard({ task, accent, onComplete }: {
+  task: Task; accent: string; onComplete: (id: string) => void
 }) {
   const t = useT()
   const locale = useLocale()
@@ -1636,11 +1630,6 @@ function TaskCard({ task, state, accent, onComplete }: {
     ? t('kiosk.tasks.doneAt', { time: new Date(task.completedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })
     : null
 
-  const borderStyle =
-    state === 'active' ? { border: `3px solid ${accent}` } :
-    state === 'done'   ? {}                                  :
-                          { border: '1px dashed #9ca3af' }
-
   // A ticked task can't be unticked on the kiosk (only a parent's undo in Admin), so it
   // shrinks to about half its height: one line, smaller text, "done at" on the same line.
   // The space goes to what's still to do.
@@ -1648,8 +1637,7 @@ function TaskCard({ task, state, accent, onComplete }: {
     return (
       <button
         disabled
-        className={`w-full text-left px-3 py-1 rounded-xl font-medium transition-all bg-white/95 text-gray-900 cursor-default ${STATE_OPACITY[state]}`}
-        style={borderStyle}
+        className="w-full text-left px-3 py-1 rounded-xl font-medium transition-all bg-white/95 text-gray-900 cursor-default opacity-35"
       >
         <div className="flex items-center gap-1.5">
           <span className="text-sm shrink-0">✅</span>
@@ -1663,11 +1651,9 @@ function TaskCard({ task, state, accent, onComplete }: {
   return (
     <button
       onClick={() => onComplete(task.id)}
-      className={`w-full text-left px-4 py-3 rounded-2xl font-medium transition-all bg-white/95 text-gray-900
-        ${STATE_OPACITY[state]}
-        ${state === 'active' ? 'hover:bg-white active:scale-95 cursor-pointer shadow-md' : ''}
-      `}
-      style={borderStyle}
+      className="w-full text-left px-4 py-3 rounded-2xl font-medium transition-all bg-white/95 text-gray-900
+        hover:bg-white active:scale-95 cursor-pointer shadow-md"
+      style={{ border: `3px solid ${accent}` }}
     >
       <div className="flex items-center gap-2">
         <span className="text-xl shrink-0">⬜</span>
@@ -1723,22 +1709,12 @@ function buildSections(tasks: Task[]): Section[] {
   return [...byKey.values()]
 }
 
-// A task with its own future time (e.g. "à 20h" in its title) reads as
-// upcoming (dimmed) until that time arrives; everything else not yet done is
-// 'active'. There's no section-level "current" any more — DAYCODE scheduling
-// (ADR-0019) picks which days a list shows on, not a time of day within one.
-function taskVisualState(task: Task, nowMinutes: number): VisualState {
-  if (task.completed) return 'done'
-  if (task.startIso && timeToMinutes(task.startIso.slice(11, 16)) > nowMinutes) return 'upcoming'
-  return 'active'
-}
-
 // ─── Auto-focus scrolling (ADR-0027) ───────────────────────────────────────
 //
 // The task column ratchets its scroll focus forward through sections, one at
 // a time, never backward: a section is "cleared" once every one of its tasks
 // is ticked, or once the *next* section's own earliest timed task (the same
-// per-task HH:MM that drives taskVisualState, since a list itself carries no
+// per-task HH:MM shown on its card, since a list itself carries no
 // time — ADR-0019) has arrived, whichever comes first. Chained, so clearing
 // several sections at once (e.g. after being away from the screen a while)
 // walks the focus all the way to wherever it now belongs.
@@ -1760,12 +1736,12 @@ function sectionStartMinutes(section: Section): number {
 
 // ─── Task section ─────────────────────────────────────────────────────────────
 
-function TaskSection({ section, index, nowMinutes, accent, onComplete, registerRef, footer }: {
+function TaskSection({ section, index, accent, onComplete, registerRef, footer }: {
   section: Section
   // This section's 1-based position among today's sections — "Liste N" is how a
   // completion is announced (ScreenTimeCard), so the header names the same number.
   index?: number
-  nowMinutes: number; accent: string
+  accent: string
   onComplete: (id: string) => void
   registerRef?: (el: HTMLDivElement | null) => void
   // Anything earned by finishing this section — its screen-time reward (ADR-0046).
@@ -1781,8 +1757,7 @@ function TaskSection({ section, index, nowMinutes, accent, onComplete, registerR
       )}
       {section.tasks.map(t => (
         <TaskCard
-          key={t.id} task={t} state={taskVisualState(t, nowMinutes)}
-          accent={accent} onComplete={onComplete}
+          key={t.id} task={t} accent={accent} onComplete={onComplete}
         />
       ))}
       {footer}
@@ -2345,7 +2320,7 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
         )}
         {sections.map(section => (
           <TaskSection
-            key={section.key} section={section} index={sectionIndex.get(section.key)} nowMinutes={nowMinutes}
+            key={section.key} section={section} index={sectionIndex.get(section.key)}
             accent={accent} onComplete={handlePress}
             registerRef={el => {
               if (el) sectionRefs.current.set(section.key, el)
