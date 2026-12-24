@@ -26,6 +26,8 @@ COPY doc-as-code-database/ /usr/share/nginx/html/doc-as-code-database/
 COPY docs/ /usr/share/nginx/html/docs/
 COPY frontend/api.nginx.conf /etc/nginx/snippets/api.conf
 COPY frontend/apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
+# A mistake in them stops the build here, rather than Admin at its next start.
+RUN nginx -t
 
 # Baked in at build time by CI (ADR-0015); write-version.sh turns them into a
 # static /version.json at container start, once nginx is actually serving —

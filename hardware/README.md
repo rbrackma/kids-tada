@@ -53,7 +53,7 @@ The kiosk is laid out for that; the top bar stays on one line from 768 px up
 target: the child columns get too narrow.
 
 **Network:** the screen must reach the server on the home network over plain HTTP, on
-**port 12345** (the kiosk page) and **port 8000** (the backend, called from the screen's browser).
+**port 12345**: the page and its data both come from there.
 No HTTPS and no internet access are needed on the screen itself. Port 9999 is only used for the
 documentation tiles on the welcome screen.
 

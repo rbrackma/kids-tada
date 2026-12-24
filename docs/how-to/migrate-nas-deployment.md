@@ -262,8 +262,8 @@ CI has published images under the new name — see
 **6. Verify the migrated data is really there** — don't just check the containers are
 up, confirm the actual state carried over (a fresh empty DB would also return `200`):
 ```bash
-curl http://nas-ip:8000/config
-curl http://nas-ip:8000/children/child1/tasks
+curl http://localhost:8000/config                    # on the NAS: port 8000 answers there only
+curl http://localhost:8000/children/child1/tasks
 ```
 Compare against what you knew was true before the migration (e.g. a task that was
 already marked completed should still show `"completed": true`, coin balances should

@@ -103,7 +103,11 @@ Admin → Système → Réglages → 🔒 **Code d'Admin**. Each device asks for
 ## A child's own screen
 
 `http://<nas>:12345/emma` shows Emma alone ([ADR-0079](adr/0079-one-screen-per-child.md)). **That is comfort, not a lock:** anybody on
-your Wi-Fi who types another child's address sees that child's screen, and the data behind it isn't separated either.
+your Wi-Fi who types another child's address, or none, sees that screen. What it does give:
+
+- **Emma's screen can only get Emma's data.** The backend refuses the rest.
+- **The kiosk's address doesn't lead to Admin's data**, whether Admin has a code or not. Admin itself is at port 9999: give it a code.
+- **Two ports are open on the home network:** 12345 (the kiosk) and 9999 (Admin). Port 8000 answers on the NAS only.
 
 ## What you can do
 

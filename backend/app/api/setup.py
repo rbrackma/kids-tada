@@ -20,6 +20,7 @@ from app.core.config import DEMO_CHILD_ID, settings
 from app.db.session import get_db
 from app.models import TaskOccurrence
 from app.services.pause import pause
+from app.services.screens import Seen, seen
 from app.services.tasks import _today_local
 
 router = APIRouter(tags=["setup"])
@@ -102,6 +103,8 @@ def _compute(db: Session) -> dict:
 
 
 @router.get("/setup/status")
-def setup_status(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
+def setup_status(db: Session = Depends(get_db), here: Seen = Depends(seen)) -> dict:  # noqa: B008 - FastAPI DI idiom
     """Google is asked at most once a minute, however many kiosks poll the checklist (ADR-0081)."""
-    return pause.once("setup-status", lambda: _compute(db))
+    found = pause.once("setup-status", lambda: _compute(db))
+    mine = [c for c in found["per_child"] if c["id"] in here]
+    return {**found, "per_child": mine, "children": len(mine)}

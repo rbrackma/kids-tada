@@ -53,6 +53,7 @@ switch on ([ADR-0079](../adr/0079-one-screen-per-child.md)).
   second Emma is `/emma2`.
 - **Two children on one screen:** put a hyphen between them, `/emma-leo`.
 - **On the wall as well, or not:** that is the switch **Sur l'écran principal**. It changes nothing on the child's own screen.
+- **It only gets that child's data.** The server refuses the others', and starts super-hero missions for this child only.
 - **The ⚙️ and its pop-ups** (a connection to renew, a database to update) stay on the main screen: they are for parents.
 - **After a new first name, the address is new too.** Open it again on the tablet, and allow it again in its parental control.
 

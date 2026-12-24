@@ -33,8 +33,8 @@ a page in HTTPS may not call an address in `http`. Everything has to be behind H
   (`backend/app/api/module_gate.py`). First proposed as nginx's job; the backend does it, because only the backend knows the code.
 - **Only a module's settings pass** (`admin/…`, its health, a synchronisation). Its `/grant`, which gives screen time, is no longer
   reachable from the home network at all, with or without a code.
-- **Port 8000 stays open.** It asks for the code like the rest. A kiosk page opened before the update still needs it, to find out
-  that there is a new version and reload. It also serves the API's own pages (`/docs`).
+- **Port 8000 stayed open** at first, so that a kiosk page opened before this update could find out that there is a new version and
+  reload. Since [ADR-0079](0079-one-screen-per-child.md), part 2, it answers on the NAS only. A page that old needs one reload by hand.
 - **The kiosk's offline copy leaves `/api` out** (`sw.js`). Kept there, old answers would pass for fresh ones, and a kiosk without
   network would never say so.
 

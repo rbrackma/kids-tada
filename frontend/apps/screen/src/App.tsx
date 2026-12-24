@@ -2539,14 +2539,15 @@ export default function App() {
   useEffect(() => {
     const loadConfig = () => {
       fetch(`${API}/config`)
-        .then(r => r.json())
+        .then(r => { if (!r.ok) throw failedRequest('config', r); return r.json() })
         .then(data => {
           // A parent can take a child off this screen (Admin → Système → Enfants).
           // On a child's own screen (ADR-0079) that doesn't count: its address says who is on it.
           const everybody: { on_main_screen?: boolean; address?: string }[] = data.children ?? []
           const shown = OWN_SCREEN === null ? everybody.filter(c => c.on_main_screen !== false) : childrenOf(OWN_SCREEN, everybody)
           if (OWN_SCREEN === null) {
-            const nobodyHere = everybody.length > 0 && shown.length === 0
+            // The backend already leaves out who isn't on this screen, and says so; an older one doesn't.
+            const nobodyHere = data.nobody_here === true || (everybody.length > 0 && shown.length === 0)
             setAllHidden(nobodyHere)
             saveCache('allHidden', nobodyHere)
           }
@@ -2706,7 +2707,7 @@ export default function App() {
   }, [children])
 
   // A database left behind by an update: a pop-up a parent can act on, and the ⚙️ (ADR-0025).
-  const database = useDatabaseStatus(API)
+  const database = useDatabaseStatus(API, OWN_SCREEN === null)
 
   // Google Tasks not answering (ADR-0063): each column reports its last poll; one pop-up for all.
   const [googleConnections, setGoogleConnections] = useState<Record<string, GoogleConnection | null>>({})

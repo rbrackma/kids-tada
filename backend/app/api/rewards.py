@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models import Reward
 from app.schemas import CreateRewardRequest, MoveRewardRequest, RewardOut, UpdateRewardRequest
@@ -24,6 +25,7 @@ from app.services.rewards import (
     undo_redeem_reward,
     update_reward,
 )
+from app.services.screens import Seen, seen
 from app.services.tasks import UnknownChildError
 
 router = APIRouter(tags=["rewards"])
@@ -68,8 +70,12 @@ def admin_create_child_reward(
 
 @router.get("/rewards/common", response_model=list[RewardOut])
 def list_common_rewards(
-    scope: Literal["current"] | None = None, db: Session = Depends(get_db)  # noqa: B008 - FastAPI DI idiom
+    scope: Literal["current"] | None = None, db: Session = Depends(get_db),  # noqa: B008 - FastAPI DI idiom
+    here: Seen = Depends(seen),  # noqa: B008
 ) -> list[RewardOut]:
+    # Of no use to a child whose coins aren't in the pot.
+    if here.own and not any(c.coin_pool and c.id in here for c in settings.children):
+        return []
     balance = get_common_balance(db)
     return [_to_out(r, balance) for r in list_rewards(db, COMMON_BUCKET_ID, scope)]
 

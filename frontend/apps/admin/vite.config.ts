@@ -8,5 +8,5 @@ export default defineConfig(({ mode }) => ({
   build: { target: ['es2020', 'safari14', 'chrome87', 'firefox78'], ...(mode === 'demo' ? { outDir: 'dist-demo' } : {}) },
   ...(mode === 'demo' ? { base: './' } : {}),
   // In the image, nginx does this: frontend/api.nginx.conf.
-  server: { port: 9999, proxy: { '/api': { target: 'http://localhost:8000', rewrite: p => p.slice('/api'.length) } } },
+  server: { port: 9999, proxy: { '/api': { target: 'http://localhost:8000', rewrite: p => p.slice('/api'.length), headers: { 'X-Kids-TaDa-Page': 'admin' } } } },
 }))

@@ -193,6 +193,7 @@ class CountdownOut(BaseModel):
     mode: str | None = None
     source: str | None = None
     listen_tasks: list[ListenTaskOut] = []
+    tasks_elsewhere: int = 0  # still to do by children who aren't on the screen that asks
     extra_tasks: list[ExtraTaskOut] = []
     applied_penalty_coins: int | None = None
 

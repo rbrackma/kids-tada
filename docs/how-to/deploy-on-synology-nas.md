@@ -370,10 +370,10 @@ Open these from any device on your home network:
 | Admin dashboard | `http://nas-ip:9999/` |
 | Technical docs (doc-as-code-architecture / doc-as-code-specifications) | `http://nas-ip:9999/doc-as-code-architecture/` |
 | Screen kiosk | `http://nas-ip:12345/` |
-| Backend health check | `http://nas-ip:8000/health` |
+| Backend health check | `http://nas-ip:9999/api/health` |
 
-> If the Admin dashboard's header shows **"Backend: down"** but `curl http://nas-ip:8000/health`
-> works fine from your machine, check for a browser extension (ad blocker, privacy/VPN
+> If the Admin dashboard's header shows **"Backend: down"** but `curl http://localhost:8000/health` works
+> fine on the NAS, check for a browser extension (ad blocker, privacy/VPN
 > shield) blocking requests to private/local IP addresses — some block this by default
 > as an anti-SSRF measure. Try a different browser or disable the extension for this site.
 
@@ -488,7 +488,7 @@ them private. Everything about passwords: [Security](../security.md).
 | Admin dashboard shows "Backend: down" but `curl .../health` works | A browser extension (ad blocker, privacy/VPN shield) is blocking requests to the private NAS IP — see the note under [step 4](#4-verify-from-your-browser). |
 | The kiosk shows John, the sample child | No child yet: add yours in Admin → Système → 👧 Enfants. |
 | `Conflict. The container name "/kids-tada-…" is already in use` | Compose no longer recognises the running containers as its own. Run `sudo sh scripts/build-from-source.sh`: once the build has worked, it removes the old containers and creates new ones. No data is lost: it is in volumes and folders |
-| Port 8000, 9999 or 12345 already in use | Change the left-hand port in `compose.yml`, e.g. `"8080:8000"` |
+| Port 8000, 9999 or 12345 already in use | Change the left-hand port in `compose.yml`, e.g. `"127.0.0.1:8080:8000"` |
 | Container exits immediately | `sudo docker compose logs <service>` — usually a missing `.env` or bad credentials path |
 | `permission denied` on volume | `sudo chown -R your-user:users /volume1/docker/kids-tada` |
 | Task sync not working | Verify your `google-api-token-*.json` file is present in the deployment directory and not expired — regenerate on your dev machine and re-copy |

@@ -56,6 +56,7 @@ from app.services.countdowns import sweep_expired_countdowns
 from app.services.disk_space import MEASURE_SECONDS
 from app.services.gifs import DAILY_DOWNLOAD_HOUR, GIF_APPROVED_ROOT, run_daily_gif_download
 from app.services.google_token import encrypt_tokens_in_secrets
+from app.services.screens import ScreenAddress, Seen, seen
 from app.services.usage import READ_EVERY_MINUTES
 
 logger = logging.getLogger("uvicorn.error")
@@ -287,6 +288,8 @@ app.add_middleware(
     expose_headers=["X-Total-Count", HEADER],
 )
 
+app.add_middleware(ScreenAddress)
+
 app.include_router(admin_code_router)
 app.include_router(tasks_router)
 app.include_router(task_lists_router)
@@ -340,7 +343,7 @@ def get_version() -> dict:
 
 
 @app.get("/config")
-def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI DI idiom
+def get_config(db: Session = Depends(get_db), here: Seen = Depends(seen)) -> dict:  # noqa: B008 - FastAPI DI idiom
     from app.core.config import settings
     from app.services.confirm_delay import confirm_delays
     from app.services.countdowns import super_hero_disabled_child_ids, super_hero_images
@@ -361,13 +364,15 @@ def get_config(db: Session = Depends(get_db)) -> dict:  # noqa: B008 - FastAPI D
                 "id": c.id, "name": c.name, "color": c.color, "coin_pool": c.coin_pool,
                 "super_hero_enabled": c.id not in hero_off,
                 "super_hero_images": hero_images[c.id],
-                # All children, always: the kiosk leaves these out, Admin still needs them.
+                # Admin gets all children, always; a screen only its own.
                 "on_main_screen": c.id not in hidden,
                 "address": address[c.id],  # of the child's own screen (ADR-0079)
                 "confirm_seconds": waits[c.id],
             }
-            for c in settings.children
+            for c in settings.children if c.id in here
         ],
+        # There are children, but none on this screen: not the same as a first start.
+        "nobody_here": bool(settings.children) and not any(c.id in here for c in settings.children),
         "reward_unit": get_reward_unit(db),
         "language": get_language(db),
         # No child added yet: the only one is the sample child (ADR-0056): the kiosk says so.
