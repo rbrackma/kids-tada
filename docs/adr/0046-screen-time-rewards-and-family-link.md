@@ -304,6 +304,9 @@ schedule, like the Steam screen does (ADR-0048).
 - **🎮 card:** next to each child's name, today's Family Link limit, minutes used and left,
   whether the device is locked now and tonight's bedtime (`GET people/{id}/appliedTimeLimits`,
   exact), plus what can still be earned. See ADR-0048's "child's 🎮 card" follow-up.
+  **🔄 Rafraîchir** in the window (2026-12-25) asks again, so minutes just earned show without closing it. What was changed in the
+  service itself, and the minutes played, can be up to a minute old (the pause of [ADR-0081](0081-protection-against-floods-of-requests.md)). The window says when it
+  last had an answer, and that there is no news when none came.
 
 ## Implementation notes (follow-ups: catalog dropdown, app choice, multi-list)
 

@@ -136,6 +136,12 @@ the kiosk never calls them):
 - `PUT /people/{child}/today` sets today's total until midnight, or `null` to end it now, as an
   override expired at once.
 
+**Corrected on 2026-12-25:** the one-day override holds its own allowed hours and minutes, and Steam looks at nothing else until
+midnight. A week changed while one was running (a reward, or extra time) was saved, but today kept the old hours, on the kiosk
+too. Saving the week now gives today's override the new hours, and keeps the extra minutes on top of the new limit. Hours a parent
+opened for today alone stay open unless today's hours are what changed. Admin's « Aujourd'hui » line shows the hours that apply
+today, no longer the weekly ones.
+
 Every write is read back. All three share the grant lock, so a reward never interleaves with a
 parent's edit.
 

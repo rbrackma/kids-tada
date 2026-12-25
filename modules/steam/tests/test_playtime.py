@@ -10,7 +10,15 @@ from app.api.deps import get_client
 from app.core.config import SteamChildConfig
 from app.main import app
 from app.services.pause import pause
-from app.services.steam_client import ALL_DAY_MASK, hours_from_mask, mask_from_hours
+from app.services.steam_client import (
+    ALL_DAY_MASK,
+    PlaytimeDay,
+    hours_from_mask,
+    mask_from_hours,
+    parse_playtime,
+    with_temporary,
+    with_weekly,
+)
 from tests.conftest import CHILD, use_children
 from tests.fakes import OTHER_SETTING, FakeSteam
 
@@ -77,7 +85,7 @@ def test_get_schedule(api):
     body = api.get("/people/child1/schedule").json()
     assert body["limits_on"] is True
     assert body["days"][1] == {"day": 1, "minutes": 120, "hours": {"mode": "all"}}
-    assert body["today"] == {"day": 1, "minutes": 120, "playable": True, "extra": None}
+    assert body["today"] == {"day": 1, "minutes": 120, "hours": {"mode": "all"}, "playable": True, "extra": None}
 
 
 def test_put_schedule_changes_days_and_keeps_everything_else(api, steam):
@@ -89,6 +97,56 @@ def test_put_schedule_changes_days_and_keeps_everything_else(api, steam):
     assert body["days"][0] == {"day": 0, "minutes": None, "hours": {"mode": "none"}}
     assert body["days"][1]["hours"] == {"mode": "all"}  # "keep" left it alone
     assert OTHER_SETTING in steam.fields
+
+
+def between(start, end):
+    return {"mode": "range", "from": start, "to": end}
+
+
+def test_a_new_week_counts_today_too_when_extra_time_is_running(api, steam):
+    """The one-day override keeps its own hours: they stayed the old ones until midnight."""
+    put = lambda **day: api.put("/people/child1/schedule", json={"limits_on": True, "days": week(**day)}).json()
+    put(hours=between("16:30", "18:00"))
+    api.put("/people/child1/today", json={"minutes": 150})  # 30 more than the day's 120
+
+    body = put(hours=between("08:30", "20:00"))
+    assert body["today"]["hours"] == between("08:30", "20:00")
+    assert body["today"]["minutes"] == 150 and body["today"]["extra"]["until"].startswith("2026-12-15T00:00")
+    kiosk = api.get("/people/child1/today").json()
+    assert kiosk["hours"] == between("08:30", "20:00") and kiosk["limit_minutes"] == 150
+
+    assert put(minutes=60)["today"]["minutes"] == 90  # the 30 extra stay, on top of the new limit
+    assert put(minutes=None)["today"]["minutes"] is None
+    assert put(minutes=45)["today"]["minutes"] == 45
+    assert put(minutes=45, hours={"mode": "none"})["today"]["playable"] is False
+    assert OTHER_SETTING in steam.fields
+
+
+def test_an_override_left_with_old_hours_is_put_right_by_the_next_save(api, steam):
+    api.put("/people/child1/schedule", json={"limits_on": True, "days": week(hours=between("16:30", "18:00"))})
+    api.put("/people/child1/today", json={"minutes": 150})
+    current = parse_playtime(steam.fields)  # as before this was fixed: the week changed alone
+    steam.fields = with_weekly(current, True, [PlaytimeDay(mask_from_hours(between("08:30", "20:00")), 120)] * 7)
+    assert api.get("/people/child1/schedule").json()["today"]["hours"] == between("16:30", "18:00")
+    days = week()
+    days[4]["minutes"] = 60  # another day
+    body = api.put("/people/child1/schedule", json={"limits_on": True, "days": days}).json()
+    assert body["today"]["hours"] == between("08:30", "20:00") and body["today"]["minutes"] == 150
+
+
+def test_hours_opened_for_today_alone_stay_open(api, steam):
+    api.put("/people/child1/schedule", json={"limits_on": True, "days": week(hours=between("08:00", "10:00"))})
+    current = parse_playtime(steam.fields)
+    steam.fields = with_temporary(current, 150, ALL_DAY_MASK, datetime(2026, 12, 14, 23, 0, tzinfo=UTC))
+    days = week()
+    days[4]["minutes"] = 60  # another day
+    body = api.put("/people/child1/schedule", json={"limits_on": True, "days": days}).json()
+    assert body["today"]["hours"] == {"mode": "all"} and body["today"]["minutes"] == 150
+
+
+def test_a_week_without_extra_time_writes_no_override(api, steam):
+    api.put("/people/child1/schedule", json={"limits_on": True, "days": week(hours=between("08:30", "20:00"))})
+    assert parse_playtime(steam.fields).temporary is None
 
 
 def test_turning_limits_off(api):

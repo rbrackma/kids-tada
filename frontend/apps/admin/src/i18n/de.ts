@@ -1037,7 +1037,7 @@ export const de: Same<typeof fr> = {
     saved: 'In {service} gespeichert.',
     todayIs: 'Heute ({day})',
     limitsOff: 'kein Limit (Beschränkungen aus)',
-    limitsOffHelp: "Solange die Beschränkungen in {service} aus sind, ist die Zeit unbegrenzt: Eine Belohnung bringt nichts dazu.",
+    limitsOffHelp: "Solange die Beschränkungen in {service} aus sind, ist die Zeit unbegrenzt, und die Stunden unten zählen nicht: Eine Belohnung bringt nichts dazu.",
     extraUntil: 'davon Extrazeit bis {time}',
     notPlayable: 'Heute sind keine Stunden erlaubt: {name} kann nicht spielen, auch nicht mit Extraminuten (eine heute verdiente {service}-Belohnung nützt nichts). Ändere unten die Stunden für heute, um es zu erlauben.',
     added: '+{time} für heute.',

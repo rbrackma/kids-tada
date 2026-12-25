@@ -1041,7 +1041,7 @@ export const fr = {
     saved: 'Enregistré dans {service}.',
     todayIs: "Aujourd'hui ({day})",
     limitsOff: 'pas de limite (limites désactivées)',
-    limitsOffHelp: "Tant que les limites sont désactivées dans {service}, le temps est illimité : une récompense n'ajoute rien.",
+    limitsOffHelp: "Tant que les limites sont désactivées dans {service}, le temps est illimité et les heures ci-dessous ne comptent pas : une récompense n'ajoute rien.",
     extraUntil: "dont du temps en plus jusqu'à {time}",
     notPlayable: "Aucune heure autorisée aujourd'hui : {name} ne peut pas jouer, même avec des minutes en plus (une récompense {service} gagnée aujourd'hui ne servira pas). Change les heures du jour ci-dessous pour l'autoriser.",
     added: "+{time} pour aujourd'hui.",
