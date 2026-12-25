@@ -4,6 +4,8 @@ From nothing to a child ticking their first task on the wall screen. Every step 
 **how to check it worked** and **what to do if it didn't**. The kiosk follows along: until
 everything works, it shows a live checklist of these same steps.
 
+> **👉 Only want to see it?** Go to **[kidstada.fr](https://kidstada.fr)** and use the demo in your browser. This page is for installing it.
+
 Works the same on a PC (Windows, macOS, Linux, with Docker Desktop) and on a NAS. NAS
 specifics (SSH, `sudo`, Watchtower) are in [Deploy on Synology NAS](deploy-on-synology-nas.md).
 

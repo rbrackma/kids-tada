@@ -2,17 +2,27 @@
 
 Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task screen for children. Goal is to make your children more autonomous by motivating your children to tick themselves their tasks of the moment on a mural touchscreen. This setup works for adults too 😉. It's also an extremely simple way for parents to manage those tasks: in Kids-TaDa's own Admin page, or in Google Tasks if the family already uses it. The system tracks completion, sums up coins, displays happy GIFs, and manages rewards for the coins to trade in. Finishing a whole task list can also earn **screen time**, granted in Google Family Link (see [Modules](#modules)).
 
-## Getting started
+## 👉 Start at [kidstada.fr](https://kidstada.fr)
 
-**See it first:** the [online demo](https://kidstada.fr) shows the wall screen and Admin with a
-made-up family, in your browser, no install, with 17 short walkthroughs ([how it works](docs/how-to/publish-the-demo.md)).
+**New here? Don't read this page first: go and try it.** The site shows what Kids-TaDa is, in English, French and German, and lets you
+use the real thing in your browser with a made-up family. Nothing to install, no account.
 
-![The demo's two sides: Leo's tasks on the wall screen, and the ice cream he earned in Admin on a phone](docs/how-to/assets/readme/demo-both-sides.webp)
+[![The home page of kidstada.fr, with the wall screen you can use right there](docs/how-to/assets/readme/site.webp)](https://kidstada.fr)
+
+| [**▶️ Try the demo**](https://kidstada.fr/demo/) | [**🏠 Install it at home**](https://kidstada.fr/#install) | [**📚 Find a guide**](https://kidstada.fr/#guides) |
+|---|---|---|
+| Two big tours, the kiosk and Admin, then 15 short stories: earn an ice cream, do homework, give more screen time. | What you need, and the few commands to start it. | The site leads you back to the right page of this repository when you want to go deeper. |
+
+[![The two sides of the demo: Emma and Leo's wall screen, and Admin on a parent's phone](docs/how-to/assets/readme/demo-both-sides.webp)](https://kidstada.fr/demo/)
+
+## Install it at home
 
 Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
 `http://<host>:12345`, and follow the checklist it shows. The ready-made images aren't public yet: until they are, start it with
 `sudo sh scripts/build-from-source.sh`. The full walkthrough, with what to
 check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
+
+## What is on the screen
 
 <table>
 <tr>
