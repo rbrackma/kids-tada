@@ -4,6 +4,9 @@
 **Status:** **Accepted** (2026-12-20). The steps below are a checklist. **Done on 2026-12-24:** A, B, D, and C without the
 container images. The repository is public, with the demo at <https://kidstada.fr>.
 Pull request numbers up to #210 belong to `kids-tada-private`.
+**Amended on 2026-12-25:** contributors accept the CLA by ticking a box in the pull request, which a small check of our own reads.
+The ready-made bot never started: GitHub blocks its trigger (`pull_request_target`) on public repositories, and its authors
+archived it. The branch `cla-signatures`, where nobody had signed, was deleted.
 
 **See also:**
 - **Licence and contributions:** `LICENSE` (AGPL-3.0), `CLA.md`, `.github/workflows/wf-4-cla.yml`, `CONTRIBUTING.md` (PR #112).
@@ -140,14 +143,13 @@ switched off until then. The required checks on `main` and the website wait too.
    ```bash
    git push https://github.com/rbrackma/kids-tada.git --mirror
    ```
-   Then recreate `cla-signatures` from `main` (`git push origin main:refs/heads/cla-signatures`).
 4. **Make it public** (Settings → General → Danger Zone), on the household's word only. Then its settings:
    - **About:**
      - Website `https://kidstada.fr`.
      - Description: "A wall-mounted task board that makes children autonomous".
      - Topics: `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`.
-   - **Branch protection on `main`:** pull requests required, with the **All tests passed** and **CLA**
-     checks required.
+   - **Branch protection on `main`:** pull requests required, with the **All tests passed** and
+     **wf-4-job-1-cla** checks required.
    - **Actions:**
      - Switch them on (Settings → Actions → General), after step 5's **Write** access.
      - Workflow permissions "Read and write" (the version tag job needs it, see ADR-0015).

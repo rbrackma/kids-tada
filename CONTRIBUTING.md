@@ -9,8 +9,8 @@ back. This page says how.
 > share a changed version, or run one as a service other people use over a network, you must
 > publish your source code under the same licence.
 >
-> **Contributor Licence Agreement:** your first pull request asks you to sign the
-> [CLA](CLA.md) with a one-line comment. You keep your copyright. It lets the maintainer also
+> **Contributor Licence Agreement:** each pull request asks you to accept the
+> [CLA](CLA.md) by ticking a box. You keep your copyright. It lets the maintainer also
 > offer Kids-TaDa under other terms, such as a commercial licence, while every version stays
 > available under the AGPL.
 
@@ -43,8 +43,8 @@ back. This page says how.
    ```
    No check talks to Google, Pronote, Family Link or Steam, and none reads your `.env`.
 5. **Open a pull request** against `main`: what it changes and why, and how you checked it.
-   CI runs the same checks. On your first pull request, a bot asks you to sign the [CLA](CLA.md):
-   reply with the sentence it gives. A maintainer reviews it; small, focused pull requests get
+   CI runs the same checks, once a maintainer has let them start. Read the [CLA](CLA.md) and tick its box in the
+   description: without it the check **wf-4-cla** stays red. A maintainer reviews it; small, focused pull requests get
    merged fastest.
 
 Keeping your fork up to date: add this repository as `upstream`

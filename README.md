@@ -433,6 +433,7 @@ kids-tada/
 │   └── spec/
 │       └── functional-spec.md           # Static spec — living version is doc-as-code-specifications/
 ├── .github/
+│   ├── pull_request_template.md         # What a new pull request asks, with the box that accepts the CLA
 │   └── workflows/
 │       ├── wf-1-tests.yml               # Every automated check (scripts/check.py)
 │       ├── wf-2-build-and-publish.yml   # Builds every image, pushes to ghcr.io and cuts a release on push to main
@@ -484,7 +485,6 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | Visibility | **public** since 2026-12-24 | [Settings → General → Danger Zone](https://github.com/rbrackma/kids-tada/settings) | `kids-tada-private` stays private. |
 | Rulesets on `main` | `main`: changes through a pull request (no approval needed), no force push, no deletion | [Settings → Rules](https://github.com/rbrackma/kids-tada/settings/rules) | No required checks yet: a red check doesn't block a merge, so it has to be read. |
 | Security | secret scanning and push protection, Dependabot alerts, private vulnerability reporting: on | [Settings → Advanced Security](https://github.com/rbrackma/kids-tada/settings/security_analysis) | GitHub refuses a push that contains a known kind of key. |
-| Branch `cla-signatures` | exists, started from `main` | — | **wf-4-cla** writes the signatures of the [contributor agreement](CLA.md) there. |
 | Default workflow permissions | read-only; workflows cannot approve pull requests | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Each workflow asks for what it needs in its own `permissions:` block (the image build: `contents: write` for the version tag, `packages: write`). See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md). |
 | Container images (GHCR packages) | private (an anonymous pull is refused); made by `kids-tada-private` | each package's **Package settings** | This repository needs **Write** on each of them before its first build ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md), step C). The NAS needs `docker login ghcr.io` with a classic token to pull; [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) explains making them public instead. |
 | GitHub Pages | on, source GitHub Actions, custom domain `kidstada.fr` (verified), HTTPS enforced: <https://kidstada.fr> | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | The domain is at IONOS: its `A` and `AAAA` entries lead to GitHub, its mail entries stay at IONOS. The `rbrackma.github.io/kids-tada/` address leads there too. |

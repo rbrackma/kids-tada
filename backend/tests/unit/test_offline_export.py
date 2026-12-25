@@ -8,7 +8,8 @@ coin balance, more than was asked for).
 import io
 import json
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -37,7 +38,8 @@ from app.services.offline_export import (
 )
 from app.services.task_provider import ProviderTask
 
-TODAY = date.today()
+# The household's day, as the export has it: GitHub's clock is on UTC, a day behind just after midnight.
+TODAY = datetime.now(ZoneInfo(settings.timezone)).date()
 
 
 class FakeProvider:
