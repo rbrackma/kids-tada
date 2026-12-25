@@ -70,7 +70,7 @@ Two children on a portrait wall screen, every feature on. The numbers match the 
 </table>
 
 Kids-TaDa is **open source** ([AGPL-3.0](LICENSE)): use it, fork it, and if you build something other households would
-like, send it back. See [CONTRIBUTING.md](CONTRIBUTING.md).
+like, send it back. See [CONTRIBUTING.md](CONTRIBUTING.md). To talk with other families, or ask something: [Discussions](https://github.com/rbrackma/kids-tada/discussions).
 
 ## System requirements
 
@@ -498,7 +498,7 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | Default workflow permissions | read-only; workflows cannot approve pull requests | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Each workflow asks for what it needs in its own `permissions:` block (the image build: `contents: write` for the version tag, `packages: write`). See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md). |
 | Container images (GHCR packages) | private (an anonymous pull is refused); made by `kids-tada-private` | each package's **Package settings** | This repository needs **Write** on each of them before its first build ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md), step C). The NAS needs `docker login ghcr.io` with a classic token to pull; [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) explains making them public instead. |
 | GitHub Pages | on, source GitHub Actions, custom domain `kidstada.fr` (verified), HTTPS enforced: <https://kidstada.fr> | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | The domain is at IONOS: its `A` and `AAAA` entries lead to GitHub, its mail entries stay at IONOS. The `rbrackma.github.io/kids-tada/` address leads there too. |
-| Features | Issues on, Projects on, Wiki off, Discussions off | [Settings → General → Features](https://github.com/rbrackma/kids-tada/settings) | |
+| Features | Issues on, Projects on, Wiki off, Discussions on (since 2026-12-25) | [Settings → General → Features](https://github.com/rbrackma/kids-tada/settings) | [Discussions](https://github.com/rbrackma/kids-tada/discussions) is where families talk to each other; the strip at the top of kidstada.fr leads there. It has GitHub's own categories. Bugs go to Issues. |
 | About box | topics `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`; website `https://kidstada.fr` | the ⚙️ next to **About** on the repository's front page | What people see first on GitHub. |
 | Webhooks, environments | no webhook; environment `github-pages`, made by GitHub for the demo | Settings → Webhooks / Environments | |
 
