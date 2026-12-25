@@ -244,7 +244,7 @@ export const en: Same<typeof fr> = {
       privacy: 'The question holds the names of the modules, nothing else about your home. Nothing is sent before you open an assistant.',
     },
     page: { database: 'See the database', architecture: 'See the diagram' },
-    link: { releases: 'The releases', workflow: 'How the images are built', runs: 'The builds', guide: 'The guide to updates' },
+    link: { demo: 'The demo', install: 'The installation guide', screens: 'Tablets and servers in detail', discussions: 'The discussions', releases: 'The releases', workflow: 'How the images are built', runs: 'The builds', guide: 'The guide to updates' },
     pointer: 'Help, modules and documentation live here',
     pointerDismiss: 'Got it',
   },

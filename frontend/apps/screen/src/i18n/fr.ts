@@ -248,7 +248,7 @@ export const fr = {
       privacy: 'La question contient les noms des modules, rien d’autre de ta maison. Rien ne part avant que tu ouvres un assistant.',
     },
     page: { database: 'Voir la base de données', architecture: 'Voir le schéma' },
-    link: { releases: 'Les versions', workflow: 'Comment les images sont fabriquées', runs: 'Les fabrications', guide: 'Le guide des mises à jour' },
+    link: { demo: 'La démo', install: 'Le guide d’installation', screens: 'Tablettes et serveurs en détail', discussions: 'Les discussions', releases: 'Les versions', workflow: 'Comment les images sont fabriquées', runs: 'Les fabrications', guide: 'Le guide des mises à jour' },
     pointer: "L'aide, les modules et la documentation sont ici",
     pointerDismiss: 'Compris',
   },

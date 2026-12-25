@@ -6,7 +6,7 @@ import en from './en'
 import fr from './fr'
 
 export type FaqPage = 'database' | 'architecture'
-export type FaqLink = 'releases' | 'workflow' | 'runs' | 'guide'
+export type FaqLink = 'demo' | 'install' | 'screens' | 'discussions' | 'releases' | 'workflow' | 'runs' | 'guide'
 // `picture`: what it shows, in words. The file is each app's own: public/faq/<id>-<language>.png.
 export type FaqItem = {
   id: string; question: string; paragraphs: string[]; page?: FaqPage
@@ -23,16 +23,25 @@ const PAGES: Record<string, FaqPage> = {
   'data.sent': 'architecture',
 }
 
-// On GitHub. Admin links to them; the kiosk, which never leaves home (ADR-0049), shows QR codes.
+// The demo and pages on GitHub. Admin links to them; the kiosk, which never leaves home (ADR-0049), shows QR codes.
 const REPO = 'https://github.com/rbrackma/kids-tada'
 const IMAGES = 'wf-2-build-and-publish.yml'
 export const FAQ_URLS: Record<FaqLink, string> = {
+  demo: 'https://kidstada.fr/',
+  install: `${REPO}/blob/main/docs/how-to/get-started.md`,
+  screens: `${REPO}/blob/main/hardware/README.md`,
+  discussions: `${REPO}/discussions`,
   releases: `${REPO}/releases`,
   workflow: `${REPO}/blob/main/.github/workflows/${IMAGES}`,
   runs: `${REPO}/actions/workflows/${IMAGES}`,
   guide: `${REPO}/blob/main/docs/how-to/deploy-on-synology-nas.md#6-automatic-updates-watchtower`,
 }
 const LINKS: Record<string, FaqLink[]> = {
+  'start.try': ['demo'],
+  'start.tablet': ['screens'],
+  'start.server': ['screens'],
+  'start.hard': ['install'],
+  'start.ask': ['discussions'],
   'updates.how': ['workflow', 'runs'],
   'updates.new': ['releases'],
   'updates.nothing': ['releases', 'workflow', 'runs', 'guide'],
