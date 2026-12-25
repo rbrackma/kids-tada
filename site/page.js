@@ -1,6 +1,8 @@
 // The page is written in English; French and German replace the texts, key by key.
 const TEXTS = {
   fr: {
+    joinPowered: 'Propulsé par GitHub.', joinText: 'Le projet te plaît ? Mets-lui une étoile et rejoins la communauté des parents (et partenaires) désespérés qui vivent avec l’évitement des demandes 😊',
+    joinStar: 'Mettre une étoile sur GitHub',
     navParents: 'Pour les parents', navNeeds: 'Ce qu’il faut', navGuides: 'Guides',
     title: '« Tu t’es brossé les dents ? » Maintenant, c’est le mur qui demande.',
     lead: 'Kids-TaDa est un écran à la maison où les enfants voient ce qu’il y a à faire et le cochent eux-mêmes. Ils gagnent des pièces, tu répètes moins.',
@@ -34,6 +36,8 @@ const TEXTS = {
     installGuide: 'Lire le guide pas à pas', guidesTitle: 'Guides', guidesNote: 'En anglais, sur GitHub.', footer: 'Fait par une famille pour son propre mur.', contribute: 'Contribuer',
   },
   de: {
+    joinPowered: 'Läuft mit GitHub.', joinText: 'Gefällt dir das Projekt? Gib ihm einen Stern und komm in die Gemeinschaft verzweifelter Eltern (und Partner), die mit Anforderungsvermeidung leben 😊',
+    joinStar: 'Stern auf GitHub geben',
     navParents: 'Für Eltern', navNeeds: 'Was du brauchst', navGuides: 'Anleitungen',
     title: '„Hast du Zähne geputzt?“ Jetzt fragt die Wand.',
     lead: 'Kids-TaDa ist ein Bildschirm bei euch zu Hause. Kinder sehen dort, was zu tun ist, und haken es selbst ab. Sie verdienen Münzen, du wiederholst dich seltener.',
