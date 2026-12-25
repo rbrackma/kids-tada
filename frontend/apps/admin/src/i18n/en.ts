@@ -193,10 +193,10 @@ export const en: Same<typeof fr> = {
     debug: 'Debug',
   },
   // What each page is for, shown at its top: about two lines on a phone, 140 characters at most.
-  faq: { database: 'See the database', architecture: 'See the diagram', link: { releases: 'The releases', workflow: 'How the images are built', runs: 'The builds', guide: 'The guide to updates' } },
+  faq: { database: 'See the database', architecture: 'See the diagram', link: { demo: 'The demo', install: 'The installation guide', screens: 'Tablets and servers in detail', discussions: 'The discussions', releases: 'The releases', workflow: 'How the images are built', runs: 'The builds', guide: 'The guide to updates' } },
   pageIntro: {
     connections: 'The accounts Kids Tada is connected to, and the children each one manages. Tap a line to set it up.',
-    faq: 'Your passwords, the network, the family’s data, updates: the short answers.',
+    faq: 'Before you start, passwords, the network, the family’s data, updates, every day: the short answers.',
     today: 'What is waiting for your decision, and how each child is doing today.',
     tasks: 'Today’s tasks. Tick one for the child, or undo a tick made by mistake: the coin follows.',
     heroes: 'A mission with a countdown: stop an activity, or listen. Not done in time, it costs coins.',

@@ -2,6 +2,51 @@ import type { Same } from '../index'
 import type fr from './fr'
 
 const en: Same<typeof fr> = {
+  start: {
+    title: '👋 Before you start',
+    items: {
+      what: {
+        q: 'What is Kids-TaDa, and who is it for?',
+        a: 'A screen on the wall shows the children what there is to do. They tick it off themselves and earn coins. The parents prepare everything on their phone, in Admin.\n\nIt was made by a family that was tired of repeating itself. It can help when every request turns into a discussion, because the screen asks, not you. It is not a treatment and replaces no advice from a doctor or therapist.',
+      },
+      try: {
+        q: 'Can I try it without installing anything?',
+        a: 'Yes. The demo on kidstada.fr shows the children’s screen and Admin, with a made-up family. Touch everything: nothing you change is kept.',
+      },
+      tablet: {
+        q: 'Which tablet do I need?',
+        a: 'A 10 to 14 inch tablet, hung vertically: Android with Chrome 84 or later, or an iPad with iOS 14.5 or later. A Chromebook or a PC works too: it only has to open a web page.\n\nA phone is too narrow for the children’s screen. For Admin it is just right.',
+      },
+      server: {
+        q: 'Does it work without a NAS?',
+        a: 'Yes, but something at home has to be on all the time: a NAS or a small computer, with Docker and an Intel or AMD processor. 4 GB of memory is recommended.\n\nA Raspberry Pi can be the screen, but not the server. Only a Synology NAS is used every day so far; other computers should work, but are less tried.',
+      },
+      hard: {
+        q: 'Is it hard to install?',
+        a: 'You need somebody who isn’t afraid of typing a few commands on the NAS or computer. After that, the screen guides you, and everything else is done with a finger in Admin.',
+      },
+      google: {
+        q: 'Do I need a Google account?',
+        a: 'No. Lists can be made in Admin → Family → Lists. Google Tasks is an option, to manage tasks from anywhere.',
+      },
+      choose: {
+        q: 'Do I have to connect the school, Steam or Google?',
+        a: 'No. Tasks, coins and rewards work on their own. You add the rest only if you want it: school (Pronote, Schulmanager), screen time (Steam, Google Family Link, Microsoft Family Safety), scanner, OneDrive.',
+      },
+      language: {
+        q: 'Which languages does it speak?',
+        a: 'French, English and German. You choose one for the household in Admin → System → Language. What you type yourself, such as the tasks, stays as you wrote it. The guides on GitHub are in English.',
+      },
+      cost: {
+        q: 'What does it cost?',
+        a: 'Kids-TaDa itself: nothing, and there are no ads. It is open source: you can use it, copy it and improve it.\n\nYou do need the NAS or computer, and a tablet. The 14-inch Android tablet in our home cost about 250 €.',
+      },
+      ask: {
+        q: 'I can’t find my answer. Where can I ask?',
+        a: 'In the project’s discussions on GitHub, in English, French or German. You need a free GitHub account to write. Everything there is public: leave out children’s names, photos and schools.',
+      },
+    },
+  },
   passwords: {
     title: '🔒 My passwords',
     items: {
@@ -82,7 +127,7 @@ const en: Same<typeof fr> = {
       },
       new: {
         q: 'What is new in a release?',
-        a: 'Each release has its page on GitHub, with the list of changes. Compare its number with yours: in Admin, it is below the menu, next to “kids-tada-backend” and “kids-tada-admin-ui” (on a phone, tap ☰).\n\nAs long as the project is private, GitHub asks for an account that has access to it.',
+        a: 'Each release has its page on GitHub, with the list of changes. Compare its number with yours: in Admin, it is below the menu, next to “kids-tada-backend” and “kids-tada-admin-ui” (on a phone, tap ☰).',
       },
       database: {
         q: 'Why do I have to update the database?',
@@ -103,9 +148,17 @@ const en: Same<typeof fr> = {
         q: 'A child ticked a task by mistake.',
         a: 'Admin → Family → Tasks: undo the tick. The coin is taken back, and the task returns to the kiosk.',
       },
-      google: {
-        q: 'Do I need a Google account?',
-        a: 'No. Lists can be made in Admin → Family → Lists. Google Tasks is an option, to manage tasks from anywhere.',
+      pretend: {
+        q: 'My child ticks tasks without doing them.',
+        a: 'Undo the tick in Admin → Family → Tasks: the coin is taken back.\n\nIf it happens often, switch on “Strict mode” in Admin → System → Children, under their name: after tapping a task, they have to wait, then confirm.',
+      },
+      coins: {
+        q: 'What are the coins for?',
+        a: 'For what you decide: an ice cream, a film, a later bedtime. Make the rewards and their price in Admin → Family → Rewards, and tap “Use” there when one is taken.',
+      },
+      time: {
+        q: 'Can a finished list give screen time?',
+        a: 'Yes: choose the list and the minutes in Admin → Family → Screens. With Steam, Google Family Link or Microsoft Family Safety connected, the time can be added by itself. Without them, you give it by hand.',
       },
       offline: {
         q: 'Does it work without the internet?',
@@ -122,10 +175,6 @@ const en: Same<typeof fr> = {
       power: {
         q: 'What about after a power cut?',
         a: 'Nothing to do. Kids-TaDa starts again with the NAS, and the kiosk reconnects by itself.',
-      },
-      cost: {
-        q: 'What does it cost?',
-        a: 'Nothing. Kids-TaDa is open source: you can use it, copy it and improve it.',
       },
     },
   },

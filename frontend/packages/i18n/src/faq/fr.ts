@@ -4,6 +4,51 @@
 // A blank line (\n\n) starts a new paragraph.
 
 const fr = {
+  start: {
+    title: '👋 Avant de commencer',
+    items: {
+      what: {
+        q: 'Kids-TaDa, c’est quoi, et pour qui ?',
+        a: 'Un écran au mur montre aux enfants ce qu’il y a à faire. Ils le cochent eux-mêmes et gagnent des pièces. Les parents préparent tout sur leur téléphone, dans Admin.\n\nIl a été fait par une famille fatiguée de se répéter. Il peut aider quand chaque demande devient une discussion, car c’est l’écran qui demande, pas toi. Ce n’est pas un traitement, et il ne remplace pas l’avis d’un médecin ou d’un thérapeute.',
+      },
+      try: {
+        q: 'Puis-je l’essayer sans rien installer ?',
+        a: 'Oui. La démo sur kidstada.fr montre l’écran des enfants et Admin, avec une famille inventée. Touche à tout : rien de ce que tu changes n’est gardé.',
+      },
+      tablet: {
+        q: 'Quelle tablette me faut-il ?',
+        a: 'Une tablette de 10 à 14 pouces, accrochée à la verticale : Android avec Chrome 84 ou plus récent, ou un iPad avec iOS 14.5 ou plus récent. Un Chromebook ou un PC marche aussi : il suffit d’ouvrir une page web.\n\nUn téléphone est trop étroit pour l’écran des enfants. Pour Admin, il est parfait.',
+      },
+      server: {
+        q: 'Est-ce que ça marche sans NAS ?',
+        a: 'Oui, mais il faut chez toi un appareil toujours allumé : un NAS ou un petit ordinateur, avec Docker et un processeur Intel ou AMD. 4 Go de mémoire sont conseillés.\n\nUn Raspberry Pi peut servir d’écran, mais pas de serveur. Seul un NAS Synology sert tous les jours pour l’instant ; d’autres ordinateurs devraient marcher, mais sont moins essayés.',
+      },
+      hard: {
+        q: 'Est-ce difficile à installer ?',
+        a: 'Il faut quelqu’un qui n’a pas peur de taper quelques commandes sur le NAS ou l’ordinateur. Ensuite, l’écran te guide, et tout le reste se fait du bout du doigt dans Admin.',
+      },
+      google: {
+        q: 'Ai-je besoin d’un compte Google ?',
+        a: 'Non. Les listes se créent dans Admin → Famille → Listes. Google Tasks est un choix, pour gérer les tâches de n’importe où.',
+      },
+      choose: {
+        q: 'Dois-je relier l’école, Steam ou Google ?',
+        a: 'Non. Les tâches, les pièces et les récompenses marchent toutes seules. Tu ajoutes le reste seulement si tu veux : l’école (Pronote, Schulmanager), le temps d’écran (Steam, Google Family Link, Microsoft Family Safety), le scanner, OneDrive.',
+      },
+      language: {
+        q: 'Quelles langues parle-t-il ?',
+        a: 'Français, anglais et allemand. Tu en choisis une pour la maison dans Admin → Système → Langue. Ce que tu écris toi-même, comme les tâches, reste tel quel. Les guides sur GitHub sont en anglais.',
+      },
+      cost: {
+        q: 'Combien ça coûte ?',
+        a: 'Kids-TaDa lui-même : rien, et sans publicité. C’est un projet libre : tu peux l’utiliser, le copier et l’améliorer.\n\nIl te faut par contre le NAS ou l’ordinateur, et une tablette. Chez nous, la tablette Android de 14 pouces a coûté environ 250 €.',
+      },
+      ask: {
+        q: 'Je ne trouve pas ma réponse. Où demander ?',
+        a: 'Dans les discussions du projet sur GitHub, en français, en anglais ou en allemand. Pour écrire, il faut un compte GitHub, gratuit. Tout y est public : ne donne pas le nom, la photo ou l’école des enfants.',
+      },
+    },
+  },
   passwords: {
     title: '🔒 Mes mots de passe',
     items: {
@@ -84,7 +129,7 @@ const fr = {
       },
       new: {
         q: 'Quoi de neuf dans une version ?',
-        a: 'Chaque version a sa page sur GitHub, avec la liste des changements. Compare son numéro à celui de ton installation : dans Admin, il est sous le menu, à côté de « kids-tada-backend » et « kids-tada-admin-ui » (sur un téléphone, touche ☰).\n\nTant que le projet est privé, GitHub demande un compte qui y a accès.',
+        a: 'Chaque version a sa page sur GitHub, avec la liste des changements. Compare son numéro à celui de ton installation : dans Admin, il est sous le menu, à côté de « kids-tada-backend » et « kids-tada-admin-ui » (sur un téléphone, touche ☰).',
       },
       database: {
         q: 'Pourquoi dois-je mettre à jour la base de données ?',
@@ -105,9 +150,17 @@ const fr = {
         q: 'Un enfant a coché une tâche par erreur.',
         a: 'Admin → Famille → Tâches : annule le clic. La pièce est reprise, et la tâche revient à l’écran.',
       },
-      google: {
-        q: 'Ai-je besoin d’un compte Google ?',
-        a: 'Non. Les listes se créent dans Admin → Famille → Listes. Google Tasks est un choix, pour gérer les tâches de n’importe où.',
+      pretend: {
+        q: 'Mon enfant coche des tâches sans les faire.',
+        a: 'Annule le clic dans Admin → Famille → Tâches : la pièce est reprise.\n\nSi ça arrive souvent, active le « Mode strict » dans Admin → Système → Enfants, sous son prénom : après avoir touché une tâche, il faut attendre, puis confirmer.',
+      },
+      coins: {
+        q: 'À quoi servent les pièces ?',
+        a: 'À ce que tu décides : une glace, un film, un coucher plus tard. Crée les récompenses et leur prix dans Admin → Famille → Cadeaux, et touche « Utiliser » quand l’une est prise.',
+      },
+      time: {
+        q: 'Une liste finie peut-elle donner du temps d’écran ?',
+        a: 'Oui : choisis la liste et les minutes dans Admin → Famille → Écrans. Avec Steam, Google Family Link ou Microsoft Family Safety, le temps peut s’ajouter tout seul. Sans eux, tu le donnes à la main.',
       },
       offline: {
         q: 'Est-ce que ça marche sans internet ?',
@@ -124,10 +177,6 @@ const fr = {
       power: {
         q: 'Et après une coupure de courant ?',
         a: 'Rien à faire. Kids-TaDa redémarre avec le NAS, et l’écran se reconnecte seul.',
-      },
-      cost: {
-        q: 'Combien ça coûte ?',
-        a: 'Rien. Kids-TaDa est un projet libre : tu peux l’utiliser, le copier et l’améliorer.',
       },
     },
   },

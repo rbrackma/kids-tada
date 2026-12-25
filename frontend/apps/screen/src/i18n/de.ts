@@ -244,7 +244,7 @@ export const de: Same<typeof fr> = {
       privacy: 'Die Frage enthält die Namen der Module, sonst nichts über euer Zuhause. Nichts wird gesendet, bevor du eine KI öffnest.',
     },
     page: { database: 'Datenbank ansehen', architecture: 'Schaubild ansehen' },
-    link: { releases: 'Die Versionen', workflow: 'Wie die Images gebaut werden', runs: 'Die Builds', guide: 'Die Anleitung zu Updates' },
+    link: { demo: 'Die Demo', install: 'Die Installationsanleitung', screens: 'Tablets und Server im Detail', discussions: 'Die Diskussionen', releases: 'Die Versionen', workflow: 'Wie die Images gebaut werden', runs: 'Die Builds', guide: 'Die Anleitung zu Updates' },
     pointer: 'Hilfe, Module und Dokumentation findest du hier',
     pointerDismiss: 'Verstanden',
   },

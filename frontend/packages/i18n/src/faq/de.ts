@@ -2,6 +2,51 @@ import type { Same } from '../index'
 import type fr from './fr'
 
 const de: Same<typeof fr> = {
+  start: {
+    title: '👋 Bevor du anfängst',
+    items: {
+      what: {
+        q: 'Was ist Kids-TaDa, und für wen ist es?',
+        a: 'Ein Bildschirm an der Wand zeigt den Kindern, was zu tun ist. Sie haken es selbst ab und verdienen Münzen. Die Eltern bereiten alles auf dem Handy vor, in Admin.\n\nGemacht hat es eine Familie, die es leid war, sich zu wiederholen. Es kann helfen, wenn jede Bitte zur Diskussion wird, denn der Bildschirm fragt, nicht du. Es ist keine Behandlung und ersetzt keinen ärztlichen oder therapeutischen Rat.',
+      },
+      try: {
+        q: 'Kann ich es ausprobieren, ohne etwas zu installieren?',
+        a: 'Ja. Die Demo auf kidstada.fr zeigt den Bildschirm der Kinder und Admin, mit einer erfundenen Familie. Tippe alles an: Nichts, was du änderst, bleibt gespeichert.',
+      },
+      tablet: {
+        q: 'Welches Tablet brauche ich?',
+        a: 'Ein Tablet mit 10 bis 14 Zoll, hochkant aufgehängt: Android mit Chrome 84 oder neuer, oder ein iPad mit iOS 14.5 oder neuer. Ein Chromebook oder PC geht auch: Er muss nur eine Webseite öffnen.\n\nEin Handy ist für den Bildschirm der Kinder zu schmal. Für Admin ist es genau richtig.',
+      },
+      server: {
+        q: 'Funktioniert es ohne NAS?',
+        a: 'Ja, aber zu Hause muss etwas immer eingeschaltet sein: ein NAS oder ein kleiner Computer, mit Docker und einem Intel- oder AMD-Prozessor. 4 GB Arbeitsspeicher sind empfohlen.\n\nEin Raspberry Pi kann der Bildschirm sein, aber nicht der Server. Täglich läuft bisher nur ein Synology-NAS; andere Computer sollten gehen, sind aber weniger erprobt.',
+      },
+      hard: {
+        q: 'Ist die Installation schwierig?',
+        a: 'Du brauchst jemanden, der keine Angst hat, ein paar Befehle auf dem NAS oder Computer einzutippen. Danach führt dich der Bildschirm, und alles andere geht mit dem Finger in Admin.',
+      },
+      google: {
+        q: 'Brauche ich ein Google-Konto?',
+        a: 'Nein. Listen legst du in Admin → Familie → Listen an. Google Tasks ist eine Möglichkeit, Aufgaben von überall zu verwalten.',
+      },
+      choose: {
+        q: 'Muss ich Schule, Steam oder Google verbinden?',
+        a: 'Nein. Aufgaben, Münzen und Belohnungen funktionieren allein. Den Rest fügst du nur hinzu, wenn du willst: Schule (Pronote, Schulmanager), Bildschirmzeit (Steam, Google Family Link, Microsoft Family Safety), Scanner, OneDrive.',
+      },
+      language: {
+        q: 'Welche Sprachen spricht es?',
+        a: 'Deutsch, Englisch und Französisch. Du wählst eine für den Haushalt in Admin → System → Sprache. Was du selbst schreibst, etwa die Aufgaben, bleibt, wie es ist. Die Anleitungen auf GitHub sind auf Englisch.',
+      },
+      cost: {
+        q: 'Was kostet es?',
+        a: 'Kids-TaDa selbst: nichts, und ohne Werbung. Es ist ein freies Projekt: Du kannst es nutzen, kopieren und verbessern.\n\nDu brauchst aber das NAS oder den Computer, und ein Tablet. Das 14-Zoll-Android-Tablet bei uns hat etwa 250 € gekostet.',
+      },
+      ask: {
+        q: 'Ich finde meine Antwort nicht. Wo kann ich fragen?',
+        a: 'In den Diskussionen des Projekts auf GitHub, auf Deutsch, Englisch oder Französisch. Zum Schreiben brauchst du ein kostenloses GitHub-Konto. Dort ist alles öffentlich: Nenne keine Namen, Fotos oder Schulen von Kindern.',
+      },
+    },
+  },
   passwords: {
     title: '🔒 Meine Passwörter',
     items: {
@@ -82,7 +127,7 @@ const de: Same<typeof fr> = {
       },
       new: {
         q: 'Was ist neu in einer Version?',
-        a: 'Jede Version hat ihre Seite auf GitHub, mit der Liste der Änderungen. Vergleiche ihre Nummer mit deiner: In Admin steht sie unter dem Menü, neben „kids-tada-backend“ und „kids-tada-admin-ui“ (auf dem Handy: ☰).\n\nSolange das Projekt privat ist, verlangt GitHub ein Konto mit Zugang.',
+        a: 'Jede Version hat ihre Seite auf GitHub, mit der Liste der Änderungen. Vergleiche ihre Nummer mit deiner: In Admin steht sie unter dem Menü, neben „kids-tada-backend“ und „kids-tada-admin-ui“ (auf dem Handy: ☰).',
       },
       database: {
         q: 'Warum muss ich die Datenbank aktualisieren?',
@@ -103,9 +148,17 @@ const de: Same<typeof fr> = {
         q: 'Ein Kind hat eine Aufgabe versehentlich abgehakt.',
         a: 'Admin → Familie → Aufgaben: mach den Klick rückgängig. Die Münze wird zurückgenommen, und die Aufgabe erscheint wieder.',
       },
-      google: {
-        q: 'Brauche ich ein Google-Konto?',
-        a: 'Nein. Listen legst du in Admin → Familie → Listen an. Google Tasks ist eine Möglichkeit, Aufgaben von überall zu verwalten.',
+      pretend: {
+        q: 'Mein Kind hakt Aufgaben ab, ohne sie zu machen.',
+        a: 'Mach den Klick in Admin → Familie → Aufgaben rückgängig: Die Münze wird zurückgenommen.\n\nPassiert es oft, schalte in Admin → System → Kinder beim Namen des Kindes den „Strengen Modus“ ein: Nach dem Antippen einer Aufgabe heißt es warten und dann bestätigen.',
+      },
+      coins: {
+        q: 'Wofür sind die Münzen?',
+        a: 'Für das, was du entscheidest: ein Eis, ein Film, später ins Bett. Lege die Belohnungen und ihren Preis in Admin → Familie → Prämien an und tippe dort auf „Einlösen“, wenn eine genommen wird.',
+      },
+      time: {
+        q: 'Kann eine fertige Liste Bildschirmzeit geben?',
+        a: 'Ja: Wähle die Liste und die Minuten in Admin → Familie → Bildschirm. Mit Steam, Google Family Link oder Microsoft Family Safety kann die Zeit von selbst dazukommen. Ohne sie gibst du sie von Hand.',
       },
       offline: {
         q: 'Funktioniert es ohne Internet?',
@@ -122,10 +175,6 @@ const de: Same<typeof fr> = {
       power: {
         q: 'Und nach einem Stromausfall?',
         a: 'Nichts zu tun. Kids-TaDa startet mit dem NAS neu, und der Bildschirm verbindet sich von selbst.',
-      },
-      cost: {
-        q: 'Was kostet es?',
-        a: 'Nichts. Kids-TaDa ist ein freies Projekt: Du kannst es nutzen, kopieren und verbessern.',
       },
     },
   },
