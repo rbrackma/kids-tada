@@ -2,7 +2,7 @@
 const TEXTS = {
   fr: {
     joinPowered: 'Propulsé par GitHub.', joinText: 'Le projet te plaît ? Mets-lui une étoile et rejoins la communauté des parents (et partenaires) désespérés qui vivent avec l’évitement des demandes 😊',
-    joinStar: 'Mettre une étoile sur GitHub',
+    joinStar: 'Mettre une étoile', joinTalk: 'Rejoindre',
     navParents: 'Pour les parents', navNeeds: 'Ce qu’il faut', navGuides: 'Guides',
     title: '« Tu t’es brossé les dents ? » Maintenant, c’est le mur qui demande.',
     lead: 'Kids-TaDa est un écran à la maison où les enfants voient ce qu’il y a à faire et le cochent eux-mêmes. Ils gagnent des pièces, tu répètes moins.',
@@ -37,7 +37,7 @@ const TEXTS = {
   },
   de: {
     joinPowered: 'Läuft mit GitHub.', joinText: 'Gefällt dir das Projekt? Gib ihm einen Stern und komm in die Gemeinschaft verzweifelter Eltern (und Partner), die mit Anforderungsvermeidung leben 😊',
-    joinStar: 'Stern auf GitHub geben',
+    joinStar: 'Stern geben', joinTalk: 'Mitreden',
     navParents: 'Für Eltern', navNeeds: 'Was du brauchst', navGuides: 'Anleitungen',
     title: '„Hast du Zähne geputzt?“ Jetzt fragt die Wand.',
     lead: 'Kids-TaDa ist ein Bildschirm bei euch zu Hause. Kinder sehen dort, was zu tun ist, und haken es selbst ab. Sie verdienen Münzen, du wiederholst dich seltener.',

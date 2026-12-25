@@ -21,7 +21,8 @@ back. This page says how.
 
 | You have… | Do this |
 |---|---|
-| A question, or you're stuck setting it up | Read [Get started](docs/how-to/get-started.md) first. Its troubleshooting table covers the usual traps. Still stuck? [Open an issue](https://github.com/rbrackma/kids-tada/issues). |
+| A question, or you're stuck setting it up | Read [Get started](docs/how-to/get-started.md) first. Its troubleshooting table covers the usual traps. Still stuck? [Ask in Discussions](https://github.com/rbrackma/kids-tada/discussions/categories/q-a). |
+| Something to tell or ask other families | [Discussions](https://github.com/rbrackma/kids-tada/discussions). It is public: no children's names, photos or school. |
 | A bug | [Open an issue](https://github.com/rbrackma/kids-tada/issues): what you did, what you expected, what happened, the version (bottom of the kiosk) and the backend's logs. |
 | An idea | Open an issue first, so we can agree on it before you write code. |
 | A fix or a feature | Fork, branch, pull request, as below. |
