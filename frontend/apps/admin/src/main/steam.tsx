@@ -25,7 +25,8 @@ type Day = { day: number; minutes: number | null; hours: Hours }  // day: 0 = Su
 type Schedule = {
   child: string; limits_on: boolean; days: Day[]
   // `locked`: Family Safety only (a parent locked the PC, ADR-0066).
-  today: { day: number; minutes: number | null; playable: boolean; locked?: boolean; extra: { minutes: number | null; until: string } | null }
+  // `hours`: what applies today, extra time included. Not sent by Family Safety, nor by an older Steam module.
+  today: { day: number; minutes: number | null; hours?: Hours; playable: boolean; locked?: boolean; extra: { minutes: number | null; until: string } | null }
 }
 type Status = {
   configured_children: string[]; signed_in: boolean; sign_in_valid: boolean | null
@@ -198,7 +199,7 @@ export function ChildPlaytime({ child, service }: { child: ChildSummary; service
             {t('steam.todayIs', { day: t('lists.dayNames').split(',')[mondayFirst(today.day)] })}
           </span>
           {' — '}{saved.limits_on ? minutesText(today.minutes, t) : t('steam.limitsOff')}
-          {saved.limits_on && ` · ${hoursText(saved.days[today.day].hours, t)}`}
+          {saved.limits_on && ` · ${hoursText(today.hours ?? saved.days[today.day].hours, t)}`}
           {today.extra && (
             <span className="text-sky-800"> · {t('steam.extraUntil', {
               time: new Date(today.extra.until).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),

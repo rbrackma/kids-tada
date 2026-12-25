@@ -64,6 +64,8 @@ function allTrips(w: Words, lang: Lang): Trip[] {
   const card = (child: string) => () => inColumn(child, 'tasks', col => all('.animate-pulse', col).find(e => e.className.includes('sky')) ?? null)
   const granted = (list: string) => () => s().screenTime.some(r => r.listId === list && r.status === 'granted')
   const playtime = () => all('h2').find(e => e.textContent?.includes(w.playtimeTitle)) ?? null
+  // The last button of its header: 🔄 stands before it.
+  const closePlaytime = () => { const header = playtime()?.parentElement; return header ? all('button', header).pop() ?? null : null }
   const openPlaytime = (child: string) => () => labelled(w.playtimeButton, column(child) ?? undefined)
   const homeworkOpen = () => withText('button', w.homeworkDone)
   const running = (mode: string) => () => s().countdowns.some(c => c.mode === mode && !c.acknowledged && !c.penaltyApplied)
@@ -120,7 +122,7 @@ function allTrips(w: Words, lang: Lang): Trip[] {
         { side: 'kiosk', at: openPlaytime('Leo'), done: () => playtime() !== null,
           say: L('🎮 répond à « Il me reste combien de temps ? »', '🎮 answers “How much time do I have left?”', '🎮 beantwortet: „Wie viel Zeit habe ich noch?“'),
           next: L('Touche 🎮 à côté de Leo.', 'Tap 🎮 next to Leo.', 'Tipp auf 🎮 neben Leo.') },
-        { side: 'kiosk', at: () => playtime()?.parentElement?.querySelector('button') ?? null, done: () => playtime() === null,
+        { side: 'kiosk', at: closePlaytime, done: () => playtime() === null,
           say: L('En haut, ce que Leo peut encore gagner. Dessous, le temps qui reste sur chaque appareil.', 'At the top, what Leo can still earn. Below, the time left on each device.', 'Oben steht, was Leo noch verdienen kann. Darunter die restliche Zeit auf jedem Gerät.'),
           next: L('Regarde, puis ferme.', 'Have a look, then close.', 'Schau es dir an und schließ das Fenster.') },
         { side: 'kiosk', look: () => labelled(w.heroLeo),
@@ -209,7 +211,7 @@ function allTrips(w: Words, lang: Lang): Trip[] {
           say: L('C’est fait, sans qu’un parent s’en occupe.', 'Done, without a parent lifting a finger.', 'Erledigt, ohne dass Eltern etwas tun müssen.'),
           why: L('Kids-TaDa a demandé à Microsoft Family Safety d’ajouter 20 minutes, puis a vérifié.', 'Kids-TaDa asked Microsoft Family Safety to add 20 minutes, then checked.', 'Kids-TaDa hat Microsoft Family Safety um 20 Minuten mehr gebeten und es dann geprüft.'),
           next: L('Touche 🎮 à côté de Leo.', 'Tap 🎮 next to Leo.', 'Tipp auf 🎮 neben Leo.') },
-        { side: 'kiosk', at: () => playtime()?.parentElement?.querySelector('button') ?? null, done: () => playtime() === null,
+        { side: 'kiosk', at: closePlaytime, done: () => playtime() === null,
           say: L('Le PC, Steam et la tablette : ce qui reste aujourd’hui, au même endroit.', 'PC, Steam and tablet: what is left today, all in one place.', 'PC, Steam und Tablet: was heute noch übrig ist, an einem Ort.'),
           next: L('Regarde, puis ferme.', 'Have a look, then close.', 'Schau es dir an und schließ das Fenster.') },
       ],

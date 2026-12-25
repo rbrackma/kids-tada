@@ -25,7 +25,9 @@ from app.services.baselines import ensure_baseline, played_days
 from app.services.games import ensure_game_baselines, names, played_games
 from app.services.grants import _grant_lock
 from app.services.steam_client import (
+    ALL_DAY_MASK,
     UNLIMITED_MINUTES,
+    Playtime,
     PlaytimeDay,
     SteamAuthError,
     SteamClient,
@@ -33,6 +35,7 @@ from app.services.steam_client import (
     hours_from_mask,
     mask_from_hours,
     next_midnight,
+    parse_playtime,
     steam_weekday,
     today_limit,
     with_temporary,
@@ -52,6 +55,7 @@ class Day(BaseModel):
 class Today(BaseModel):
     day: int
     minutes: int | None  # what applies right now (override included); None = no limit
+    hours: dict  # the allowed hours that apply right now (override included)
     playable: bool  # False when today's allowed hours are "None": minutes can't be used
     extra: dict | None  # running one-day override: {minutes, until}
 
@@ -111,8 +115,32 @@ def _schedule(child: str, client: SteamClient) -> Schedule:
                 hours=hours_from_mask(d.windows))
             for i, d in enumerate(p.days)
         ],
-        today=Today(day=index, minutes=limit.minutes, playable=not p.apply or windows != 0, extra=extra),
+        today=Today(day=index, minutes=limit.minutes, hours=hours_from_mask(windows), playable=not p.apply or windows != 0, extra=extra),
     )
+
+
+def _today_follows(current: Playtime, days: list[PlaytimeDay], now: datetime) -> PlaytimeDay | None:
+    """What today's running override becomes when the week changes, or None without one.
+
+    An override holds its own hours and minutes, and Steam looks at nothing else until midnight: left
+    alone, a new week would only count from tomorrow. So today takes the new hours, and the minutes
+    earned or added stay on top of the new limit. Only hours a parent opened for today alone (« Autoriser
+    quand même ») stay open, as long as today's own hours aren't what changed."""
+    running = today_limit(current, now)
+    if not running.temporary:
+        return None
+    old, new = current.days[steam_weekday(now)], days[steam_weekday(now)]
+    opened = running.windows == ALL_DAY_MASK and old.windows not in (None, ALL_DAY_MASK)
+    windows = running.windows if opened and new.windows == old.windows else new.windows
+    minutes = UNLIMITED_MINUTES if running.minutes is None else running.minutes
+    if new.minutes != old.minutes:
+        if new.minutes is None or new.minutes >= UNLIMITED_MINUTES:
+            minutes = UNLIMITED_MINUTES
+        else:
+            unlimited = old.minutes is None or old.minutes >= UNLIMITED_MINUTES
+            extra = 0 if unlimited or running.minutes is None else max(0, running.minutes - old.minutes)
+            minutes = min(new.minutes + extra, UNLIMITED_MINUTES)
+    return PlaytimeDay(windows, minutes)
 
 
 def _http_error(exc: SteamError) -> HTTPException:
@@ -148,11 +176,16 @@ def put_schedule(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         try:
-            client.set_settings(steamid, with_weekly(current, payload.limits_on, days), read_pin())
+            fields = with_weekly(current, payload.limits_on, days)
+            today = _today_follows(current, days, _now_local())
+            if today is not None:
+                expires = datetime.fromtimestamp(current.temporary_expires or 0, UTC)
+                fields = with_temporary(parse_playtime(fields), today.minutes, today.windows, expires)
+            client.set_settings(steamid, fields, read_pin())
             after = client.get_playtime(steamid)
         except SteamError as exc:
             raise _http_error(exc) from exc
-        if after.apply != payload.limits_on or list(after.days) != days:
+        if after.apply != payload.limits_on or list(after.days) != days or (today is not None and after.temporary != today):
             raise HTTPException(
                 status_code=502, detail="Steam accepted the change but doesn't show it.",
                 headers={"X-Error-Code": "not_shown"},

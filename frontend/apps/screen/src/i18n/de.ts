@@ -133,6 +133,7 @@ export const de: Same<typeof fr> = {
     title: 'Meine Bildschirmzeit heute',
     close: 'Schließen',
     offline: 'Gerade keine Neuigkeiten.',
+    updatedAt: 'Stand: {time} Uhr.',
     hoursAll: 'Den ganzen Tag verfügbar',
     hoursNone: 'Heute nicht verfügbar',
     hoursRange: 'Zeitfenster: von {from} bis {to}',

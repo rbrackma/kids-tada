@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocale } from '@kids-tada/i18n'
 import { useT } from './i18n'
 
 // A small 🎮 next to the child's name: tapping it shows today's play time in each place the
@@ -11,7 +12,7 @@ import { useT } from './i18n'
 // token or account name. The services behind it can take seconds to answer, so the button doesn't
 // wait for them: `/playtime/linked` says at once whether the child has a 🎮, and the numbers come in the
 // background. Never put in the kiosk's offline cache (kiosk-cache-safe-changes), so a kiosk with
-// no network simply has no 🎮.
+// no network simply has no 🎮. 🔄 in the window asks again, for minutes just earned.
 
 type Hours = { mode: 'all' } | { mode: 'none' } | { mode: 'range'; from: string; to: string } | { mode: 'custom'; ranges: string[][] }
 type Provider = {
@@ -73,15 +74,18 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
   const [data, setData] = useState<Playtime | null>(null)
   const [linked, setLinked] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState(false)
   const t = useT()
 
   const load = useCallback(() => {
     setLoading(true)
     fetch(`${api}/kiosk/children/${childId}/playtime`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (d) setData(d) }) // one failed refresh doesn't take the button away
-      .catch(() => {})
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`playtime ${r.status}`))))
+      .then(d => { setData(d); setUpdatedAt(new Date()); setFailed(false) })
+      // One failed refresh doesn't take the button or the last numbers away; the window says they are old.
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false))
   }, [api, childId])
 
@@ -112,16 +116,23 @@ export function PlaytimeButton({ api, childId, sectionIndex }: {
       >
         🎮
       </button>
-      {open && createPortal(<PlaytimeDialog data={data} loading={loading} sectionIndex={sectionIndex} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal((
+        <PlaytimeDialog
+          data={data} loading={loading} failed={failed} updatedAt={updatedAt} sectionIndex={sectionIndex}
+          onRefresh={load} onClose={() => setOpen(false)}
+        />
+      ), document.body)}
     </>
   )
 }
 
-function PlaytimeDialog({ data, loading, sectionIndex, onClose }: {
+function PlaytimeDialog({ data, loading, failed, updatedAt, sectionIndex, onRefresh, onClose }: {
   data: Playtime | null; loading: boolean // null: the numbers aren't there yet, or couldn't be had
-  sectionIndex: Map<string, number>; onClose: () => void
+  failed: boolean; updatedAt: Date | null // the last try got no answer; when the numbers shown were had
+  sectionIndex: Map<string, number>; onRefresh: () => void; onClose: () => void
 }) {
   const t = useT()
+  const locale = useLocale()
   // Only what can still be earned today, from lists on screen today: one big block each, with
   // every list to finish as its own bullet, so a child sees at once what to do for more play.
   const toEarn = (data?.earn ?? [])
@@ -150,10 +161,24 @@ function PlaytimeDialog({ data, loading, sectionIndex, onClose }: {
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white text-gray-800 rounded-3xl shadow-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 flex flex-col gap-4" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-between items-center">
-          <h2 className="text-xl font-bold">🎮 {t('playtime.title')}</h2>
-          <button onClick={onClose} className="text-2xl leading-none px-2 text-gray-400 hover:text-gray-700" aria-label={t('playtime.close')}>✕</button>
+        <div className="flex items-center gap-2">
+          <h2 className="flex-1 min-w-0 text-xl font-bold">🎮 {t('playtime.title')}</h2>
+          <button
+            onClick={onRefresh} disabled={loading} title={t('topbar.refresh')} aria-label={t('topbar.refresh')}
+            className="shrink-0 min-h-[2.75rem] px-3 flex items-center gap-1.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-900 font-semibold active:scale-95 disabled:opacity-60"
+          >
+            <span aria-hidden="true" className={loading ? 'animate-spin' : ''}>🔄</span><span className="hidden sm:inline">{t('topbar.refresh')}</span>
+          </button>
+          <button onClick={onClose} className="shrink-0 w-11 h-11 text-2xl leading-none text-gray-500 hover:text-gray-700" aria-label={t('playtime.close')}>✕</button>
         </div>
+        {data && updatedAt && (
+          <p role="status" className="-mt-3 text-sm text-gray-600">
+            {loading ? t('playtime.loading') : [
+              failed && t('playtime.offline'),
+              t('playtime.updatedAt', { time: updatedAt.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) }),
+            ].filter(Boolean).join(' ')}
+          </p>
+        )}
 
         {(toEarn.length > 0 || earnedLines.length > 0) && (
           <div className="flex flex-col gap-3">

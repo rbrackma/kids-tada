@@ -133,6 +133,7 @@ export const en: Same<typeof fr> = {
     title: 'My screen time today',
     close: 'Close',
     offline: 'No news for now.',
+    updatedAt: 'Updated at {time}.',
     hoursAll: 'Available all day',
     hoursNone: 'Not available today',
     hoursRange: 'Time slot: from {from} to {to}',

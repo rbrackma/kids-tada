@@ -1037,7 +1037,7 @@ export const en: Same<typeof fr> = {
     saved: 'Saved in {service}.',
     todayIs: 'Today ({day})',
     limitsOff: 'no limit (limits are off)',
-    limitsOffHelp: "While limits are off in {service}, time is unlimited: a reward adds nothing.",
+    limitsOffHelp: "While limits are off in {service}, time is unlimited and the hours below don't count: a reward adds nothing.",
     extraUntil: 'including extra time until {time}',
     notPlayable: "No hours allowed today: {name} can't play, even with extra minutes (a {service} reward earned today will be of no use). Change today's hours below to allow it.",
     added: '+{time} for today.',

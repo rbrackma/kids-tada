@@ -137,6 +137,7 @@ export const fr = {
     title: "Mon temps d'écran aujourd'hui",
     close: 'Fermer',
     offline: "Pas de nouvelles pour l'instant.",
+    updatedAt: 'Mis à jour à {time}.',
     hoursAll: 'Disponible toute la journée',
     hoursNone: "Pas disponible aujourd'hui",
     hoursRange: 'Plage horaire : de {from} à {to}',
