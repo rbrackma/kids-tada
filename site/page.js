@@ -1,4 +1,4 @@
-// The page is written in English; French and German replace the texts, key by key.
+// The page is written in English; French, German and Dutch replace the texts, key by key.
 const TEXTS = {
   fr: {
     joinPowered: 'Propulsé par GitHub.', joinText: 'Le projet te plaît ? Mets-lui une étoile et rejoins la communauté des parents (et partenaires) désespérés qui vivent avec l’évitement des demandes 😊',
@@ -70,6 +70,42 @@ const TEXTS = {
     upSoon: 'Kommt bald: Die fertigen Versionen sind noch nicht öffentlich. Bis dahin installierst du mit den drei Zeilen oben und aktualisierst mit diesen:', upGuide: 'So funktionieren die Updates',
     installGuide: 'Die Anleitung Schritt für Schritt lesen', guidesTitle: 'Anleitungen', guidesNote: 'Auf Englisch, auf GitHub.', footer: 'Von einer Familie für die eigene Wand gemacht.', contribute: 'Mitmachen',
   },
+  // Dutch as it is written in Belgium. The two demos do not speak it yet: they open in English (see demoLanguage).
+  nl: {
+    joinPowered: 'Draait op GitHub.', joinText: 'Vind je het project leuk? Geef het een ster en kom bij de gemeenschap van wanhopige ouders (en partners) die leven met vraagvermijding 😊',
+    joinStar: 'Geef een ster', joinTalk: 'Praat mee',
+    navParents: 'Voor ouders', navNeeds: 'Wat je nodig hebt', navGuides: 'Handleidingen',
+    title: '“Heb je je tanden gepoetst?” Nu is het de Kids-\u2060TaDa-kiosk aan de muur die het vraagt.',
+    lead: 'Kids-TaDa is een scherm bij jullie thuis waarop kinderen zien wat er te doen is en het zelf afvinken. Zij verdienen munten, jij moet jezelf minder herhalen.',
+    tryScreen: 'Probeer de demo', install: 'Thuis installeren', free: 'Gratis en open source. Geen account bij ons, geen reclame.',
+    tabletNote: 'Dit is het echte scherm, met een verzonnen gezin en voorlopig in het Engels. Vink maar iets af.',
+    dayTitle: 'Zo verloopt een namiddag',
+    day1: 'Jij schrijft de lijst, één keer', day1Text: '“Na school: boekentas leegmaken, kat eten geven, piano.” Op je gsm, voor de dagen die jij kiest. Lijsten uit Google Tasks werken ook.',
+    day2: 'Je kind vinkt af', day2Text: 'Elke taak levert een munt op en een vrolijke gif die jij eerst hebt goedgekeurd. Jij beslist wat de munten kopen: een ijsje, een film, later gaan slapen.',
+    day3: 'Een volledige lijst loont', day3Text: 'Twintig minuten extra op de tablet, de pc of Steam, vanzelf toegekend als jij dat wilt.',
+    parentsTitle: 'Al de rest gebeurt op je gsm', parentsText: 'Admin is de kant van de ouders. Kies een pagina en ze opent in de gsm. Het is een demo, voorlopig in het Engels: wat je verandert, wordt niet bewaard.',
+    pToday: 'Vandaag', pTodayText: 'Wat op jouw beslissing wacht, en hoe ver elk kind staat.', pLists: 'Lijsten', pListsText: 'De taken, de dagen, de volgorde.',
+    pScreens: 'Schermen', pScreensText: 'Limieten voor Family Link, Family Safety en Steam.', pStats: 'Statistieken', pStatsText: 'Taken, munten en speeltijd over de weken heen.',
+    pSchool: 'School', pSchoolText: 'Huiswerk en punten uit Pronote of Schulmanager.', pScans: 'Scans', pScansText: 'Werkblaadjes, gesorteerd per kind en per vak.',
+    openAdmin: 'Admin op volledig scherm openen',
+    homeTitle: 'Het woont bij jou thuis', home1: 'Je eigen server.', home1Text: 'Taken, munten en punten blijven op je NAS. Er is geen Kids-TaDa-cloud.',
+    home2: 'Alleen wat jij aanzet.', home2Text: 'School, Steam, Family Link, scanner, OneDrive: elke koppeling is optioneel en staat uit tot jij ze wilt.',
+    home3: 'Iedereen mag meelezen.', home3Text: 'Alle code staat op GitHub, onder de AGPL-licentie. Pas ze aan en stuur terug wat anderen ook leuk zouden vinden.',
+    navModules: 'Modules', modTitle: 'Opgebouwd uit modules', modText: 'Elke module is een Docker-container op je server, met één taak. De hoofdmodule beheert de taken en de munten en vraagt de andere wat ze nodig heeft. Valt er een uit, dan werkt de rest verder.',
+    modAlways: 'Altijd aanwezig', m1: 'Hoofdmodule', m1Text: 'Taken, munten, beloningen', m2: 'Scherm aan de muur', m2Text: 'Wat de kinderen zien', m3: 'Admin', m3Text: 'De kant van de ouders', m4: 'Updates', m4Text: 'Installeert nieuwe versies vanzelf',
+    modMore: 'Voeg toe wat je wilt', m5: 'School', m6: 'Schermtijd', m7: 'Scanner', m7Text: 'ScanSnap, gesorteerd per kind en per vak', m8: 'Bestanden', m8Text: 'OneDrive-mappen, altijd gesynchroniseerd',
+    modHow: 'Wie voor de server zorgt, voegt een module toe: de naam in een instellingenbestand zetten, één commando uitvoeren en dan in Admin aanmelden bij de dienst. De scanner en OneDrive vragen nog enkele extra instellingen.', modGuide: 'Een module toevoegen',
+    needsTitle: 'Wat je nodig hebt', nServer: 'Een server', nServerText: 'Een NAS of kleine computer die altijd aanstaat, met Docker en een processor van Intel of AMD. Bijvoorbeeld een NAS van Synology.',
+    nMemory: 'Geheugen', nMemoryText: '4 GB in de server. Kids-TaDa gebruikt daar 0,2 tot 0,6 GB van.', nDisk: 'Schijfruimte', nDiskText: '2 GB vrij, of 5 GB met alle modules. Een schatting, met wat marge.',
+    nScreen: 'Een scherm', nScreenText: 'Een tablet van 10 tot 14 inch, verticaal opgehangen: Android met Chrome 84 of recenter, of een iPad met iOS 14.5 of recenter.',
+    installTitle: 'Installeren', installText: 'Op je server, met Docker. Om te beginnen heb je geen Google-account en geen configuratie nodig; daarna wijst het scherm je de weg.',
+    upTitle: 'Daarna blijft het vanzelf up-to-date', up1: 'Nieuwe versies komen vanzelf.', up1Text: 'Watchtower, een klein hulpprogramma dat samen met Kids-TaDa wordt geïnstalleerd, kijkt om de vijf minuten op GitHub. Het haalt de nieuwe versie op en herstart alleen wat veranderd is.',
+    up2: 'Soms één tik.', up2Text: 'Heeft een versie een nieuw veld in de databank nodig, dan zegt het scherm aan de muur dat. Eén tik voegt het toe, en er wordt niets gewist.',
+    up3: 'Dat is zeldzaam.', up3Text: 'Bij ons thuis vroegen ongeveer 10 van de eerste 100 updates om die tik. De andere gingen ongemerkt voorbij.',
+    upHow: 'Om daarvan te profiteren, start je één keer met de kant-en-klare versies. Meer hoef je niet in te stellen:',
+    upSoon: 'Binnenkort: de kant-en-klare versies zijn nog niet openbaar. Installeer tot dan met de drie regels hierboven, en werk bij met deze:', upGuide: 'Hoe automatische updates werken',
+    installGuide: 'Lees de handleiding stap voor stap', guidesTitle: 'Handleidingen', guidesNote: 'In het Engels, op GitHub.', footer: 'Gemaakt door een gezin voor de eigen muur.', contribute: 'Meewerken',
+  },
 }
 const GUIDES = [
   ['get-started', 'Get started'], ['deploy-on-synology-nas', 'Deploy on a Synology NAS'], ['setup-android-tablet', 'Set up an Android tablet'], ['setup-chromebook', 'Set up a Chromebook'],
@@ -84,12 +120,15 @@ const frames = [...document.querySelectorAll('iframe[data-src]')]
 const pages = [...document.querySelectorAll('[data-page]')]
 let page = 'today'
 
+// The languages the kiosk and Admin speak; any other one opens them in English.
+const demoLanguage = lang => ['fr', 'en', 'de'].includes(lang) ? lang : 'en'
+
 function show(lang) {
-  document.documentElement.lang = lang
+  document.documentElement.lang = lang === 'nl' ? 'nl-BE' : lang
   for (const e of translated) e.textContent = TEXTS[lang]?.[e.dataset.t] ?? english[e.dataset.t]
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang))
-  for (const a of document.querySelectorAll('a[data-demo]')) a.href = `${a.getAttribute('href').split('?')[0]}?lang=${lang}`
-  for (const f of frames) f.src = `${f.dataset.src}?lang=${lang}${f.dataset.src === 'admin/' ? `#${page}` : ''}`
+  for (const a of document.querySelectorAll('a[data-demo]')) a.href = `${a.getAttribute('href').split('?')[0]}?lang=${demoLanguage(lang)}`
+  for (const f of frames) f.src = `${f.dataset.src}?lang=${demoLanguage(lang)}${f.dataset.src === 'admin/' ? `#${page}` : ''}`
 }
 
 document.querySelector('#guide-list').append(...GUIDES.map(([file, name]) => {
