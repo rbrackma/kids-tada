@@ -124,7 +124,7 @@ let page = 'today'
 const demoLanguage = lang => ['fr', 'en', 'de'].includes(lang) ? lang : 'en'
 
 function show(lang) {
-  document.documentElement.lang = lang === 'nl' ? 'nl-BE' : lang
+  document.documentElement.lang = lang
   for (const e of translated) e.textContent = TEXTS[lang]?.[e.dataset.t] ?? english[e.dataset.t]
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang))
   for (const a of document.querySelectorAll('a[data-demo]')) a.href = `${a.getAttribute('href').split('?')[0]}?lang=${demoLanguage(lang)}`
