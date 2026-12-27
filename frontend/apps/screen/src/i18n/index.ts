@@ -2,8 +2,9 @@ import { makeTranslate, useTranslator, type Key as KeyOf, type Language } from '
 import { de } from './de'
 import { en } from './en'
 import { fr } from './fr'
+import { nl } from './nl'
 
-const CATALOGS: Record<Language, typeof fr> = { fr, en, de }
+const CATALOGS: Record<Language, typeof fr> = { fr, en, de, nl }
 
 /** The name of a text, for a table that holds them. */
 export type Key = KeyOf<typeof fr>

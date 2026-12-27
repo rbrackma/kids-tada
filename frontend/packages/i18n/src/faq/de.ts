@@ -35,7 +35,7 @@ const de: Same<typeof fr> = {
       },
       language: {
         q: 'Welche Sprachen spricht es?',
-        a: 'Deutsch, Englisch und Französisch. Du wählst eine für den Haushalt in Admin → System → Sprache. Was du selbst schreibst, etwa die Aufgaben, bleibt, wie es ist. Die Anleitungen auf GitHub sind auf Englisch.',
+        a: 'Deutsch, Englisch, Französisch und Niederländisch. Du wählst eine für den Haushalt in Admin → System → Sprache. Was du selbst schreibst, etwa die Aufgaben, bleibt, wie es ist. Die Anleitungen auf GitHub sind auf Englisch.',
       },
       cost: {
         q: 'Was kostet es?',
@@ -43,7 +43,7 @@ const de: Same<typeof fr> = {
       },
       ask: {
         q: 'Ich finde meine Antwort nicht. Wo kann ich fragen?',
-        a: 'In den Diskussionen des Projekts auf GitHub, auf Deutsch, Englisch oder Französisch. Zum Schreiben brauchst du ein kostenloses GitHub-Konto. Dort ist alles öffentlich: Nenne keine Namen, Fotos oder Schulen von Kindern.',
+        a: 'In den Diskussionen des Projekts auf GitHub, auf Deutsch, Englisch, Französisch oder Niederländisch. Zum Schreiben brauchst du ein kostenloses GitHub-Konto. Dort ist alles öffentlich: Nenne keine Namen, Fotos oder Schulen von Kindern.',
       },
     },
   },
@@ -89,7 +89,7 @@ const de: Same<typeof fr> = {
       },
       child: {
         q: 'Kann mein Kind Admin öffnen?',
-        a: 'Ja, wenn es im WLAN ist und die Adresse kennt, außer du legst einen Code fest: Admin → System → Optionen → „Admin-Code“. Jedes Gerät fragt einmal danach, der Bildschirm der Kinder nie.\n\nOhne Code kann dort jeder Einstellungen ändern oder Münzen vergeben, aber nicht deine Passwörter lesen.',
+        a: 'Ja, wenn es im WLAN ist und die Adresse kennt, außer du legst einen Code fest: Admin → System → Sicherheit → „Admin-Code“. Jedes Gerät fragt einmal danach, der Bildschirm der Kinder nie.\n\nOhne Code kann dort jeder Einstellungen ändern oder Münzen vergeben, aber nicht deine Passwörter lesen.',
       },
       forgotten: {
         q: 'Ich habe den Admin-Code vergessen.',

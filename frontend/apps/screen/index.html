@@ -28,6 +28,8 @@
           <p lang="en" style="font-size:17px;line-height:1.4;margin:0">Kids-TaDa needs a newer browser (iPad: iOS 14.5 or later). Scan the QR code for the devices that work.</p>
           <p lang="de" style="font-size:26px;font-weight:bold;margin:0 0 8px">⚠️ Dieser Bildschirm ist zu alt: Die Anzeige kann fehlerhaft sein.</p>
           <p lang="de" style="font-size:17px;line-height:1.4;margin:0">Kids-TaDa braucht einen neueren Browser (iPad: iOS 14.5 oder neuer). Scanne den QR-Code für die passenden Geräte.</p>
+          <p lang="nl" style="font-size:26px;font-weight:bold;margin:0 0 8px">⚠️ Dit scherm is te oud: er kan iets fout staan.</p>
+          <p lang="nl" style="font-size:17px;line-height:1.4;margin:0">Kids-TaDa heeft een recentere browser nodig (iPad: iOS 14.5 of recenter). Scan de QR-code voor de toestellen die werken.</p>
           <p id="too-old-browser" style="font-size:13px;color:#fecaca;margin:10px 0 0"></p>
         </td>
         <td style="width:1%;vertical-align:middle">
@@ -53,7 +55,7 @@
           if (supported && !/[?&]too-old\b/.test(location.search)) return
           var banner = document.getElementById('too-old')
           var lang = String(navigator.language || 'en').slice(0, 2).toLowerCase()
-          if (lang !== 'fr' && lang !== 'de') lang = 'en'
+          if (lang !== 'fr' && lang !== 'de' && lang !== 'nl') lang = 'en'
           var texts = banner.getElementsByTagName('p')
           for (var i = 0; i < texts.length; i++) {
             var own = texts[i].getAttribute('lang')

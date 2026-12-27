@@ -23,7 +23,7 @@ def _codes_sent() -> set[str]:
 
 
 def test_admin_has_a_sentence_for_every_code():
-    """TypeScript then wants each one in the three languages."""
+    """TypeScript then wants each one in every language."""
     catalog = (REPO / "frontend/apps/admin/src/i18n/fr.ts").read_text(encoding="utf-8")
     known = set(re.findall(r"^      (\w+): ", catalog[catalog.rindex("\n  failure: {"):], re.MULTILINE))
 

@@ -4,7 +4,7 @@ Kids-TaDa a.k.a. "Kids Task Dashboard" is an interactive and fun family task scr
 
 ## 👉 Start at [kidstada.fr](https://kidstada.fr)
 
-**New here? Don't read this page first: go and try it.** The site shows what Kids-TaDa is, in English, French and German, and lets you
+**New here? Don't read this page first: go and try it.** The site shows what Kids-TaDa is, in English, French, German and Dutch, and lets you
 use the real thing in your browser with a made-up family. Nothing to install, no account.
 
 [![The home page of kidstada.fr, with the wall screen you can use right there](docs/how-to/assets/readme/site.webp)](https://kidstada.fr)
@@ -265,7 +265,7 @@ encrypted, and never shown again. None of them belongs in `.env`.
   its ports to the internet.
 
 **[Security, in full](docs/security.md)**: what happens behind the scenes, what isn't protected, and what you can do.
-The short answers are in the app, in three languages: « Aide » → Questions on the kiosk, Système → Questions in Admin.
+The short answers are in the app, in four languages: « Aide » → Questions on the kiosk, Système → Questions in Admin.
 In pictures: [what happens to a password](doc-as-code-specifications/) (Flow 11) and
 [where each one is](doc-as-code-architecture/) (*Passwords and Keys*). Table by table: [the database](doc-as-code-database/).
 

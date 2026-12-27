@@ -126,6 +126,8 @@ picture, which has its title drawn in.
   over says so in large letters.
 - **GIFs can be set up in the Admin demo:** a fake key, a download and the approval, kept in the tab. Then they show on the kiosk
   demo. The pictures are drawn in the code, because Giphy's may not be republished.
+- **Flags for the languages, and Dutch (2026-12-27):** the bar shows drawn flags instead of FR, EN and DE, as the product page
+  does. A tap on a flag in the Admin demo's own System → Language switches the demo too.
 - All of it is in `frontend/packages/demo-tour`, which neither real app contains. It finds buttons by the text the app shows, so
   a renamed button follows along, but a redesigned page can leave a step without its ring: play the list through after one.
 

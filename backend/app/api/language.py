@@ -1,4 +1,4 @@
-"""Admin-chosen household language (fr/en/de, ADR-0051). The kiosk and Admin
+"""Admin-chosen household language (fr/en/de/nl, ADR-0051). The kiosk and Admin
 pick it up from GET /config, which both already poll.
 """
 from fastapi import APIRouter, Depends, HTTPException

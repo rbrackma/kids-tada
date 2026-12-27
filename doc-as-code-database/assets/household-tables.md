@@ -74,7 +74,7 @@ The language of the kiosk and Admin.
 | Column | What it holds | Kind | Notes |
 |---|---|---|---|
 | `id` | Always `global`: one line for the household | text | identifies the row |
-| `language` | `fr`, `en` or `de` | text |  |
+| `language` | `fr`, `en`, `de` or `nl` | text |  |
 
 ### reward_unit_settings
 

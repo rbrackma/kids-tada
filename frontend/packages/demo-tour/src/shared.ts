@@ -2,7 +2,7 @@
 // browser tab from the same address, so sessionStorage is enough. Nothing leaves the browser.
 
 export type Side = 'kiosk' | 'admin'
-export type Lang = 'fr' | 'en' | 'de'
+export type Lang = 'fr' | 'en' | 'de' | 'nl'
 
 /** Shown inside another page (the product page): only the app itself then, no bar and no walkthrough. */
 export const embedded = window.self !== window.top

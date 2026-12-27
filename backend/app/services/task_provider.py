@@ -427,6 +427,8 @@ _DEMO_TASKS: dict[str, tuple[str, list[tuple[str, str]]]] = {
                        ("demo-bag", "Pack your school bag 🎒")]),
     "de": ("Morgens", [("demo-teeth", "Zähne putzen 🪥"), ("demo-dress", "Anziehen 👕"),
                        ("demo-bag", "Schulranzen packen 🎒")]),
+    "nl": ("Ochtend", [("demo-teeth", "Tanden poetsen 🪥"), ("demo-dress", "Aankleden 👕"),
+                       ("demo-bag", "Boekentas maken 🎒")]),
 }
 
 

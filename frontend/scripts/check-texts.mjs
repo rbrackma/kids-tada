@@ -2,7 +2,7 @@
 //
 //   node frontend/scripts/check-texts.mjs        (part of `python scripts/check.py frontend`)
 //
-// `tsc` already guarantees that French, English and German have the same keys. It cannot see a
+// `tsc` already guarantees that every language has the same keys. It cannot see a
 // sentence that never reached a catalog: that one stays French whatever the household picks. This
 // reads every component of the kiosk and Admin and reports
 //
@@ -35,7 +35,7 @@ const READ_CALLS = new Set(['ask', 'tell', 'setError', 'setMessage', 'setStatus'
 // The browser's own pop-ups: `ask` and `tell` (Admin's dialog.tsx) instead.
 const BROWSER_POPUPS = /^((window|globalThis|self)\.)?(alert|confirm|prompt)$/
 
-// The same in French, English and German.
+// The same in every language.
 const NAMES = new Set([
   'kids', 'tada', 'steam', 'google', 'family', 'link', 'microsoft', 'safety', 'giphy', 'pronote', 'schulmanager',
   'onedrive', 'docker', 'qr', 'nas', 'gif', 'gifs', 'ok', 'min', 'h', 's', 'aa', 'id', 'adr',

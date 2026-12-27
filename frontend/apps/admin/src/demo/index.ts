@@ -1,7 +1,7 @@
 // The « try Admin » demo (`vite --mode demo`): Admin with a made-up family and no backend. Every question is
 // answered from what scripts/record_admin_demo.py recorded, moved to today. The children's tasks, coins and rewards come from
-// the wall screen's demo when it was opened before (packages/demo-tour). Only a reward can be given and the GIFs set up;
-// nothing else is changed.
+// the wall screen's demo when it was opened before (packages/demo-tour). Only a reward can be given, the GIFs set up
+// and the language changed; nothing else.
 import {
   demoGifs, demoLang, embedded, gifsOf, gifTitle, ICE_CREAM, installGifPictures, readForAdmin, setDemoGifs, setUsedRewards, startTour, usedRewards, type Lang,
 } from '@kids-tada/demo-tour'
@@ -10,10 +10,11 @@ import { makeTranslate } from '@kids-tada/i18n'
 type Recording = { day: string; answers: Record<string, unknown> }
 
 const RECORDINGS: Record<Lang, () => Promise<{ default: unknown }>> = {
-  fr: () => import('./fr.json'), en: () => import('./en.json'), de: () => import('./de.json'),
+  fr: () => import('./fr.json'), en: () => import('./en.json'), de: () => import('./de.json'), nl: () => import('./nl.json'),
 }
 const LOCKED: Record<Lang, string> = {
   fr: 'C’est une démo : rien n’est enregistré.', en: 'This is a demo: nothing is saved.', de: 'Das ist eine Demo: Nichts wird gespeichert.',
+  nl: 'Dit is een demo: er wordt niets opgeslagen.',
 }
 
 const DAY = 86_400
@@ -119,7 +120,7 @@ function changeGifs(path: string, body: string): unknown {
 }
 
 async function words(language: Lang) {
-  const texts = { fr: () => import('../i18n/fr'), en: () => import('../i18n/en'), de: () => import('../i18n/de') }
+  const texts = { fr: () => import('../i18n/fr'), en: () => import('../i18n/en'), de: () => import('../i18n/de'), nl: () => import('../i18n/nl') }
   const catalog = Object.values(await texts[language]())[0]
   const t = makeTranslate(catalog, language)
   return {
@@ -150,6 +151,13 @@ export async function startDemo(): Promise<void> {
         const others = usedRewards().filter(r => r !== Number(id))
         setUsedRewards(what === 'redeem' ? [...others, Number(id)] : others)
         return reply(200, {})
+      }
+      if (path === '/admin/language') {
+        // The demo's language is in its address: the page opens again in the one just tapped.
+        const query = new URLSearchParams(window.location.search)
+        query.set('lang', (JSON.parse(String(init?.body)) as { language: Lang }).language)
+        window.location.search = query.toString()
+        return new Promise<Response>(() => {})
       }
       const changed = changeGifs(path, String(init?.body ?? ''))
       if (changed && init?.method !== 'DELETE') return reply(200, changed)

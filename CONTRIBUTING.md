@@ -26,7 +26,7 @@ back. This page says how.
 | A bug | [Open an issue](https://github.com/rbrackma/kids-tada/issues): what you did, what you expected, what happened, the version (bottom of the kiosk) and the backend's logs. |
 | An idea | Open an issue first, so we can agree on it before you write code. |
 | A fix or a feature | Fork, branch, pull request, as below. |
-| A translation | The kiosk and Admin speak French, English and German (`frontend/apps/*/src/i18n/`). A new language is one more catalog file per app. |
+| A translation | The kiosk and Admin speak French, English, German and Dutch (`frontend/apps/*/src/i18n/`). A new language is one more catalog file per app. |
 | Your country's school system | Write a module that serves the provider contract, like [`modules/pronote`](modules/pronote/) and [`modules/schulmanager`](modules/schulmanager/). See [ADR-0022](docs/adr/0022-pluggable-homework-provider-module.md). |
 
 ## Fork, change, send it back
@@ -60,8 +60,8 @@ Keeping your fork up to date: add this repository as `upstream`
 - **Decisions are written down.** A change to how something works, not only a fix, comes with
   an ADR in [`docs/adr/`](docs/adr/README.md): context, decision, consequences. Read the ones
   near your change first; they often explain why it is the way it is.
-- **Texts in three languages.** Anything a person reads on the kiosk or in Admin goes in the
-  i18n catalogs, French first, then English and German (machine-drafted is fine). A missing
+- **Texts in four languages.** Anything a person reads on the kiosk or in Admin goes in the
+  i18n catalogs, French first, then English, German and Dutch (machine-drafted is fine). A missing
   key fails the build.
 - **The kiosk is for children.** Nothing a child can reach may change settings, show a secret
   or lead into Admin ([ADR-0049](docs/adr/0049-parent-lock-and-child-reachable-surfaces.md)).

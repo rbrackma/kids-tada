@@ -17,7 +17,7 @@ For work on the kiosk alone, `pnpm --filter screen dev:demo` (in `frontend`) rel
 http://localhost:12345/kids-tada/. Its button to Admin leads nowhere there.
 
 No backend, Google account or `.env` is needed: every request the kiosk makes is answered in the
-browser. `?lang=fr`, `?lang=en` or `?lang=de` picks the language (the bar at the top has buttons too); **↺** puts the family back as it was.
+browser. `?lang=fr`, `en`, `de` or `nl` picks the language (so do the flags in the bar at the top); **↺** puts the family back as it was.
 
 It doesn't touch a real kiosk's offline cache, even on `localhost:12345`: the demo's cache
 entries are `kiosk_demo_cache_*`, a kiosk's are `kiosk_cache_*`.
@@ -76,4 +76,4 @@ made up.
 Playwright). What the family typed is translated by the table in that script.
 
 **A walkthrough** is an entry in `frontend/packages/demo-tour/src/trips.ts`: what to click, how to tell that it is done, and the
-texts in three languages. After redesigning a page, play the list through once.
+texts in four languages. After redesigning a page, play the list through once.

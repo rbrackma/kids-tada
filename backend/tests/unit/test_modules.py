@@ -248,7 +248,7 @@ class TestRunningButNotDoingItsJob:
         assert all(set(m) == {"container", "docs", "state"} for m in overview)  # nothing else on a child's screen
 
     def test_every_module_has_its_texts_in_help(self, world):
-        """The kiosk's own table names them; TypeScript then wants each text in the three languages."""
+        """The kiosk's own table names them; TypeScript then wants each text in every language."""
         table = (COMPOSE.parent / "frontend/apps/screen/src/ModuleProblem.tsx").read_text(encoding="utf-8")
 
         assert [m["container"] for m in modules.kiosk_overview() if f"'{m['container']}': {{" not in table] == []

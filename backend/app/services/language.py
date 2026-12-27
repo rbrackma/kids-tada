@@ -1,4 +1,4 @@
-"""The household's interface language (ADR-0051): French, English or German.
+"""The household's interface language (ADR-0051): French, English, German or Dutch.
 
 One household-wide choice, made in Admin and read by the kiosk and Admin from
 GET /config. It only changes the interface text, never household data. A single
@@ -10,7 +10,7 @@ from app.models import LanguageSettings
 
 _SETTINGS_ID = "global"
 DEFAULT_LANGUAGE = "fr"
-LANGUAGES = ("fr", "en", "de")
+LANGUAGES = ("fr", "en", "de", "nl")
 
 
 class InvalidLanguageError(Exception):

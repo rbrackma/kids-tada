@@ -124,6 +124,9 @@ languages, but never in a broken state: an untranslated screen stays in French.
   - **The whole offline pack**, not only its read-me: the page itself was French too. It keeps the language
     chosen in Admin when it was made.
   - Not translated on purpose: technical reasons in brackets, logs, and answers no screen shows.
+- **A fourth language, Dutch (2026-12-27):** `nl`, worded as in Belgium and shown with the flag of the Netherlands. It is
+  everywhere the other three are: kiosk, Admin, questions and answers, the demos, the sign-in pages, the offline pack and the
+  "screen too old" banner. Machine-written like English and German. Task lists in Google keep their French or English day codes.
 
 ## Consequences
 

@@ -412,7 +412,7 @@ enabled = "Whether the kiosk shows it"
 [table.backend.language_settings]
 _about = "The language of the kiosk and Admin."
 id = "Always `global`: one line for the household"
-language = "`fr`, `en` or `de`"
+language = "`fr`, `en`, `de` or `nl`"
 
 [table.backend.confirm_delay_settings]
 _about = "Strict mode as it was for the whole household. Not written any more: what a child without a line in `child_confirm_delays` still has."
