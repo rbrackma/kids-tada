@@ -32,5 +32,5 @@ On the kiosk, the same rules, with `role="switch"` and `aria-checked`, at least 
 
 ## Check
 
-At 360 px, in French, English and German: the title fits beside the switch, on or off can be told without colour, and a
+At 360 px, in French, English, German and Dutch: the title fits beside the switch, on or off can be told without colour, and a
 failed change leaves the switch where it was.

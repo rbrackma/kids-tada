@@ -1,9 +1,9 @@
 ---
 name: translated-texts
-description: Use whenever you add or change text a person reads on the kiosk (frontend/apps/screen) or in Admin (frontend/apps/admin) — labels, buttons, messages, titles, tooltips, aria-labels — or move a screen to the translation catalogs (ADR-0051). Keeps French, English and German in step so the build stays green.
+description: Use whenever you add or change text a person reads on the kiosk (frontend/apps/screen) or in Admin (frontend/apps/admin) — labels, buttons, messages, titles, tooltips, aria-labels — or move a screen to the translation catalogs (ADR-0051). Keeps French, English, German and Dutch in step so the build stays green.
 ---
 
-# Translated texts (French, English, German)
+# Translated texts (French, English, German, Dutch)
 
 The household picks one language in Admin (Système → 🌐 Langue); the kiosk and Admin read it
 from `GET /config` (ADR-0051). Texts live in typed catalogs, not in the components.
@@ -12,8 +12,8 @@ from `GET /config` (ADR-0051). Texts live in typed catalogs, not in the componen
 
 | App | Catalogs | Hook |
 |---|---|---|
-| Kiosk | `frontend/apps/screen/src/i18n/{fr,en,de}.ts` | `const t = useT()` from `./i18n` |
-| Admin | `frontend/apps/admin/src/i18n/{fr,en,de}.ts` | `const t = useT()` from `../i18n` (or `./i18n`) |
+| Kiosk | `frontend/apps/screen/src/i18n/{fr,en,de,nl}.ts` | `const t = useT()` from `./i18n` |
+| Admin | `frontend/apps/admin/src/i18n/{fr,en,de,nl}.ts` | `const t = useT()` from `../i18n` (or `./i18n`) |
 
 The shared helpers (`LANGUAGES`, `LANGUAGE_NAMES`, `useLocale`, `toLanguage`, `Plural`) are in
 `frontend/packages/i18n`.
@@ -22,7 +22,7 @@ The shared helpers (`LANGUAGES`, `LANGUAGE_NAMES`, `useLocale`, `toLanguage`, `P
 
 1. Add the key to `fr.ts` (the reference) — named for its meaning (`connections.steam.expired`),
    not its wording. Group it under the screen or component it belongs to.
-2. Add the same key to `en.ts` and `de.ts`. Machine-written drafts are fine; no native review.
+2. Add the same key to `en.ts`, `de.ts` and `nl.ts`. The Dutch is the one of Belgium: gsm, boekentas, punten, je. Machine-written drafts are fine; no native review.
    A missing or extra key is a TypeScript error, so `python scripts/check.py frontend` fails.
 3. In the component: `t('group.key')`, or `t('group.key', { name, date })` for `{name}` /
    `{date}` placeholders. A count-dependent text is a `{ one, other }` object, called with
@@ -47,11 +47,14 @@ second.
 
 **A failed request** whose reason a parent should read: keep the English `detail` and add
 `headers=coded("module_off")` (`backend/app/core/error_codes.py`; in a module,
-`headers={"X-Error-Code": "…"}`), plus a sentence under `failure.code` in Admin's three catalogs. In Admin
+`headers={"X-Error-Code": "…"}`), plus a sentence under `failure.code` in Admin's four catalogs. In Admin
 use `call` and `errorText(e, t)` from `request.ts`, never `e.message`.
 
-**Pages outside the two apps** keep their three languages next to them: `login_page.py` in the Steam and
+**Pages outside the two apps** keep their four languages next to them: `login_page.py` in the Steam and
 Family Safety modules, `offline_readme.py` and `templates/offline_kiosk.html` in the backend.
+
+**The demo** (ADR-0058) writes the made-up family itself in every language: `frontend/apps/screen/src/demo/fixtures.ts`,
+`frontend/packages/demo-tour` and the table in `scripts/record_admin_demo.py`. The product page has its own texts in `site/page.js`.
 
 ## Migration status
 

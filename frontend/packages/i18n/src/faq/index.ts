@@ -4,6 +4,7 @@ import type { Language, Same } from '../index'
 import de from './de'
 import en from './en'
 import fr from './fr'
+import nl from './nl'
 
 export type FaqPage = 'database' | 'architecture'
 export type FaqLink = 'demo' | 'install' | 'screens' | 'discussions' | 'releases' | 'workflow' | 'runs' | 'guide'
@@ -48,7 +49,7 @@ const LINKS: Record<string, FaqLink[]> = {
 }
 
 type Questions = Record<string, { title: string; items: Record<string, { q: string; a: string; after?: string; picture?: string }> }>
-const CATALOGS: Record<Language, Same<typeof fr>> = { fr, en, de }
+const CATALOGS: Record<Language, Same<typeof fr>> = { fr, en, de, nl }
 
 export function faqIn(language: Language): FaqSection[] {
   const sections: Questions = CATALOGS[language]

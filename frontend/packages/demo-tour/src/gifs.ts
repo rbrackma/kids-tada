@@ -9,13 +9,13 @@ export const setDemoGifs = (gifs: DemoGifs) => write(GIFS, gifs)
 type Cat = { emoji: string; from: string; to: string; move: string; around: string; title: Record<Lang, string> }
 const CATS: Cat[] = [
   { emoji: '😺', from: '#f9a8d4', to: '#8b5cf6', move: '0%{transform:rotate(-16deg)}50%{transform:translateY(-22px) rotate(16deg)}100%{transform:rotate(-16deg)}', around: '🎉',
-    title: { fr: 'Chat qui danse', en: 'Dancing cat', de: 'Tanzende Katze' } },
+    title: { fr: 'Chat qui danse', en: 'Dancing cat', de: 'Tanzende Katze', nl: 'Dansende kat' } },
   { emoji: '🙀', from: '#1f2937', to: '#7f1d1d', move: '0%{transform:translateX(-5px) scale(1.1)}50%{transform:translateX(5px) scale(1.25)}100%{transform:translateX(-5px) scale(1.1)}', around: '👻',
-    title: { fr: 'Chat qui a peur', en: 'Scared cat', de: 'Erschrockene Katze' } },
+    title: { fr: 'Chat qui a peur', en: 'Scared cat', de: 'Erschrockene Katze', nl: 'Bange kat' } },
   { emoji: '😻', from: '#fda4af', to: '#f43f5e', move: '0%{transform:scale(.85)}50%{transform:scale(1.2)}100%{transform:scale(.85)}', around: '💖',
-    title: { fr: 'Chat amoureux', en: 'Cat in love', de: 'Verliebte Katze' } },
+    title: { fr: 'Chat amoureux', en: 'Cat in love', de: 'Verliebte Katze', nl: 'Verliefde kat' } },
   { emoji: '😸', from: '#67e8f9', to: '#2563eb', move: '0%{transform:rotate(0)}100%{transform:rotate(360deg)}', around: '⭐',
-    title: { fr: 'Chat qui fait la roue', en: 'Cartwheel cat', de: 'Katze schlägt Rad' } },
+    title: { fr: 'Chat qui fait la roue', en: 'Cartwheel cat', de: 'Katze schlägt Rad', nl: 'Kat die een radslag doet' } },
 ]
 // child1's are 10 to 13, child2's 20 to 23.
 export const SCARY = 11

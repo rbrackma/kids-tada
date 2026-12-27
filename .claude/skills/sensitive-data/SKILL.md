@@ -50,7 +50,7 @@ through `app/services/pause.py`:
 
 - **It reads:** `pause.once(key, call)`, or `Depends(get_reader)` in the screen-time modules. The key holds the kind of call and
   the child, never the time.
-- **It tries a password or a key:** `pause.allow(key, times)`, then « wait a minute » in the three languages.
+- **It tries a password or a key:** `pause.allow(key, times)`, then « wait a minute » in the four languages.
 - **It changes something:** no pause, but `pause.forget()` afterwards.
 
 ## Private data

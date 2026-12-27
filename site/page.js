@@ -70,7 +70,7 @@ const TEXTS = {
     upSoon: 'Kommt bald: Die fertigen Versionen sind noch nicht öffentlich. Bis dahin installierst du mit den drei Zeilen oben und aktualisierst mit diesen:', upGuide: 'So funktionieren die Updates',
     installGuide: 'Die Anleitung Schritt für Schritt lesen', guidesTitle: 'Anleitungen', guidesNote: 'Auf Englisch, auf GitHub.', footer: 'Von einer Familie für die eigene Wand gemacht.', contribute: 'Mitmachen',
   },
-  // Dutch as it is written in Belgium. The two demos do not speak it yet: they open in English (see demoLanguage).
+  // Dutch as it is written in Belgium.
   nl: {
     joinPowered: 'Draait op GitHub.', joinText: 'Vind je het project leuk? Geef het een ster en kom bij de gemeenschap van wanhopige ouders (en partners) die leven met vraagvermijding 😊',
     joinStar: 'Geef een ster', joinTalk: 'Praat mee',
@@ -78,12 +78,12 @@ const TEXTS = {
     title: '“Heb je je tanden gepoetst?” Nu is het de Kids-\u2060TaDa-kiosk aan de muur die het vraagt.',
     lead: 'Kids-TaDa is een scherm bij jullie thuis waarop kinderen zien wat er te doen is en het zelf afvinken. Zij verdienen munten, jij moet jezelf minder herhalen.',
     tryScreen: 'Probeer de demo', install: 'Thuis installeren', free: 'Gratis en open source. Geen account bij ons, geen reclame.',
-    tabletNote: 'Dit is het echte scherm, met een verzonnen gezin en voorlopig in het Engels. Vink maar iets af.',
+    tabletNote: 'Dit is het echte scherm, met een verzonnen gezin. Vink maar iets af.',
     dayTitle: 'Zo verloopt een namiddag',
     day1: 'Jij schrijft de lijst, één keer', day1Text: '“Na school: boekentas leegmaken, kat eten geven, piano.” Op je gsm, voor de dagen die jij kiest. Lijsten uit Google Tasks werken ook.',
     day2: 'Je kind vinkt af', day2Text: 'Elke taak levert een munt op en een vrolijke gif die jij eerst hebt goedgekeurd. Jij beslist wat de munten kopen: een ijsje, een film, later gaan slapen.',
     day3: 'Een volledige lijst loont', day3Text: 'Twintig minuten extra op de tablet, de pc of Steam, vanzelf toegekend als jij dat wilt.',
-    parentsTitle: 'Al de rest gebeurt op je gsm', parentsText: 'Admin is de kant van de ouders. Kies een pagina en ze opent in de gsm. Het is een demo, voorlopig in het Engels: wat je verandert, wordt niet bewaard.',
+    parentsTitle: 'Al de rest gebeurt op je gsm', parentsText: 'Admin is de kant van de ouders. Kies een pagina en ze opent in de gsm. Het is een demo: wat je verandert, wordt niet bewaard.',
     pToday: 'Vandaag', pTodayText: 'Wat op jouw beslissing wacht, en hoe ver elk kind staat.', pLists: 'Lijsten', pListsText: 'De taken, de dagen, de volgorde.',
     pScreens: 'Schermen', pScreensText: 'Limieten voor Family Link, Family Safety en Steam.', pStats: 'Statistieken', pStatsText: 'Taken, munten en speeltijd over de weken heen.',
     pSchool: 'School', pSchoolText: 'Huiswerk en punten uit Pronote of Schulmanager.', pScans: 'Scans', pScansText: 'Werkblaadjes, gesorteerd per kind en per vak.',
@@ -120,15 +120,12 @@ const frames = [...document.querySelectorAll('iframe[data-src]')]
 const pages = [...document.querySelectorAll('[data-page]')]
 let page = 'today'
 
-// The languages the kiosk and Admin speak; any other one opens them in English.
-const demoLanguage = lang => ['fr', 'en', 'de'].includes(lang) ? lang : 'en'
-
 function show(lang) {
   document.documentElement.lang = lang
   for (const e of translated) e.textContent = TEXTS[lang]?.[e.dataset.t] ?? english[e.dataset.t]
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang))
-  for (const a of document.querySelectorAll('a[data-demo]')) a.href = `${a.getAttribute('href').split('?')[0]}?lang=${demoLanguage(lang)}`
-  for (const f of frames) f.src = `${f.dataset.src}?lang=${demoLanguage(lang)}${f.dataset.src === 'admin/' ? `#${page}` : ''}`
+  for (const a of document.querySelectorAll('a[data-demo]')) a.href = `${a.getAttribute('href').split('?')[0]}?lang=${lang}`
+  for (const f of frames) f.src = `${f.dataset.src}?lang=${lang}${f.dataset.src === 'admin/' ? `#${page}` : ''}`
 }
 
 document.querySelector('#guide-list').append(...GUIDES.map(([file, name]) => {

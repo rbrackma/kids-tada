@@ -148,7 +148,7 @@ export function DebugSection({ onResetTasks, onResetCoins }: {
 // One language for the whole household. Saving it changes Admin at once (onSaved) and the
 // kiosk at its next /config poll, within a minute.
 // The country whose flag stands for each language.
-export const LANGUAGE_COUNTRY: Record<Language, Country> = { fr: 'fr', en: 'gb', de: 'de' }
+export const LANGUAGE_COUNTRY: Record<Language, Country> = { fr: 'fr', en: 'gb', de: 'de', nl: 'nl' }
 
 // A tap on a flag is enough: the whole page changes at once, so there is nothing to confirm.
 export function LanguageSection({ onSaved }: { onSaved: (language: Language) => void }) {
@@ -182,7 +182,7 @@ export function LanguageSection({ onSaved }: { onSaved: (language: Language) => 
       aside={<span className="text-sm text-white/85">{LANGUAGE_NAMES[current]}</span>}
     >
       <div className="card flex flex-col gap-3">
-        <div role="group" aria-label={t('language.title')} className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label={t('language.title')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {LANGUAGES.map(l => (
             <button
               key={l} type="button" lang={l} aria-pressed={l === current} disabled={saving !== null} onClick={() => save(l)}

@@ -35,7 +35,7 @@ const en: Same<typeof fr> = {
       },
       language: {
         q: 'Which languages does it speak?',
-        a: 'French, English and German. You choose one for the household in Admin → System → Language. What you type yourself, such as the tasks, stays as you wrote it. The guides on GitHub are in English.',
+        a: 'French, English, German and Dutch. You choose one for the household in Admin → System → Language. What you type yourself, such as the tasks, stays as you wrote it. The guides on GitHub are in English.',
       },
       cost: {
         q: 'What does it cost?',
@@ -43,7 +43,7 @@ const en: Same<typeof fr> = {
       },
       ask: {
         q: 'I can’t find my answer. Where can I ask?',
-        a: 'In the project’s discussions on GitHub, in English, French or German. You need a free GitHub account to write. Everything there is public: leave out children’s names, photos and schools.',
+        a: 'In the project’s discussions on GitHub, in English, French, German or Dutch. You need a free GitHub account to write. Everything there is public: leave out children’s names, photos and schools.',
       },
     },
   },
@@ -89,7 +89,7 @@ const en: Same<typeof fr> = {
       },
       child: {
         q: 'Can my child open Admin?',
-        a: 'Yes, when on the Wi-Fi and knowing the address, unless you set a code: Admin → System → Settings → “Admin code”. Each device asks for it once; the children’s screen never does.\n\nWithout a code, anyone can change settings or give coins there, but not read your passwords.',
+        a: 'Yes, when on the Wi-Fi and knowing the address, unless you set a code: Admin → System → Security → “Admin code”. Each device asks for it once; the children’s screen never does.\n\nWithout a code, anyone can change settings or give coins there, but not read your passwords.',
       },
       forgotten: {
         q: 'I forgot the Admin code.',

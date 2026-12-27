@@ -12,8 +12,8 @@ Targets: `backend`, every `modules/<name>` with a pyproject.toml, and `frontend`
   that project's own `.venv` when it has one; otherwise the Python running this script
   (that's what CI does: it installs each project into a fresh runner, see
   .github/workflows/wf-1-tests.yml).
-- `frontend` first checks that no text is written in a component instead of the French,
-  English and German catalogs (frontend/scripts/check-texts.mjs, ADR-0051), then runs, for the
+- `frontend` first checks that no text is written in a component instead of the
+  translation catalogs (frontend/scripts/check-texts.mjs, ADR-0051), then runs, for the
   kiosk and Admin apps: `build`, i.e. `tsc` (type-check) then
   `vite build` -- exactly what their Docker images run. Then that the kiosk's build for old
   tablets is still plain ES5 (frontend/scripts/check-old-tablets.mjs, ADR-0057). (Their `lint` script is not used:

@@ -1,4 +1,4 @@
-"""The Steam sign-in page, in the household's three languages (ADR-0051). Each `%key%` is a text below."""
+"""The Steam sign-in page, in the household's four languages (ADR-0051). Each `%key%` is a text below."""
 
 from __future__ import annotations
 
@@ -49,6 +49,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "refused": "Abgelehnt: Nur ein Elternkonto der Steam-Familie kann Kids-TaDa verbinden.",
         "expired": "Der QR-Code ist abgelaufen. Klick noch einmal auf den Knopf.",
         "failed": "Das hat nicht geklappt. Versuch es in ein paar Minuten noch einmal.",
+    },
+    "nl": {
+        "locale": "nl-BE",
+        "title": "Aanmelden bij Steam",
+        "intro": "Kids-TaDa meldt zich aan bij het Steam-account van een <b>ouder</b> om de kinderen speeltijd te geven als hun lijsten klaar zijn. Geen wachtwoord: je keurt het goed in de Steam-app.",
+        "show": "De QR-code tonen",
+        "qr": "QR-code om aan te melden bij Steam",
+        "how": "In de <b>Steam</b>-app op je gsm (account van de ouder): tabblad <b>Steam Guard</b> (het schild) → <b>QR-code scannen</b> → <b>Goedkeuren</b>.",
+        "asking": "Vragen aan Steam…",
+        "waiting": "Wachten op je goedkeuring in de Steam-app…",
+        "done": "Verbonden: {name} — geldig tot {date}.",
+        "parent": "account van de ouder",
+        "refused": "Geweigerd: alleen een ouderaccount van het Steam-gezin kan Kids-TaDa verbinden.",
+        "expired": "De QR-code is verlopen. Klik nog eens op de knop.",
+        "failed": "Dat is niet gelukt. Probeer het over enkele minuten opnieuw.",
     },
 }
 

@@ -291,6 +291,7 @@ class TestBuildTasks:
         ("fr", "LISEZ-MOI.txt", "Admin → Famille → Pièces"),
         ("en", "README.txt", "Admin → Family → Coins"),
         ("de", "LIESMICH.txt", "Admin → Familie → Münzen"),
+        ("nl", "LEES-MIJ.txt", "Admin → Gezin → Munten"),
     ])
     def test_the_pack_speaks_the_households_language(self, db, provider, export_dir, language, name, words):
         update_language(db, language)

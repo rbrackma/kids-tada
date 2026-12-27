@@ -10,6 +10,7 @@ import { ask } from './dialog'
 const FLAGS = {
   fr: { stripes: ['#0055A4', '#FFFFFF', '#EF4135'], vertical: true },
   de: { stripes: ['#000000', '#DD0000', '#FFCE00'], vertical: false },
+  nl: { stripes: ['#AE1C28', '#FFFFFF', '#21468B'], vertical: false },
 } as const
 
 export type Country = keyof typeof FLAGS | 'gb'
@@ -34,7 +35,7 @@ export function Flag({ country, label, big = false }: { country: Country; label?
   }
   const flag = FLAGS[country]
   const [a, b, c] = flag.stripes
-  // One box with three hard-edged bands: no children, so both flags sit on the line alike.
+  // One box with three hard-edged bands: no children, so these flags sit on the line alike.
   const bands = `linear-gradient(${flag.vertical ? 'to right' : 'to bottom'}, ${a} 0 33.34%, ${b} 33.34% 66.67%, ${c} 66.67% 100%)`
   return (
     <span

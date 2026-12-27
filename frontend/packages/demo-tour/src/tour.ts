@@ -9,7 +9,14 @@ const NOW = 'kids_tada_tour_now'
 const SEEN = 'kids_tada_tour_seen'
 const LAST_SIDE = 'kids_tada_tour_last_side'
 const WELCOMED = 'kids_tada_tour_welcomed'
-const LANGS: Lang[] = ['fr', 'en', 'de']
+// Drawn, not emoji: Windows shows an emoji flag as two letters.
+const FLAG = (bands: string) => `<svg viewBox="0 0 60 40" aria-hidden="true">${bands}</svg>`
+const LANGS: { id: Lang; name: string; flag: string }[] = [
+  { id: 'fr', name: 'Français', flag: FLAG('<path fill="#fff" d="M0 0h60v40H0z"/><path fill="#0055a4" d="M0 0h20v40H0z"/><path fill="#ef4135" d="M40 0h20v40H40z"/>') },
+  { id: 'en', name: 'English', flag: FLAG('<path fill="#012169" d="M0 0h60v40H0z"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="8"/>') },
+  { id: 'de', name: 'Deutsch', flag: FLAG('<path d="M0 0h60v14H0z"/><path fill="#d00" d="M0 13.3h60v14H0z"/><path fill="#ffce00" d="M0 26.7h60V40H0z"/>') },
+  { id: 'nl', name: 'Nederlands', flag: FLAG('<path fill="#fff" d="M0 0h60v40H0z"/><path fill="#ae1c28" d="M0 0h60v13.3H0z"/><path fill="#21468b" d="M0 26.7h60V40H0z"/>') },
+]
 
 const TEXTS = {
   fr: {
@@ -42,6 +49,16 @@ const TEXTS = {
     here: 'Du bist hier', now: 'Du bist jetzt hier:', child: 'Das Kind fängt an', childText: 'am Bildschirm im Wohnzimmer', parent: 'Die Eltern fangen an', parentText: 'in Admin oder am Bildschirm im Wohnzimmer', tours: 'Zum Einstieg: einmal rundherum',
     toAdmin: 'Zu deinem Handy wechseln', toKiosk: 'Zurück ins Wohnzimmer', over: 'Dort geht es weiter.',
   },
+  nl: {
+    demo: 'Demo: een verzonnen gezin. Niets verlaat je browser.', kiosk: 'op een tablet in je woonkamer', admin: 'op je gsm',
+    home: 'Terug naar de site', what: 'Wat wil je proberen?', language: 'Taal', again: 'Opnieuw beginnen', install: 'Thuis installeren',
+    hello: 'Welkom bij Emma en Leo!', left: 'Links zie je wat de kinderen zien: het scherm in de woonkamer.', right: 'Rechts zie je wat jij als ouder ziet: Admin, op je gsm.',
+    any: 'Met deze twee grote knoppen ga je van de ene naar de andere, wanneer je wilt.', show: 'Toon me wat ik kan proberen', alone: 'Ik kijk zelf wel rond',
+    list: 'Kies een verhaal: ik begeleid je stap voor stap. Weet je niet waar te beginnen? Neem het eerste.', first: 'Begin hier', seen: '{n} van de {all} gezien', bravo: 'Goed zo, weer een gezien!',
+    behind: 'Achter de schermen', go: 'Verder', next: 'En nu?', skip: 'Overslaan', stop: 'De rondleiding stoppen', close: 'Sluiten', step: 'Stap {n} van {all}',
+    here: 'Je bent hier', now: 'Je bent nu op', child: 'Het kind begint', childText: 'op het scherm in de woonkamer', parent: 'De ouder begint', parentText: 'in Admin, of bij het scherm in de woonkamer', tours: 'Om te beginnen: de rondleiding',
+    toAdmin: 'Naar je gsm gaan', toKiosk: 'Terug naar de woonkamer', over: 'Daar gaat het verhaal verder.',
+  },
 } satisfies Record<Lang, Record<string, string>>
 
 const CSS = `
@@ -61,7 +78,9 @@ const CSS = `
 .dt-more span{white-space:nowrap}.dt-more{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;font-size:14px}
 .dt-more button,.dt-more a{min-height:34px;padding:4px 10px!important;border-radius:99px}
 .dt-more button:hover,.dt-more a:hover{background:rgba(255,255,255,.18)!important}
-.dt-more [aria-pressed=true]{background:#fff!important;color:#1e1b4b!important;font-weight:800!important}
+.dt-langs{display:flex;gap:2px}.dt-langs button{display:flex;align-items:center;justify-content:center;padding:4px 6px!important;border-radius:9px!important}
+.dt-langs svg{display:block;width:27px;height:18px;border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,.45);opacity:.75}.dt-langs button:hover svg,.dt-langs [aria-pressed=true] svg{opacity:1}
+.dt-langs [aria-pressed=true]{background:rgba(255,255,255,.2)!important;box-shadow:inset 0 0 0 2px #fbbf24}
 [data-demo] .dt-sun{background:#fbbf24!important;color:#451a03!important;font-weight:800!important;padding:8px 16px!important;border-radius:99px;min-height:40px}
 [data-demo] .dt-sun:hover{background:#fcd34d!important}
 .dt-card{position:fixed;z-index:10001;left:50%;transform:translateX(-50%);zoom:var(--z,1);width:min(560px,calc(100vw / var(--z,1) - 20px));background:#1e1b4b;border:3px solid #fbbf24;border-radius:20px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
@@ -101,7 +120,7 @@ type Now = { trip: string; step: number }
 /** `?lang=de` first, then the browser's own language, then English. */
 export function demoLang(): Lang {
   const asked = new URLSearchParams(window.location.search).get('lang') ?? (navigator.language || '').slice(0, 2).toLowerCase()
-  return LANGS.find(l => l === asked) ?? 'en'
+  return LANGS.find(l => l.id === asked)?.id ?? 'en'
 }
 
 const local = () => localStorage
@@ -140,7 +159,7 @@ export function startTour(side: Side, words: Words): void {
     `<a href="${address(where)}" data-side="${where}" ${where === side ? 'aria-current="page"' : ''}><i aria-hidden="true">${icon}</i><span><b>Kids-TaDa ${name}</b><small>${text}</small></span>${where === side ? `<em>📍 ${t.here}</em>` : ''}</a>`
   bar.innerHTML = `<a class="dt-home" href="../?lang=${lang}"><span aria-hidden="true">←</span> ${t.home}</a><nav class="dt-sides">${sideButton('kiosk', '📺', 'Kiosk', t.kiosk)}${sideButton('admin', '📱', 'Admin', t.admin)}</nav>
     <div class="dt-more"><button class="dt-sun" data-do="list">🎯 ${t.what}</button>
-    <span role="group" aria-label="${t.language}">${LANGS.map(l => `<button data-lang="${l}" aria-pressed="${l === lang}">${l.toUpperCase()}</button>`).join('')}</span>
+    <span class="dt-langs" role="group" aria-label="${t.language}">${LANGS.map(l => `<button data-lang="${l.id}" lang="${l.id}" title="${l.name}" aria-label="${l.name}" aria-pressed="${l.id === lang}">${l.flag}</button>`).join('')}</span>
     <button data-do="again" title="${t.again}" aria-label="${t.again}">↺</button>
     <a class="dt-wide" href="${GUIDE}" target="_blank" rel="noreferrer">${t.install}</a><a class="dt-wide" href="${REPO}" target="_blank" rel="noreferrer">GitHub</a></div>`
   bar.title = t.demo

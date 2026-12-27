@@ -428,7 +428,7 @@ def seed(db, language: str) -> None:
 
 def main() -> None:
     args = sys.argv[1:]
-    language = next((a for a in args if a in ("fr", "en", "de")), "fr")
+    language = next((a for a in args if a in ("fr", "en", "de", "nl")), "fr")
     on = "--modules-off" not in args
     problems = PROBLEMS if "--problems" in args else {}
 

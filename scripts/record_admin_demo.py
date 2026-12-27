@@ -29,36 +29,36 @@ PAGES = {
     "system": ["children", "security", "language", "faq", "modules", "memory", "data", "requirements", "connections", "offline", "debug", "install"],
 }
 
-# What the family typed, for a visitor who doesn't read French. The app's own texts come translated already.
+# What the family typed, for a visitor who doesn't read French: in English, German and Dutch. The app's own texts come translated already.
 WORDS = {
-    "Vidéos": ("Videos", "Videos"), "Dessin et coloriage": ("Drawing", "Malen"), "Musique": ("Music", "Musik"),
-    "Atelier de pixels": ("Pixel workshop", "Pixelwerkstatt"), "Messages": ("Messages", "Nachrichten"), "Course de karts": ("Kart race", "Kartrennen"),
-    "Échecs": ("Chess", "Schach"), "Ville en briques": ("Brick town", "Klötzchenstadt"), "Course de fusées": ("Rocket race", "Raketenrennen"),
-    "Navigateur": ("Browser", "Browser"),
-    "Matin": ("Morning", "Morgen"), "Soir": ("Evening", "Abend"), "Rangement": ("Tidying up", "Aufräumen"),
-    "Devoirs et cartable": ("Homework and school bag", "Hausaufgaben und Schulranzen"),
-    "Se brosser les dents 🪥": ("Brush your teeth 🪥", "Zähne putzen 🪥"), "S'habiller 👕": ("Get dressed 👕", "Anziehen 👕"),
-    "Faire son lit": ("Make your bed", "Bett machen"), "Préparer le cartable pour demain": ("Pack tomorrow's school bag", "Schulranzen für morgen packen"),
-    "Lire vingt minutes dans son livre": ("Read for twenty minutes", "Zwanzig Minuten lesen"), "Prendre la douche 🚿": ("Take a shower 🚿", "Duschen 🚿"),
-    "Mettre le linge sale dans le panier": ("Put dirty clothes in the basket", "Schmutzwäsche in den Korb legen"),
-    "Nourrir le chat 🐈": ("Feed the cat 🐈", "Die Katze füttern 🐈"), "Ranger la chambre": ("Tidy your room", "Zimmer aufräumen"),
-    "Vider le lave-vaisselle": ("Empty the dishwasher", "Spülmaschine ausräumen"), "Une glace chez le glacier": ("Ice cream in town", "Ein Eis in der Eisdiele"),
-    "Soirée cinéma avec une amie": ("Cinema with a friend", "Kinoabend mit einer Freundin"), "Nouveau livre de la série": ("Next book of the series", "Neues Buch der Reihe"),
-    "Choisir le repas du samedi soir": ("Choose Saturday's dinner", "Das Samstagsessen aussuchen"), "Choisir le film": ("Choose the film", "Den Film aussuchen"),
-    "Journée au parc d'attractions": ("A day at the theme park", "Ein Tag im Freizeitpark"), "Soirée pizza en famille": ("Family pizza night", "Pizzaabend mit der Familie"),
-    "Une place de cinéma": ("A cinema ticket", "Eine Kinokarte"), "La tablette": ("The tablet", "Das Tablet"), "La console": ("The console", "Die Konsole"),
-    "Lire une BD au lit": ("Reading comics in bed", "Comics im Bett lesen"), "Éteindre la tablette et venir à table": ("Switch the tablet off and come to dinner", "Tablet aus und zu Tisch kommen"),
-    "Tu as aidé ta sœur sans qu'on te le demande": ("You helped your sister without being asked", "Du hast deiner Schwester geholfen, ohne dass jemand fragen musste"),
-    "Mathématiques": ("Maths", "Mathematik"), "Français": ("French", "Französisch"), "Histoire-Géographie": ("History", "Geschichte"),
-    "Anglais LV1": ("English", "Englisch"), "Anglais": ("English", "Englisch"), "Sciences de la vie et de la Terre": ("Science", "Biologie"),
-    "Physique-Chimie": ("Physics", "Physik"), "Contrôle": ("Test", "Klassenarbeit"), "chat": ("cat", "Katze"), "Chat qui danse": ("Dancing cat", "Tanzende Katze"),
-    "équation": ("equation", "Gleichung"), "équation, fraction": ("equation, fraction", "Gleichung, Bruch"), "géométrie": ("geometry", "Geometrie"),
-    "problème": ("problem", "Textaufgabe"), "théorème de Pythagore": ("Pythagoras' theorem", "Satz des Pythagoras"), "calcul": ("sum", "Rechnung"),
-    "nombre": ("number", "Zahl"),
+    "Vidéos": ("Videos", "Videos", "Video’s"), "Dessin et coloriage": ("Drawing", "Malen", "Tekenen"), "Musique": ("Music", "Musik", "Muziek"),
+    "Atelier de pixels": ("Pixel workshop", "Pixelwerkstatt", "Pixelatelier"), "Messages": ("Messages", "Nachrichten", "Berichten"), "Course de karts": ("Kart race", "Kartrennen", "Kartrace"),
+    "Échecs": ("Chess", "Schach", "Schaken"), "Ville en briques": ("Brick town", "Klötzchenstadt", "Blokjesstad"), "Course de fusées": ("Rocket race", "Raketenrennen", "Raketrace"),
+    "Navigateur": ("Browser", "Browser", "Browser"),
+    "Matin": ("Morning", "Morgen", "Ochtend"), "Soir": ("Evening", "Abend", "Avond"), "Rangement": ("Tidying up", "Aufräumen", "Opruimen"),
+    "Devoirs et cartable": ("Homework and school bag", "Hausaufgaben und Schulranzen", "Huiswerk en boekentas"),
+    "Se brosser les dents 🪥": ("Brush your teeth 🪥", "Zähne putzen 🪥", "Tanden poetsen 🪥"), "S'habiller 👕": ("Get dressed 👕", "Anziehen 👕", "Aankleden 👕"),
+    "Faire son lit": ("Make your bed", "Bett machen", "Je bed opmaken"), "Préparer le cartable pour demain": ("Pack tomorrow's school bag", "Schulranzen für morgen packen", "Boekentas voor morgen maken"),
+    "Lire vingt minutes dans son livre": ("Read for twenty minutes", "Zwanzig Minuten lesen", "Twintig minuten lezen"), "Prendre la douche 🚿": ("Take a shower 🚿", "Duschen 🚿", "Douchen 🚿"),
+    "Mettre le linge sale dans le panier": ("Put dirty clothes in the basket", "Schmutzwäsche in den Korb legen", "Vuile was in de mand doen"),
+    "Nourrir le chat 🐈": ("Feed the cat 🐈", "Die Katze füttern 🐈", "De kat eten geven 🐈"), "Ranger la chambre": ("Tidy your room", "Zimmer aufräumen", "Je kamer opruimen"),
+    "Vider le lave-vaisselle": ("Empty the dishwasher", "Spülmaschine ausräumen", "De vaatwasser leegmaken"), "Une glace chez le glacier": ("Ice cream in town", "Ein Eis in der Eisdiele", "Een ijsje bij het ijssalon"),
+    "Soirée cinéma avec une amie": ("Cinema with a friend", "Kinoabend mit einer Freundin", "Naar de cinema met een vriendin"), "Nouveau livre de la série": ("Next book of the series", "Neues Buch der Reihe", "Nieuw boek van de reeks"),
+    "Choisir le repas du samedi soir": ("Choose Saturday's dinner", "Das Samstagsessen aussuchen", "Het eten van zaterdagavond kiezen"), "Choisir le film": ("Choose the film", "Den Film aussuchen", "De film kiezen"),
+    "Journée au parc d'attractions": ("A day at the theme park", "Ein Tag im Freizeitpark", "Een dag in het pretpark"), "Soirée pizza en famille": ("Family pizza night", "Pizzaabend mit der Familie", "Pizza-avond met het gezin"),
+    "Une place de cinéma": ("A cinema ticket", "Eine Kinokarte", "Een ticket voor de cinema"), "La tablette": ("The tablet", "Das Tablet", "De tablet"), "La console": ("The console", "Die Konsole", "De console"),
+    "Lire une BD au lit": ("Reading comics in bed", "Comics im Bett lesen", "Een strip lezen in bed"), "Éteindre la tablette et venir à table": ("Switch the tablet off and come to dinner", "Tablet aus und zu Tisch kommen", "De tablet uitzetten en aan tafel komen"),
+    "Tu as aidé ta sœur sans qu'on te le demande": ("You helped your sister without being asked", "Du hast deiner Schwester geholfen, ohne dass jemand fragen musste", "Je hebt je zus geholpen zonder dat iemand het vroeg"),
+    "Mathématiques": ("Maths", "Mathematik", "Wiskunde"), "Français": ("French", "Französisch", "Frans"), "Histoire-Géographie": ("History", "Geschichte", "Geschiedenis"),
+    "Anglais LV1": ("English", "Englisch", "Engels"), "Anglais": ("English", "Englisch", "Engels"), "Sciences de la vie et de la Terre": ("Science", "Biologie", "Biologie"),
+    "Physique-Chimie": ("Physics", "Physik", "Fysica"), "Contrôle": ("Test", "Klassenarbeit", "Toets"), "chat": ("cat", "Katze", "kat"), "Chat qui danse": ("Dancing cat", "Tanzende Katze", "Dansende kat"),
+    "équation": ("equation", "Gleichung", "vergelijking"), "équation, fraction": ("equation, fraction", "Gleichung, Bruch", "vergelijking, breuk"), "géométrie": ("geometry", "Geometrie", "meetkunde"),
+    "problème": ("problem", "Textaufgabe", "vraagstuk"), "théorème de Pythagore": ("Pythagoras' theorem", "Satz des Pythagoras", "stelling van Pythagoras"), "calcul": ("sum", "Rechnung", "berekening"),
+    "nombre": ("number", "Zahl", "getal"),
 }
-STARTS = {"Sortie en famille n° ": ("Family outing no. ", "Familienausflug Nr. "), "Glace n° ": ("Ice cream no. ", "Eis Nr. "),
-          "Exposé sur les volcans d'Auvergne, version ": ("Talk on volcanoes, version ", "Referat über Vulkane, Version "),
-          "Cours/Français/": ("Lessons/French/", "Unterricht/Französisch/"), "Cours/Histoire-Géographie/": ("Lessons/History/", "Unterricht/Geschichte/")}
+STARTS = {"Sortie en famille n° ": ("Family outing no. ", "Familienausflug Nr. ", "Uitstap met het gezin nr. "), "Glace n° ": ("Ice cream no. ", "Eis Nr. ", "IJsje nr. "),
+          "Exposé sur les volcans d'Auvergne, version ": ("Talk on volcanoes, version ", "Referat über Vulkane, Version ", "Spreekbeurt over vulkanen, versie "),
+          "Cours/Français/": ("Lessons/French/", "Unterricht/Französisch/", "Lessen/Frans/"), "Cours/Histoire-Géographie/": ("Lessons/History/", "Unterricht/Geschichte/", "Lessen/Geschiedenis/")}
 
 
 def translated(value: object, language: str) -> object:
@@ -70,7 +70,7 @@ def translated(value: object, language: str) -> object:
         return {k: translated(v, language) for k, v in value.items()}
     if not isinstance(value, str):
         return value
-    which = ("en", "de").index(language)
+    which = ("en", "de", "nl").index(language)
     if value in WORDS:
         return WORDS[value][which]
     return next((new[which] + value[len(old):] for old, new in STARTS.items() if value.startswith(old)), value)
@@ -121,7 +121,7 @@ def main() -> None:
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            for language in ("fr", "en", "de"):
+            for language in ("fr", "en", "de", "nl"):
                 backend = subprocess.Popen([str(PYTHON), str(ROOT / "scripts/admin_demo_backend.py"), language, "--no-pot"], cwd=ROOT, **quiet)
                 try:
                     wait_for("http://localhost:9999/api/health")

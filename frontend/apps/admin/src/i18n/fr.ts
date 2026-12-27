@@ -594,6 +594,7 @@ export const fr = {
     flags: {
       fr: 'France',
       de: 'Allemagne',
+      nl: 'Pays-Bas',
       gb: 'Royaume-Uni',
     },
     bytes: {

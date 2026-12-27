@@ -590,6 +590,7 @@ export const en: Same<typeof fr> = {
     flags: {
       fr: 'France',
       de: 'Germany',
+      nl: 'Netherlands',
       gb: 'United Kingdom',
     },
     bytes: {

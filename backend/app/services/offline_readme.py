@@ -1,6 +1,6 @@
 """The read-me inside the offline pack (ADR-0045), in the household's language (ADR-0051)."""
 
-DAY_FORMATS = {"fr": "%d/%m/%Y", "en": "%d/%m/%Y", "de": "%d.%m.%Y"}
+DAY_FORMATS = {"fr": "%d/%m/%Y", "en": "%d/%m/%Y", "de": "%d.%m.%Y", "nl": "%d/%m/%Y"}
 
 # language -> (file name, text)
 OFFLINE_README = {
@@ -57,5 +57,23 @@ So geht's:
 
 Diese Seite enthält weder Passwort noch Benutzernamen und verbindet sich mit
 nichts: Sie kann auf dem NAS nichts sehen und nichts ändern.
+"""),
+    "nl": ("LEES-MIJ.txt", """\
+Kids Tada — offlinepakket
+=========================
+
+Gemaakt op {date} om {time} voor de periode van {start} tot {end}.
+
+Zo gebruik je het:
+1. Pak dit zipbestand uit waar je wilt (een usb-stick, het bureaublad, maakt niet uit).
+2. Open kids-tada-offline.html in een browser (dubbelklikken volstaat).
+   Geen verbinding, niets te installeren: de pagina werkt op zichzelf.
+3. Elk kind kan de taken van de dag afvinken; de pagina onthoudt alles,
+   ook als je ze sluit en weer opent.
+4. Weer thuis: noteer hoeveel munten er bij elk kind staan
+   en voeg ze toe in Admin → Gezin → Munten.
+
+Deze pagina bevat geen wachtwoord en geen gebruikersnaam, en maakt nergens
+verbinding mee: ze kan op de NAS niets zien en niets veranderen.
 """),
 }

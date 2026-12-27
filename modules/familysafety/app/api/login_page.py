@@ -1,4 +1,4 @@
-"""The Microsoft sign-in page, in the household's three languages (ADR-0051). Each `%key%` is a text below."""
+"""The Microsoft sign-in page, in the household's four languages (ADR-0051). Each `%key%` is a text below."""
 
 from __future__ import annotations
 
@@ -56,6 +56,23 @@ TEXTS: dict[str, dict[str, str]] = {
         "done": "Verbunden! Du kannst diese Seite schließen.",
         "refused": "Abgelehnt: Nur ein Elternteil der Microsoft-Familie der Kinder kann Kids-TaDa verbinden. Nichts wurde geändert.",
         "silent": "Das Modul antwortet nicht. Versuch es später noch einmal.",
+    },
+    "nl": {
+        "title": "Aanmelden bij Microsoft Family Safety",
+        "intro": "Kids-TaDa meldt zich aan bij het Microsoft-account van een <b>ouder</b> om de kinderen computertijd te geven als hun lijsten klaar zijn. Het wachtwoord typ je bij Microsoft, nooit hier.",
+        "open": "De pagina van Microsoft openen",
+        "signIn": "Meld je aan met het account van de ouder.",
+        "blank": "Je komt op een <b>lege pagina</b>: dat is normaal. Kopieer het volledige adres, bovenaan in de browser. Het begint met",
+        "paste": "Plak het hier meteen: het werkt maar één keer.",
+        "address": "Adres van de lege pagina",
+        "connect": "Verbinden",
+        "limits": "Deze aanmelding opent alleen Family Safety: geen e-mails, geen bestanden. Zo stop je ze: account.microsoft.com → Privacy → apps en services, of verander het wachtwoord.",
+        "checking": "Controleren bij Microsoft…",
+        "wrongAddress": "Dit is niet het juiste adres: kopieer dat van de lege pagina, meteen na het aanmelden.",
+        "failed": "Dat is niet gelukt. Begin opnieuw bij stap 1.",
+        "done": "Verbonden! Je mag deze pagina sluiten.",
+        "refused": "Geweigerd: alleen een ouder van het Microsoft-gezin van de kinderen kan Kids-TaDa verbinden. Er is niets veranderd.",
+        "silent": "De module antwoordt niet. Probeer het later opnieuw.",
     },
 }
 

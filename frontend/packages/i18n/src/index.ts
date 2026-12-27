@@ -1,7 +1,7 @@
 // Interface translations for the kiosk and Admin (ADR-0051).
 //
-// Each app keeps its own catalogs: `fr.ts` is the reference, and `en.ts` / `de.ts` are typed
-// `Same<typeof fr>`, so a key missing in English or German, or one French no longer has, is a
+// Each app keeps its own catalogs: `fr.ts` is the reference, and `en.ts`, `de.ts` and `nl.ts` are typed
+// `Same<typeof fr>`, so a key missing in one of them, or one French no longer has, is a
 // TypeScript error — `tsc` fails, and so do `scripts/check.py frontend` and CI. Components only
 // ever call `t('some.key', { name })`.
 //
@@ -13,15 +13,15 @@ import { createContext, useContext, useMemo } from 'react'
 export { FAQ_URLS, faqIn } from './faq'
 export type { FaqItem, FaqPage, FaqSection } from './faq'
 
-export const LANGUAGES = ['fr', 'en', 'de'] as const
+export const LANGUAGES = ['fr', 'en', 'de', 'nl'] as const
 export type Language = (typeof LANGUAGES)[number]
 export const DEFAULT_LANGUAGE: Language = 'fr'
 
 /** Each language's own name, the way a speaker of it would look for it in a list. */
-export const LANGUAGE_NAMES: Record<Language, string> = { fr: 'Français', en: 'English', de: 'Deutsch' }
+export const LANGUAGE_NAMES: Record<Language, string> = { fr: 'Français', en: 'English', de: 'Deutsch', nl: 'Nederlands' }
 
-/** BCP 47 locale for dates, times and numbers. */
-export const LOCALES: Record<Language, string> = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE' }
+/** BCP 47 locale for dates, times and numbers. The Dutch is the one spoken in Belgium. */
+export const LOCALES: Record<Language, string> = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE', nl: 'nl-BE' }
 
 /** Anything else (missing, older cache, a value no longer offered) reads as the default. */
 export function toLanguage(value: unknown): Language {
@@ -57,7 +57,7 @@ function interpolate(text: string, params?: Params): string {
 
 /** Plural category of `count`. Intl.PluralRules is missing before iOS 13, where calling it
  *  threw while rendering and left old iPads on a black screen: fall back to the rule shared
- *  by fr (0 and 1 are singular) and en/de (only 1 is). */
+ *  by fr (0 and 1 are singular) and en/de/nl (only 1 is). */
 function pluralSelector(language: Language): (count: number) => string {
   if (typeof Intl !== 'undefined' && typeof Intl.PluralRules === 'function') {
     const rules = new Intl.PluralRules(LOCALES[language])

@@ -37,7 +37,7 @@ const fr = {
       },
       language: {
         q: 'Quelles langues parle-t-il ?',
-        a: 'Français, anglais et allemand. Tu en choisis une pour la maison dans Admin → Système → Langue. Ce que tu écris toi-même, comme les tâches, reste tel quel. Les guides sur GitHub sont en anglais.',
+        a: 'Français, anglais, allemand et néerlandais. Tu en choisis une pour la maison dans Admin → Système → Langue. Ce que tu écris toi-même, comme les tâches, reste tel quel. Les guides sur GitHub sont en anglais.',
       },
       cost: {
         q: 'Combien ça coûte ?',
@@ -45,7 +45,7 @@ const fr = {
       },
       ask: {
         q: 'Je ne trouve pas ma réponse. Où demander ?',
-        a: 'Dans les discussions du projet sur GitHub, en français, en anglais ou en allemand. Pour écrire, il faut un compte GitHub, gratuit. Tout y est public : ne donne pas le nom, la photo ou l’école des enfants.',
+        a: 'Dans les discussions du projet sur GitHub, en français, en anglais, en allemand ou en néerlandais. Pour écrire, il faut un compte GitHub, gratuit. Tout y est public : ne donne pas le nom, la photo ou l’école des enfants.',
       },
     },
   },
@@ -91,7 +91,7 @@ const fr = {
       },
       child: {
         q: 'Mon enfant peut-il ouvrir Admin ?',
-        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse, sauf si tu mets un code : Admin → Système → Réglages → « Code d’Admin ». Chaque appareil le demande une fois ; l’écran des enfants, jamais.\n\nSans code, on peut y changer des réglages ou donner des pièces, mais pas lire tes mots de passe.',
+        a: 'Oui, s’il est sur le Wi-Fi et connaît l’adresse, sauf si tu mets un code : Admin → Système → Sécurité → « Code d’Admin ». Chaque appareil le demande une fois ; l’écran des enfants, jamais.\n\nSans code, on peut y changer des réglages ou donner des pièces, mais pas lire tes mots de passe.',
       },
       forgotten: {
         q: 'J’ai oublié le code d’Admin.',

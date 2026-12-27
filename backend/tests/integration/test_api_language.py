@@ -28,7 +28,7 @@ def private_db():
 
 
 def test_language_round_trips_and_reaches_config(client):
-    assert client.get("/admin/language").json() == {"language": "fr", "languages": ["fr", "en", "de"]}
+    assert client.get("/admin/language").json() == {"language": "fr", "languages": ["fr", "en", "de", "nl"]}
 
     response = client.put("/admin/language", json={"language": "de"})
 
