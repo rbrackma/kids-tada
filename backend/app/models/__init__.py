@@ -915,6 +915,15 @@ class HouseholdSettings(Base):
     school_module: Mapped[str] = mapped_column(String, nullable=False)
 
 
+class KeptSignIn(Base):
+    """A switched-off module whose saved sign-in a parent chose to keep (ADR-0089): not asked again."""
+
+    __tablename__ = "kept_sign_ins"
+
+    container: Mapped[str] = mapped_column(String, primary_key=True)
+    kept_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class AdminCode(Base):
     """The 6-digit code asked before Admin opens (ADR-0049). A single row; no row means no code."""
 

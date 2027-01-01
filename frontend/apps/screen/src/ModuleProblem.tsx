@@ -20,7 +20,7 @@ export const MODULES: Record<string, { icon: string; name: Key; place: Key; what
 }
 const TEXTS = [
   'no_answer', 'no_child_linked', 'school_login_broken', 'school_no_login', 'kiosk_reads_pronote', 'scan_dir_missing',
-  'storage_root_missing', 'scanner_stuck',
+  'storage_root_missing', 'scanner_stuck', 'sign_in_left',
 ] as const
 type TextCode = (typeof TEXTS)[number]
 const isText = (code: string | null): code is TextCode => (TEXTS as readonly string[]).includes(code ?? '')
@@ -34,11 +34,13 @@ export function ModuleProblemCard({ problem }: { problem: ModuleProblem }) {
   const t = useT()
   const m = MODULES[problem.container]
   const code = isText(problem.code) ? problem.code : 'no_answer'
-  const place = t(m && !ON_THE_NAS.includes(code) ? m.place : 'problems.places.modules')
+  // Switched off, its sign-in still saved (ADR-0089). Erased from Admin only: a child reads this screen.
+  const left = code === 'sign_in_left'
+  const place = t(left ? 'problems.places.today' : m && !ON_THE_NAS.includes(code) ? m.place : 'problems.places.modules')
   return (
     <ConnectionCard
-      icon={m?.icon ?? '🧩'} name={m ? t(m.name) : problem.container} status={`⚠️ ${t(`problems.${code}.what`)}`} alert
-      intro={t('problems.intro')} howTo={t('problems.howTo')}
+      icon={m?.icon ?? '🧩'} name={m ? t(m.name) : problem.container} status={`${left ? '🔑' : '⚠️'} ${t(`problems.${code}.what`)}`} alert
+      intro={t('problems.intro')} howTo={t(left ? 'problems.howToDecide' : 'problems.howTo')}
       steps={[t('problems.open', { place }), t(`problems.${code}.do`), t('problems.wait')]}
     >
       <GuideQr url={guideUrl((problem.docs ?? 'docs/how-to/get-started.md').replace(/^docs\//, ''))} />

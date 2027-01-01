@@ -385,6 +385,16 @@ export const en: Same<typeof fr> = {
       doneText: 'Tap “Install” or “Add”. Done: the icon is on the home screen.',
     },
   },
+  // The sign-in a switched-off module left behind (ADR-0089).
+  leftovers: {
+    title: '{name} is no longer used. Erase its sign-in?',
+    text: 'The username, password or session is still on the NAS, encrypted. Nothing uses it any more, unless you switch this module on again.',
+    keep: 'Keep',
+    erase: 'Erase the sign-in',
+    saved: 'Its sign-in is still saved on the NAS.',
+    confirm: 'Erase the sign-in of {name}? It can never be read again. If you switch this module on again, you will have to sign in again. What it has already read (homework, screen time…) stays on the NAS: the command that erases it is on its card, in System → Modules.',
+    data: 'To also erase everything it kept, for good:',
+  },
   today: {
     waiting: 'Needs you',
     nothing: 'Nothing is waiting.',

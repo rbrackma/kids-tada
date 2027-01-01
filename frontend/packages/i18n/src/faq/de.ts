@@ -70,6 +70,10 @@ const de: Same<typeof fr> = {
         q: 'Kann ich ein eingegebenes Passwort wieder ansehen?',
         a: 'Nicht in Admin: Keine Seite zeigt es, auch dir nicht. Wenn eine Verbindung scheitert, schau unter ihrem Formular bei „Es klappt nicht?“ nach.\n\nNotfalls kann der NAS-Administrator es dort nachlesen, mit einem Befehl, der an derselben Stelle steht. Aus Sicherheitsgründen ist das der einzige Weg.',
       },
+      switchedOff: {
+        q: 'Ich habe ein Modul ausgeschaltet. Ist sein Passwort noch da?',
+        a: 'Ja, verschlüsselt, bis du entscheidest. „Heute“ fragt, ob du es behalten oder löschen willst, und das ⚙️ des Kiosks erinnert daran. Gelöscht kann es niemand mehr lesen.\n\nSchon gelesene Hausaufgaben oder Bildschirmzeiten bleiben auf dem NAS. Der Befehl zum Löschen steht auf der Karte des Moduls unter System → Module.',
+      },
       leaked: {
         q: 'Ich glaube, jemand kennt eins meiner Passwörter. Was tun?',
         a: 'Ändere es zuerst beim Dienst (Schule, Giphy, Google …), dann in Admin. Das alte nützt dann niemandem mehr.',

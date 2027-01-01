@@ -143,7 +143,7 @@ text, so [take them out](how-to/migrate-nas-deployment.md#tidy-an-older-env-adr-
 | `database.key` is lost, or a database is restored without it | Admin says « À reconnecter ». Enter that password again; nothing else is lost |
 | You think somebody has read a password | Change it at the service first, then in Admin |
 | Admin says the key's folder is missing | `compose.yml` is an older one. `git pull`, then start Kids-TaDa again |
-| You stop using a service | « Déconnecter » in Admin erases the login from the NAS |
+| You stop using a service | « Déconnecter » in Admin erases the login from the NAS. Already switched off? Admin → Aujourd'hui offers to erase it: the key is deleted, so what is left can't be read again ([ADR-0089](adr/0089-sign-in-of-a-switched-off-module.md)). Older backups of the NAS still hold both |
 
 ## For developers
 

@@ -88,6 +88,7 @@ export const fr = {
   problems: {
     intro: 'Sur le téléphone du parent, environ 2 minutes :',
     howTo: 'Comment réparer ?',
+    howToDecide: 'Que faire ?',
     open: 'Ouvrir Admin → {place}.',
     wait: 'Ici, l’alerte disparaît toute seule en quelques minutes.',
     names: {
@@ -95,6 +96,7 @@ export const fr = {
       storage: 'Dossiers OneDrive', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
     },
     places: {
+      today: 'Aujourd’hui',
       modules: 'Système → 🧩 Modules',
       school: 'École → 🏫 Devoirs',
       familyLink: 'Famille → 📱 Écrans → Family Link',
@@ -109,6 +111,7 @@ export const fr = {
     scan_dir_missing: { what: 'Le dossier des scans est introuvable.', do: 'Suivre les étapes de la carte « scans ».' },
     storage_root_missing: { what: 'Le dossier synchronisé avec OneDrive est introuvable.', do: 'Suivre les étapes de la carte « OneDrive ».' },
     scanner_stuck: { what: 'Le bouton du scanner n’est plus surveillé.', do: 'Sur sa carte, copier la commande « restart » et la taper sur le NAS.' },
+    sign_in_left: { what: 'N’est plus utilisé, mais sa connexion (mot de passe ou session) est encore enregistrée.', do: 'Dans « À décider », choisir : l’effacer ou la garder.' },
   },
   database: {
     title: 'Mise à jour de la base de données',

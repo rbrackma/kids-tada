@@ -90,6 +90,7 @@
 | [0086](0086-disk-space-per-part-and-database.md) | Disk space in Admin: free on the NAS, each database file and how it grows, and what each container takes | **Accepted** | 2026-12-24 |
 | [0087](0087-homework-and-tasks-told-apart.md) | Homework and tasks told apart on the kiosk; side by side, or with buttons, on a short screen | **Accepted** | 2026-12-24 |
 | [0088](0088-screen-stats.md) | Écran stats: time per app and game, per day, week and month, and at what hour | **Proposed** (built, to be tried on a real family) | 2026-12-24 |
+| [0089](0089-sign-in-of-a-switched-off-module.md) | A switched-off module's sign-in is kept or erased, by a parent | **Proposed** (built, to be tried on a real NAS) | 2027-01-01 |
 
 ## Format
 

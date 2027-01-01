@@ -386,6 +386,16 @@ export const nl: Same<typeof fr> = {
       doneText: 'Tik op “Installeren” of “Toevoegen”. Klaar: het pictogram staat op het beginscherm.',
     },
   },
+  // The sign-in a switched-off module left behind (ADR-0089).
+  leftovers: {
+    title: '{name} wordt niet meer gebruikt. De login wissen?',
+    text: 'De gebruikersnaam, het wachtwoord of de sessie staat nog versleuteld op de NAS. Niets gebruikt ze nog, tenzij je deze module weer aanzet.',
+    keep: 'Bewaren',
+    erase: 'Login wissen',
+    saved: 'De login is nog opgeslagen op de NAS.',
+    confirm: 'De login van {name} wissen? Ze kan nooit meer worden gelezen. Zet je deze module weer aan, dan moet je opnieuw inloggen. Wat ze al gelezen heeft (huiswerk, schermtijd…) blijft op de NAS: het commando om dat te wissen staat op haar kaart, in Systeem → Modules.',
+    data: 'Om ook al het andere te wissen wat ze bewaard heeft, voorgoed:',
+  },
   today: {
     waiting: 'Heeft jou nodig',
     nothing: 'Er wacht niets.',

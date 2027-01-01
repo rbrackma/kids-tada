@@ -84,6 +84,7 @@ export const de: Same<typeof fr> = {
   problems: {
     intro: 'Auf dem Handy der Eltern, etwa 2 Minuten:',
     howTo: 'Wie beheben?',
+    howToDecide: 'Was tun?',
     open: 'Admin → {place} öffnen.',
     wait: 'Hier verschwindet die Warnung nach ein paar Minuten von selbst.',
     names: {
@@ -91,6 +92,7 @@ export const de: Same<typeof fr> = {
       storage: 'OneDrive-Ordner', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
     },
     places: {
+      today: 'Heute',
       modules: 'System → 🧩 Module',
       school: 'Schule → 🏫 Hausaufgaben',
       familyLink: 'Familie → 📱 Bildschirm → Family Link',
@@ -105,6 +107,7 @@ export const de: Same<typeof fr> = {
     scan_dir_missing: { what: 'Der Ordner mit den Scans ist nicht zu finden.', do: 'Den Schritten auf der Scan-Karte folgen.' },
     storage_root_missing: { what: 'Der mit OneDrive synchronisierte Ordner ist nicht zu finden.', do: 'Den Schritten auf der OneDrive-Karte folgen.' },
     scanner_stuck: { what: 'Die Taste des Scanners wird nicht mehr überwacht.', do: 'Auf seiner Karte den Befehl „restart“ kopieren und auf dem NAS eingeben.' },
+    sign_in_left: { what: 'Wird nicht mehr benutzt, aber seine Anmeldung (Passwort oder Sitzung) ist noch gespeichert.', do: 'Unter „Wartet auf dich“ wählen: löschen oder behalten.' },
   },
   database: {
     title: 'Datenbank-Update',

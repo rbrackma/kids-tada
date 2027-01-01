@@ -84,6 +84,7 @@ export const en: Same<typeof fr> = {
   problems: {
     intro: 'On the parent’s phone, about 2 minutes:',
     howTo: 'How to fix it?',
+    howToDecide: 'What to do?',
     open: 'Open Admin → {place}.',
     wait: 'Here, the warning goes away by itself in a few minutes.',
     names: {
@@ -91,6 +92,7 @@ export const en: Same<typeof fr> = {
       storage: 'OneDrive folders', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
     },
     places: {
+      today: 'Today',
       modules: 'System → 🧩 Modules',
       school: 'School → 🏫 Homework',
       familyLink: 'Family → 📱 Screens → Family Link',
@@ -105,6 +107,7 @@ export const en: Same<typeof fr> = {
     scan_dir_missing: { what: 'The scans folder can’t be found.', do: 'Follow the steps on the scans card.' },
     storage_root_missing: { what: 'The folder synced with OneDrive can’t be found.', do: 'Follow the steps on the OneDrive card.' },
     scanner_stuck: { what: 'The scanner’s button is no longer watched.', do: 'On its card, copy the "restart" command and type it on the NAS.' },
+    sign_in_left: { what: 'No longer used, but its sign-in (password or session) is still saved.', do: 'Under "Needs you", choose: erase it or keep it.' },
   },
   database: {
     title: 'Database update',

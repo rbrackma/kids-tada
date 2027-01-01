@@ -70,6 +70,10 @@ const nl: Same<typeof fr> = {
         q: 'Kan ik een wachtwoord dat ik typte, terug zien?',
         a: 'Niet in Admin: geen enkele pagina toont het, ook niet aan jou. Lukt een verbinding niet, kijk dan bij “Werkt het niet?” onder het formulier.\n\nIn het uiterste geval kan de beheerder van de NAS het daar teruglezen, met een commando dat op dezelfde plaats staat. Voor de veiligheid is dat de enige manier.',
       },
+      switchedOff: {
+        q: 'Ik heb een module uitgezet. Is het wachtwoord er nog?',
+        a: 'Ja, versleuteld, tot je beslist. “Vandaag” vraagt of je het wilt bewaren of wissen, en de ⚙️ van de kiosk herinnert eraan. Eens gewist kan niemand het nog lezen.\n\nHuiswerk of schermtijd die al gelezen is, blijft op de NAS. Het commando om dat te wissen staat op de kaart van de module, in Systeem → Modules.',
+      },
       leaked: {
         q: 'Ik denk dat iemand een van mijn wachtwoorden kent. Wat nu?',
         a: 'Verander het eerst bij de dienst zelf (school, Giphy, Google…), en dan in Admin. Het oude is dan niets meer waard.',

@@ -48,6 +48,15 @@ def ensure_key() -> Fernet:
         raise SecretStorageError(f"Cannot use {path}") from exc
 
 
+def forget_key() -> None:
+    """With the last login gone it opens nothing. Left there, Admin would think a login is still
+    saved once this module is switched off (ADR-0089)."""
+    try:
+        _key_path().unlink(missing_ok=True)
+    except OSError as exc:
+        logger.warning("Could not delete %s: %s", _key_path(), exc)
+
+
 class EncryptedString(TypeDecorator):
     """Encrypted in the database file. Reads as None when it can't be opened (the key file is gone,
     or is another one): the parent then enters the login again."""
