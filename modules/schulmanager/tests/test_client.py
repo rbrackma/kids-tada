@@ -57,6 +57,7 @@ def test_login_sends_the_plain_password_and_keeps_the_token():
     assert body["emailOrUsername"] == "parent@example.test"
     assert body["password"] == "secret"
     assert "hash" not in body
+    assert "userId" not in body
     assert client.logged_in
 
 
@@ -82,6 +83,15 @@ def test_a_login_for_several_schools_lists_them():
     server = FakeServer(login_answers=[(200, answer)])
     with pytest.raises(SchulmanagerLoginError, match="several schools.*77 \\(Gymnasium A\\)"):
         server.client().login()
+
+
+def test_the_picked_school_is_sent_as_the_web_app_sends_it():
+    """The ids in `multipleAccounts` are accounts: they go back as userId, not institutionId."""
+    server = FakeServer()
+    server.client(institution_id=78).login()
+
+    _, body, _ = server.seen[0]
+    assert (body["userId"], body["institutionId"]) == (78, None)
 
 
 def test_two_factor_login_is_reported_not_attempted():
@@ -134,6 +144,41 @@ def test_an_expired_token_triggers_one_fresh_login():
     client = server.client()
 
     assert client.calls([{"moduleName": "m", "endpointName": "e"}]) == ["ok"]
+    assert server.paths().count("/api/login") == 2
+
+
+def test_a_refused_token_inside_a_200_answer_triggers_one_fresh_login():
+    """What the real server does: HTTP 200, and a 401 in each result."""
+    refused = {"results": [{"status": 401, "id": "made-up"}], "systemStatusMessages": []}
+    server = FakeServer(
+        login_answers=[
+            (200, samples.LOGIN_PARENT),
+            (200, {**samples.LOGIN_PARENT, "jwt": "a.fresh.token"}),
+        ],
+        calls_answers=[(200, refused), (200, samples.results("ok"))],
+    )
+    client = server.client()
+
+    assert client.calls([{"moduleName": "m", "endpointName": "e"}]) == ["ok"]
+    assert server.paths().count("/api/login") == 2
+    assert server.seen[-1][2]["authorization"] == "Bearer a.fresh.token"
+
+
+def test_a_call_still_refused_after_a_fresh_login_is_not_tried_forever():
+    refused = samples.results("hw", None, statuses=[200, 401])
+    server = FakeServer(
+        login_answers=[(200, samples.LOGIN_PARENT)] * 2, calls_answers=[(200, refused)] * 2
+    )
+
+    homework, grades = server.client().calls(
+        [
+            {"moduleName": "classbook", "endpointName": "get-homework"},
+            {"moduleName": "grades", "endpointName": "get-grading-information-for-student"},
+        ]
+    )
+
+    assert homework == "hw"
+    assert "401" in str(grades)
     assert server.paths().count("/api/login") == 2
 
 
