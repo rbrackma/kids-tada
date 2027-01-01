@@ -5,10 +5,8 @@ builds the nine images (one per container, each named exactly like its container
 [ADR-0042](../adr/0042-image-names-follow-container-names.md)) and publishes them to GitHub Container
 Registry (GHCR), and the one-time repository configuration it needs to actually work.
 
-This is a **private** repository. GHCR packages inherit a repo's visibility by default,
-so every image this workflow produces starts out reachable only by the GitHub user who
-pushed here (or anyone else explicitly given access to this repo) — nobody else can pull
-them until a package's visibility is deliberately changed (see [Package visibility](#3-package-visibility-public-vs-private) below).
+The repository is **public**, and so are its packages: anyone can pull the images without signing in
+(see [Package visibility](#3-package-visibility-public-vs-private) below).
 
 ## The workflows
 
@@ -109,10 +107,11 @@ permissions**.
 
 ### 3. Package visibility (public vs private)
 
-The first successful run creates four packages, all **private** by default (inherited
-from this repo). Decide per package:
+The first successful run creates one package per image. A package made by a workflow takes over the
+visibility of its repository, so here they are **public**. Check it once, signed out. In a private fork they
+start private; decide per package:
 
-- **Keep private (default):** only accounts with access to this repo can `docker pull`
+- **Keep private (a private fork's default):** only accounts with access to this repo can `docker pull`
   them, and pulling requires `docker login ghcr.io` with a personal access token
   (`read:packages` scope) even for the account that already has repo access.
 

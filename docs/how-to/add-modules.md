@@ -88,6 +88,6 @@ The module's data, its sign-in included, stays in its Docker volume, so adding i
 |---|---|
 | The module is still off in Admin | The line in `.env` still starts with `#`, or there are two `COMPOSE_PROFILES` lines: Docker reads the last one |
 | « Activé mais ne répond pas » | Wait a minute, then read its log: `sudo docker logs --tail 50 kids-tada-steam` |
-| `denied` or `unauthorized` while downloading | That module's image isn't public yet. Build it on the NAS: `sudo sh scripts/build-from-source.sh` |
+| `denied` or `unauthorized` while downloading | The images are public, so an old login is in the way: `sudo docker logout ghcr.io`, then download again |
 
 A module for a service that isn't listed? See [Contributing](../../CONTRIBUTING.md).

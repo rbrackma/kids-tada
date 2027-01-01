@@ -314,20 +314,10 @@ sudo docker compose logs kids-tada-backend
 curl http://localhost:8000/health   # from within the NAS
 ```
 
-> This repository is private, and GHCR packages inherit that visibility by default
-> (see `docs/how-to/setup-ci-on-github.md`) — so the very first `docker compose pull`
-> fails with `unauthorized` until you pick one of these:
+> The images are **public**: no GitHub account, no `docker login`. If `pull` still says `unauthorized`, an old
+> login is in the way: `sudo docker logout ghcr.io`, then pull again.
 >
-> **Option A — make the packages public (recommended for Watchtower):** open each
-> package's GitHub Settings page — [`kids-tada-backend`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-backend),
-> [`kids-tada-kiosk-ui`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-kiosk-ui),
-> [`kids-tada-admin-ui`](https://github.com/rbrackma/kids-tada/pkgs/container/kids-tada%2Fkids-tada-admin-ui),
-> and the optional modules you run —
-> → **Package settings** → **Change visibility** → **Public**, for each. No
-> secrets are ever baked into an image, so this is safe, and it avoids a login token
-> on the NAS that could later expire and silently stop Watchtower's auto-updates.
->
-> **Option B — keep them private, log in from the NAS:**
+> **Only if you publish private images from your own fork**, log in from the NAS:
 > 1. Create a token at [github.com/settings/tokens](https://github.com/settings/tokens)
 >    → **Generate new token (classic)** → check `read:packages` → generate.
 >    It must be a token **(classic)** — the fine-grained token from
@@ -339,8 +329,7 @@ curl http://localhost:8000/health   # from within the NAS
 >
 >    Note that `read:packages` is **account-wide**: classic scopes cannot be restricted
 >    to one repository or one package, so this token can read *every* package the
->    account owns. That is a good reason to prefer Option A above if the packages have
->    no reason to be private.
+>    account owns.
 > 2. On the NAS: `sudo docker login ghcr.io -u <github-username>`. This prompts for
 >    **two** passwords in a row, both just labeled `Password:` with no other hint —
 >    the first is `sudo`'s own prompt for **your NAS account's login password**, the
@@ -350,14 +339,11 @@ curl http://localhost:8000/health   # from within the NAS
 > 3. Retry `sudo docker compose pull`.
 > 4. **Watchtower needs this too, separately.** `docker login` only writes
 >    credentials to `/root/.docker/config.json` on the NAS host — Watchtower runs in
->    its own container and never sees that file unless it's mounted in, which is why
->    `compose.yml`'s `kids-tada-watchtower` service already bind-mounts
->    `/root/.docker/config.json:/config.json:ro`. If Watchtower was already running
->    *before* you pulled this `compose.yml`, apply the new mount once:
->    `sudo docker compose up -d kids-tada-watchtower` — otherwise it keeps failing every check
->    with `unauthorized`/`403` in its logs even though `docker pull` on the host
->    works fine. This login is then a one-time step for both; it keeps working
->    unattended unless the token is later revoked or expires.
+>    its own container and never sees that file unless it's mounted in. After the login, add
+>    `- /root/.docker/config.json:/config.json:ro` under `volumes:` of `kids-tada-watchtower` in `compose.yml`
+>    (the line is there, commented out), then `sudo docker compose up -d kids-tada-watchtower`. Never add it
+>    before the login: Docker would make a folder in place of the missing file, and Watchtower would refuse
+>    every update.
 
 ---
 
@@ -492,10 +478,11 @@ them private. Everything about passwords: [Security](../security.md).
 | Container exits immediately | `sudo docker compose logs <service>` — usually a missing `.env` or bad credentials path |
 | `permission denied` on volume | `sudo chown -R your-user:users /volume1/docker/kids-tada` |
 | Task sync not working | Verify your `google-api-token-*.json` file is present in the deployment directory and not expired — regenerate on your dev machine and re-copy |
-| `docker compose pull` fails with `unauthorized` | The GHCR packages are private — `sudo docker login ghcr.io` first (see step 3), or make them public from the package's GitHub Settings page |
+| `docker compose pull` fails with `unauthorized` | The images are public, so an old login is in the way: `sudo docker logout ghcr.io`. Private images of your own fork: see step 3 |
 | `sudo docker login ghcr.io` fails even with a correct token | It prompts for two passwords in a row, both labeled just `Password:` — the first is `sudo`'s prompt for your NAS login password, the second is `docker login`'s prompt for the token. Typing the token into the first one fails silently before Docker ever sees it. |
 | Watchtower isn't picking up a new image | `sudo docker compose logs kids-tada-watchtower` — confirm it lists the app containers by the exact `container_name` set in `compose.yml` (`kids-tada-backend`, `kids-tada-kiosk-ui`, …) |
-| Watchtower logs `unauthorized`/`403 Forbidden` on every check, but `sudo docker pull <image>` works fine on the host | The GHCR packages are private and Watchtower isn't sharing the host's login — see step 3, Option B, point 4. `sudo docker compose up -d kids-tada-watchtower` to apply `compose.yml`'s `/root/.docker/config.json` mount if it was added after Watchtower was already running. |
+| Watchtower logs `unauthorized`/`403 Forbidden` on every check, but `sudo docker pull <image>` works fine on the host | Only with private images of your own fork: Watchtower isn't sharing the host's login, see step 3, point 4. |
+| Watchtower logs `client version 1.25 is too old`, or `/config.json: is a directory` | Its settings are from before January 2027: `git pull`, then `sudo docker compose up -d kids-tada-watchtower` |
 
 ---
 

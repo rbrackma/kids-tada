@@ -120,7 +120,7 @@
   <p data-t="installText">On your server, with Docker. You need no Google account and no line of configuration to start; the screen then guides you.</p>
   <pre tabindex="0"><code>git clone https://github.com/rbrackma/kids-tada.git
 cd kids-tada && cp .env.example .env
-sudo sh scripts/build-from-source.sh</code></pre>
+sudo docker compose pull &amp;&amp; sudo docker compose up -d</code></pre>
   <p><a class="btn sun" href="https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/get-started.md" data-t="installGuide">Read the step-by-step guide</a></p>
 
   <h2 class="then" id="updates" data-t="upTitle">Then it keeps itself up to date</h2>
@@ -129,11 +129,10 @@ sudo sh scripts/build-from-source.sh</code></pre>
     <p><b data-t="up2">Sometimes, one tap.</b> <span data-t="up2Text">If a version needs a new field in the database, the wall screen says so. One tap adds it, and nothing is erased.</span></p>
     <p><b data-t="up3">It’s rare.</b> <span data-t="up3Text">In our home, about 10 of the first 100 updates asked for that tap. The others went by unnoticed.</span></p>
   </div>
-  <p data-t="upHow">To benefit from it, start once from the ready-made versions. That is all there is to set up:</p>
-  <pre tabindex="0"><code>sudo docker compose pull &amp;&amp; sudo docker compose up -d</code></pre>
-  <p class="soon" data-t="upSoon">Coming soon: the ready-made versions are not public yet. Until then, install with the three lines above, and update with these:</p>
+  <p data-t="upHow">There is nothing to set up: the three lines above start Watchtower too. If you built Kids-TaDa on your server before, run this once in its folder to switch to automatic updates:</p>
   <pre tabindex="0"><code>git pull
-sudo sh scripts/build-from-source.sh</code></pre>
+sudo docker compose pull &amp;&amp; sudo docker compose up -d</code></pre>
+  <p><a class="btn sun" href="https://github.com/rbrackma/kids-tada/releases" data-t="upReleases">See the published versions</a></p>
   <p><a class="btn line" href="https://github.com/rbrackma/kids-tada/blob/main/docs/how-to/deploy-on-synology-nas.md#6-automatic-updates-watchtower" data-t="upGuide">How automatic updates work</a></p>
 </section>
 

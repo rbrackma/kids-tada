@@ -139,10 +139,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # This repository is private — GHCR packages inherit that visibility by default,
-      # so only the GitHub user who pushed here (or anyone explicitly granted access to
-      # this repo) can pull these images. See docs/how-to/setup-ci-on-github.md for how
-      # to change that (e.g. making a package public so the NAS needs no docker login).
+      # The packages are public, like this repository, so a NAS pulls them without a login.
+      # See docs/how-to/setup-ci-on-github.md.
       - name: wf-2-step-7-build-and-push
         id: wf-2-step-7-build-and-push
         uses: docker/build-push-action@v7

@@ -76,6 +76,13 @@ def test_the_container_names_are_the_agreed_ones(services):
     }
 
 
+def test_watchtower_works_on_a_fresh_server_and_a_recent_docker(services):
+    """Mounting a login file nobody made gives Watchtower a folder, and its default API 1.25 is refused: both stop every update."""
+    watchtower = services["kids-tada-watchtower"]
+    assert watchtower["volumes"] == ["/var/run/docker.sock:/var/run/docker.sock"]
+    assert watchtower["environment"] == {"DOCKER_API_VERSION": "1.40"}
+
+
 def test_watchtower_watches_exactly_the_app_containers(services):
     # Watchtower matches by container name. A name missing here means that container is
     # silently never updated again; an extra one is a typo that watches nothing.

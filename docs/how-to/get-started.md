@@ -24,6 +24,7 @@ Get the repository, copy the settings file Docker looks for, start everything:
 git clone https://github.com/rbrackma/kids-tada.git
 cd kids-tada
 cp .env.example .env
+docker compose pull           # on a NAS: sudo docker compose pull
 docker compose up -d          # on a NAS: sudo docker compose up -d
 ```
 
@@ -56,7 +57,7 @@ The three tiles at the top of the Welcome screen open the **specifications** and
 |---|---|
 | The page doesn't load at all | `docker compose ps`: is `kids-tada-kiosk-ui` `Up`? Is port 12345 free? |
 | Step 1 is ❌ "the backend doesn't answer" | `docker compose logs kids-tada-backend`. The last lines say why. |
-| `unauthorized` on `docker compose pull` | The images are private: see [Deploy on Synology NAS, step 3](deploy-on-synology-nas.md#3-pull-and-start-everything). |
+| `unauthorized` or `denied` on `docker compose pull` | The images are public, so an old login is in the way: `docker logout ghcr.io`, then pull again. |
 
 ---
 

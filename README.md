@@ -17,9 +17,8 @@ use the real thing in your browser with a made-up family. Nothing to install, no
 
 ## Install it at home
 
-Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
-`http://<host>:12345`, and follow the checklist it shows. The ready-made images aren't public yet: until they are, start it with
-`sudo sh scripts/build-from-source.sh`. The full walkthrough, with what to
+Start the containers (`cp .env.example .env && docker compose pull && docker compose up -d`), open the kiosk at
+`http://<host>:12345`, and follow the checklist it shows. New versions then install themselves. The full walkthrough, with what to
 check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
 
 ## What is on the screen
@@ -543,8 +542,7 @@ adds or removes many tests.
 third-party images, not something this repo builds or publishes. Every image above is named exactly
 like the container that runs it — see [ADR-0042](docs/adr/0042-image-names-follow-container-names.md).
 Each release lists all of them.) The packages are
-still **private** — see the how-to above for making them public, which is what lets anyone
-`docker compose pull` without a `docker login`. Until then, [build from source](#running-it).
+**public**: anyone can `docker compose pull` them without a `docker login`.
 
 ### What it costs to run
 
