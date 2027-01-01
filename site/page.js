@@ -1,7 +1,7 @@
 // The page is written in English; French, German and Dutch replace the texts, key by key.
 const TEXTS = {
   fr: {
-    joinPowered: 'Propulsé par GitHub.', joinText: 'Le projet te plaît ? Mets-lui une étoile et rejoins la communauté des parents (et partenaires) désespérés qui vivent avec l’évitement des demandes 😊',
+    joinPowered: 'Créé avec Claude, propulsé par GitHub.', joinText: 'Le projet te plaît ? Mets-lui une étoile et rejoins la communauté des parents (et partenaires) désespérés qui vivent avec l’évitement des demandes 😊',
     joinStar: 'Mettre une étoile', joinTalk: 'Rejoindre',
     navParents: 'Pour les parents', navNeeds: 'Ce qu’il faut', navGuides: 'Guides',
     title: '« Tu t’es brossé les dents ? » Maintenant, c’est le kiosque Kids-\u2060TaDa accroché au mur qui demande.',
@@ -36,7 +36,7 @@ const TEXTS = {
     installGuide: 'Lire le guide pas à pas', guidesTitle: 'Guides', guidesNote: 'En anglais, sur GitHub.', footer: 'Fait par une famille pour son propre mur.', contribute: 'Contribuer',
   },
   de: {
-    joinPowered: 'Läuft mit GitHub.', joinText: 'Gefällt dir das Projekt? Gib ihm einen Stern und komm in die Gemeinschaft verzweifelter Eltern (und Partner), die mit Anforderungsvermeidung leben 😊',
+    joinPowered: 'Mit Claude gebaut, läuft mit GitHub.', joinText: 'Gefällt dir das Projekt? Gib ihm einen Stern und komm in die Gemeinschaft verzweifelter Eltern (und Partner), die mit Anforderungsvermeidung leben 😊',
     joinStar: 'Stern geben', joinTalk: 'Mitreden',
     navParents: 'Für Eltern', navNeeds: 'Was du brauchst', navGuides: 'Anleitungen',
     title: '„Hast du Zähne geputzt?“ Jetzt fragt der Kids-\u2060TaDa Kiosk an der Wand.',
@@ -72,7 +72,7 @@ const TEXTS = {
   },
   // Dutch as it is written in Belgium.
   nl: {
-    joinPowered: 'Draait op GitHub.', joinText: 'Vind je het project leuk? Geef het een ster en kom bij de gemeenschap van wanhopige ouders (en partners) die leven met vraagvermijding 😊',
+    joinPowered: 'Gebouwd met Claude, draait op GitHub.', joinText: 'Vind je het project leuk? Geef het een ster en kom bij de gemeenschap van wanhopige ouders (en partners) die leven met vraagvermijding 😊',
     joinStar: 'Geef een ster', joinTalk: 'Praat mee',
     navParents: 'Voor ouders', navNeeds: 'Wat je nodig hebt', navGuides: 'Handleidingen',
     title: '“Heb je je tanden gepoetst?” Nu is het de Kids-\u2060TaDa-kiosk aan de muur die het vraagt.',
