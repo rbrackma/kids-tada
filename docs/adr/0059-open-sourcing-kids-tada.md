@@ -7,6 +7,8 @@ Pull request numbers up to #210 belong to `kids-tada-private`.
 **Amended on 2026-12-25:** contributors accept the CLA by ticking a box in the pull request, which a small check of our own reads.
 The ready-made bot never started: GitHub blocks its trigger (`pull_request_target`) on public repositories, and its authors
 archived it. The branch `cla-signatures`, where nobody had signed, was deleted.
+**Done on 2027-01-01:** the container images (step C, 5 to 7). The old packages were deleted instead of handed over, because making
+them public would have shown every old version. The first build here, v1.139.0, made them anew, public from the start.
 
 **See also:**
 - **Licence and contributions:** `LICENSE` (AGPL-3.0), `CLA.md`, `.github/workflows/wf-4-cla.yml`, `CONTRIBUTING.md` (PR #112).
