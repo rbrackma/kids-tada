@@ -79,7 +79,17 @@ The last three have settings of their own: follow their guide instead of the ste
 
 3. Tell the main module: `sudo docker compose up -d`.
 
-The module's data, its sign-in included, stays in its Docker volume, so adding it back later needs no new setup.
+4. Its sign-in is still saved, encrypted. Admin → **Aujourd'hui** asks what to do with it: « Garder », so that adding the module back
+   needs no new setup, or « Effacer la connexion », after which nobody can ever read it again. The kiosk's ⚙️ says so too. Kept,
+   it can still be erased later, on the module's card in Système → Modules.
+
+What the module has read (homework, screen time…) stays in its Docker volume. To erase that as well, for good:
+
+```bash
+sudo docker rm -f kids-tada-steam
+sudo docker volume rm kids-tada-steam-data
+```
+
 [Scanning](enable-scanning.md#turning-it-off) and [OneDrive](enable-storage.md#turning-it-off) have steps of their own.
 
 ## If it doesn't work

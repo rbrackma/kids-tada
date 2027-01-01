@@ -6,6 +6,7 @@ import { ask } from '../dialog'
 import { call, errorText } from '../request'
 import { useT, type T } from '../i18n'
 import { fr } from '../i18n/fr'
+import { EraseSignIn, type Leftovers } from './leftovers'
 import { repairAddress, repairedInAdmin } from './repair'
 
 // Which containers are running and answering (ADR-0043). One card per container, so a new user
@@ -260,6 +261,11 @@ function moduleWarning(m: ModuleInfo, t: T): string {
   return (m.warningNote && noteText(m.warningNote, t)) ?? m.warning
 }
 
+// Keeps what it read on a volume of its own, named after it in compose.yml.
+const HAS_DATA = [
+  'kids-tada-school-pronote', 'kids-tada-school-schulmanager', 'kids-tada-familylink', 'kids-tada-steam', 'kids-tada-familysafety',
+]
+
 function Commands({ module: m }: { module: ModuleInfo }) {
   const t = useT()
   const name = m.container
@@ -286,6 +292,14 @@ function Commands({ module: m }: { module: ModuleInfo }) {
           sudo docker compose {verb} {name}
         </code>
       ))}
+      {m.state === 'off' && HAS_DATA.includes(name) && (
+        <>
+          <p className="mt-2 font-semibold text-gray-700">{t('leftovers.data')}</p>
+          {[`sudo docker rm -f ${name}`, `sudo docker volume rm ${name}-data`].map(command => (
+            <code key={command} className="block font-mono bg-gray-100 rounded px-2 py-1 select-all break-all">{command}</code>
+          ))}
+        </>
+      )}
       {m.docs && (
         <a
           href={`${REPO}${m.docs}`} target="_blank" rel="noreferrer"
@@ -298,7 +312,9 @@ function Commands({ module: m }: { module: ModuleInfo }) {
   )
 }
 
-function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; memory?: MemoryInfo; memoryDays: number }) {
+function ModuleCard({ module: m, memory, memoryDays, leftovers }: {
+  module: ModuleInfo; memory?: MemoryInfo; memoryDays: number; leftovers: Leftovers
+}) {
   // What is put right on the NAS (a container that is down, a folder it can't see) shows its commands
   // and its guide at once; the rest has a button to its place in Admin.
   const address = repairAddress(m.container)
@@ -336,6 +352,13 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
         <div className="text-xs rounded-md bg-amber-50 text-amber-900 px-3 py-2 break-words">⚠️ {moduleWarning(m, t)}</div>
       )}
 
+      {m.state === 'off' && leftovers.list.some(l => l.container === m.container) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="flex-1 min-w-[12rem]">🔑 {t('leftovers.saved')}</span>
+          <EraseSignIn container={m.container} onDone={leftovers.refresh} />
+        </div>
+      )}
+
       {address && m.state === 'up' && (
         <a href={address} className={`btn mt-1 ${toRepair ? 'btn-main' : 'btn-soft'}`}>
           {toRepair ? `🔧 ${t('modulePanel.repair')}` : t('modulePanel.settings')} →
@@ -353,8 +376,9 @@ function ModuleCard({ module: m, memory, memoryDays }: { module: ModuleInfo; mem
   )
 }
 
-export default function ModulesPanel({ modules, checkedAt, unreachable, refreshing, onRefresh }: {
+export default function ModulesPanel({ modules, checkedAt, unreachable, refreshing, onRefresh, leftovers }: {
   modules: ModuleInfo[]; checkedAt: Date | null; unreachable: boolean; refreshing: boolean; onRefresh: () => void
+  leftovers: Leftovers
 }) {
   const running = modules.filter(m => m.state === 'up' && !m.warning).length
   const needsAttention = (m: ModuleInfo) => m.state === 'down' || !!m.warning
@@ -372,7 +396,7 @@ export default function ModulesPanel({ modules, checkedAt, unreachable, refreshi
   const memory = useMemory()
   const nas = memory?.byContainer.get(NAS_AVAILABLE)
   const card = (m: ModuleInfo) => (
-    <ModuleCard key={m.container} module={m} memory={memory?.byContainer.get(m.container)} memoryDays={memory?.summaryDays ?? 7} />
+    <ModuleCard key={m.container} module={m} memory={memory?.byContainer.get(m.container)} memoryDays={memory?.summaryDays ?? 7} leftovers={leftovers} />
   )
 
   // Plain information, not buttons: a coloured dot and a count, no background or border that a

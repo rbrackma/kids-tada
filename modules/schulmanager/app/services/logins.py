@@ -3,7 +3,7 @@
 from sqlalchemy.orm import Session
 
 from app.core.config import SchulmanagerChildConfig
-from app.db.secret_store import ensure_key
+from app.db.secret_store import ensure_key, forget_key
 from app.models import SchoolLogin
 
 
@@ -53,6 +53,8 @@ def disconnect(db: Session, child_id: str) -> None:
     row.email = row.password = None
     db.add(row)
     db.commit()
+    if db.query(SchoolLogin).filter(SchoolLogin.connected).count() == 0:
+        forget_key()
 
 
 def describe(db: Session) -> list[dict]:

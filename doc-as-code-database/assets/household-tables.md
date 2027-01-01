@@ -159,3 +159,12 @@ The devices that gave the code, so that it is asked only once.
 |---|---|---|---|
 | `fingerprint` | A fingerprint of the random value in the device's cookie | text | identifies the row |
 | `last_seen` | When this device last opened Admin; forgotten after 400 days | date and time |  |
+
+### kept_sign_ins
+
+The switched-off modules whose saved sign-in a parent chose to keep (ADR-0089). Never the sign-in.
+
+| Column | What it holds | Kind | Notes |
+|---|---|---|---|
+| `container` | The module's container | text | identifies the row |
+| `kept_at` | When | date and time |  |

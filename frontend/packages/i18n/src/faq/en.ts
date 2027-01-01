@@ -70,6 +70,10 @@ const en: Same<typeof fr> = {
         q: 'Can I see a password I typed again?',
         a: 'Not in Admin: no page shows it, not even to you. If a connection fails, look at “It doesn’t work?” under its form.\n\nAs a last resort, the NAS administrator can read it back there, with a command given in the same place. For security, that is the only way.',
       },
+      switchedOff: {
+        q: 'I switched a module off. Is its password still there?',
+        a: 'Yes, encrypted, until you decide. “Today” asks whether to keep or erase it, and the kiosk’s ⚙️ reminds you. Once erased, nobody can read it again.\n\nHomework or screen time it already read stays on the NAS. The command that erases it is on the module’s card, in System → Modules.',
+      },
       leaked: {
         q: 'I think somebody knows one of my passwords. What now?',
         a: 'Change it with the service first (school, Giphy, Google…), then in Admin. The old one is then useless.',

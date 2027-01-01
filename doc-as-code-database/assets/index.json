@@ -94,7 +94,8 @@
     "memory_settings",
     "disk_days",
     "admin_code",
-    "admin_devices"
+    "admin_devices",
+    "kept_sign_ins"
    ]
   },
   {

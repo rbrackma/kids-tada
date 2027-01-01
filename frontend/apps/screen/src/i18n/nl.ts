@@ -85,6 +85,7 @@ export const nl: Same<typeof fr> = {
   problems: {
     intro: 'Op de gsm van de ouder, ongeveer 2 minuten:',
     howTo: 'Hoe los ik het op?',
+    howToDecide: 'Wat te doen?',
     open: 'Open Admin → {place}.',
     wait: 'De waarschuwing hier verdwijnt vanzelf na enkele minuten.',
     names: {
@@ -92,6 +93,7 @@ export const nl: Same<typeof fr> = {
       storage: 'OneDrive-mappen', familyLink: 'Google Family Link', steam: 'Steam', familySafety: 'Microsoft Family Safety',
     },
     places: {
+      today: 'Vandaag',
       modules: 'Systeem → 🧩 Modules',
       school: 'School → 🏫 Huiswerk',
       familyLink: 'Gezin → 📱 Schermen → Family Link',
@@ -106,6 +108,7 @@ export const nl: Same<typeof fr> = {
     scan_dir_missing: { what: 'De map met de scans is niet te vinden.', do: 'Volg de stappen op de kaart van de scans.' },
     storage_root_missing: { what: 'De map die met OneDrive synchroniseert, is niet te vinden.', do: 'Volg de stappen op de OneDrive-kaart.' },
     scanner_stuck: { what: 'De knop van de scanner wordt niet meer gevolgd.', do: 'Kopieer op de kaart ervan het commando “herstarten” en typ het op de NAS.' },
+    sign_in_left: { what: 'Wordt niet meer gebruikt, maar de login (wachtwoord of sessie) is nog opgeslagen.', do: 'Kies onder “Heeft jou nodig”: wissen of bewaren.' },
   },
   database: {
     title: 'Databank bijwerken',

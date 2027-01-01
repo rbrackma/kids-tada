@@ -24,6 +24,7 @@ import { ListComplianceBanner, ListIssue, TASKS_POLL_INTERVAL_MS, Task, TodaysTa
 import { API, ChildSummary, SuperHeroImages, sendDelete } from '../shared'
 import { ask } from '../dialog'
 import { LockSection } from '../lock'
+import { LeftoverCard, type Leftovers } from '../modules/leftovers'
 
 // The main module (kids-tada-backend), as the sections it gives the Admin: « Aujourd'hui », the
 // household under « Famille », and the settings that concern all of Kids Tada under « Système ».
@@ -43,9 +44,10 @@ export const SUB_ICONS: Record<FamilySub | MainSystemSub, string> = {
   connections: '🔌', children: '👧', security: '🔒', language: '🌐', offline: '🧳', debug: '🐞',
 }
 
-export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen }: {
+export function useMainModule({ children, leftovers, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen }: {
   onChildrenChanged: () => void
   children: ChildSummary[]
+  leftovers: Leftovers
   onRewardUnitSaved: (unit: string) => void
   onLanguageSaved: (language: Language) => void
   // Goes to another part of « Famille », from « Aujourd'hui ».
@@ -535,7 +537,8 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
   const running = countdowns.filter(isRunning).length
   // Celebration GIFs are optional: offered until somebody connects Giphy, or says no.
   const giphy = gifStats.giphy === 'refused' ? 'broken' : gifStats.giphy === 'not_set' && !giphyLater ? 'offer' : null
-  const waiting = toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0) + (giphy ? 1 : 0)
+  const undecided = leftovers.list.filter(l => !l.kept)
+  const waiting = toGrant + running + (gifStats.pendingCount > 0 ? 1 : 0) + (giphy ? 1 : 0) + undecided.length
 
   return {
     family,
@@ -545,6 +548,7 @@ export function useMainModule({ children, onChildrenChanged, onRewardUnitSaved, 
         children={childrenWithCoins} tasks={tasks} countdowns={countdowns} gifsPending={gifStats.pendingCount} giphy={giphy}
         onGiphyLater={() => { localStorage.setItem(GIPHY_LATER, '1'); setGiphyLater(true) }} waitingCount={waiting} loaded={loaded}
         toGrant={toGrant > 0 ? <ToGrant children={children} rewards={screenTime} /> : null}
+        leftovers={undecided.length > 0 ? undecided.map(l => <LeftoverCard key={l.container} container={l.container} onDone={leftovers.refresh} />) : null}
         banner={banner} onOpen={onOpen}
       />
     ),

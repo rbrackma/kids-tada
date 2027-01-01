@@ -11,7 +11,7 @@ import type { FamilySub } from './MainModule'
 // waits for them, with the button that settles it (at the bottom when nothing does); then each
 // child's day at a glance; then the four things a parent does most, one tap away.
 
-export function TodayPage({ children, tasks, countdowns, gifsPending, giphy, onGiphyLater, waitingCount, loaded, toGrant, banner, onOpen }: {
+export function TodayPage({ children, tasks, countdowns, gifsPending, giphy, onGiphyLater, waitingCount, loaded, toGrant, leftovers, banner, onOpen }: {
   children: ChildSummary[]
   tasks: Task[]
   countdowns: Countdown[]
@@ -24,6 +24,8 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, giphy, onG
   loaded: boolean
   // The screen time to grant, with its own buttons (screen_time.tsx). Null: nothing to grant.
   toGrant: ReactNode | null
+  // The sign-ins that switched-off modules left behind (ADR-0089). Null: none to decide on.
+  leftovers: ReactNode | null
   // The warning about badly named Google Tasks lists.
   banner: ReactNode
   onOpen: (sub: FamilySub) => void
@@ -54,6 +56,7 @@ export function TodayPage({ children, tasks, countdowns, gifsPending, giphy, onG
             <span className="block text-xs text-gray-600">{t('superHeroes.status.running')}</span>
           </OpenRow>
         ))}
+        {leftovers}
         {gifsPending > 0 && (
           <OpenRow icon="🎞️" action={t('today.look')} onClick={() => { window.location.hash = '#family/gifs/gifs.pending' }}>{t('today.gifs', { count: gifsPending })}</OpenRow>
         )}

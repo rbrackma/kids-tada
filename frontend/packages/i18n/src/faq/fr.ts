@@ -72,6 +72,10 @@ const fr = {
         q: 'Puis-je revoir un mot de passe que j’ai tapé ?',
         a: 'Pas dans Admin : aucune page ne le montre, même à toi. Si une connexion échoue, regarde « Ça ne marche pas ? » sous son formulaire.\n\nEn dernier recours, l’administrateur du NAS peut le relire là-bas, avec une commande indiquée au même endroit. Pour la sécurité, c’est la seule façon.',
       },
+      switchedOff: {
+        q: 'J’ai désactivé un module. Son mot de passe est-il encore là ?',
+        a: 'Oui, chiffré, jusqu’à ce que tu décides. « Aujourd’hui » te demande de le garder ou de l’effacer, et le ⚙️ du kiosque le rappelle. Effacé, plus personne ne peut le lire.\n\nLes devoirs ou le temps d’écran déjà lus restent sur le NAS. La commande pour les effacer est sur la carte du module, dans Système → Modules.',
+      },
       leaked: {
         q: 'Je crois que quelqu’un connaît un de mes mots de passe. Que faire ?',
         a: 'Change-le d’abord auprès du service (école, Giphy, Google…), puis dans Admin. L’ancien ne sert alors plus à rien.',

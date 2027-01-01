@@ -140,3 +140,15 @@ def test_a_login_can_be_read_back_on_the_nas(db, capsys):
     show_secret.main(["--show"])
     shown = capsys.readouterr().out
     assert "l.made-up" in shown and "a-made-up-password" in shown
+
+
+def test_the_key_goes_with_the_last_login(client, db, key_file):
+    """Otherwise Admin would say a login is still saved once the module is switched off (ADR-0089)."""
+    db.add_all([SchoolLogin(child_id=c, connected=True) for c in ("child1", "child2")])
+    db.commit()
+    key_file.write_text("a-made-up-key")
+
+    client.delete("/admin/logins/child1")
+    assert key_file.exists()
+    client.delete("/admin/logins/child2")
+    assert not key_file.exists()

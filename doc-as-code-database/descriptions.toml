@@ -60,7 +60,7 @@ id = "household"
 app = "backend"
 title = "Household settings and upkeep"
 intro = "One-line tables for choices made in Admin, and two for its own housekeeping."
-tables = ["household_children", "hidden_from_main_screen", "household_settings", "child_confirm_delays", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_hours", "memory_settings", "disk_days", "admin_code", "admin_devices"]
+tables = ["household_children", "hidden_from_main_screen", "household_settings", "child_confirm_delays", "confirm_delay_settings", "year_review_card_settings", "language_settings", "reward_unit_settings", "hidden_history", "memory_samples", "memory_hours", "memory_settings", "disk_days", "admin_code", "admin_devices", "kept_sign_ins"]
 
 [[group]]
 id = "pronote"
@@ -456,6 +456,11 @@ _about = "How much space each part takes on the NAS's disk, one figure a day (AD
 container = "Which container, or `nas` for the disk itself"
 item = "A database file's name, `files` (the rest of its data folder), `gifs`, `exports` (offline copies), `program` (the container itself), or the disk's `free` and `total`"
 bytes = "How many bytes, at the last measurement of that day"
+
+[table.backend.kept_sign_ins]
+_about = "The switched-off modules whose saved sign-in a parent chose to keep (ADR-0089). Never the sign-in."
+container = "The module's container"
+kept_at = "When"
 
 [table.backend.memory_settings]
 _about = "How long measurements are kept: memory and disk space."

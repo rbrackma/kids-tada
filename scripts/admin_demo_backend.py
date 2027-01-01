@@ -3,7 +3,7 @@
 
     backend/.venv/Scripts/python scripts/admin_demo_backend.py [fr|en|de] [--modules-off | --problems | --empty]
 
---problems: some modules are down, signed out or without a child. --empty: no child yet.
+--problems: some modules are down, signed out or without a child, and one was switched off with its sign-in still saved. --empty: no child yet.
 
 To look at Admin with all its pages filled in — on a phone-sized window, for screenshots —
 without any account. It is the real backend on :8000 with a fresh temporary database, plus
@@ -463,6 +463,8 @@ def main() -> None:
             warning = problems.get(spec.container)
             if spec.container.endswith("schulmanager") and not warning:
                 state = "off"
+            if problems and spec.container == "kids-tada-familysafety":
+                state = "off"
             if warning == "no_answer":
                 state, warning = "down", None
             out.append(ModuleStatus(container=spec.container, title=spec.title, description=spec.description, optional=spec.optional,
@@ -470,6 +472,12 @@ def main() -> None:
                                     warning=warning or "", warning_note={"code": warning, "params": {}} if warning else None))
         return out
     modules_api.module_statuses = modules_service.module_statuses = statuses
+    if problems:  # Family Safety was switched off, its sign-in still there (ADR-0089)
+        from app.services import household
+        household._connect_modules = lambda: None  # the addresses above stay
+        os.environ["COMPOSE_PROFILES"] = "scan,classify,storage,schulmanager,familylink,steam"
+        (work / "familysafety").mkdir()
+        (work / "familysafety" / "signin.key").write_text("made up", encoding="utf-8")
     memory_api.nas_total_mib = lambda: 3780
 
     # No Giphy either: a key starting with « demo » is accepted, any other refused, and nothing is found.

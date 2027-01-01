@@ -12,6 +12,7 @@ import ModulesPanel, { problemColour, useModules } from './modules/ModulesPanel'
 import { SchemaSection } from './main/system'
 import { FaqList } from './main/faq'
 import { InstallHint, InstallSection } from './main/install'
+import { useLeftovers } from './modules/leftovers'
 import ModuleIntro from './modules/ModuleIntro'
 import SetupNotice, { FeatureId, featureState } from './modules/SetupNotice'
 import { FAMILY_SUBS, SUB_ICONS, useMainModule, type MainSystemSub } from './main/MainModule'
@@ -179,8 +180,9 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
   const [backendVersion, setBackendVersion] = useState<VersionInfo | null>(null)
   const [adminVersion, setAdminVersion] = useState<VersionInfo | null>(null)
   const modules = useModules()
+  const leftovers = useLeftovers()
   const route = useNavRoute<TabId, SubId>(NAV, legacyRoute)
-  const main = useMainModule({ children, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen: sub => route.go('family', sub) })
+  const main = useMainModule({ children, leftovers, onChildrenChanged, onRewardUnitSaved, onLanguageSaved, onOpen: sub => route.go('family', sub) })
   const [menuOpen, setMenuOpen] = useState(false)
   const backendDown = useBackendDown()
 
@@ -382,7 +384,7 @@ function Dashboard({ children, nobody, onChildrenChanged, onRewardUnitSaved, onL
             <div className={shown('system', 'modules')}>
               <ModulesPanel
                 modules={modules.modules} checkedAt={modules.checkedAt}
-                unreachable={modules.unreachable} refreshing={modules.refreshing} onRefresh={modules.refresh}
+                unreachable={modules.unreachable} refreshing={modules.refreshing} onRefresh={modules.refresh} leftovers={leftovers}
               />
             </div>
             <div className={shown('system', 'memory')}><MemoryPage /></div>

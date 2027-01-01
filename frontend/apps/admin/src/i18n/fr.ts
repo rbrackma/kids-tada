@@ -388,6 +388,16 @@ export const fr = {
       doneText: 'Touche « Installer » ou « Ajouter ». C’est fait : l’icône est sur l’écran d’accueil.',
     },
   },
+  // The sign-in a switched-off module left behind (ADR-0089).
+  leftovers: {
+    title: '{name} n’est plus utilisé. Effacer sa connexion ?',
+    text: 'L’identifiant, le mot de passe ou la session sont encore sur le NAS, chiffrés. Ils ne servent plus, sauf si tu réactives ce module.',
+    keep: 'Garder',
+    erase: 'Effacer la connexion',
+    saved: 'Sa connexion est encore enregistrée sur le NAS.',
+    confirm: 'Effacer la connexion « {name} » ? Elle ne pourra plus jamais être lue. Si tu réactives ce module, il faudra te reconnecter. Ce qu’il a déjà lu (devoirs, temps d’écran…) reste sur le NAS : la commande pour l’effacer est sur sa carte, dans Système → Modules.',
+    data: 'Pour effacer aussi tout ce qu’il a gardé, sans retour possible :',
+  },
   today: {
     waiting: 'À décider',
     nothing: 'Rien n’attend.',

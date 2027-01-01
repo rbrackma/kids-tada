@@ -385,6 +385,16 @@ export const de: Same<typeof fr> = {
       doneText: 'Tippe auf „Installieren“ oder „Hinzufügen“. Fertig: Das Symbol ist auf dem Startbildschirm.',
     },
   },
+  // The sign-in a switched-off module left behind (ADR-0089).
+  leftovers: {
+    title: '{name} wird nicht mehr benutzt. Anmeldung löschen?',
+    text: 'Benutzername, Passwort oder Sitzung liegen noch verschlüsselt auf dem NAS. Nichts nutzt sie mehr, außer du schaltest dieses Modul wieder ein.',
+    keep: 'Behalten',
+    erase: 'Anmeldung löschen',
+    saved: 'Seine Anmeldung ist noch auf dem NAS gespeichert.',
+    confirm: 'Anmeldung von {name} löschen? Sie kann nie wieder gelesen werden. Schaltest du dieses Modul wieder ein, musst du dich neu anmelden. Was es schon gelesen hat (Hausaufgaben, Bildschirmzeit …), bleibt auf dem NAS: Der Befehl zum Löschen steht auf seiner Karte unter System → Module.',
+    data: 'Um auch alles andere zu löschen, was es behalten hat, endgültig:',
+  },
   today: {
     waiting: 'Wartet auf dich',
     nothing: 'Nichts wartet.',
