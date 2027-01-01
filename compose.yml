@@ -345,14 +345,14 @@ services:
     container_name: kids-tada-watchtower
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      # Watchtower talks to the Docker daemon over the socket above, but has its own
-      # container filesystem — `sudo docker login` on the NAS host only writes
-      # credentials to /root/.docker/config.json, which Watchtower never sees unless
-      # mounted in explicitly. Without this, Watchtower fails every check with
-      # "unauthorized"/403 even though `docker pull` on the host itself works fine.
-      # Only needed if the GHCR packages are private (deploy guide step 3, Option B) —
-      # remove this line if you make the packages public (Option A) instead.
-      - /root/.docker/config.json:/config.json:ro
+      # The images are public, so Watchtower needs no login. Only for private images (your own fork):
+      # run `sudo docker login ghcr.io` FIRST, then add the line below. Without that file Docker
+      # makes a folder in its place, and Watchtower then refuses every update.
+      # - /root/.docker/config.json:/config.json:ro
+    environment:
+      # Watchtower asks for API 1.25 by default, which a recent Docker refuses: it then stops at
+      # every start. 1.40 is understood by every Docker since 19.03, a Synology's included.
+      DOCKER_API_VERSION: "1.40"
     command:
       - "--interval"
       - "300"

@@ -17,9 +17,8 @@ use the real thing in your browser with a made-up family. Nothing to install, no
 
 ## Install it at home
 
-Start the containers (`cp .env.example .env && docker compose up -d`), open the kiosk at
-`http://<host>:12345`, and follow the checklist it shows. The ready-made images aren't public yet: until they are, start it with
-`sudo sh scripts/build-from-source.sh`. The full walkthrough, with what to
+Start the containers (`cp .env.example .env && docker compose pull && docker compose up -d`), open the kiosk at
+`http://<host>:12345`, and follow the checklist it shows. New versions then install themselves. The full walkthrough, with what to
 check at each step and what to do when it doesn't work: **[Get started](docs/how-to/get-started.md)**.
 
 ## What is on the screen
@@ -474,7 +473,7 @@ pnpm --filter admin dev    # parent admin
 
 What is set on GitHub itself, outside the code: the repository settings, Actions variables and
 secrets, packages and Pages. Read from GitHub's API on **2026-12-24**, the day this
-repository was created with a cleaned history ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md)). Its predecessor, with the first 210 pull
+repository was created with a cleaned history ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md)); the image build and the packages on **2027-01-01**. Its predecessor, with the first 210 pull
 requests, is the private `kids-tada-private`. Whoever changes one of these
 (by hand, with `gh`, or through the API) updates this table in the same pull request: the
 [`github-repo-settings`](.claude/skills/github-repo-settings/SKILL.md) skill tells Claude to do it.
@@ -482,7 +481,7 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | Setting | Current value | Where to change it | What it means |
 |---|---|---|---|
 | **Actions permissions** | on, all actions allowed; a workflow on an outside contributor's pull request waits for approval | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Free on GitHub's standard machines, because the repository is public. |
-| **wf-2-build-and-publish** | **switched off by hand** | Actions → wf-2-build-and-publish → **Enable workflow** | It can't publish yet: the packages belong to `kids-tada-private` and must give this repository **Write** first. |
+| **wf-2-build-and-publish** | on (since 2027-01-01) | [Actions → wf-2-build-and-publish](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml) | Every push to `main` that touches the app publishes new images and a release. Homes with Watchtower install them within minutes. |
 | `CI_ON_GITHUB` (Actions variable) | not set | [Settings → Secrets and variables → Actions → Variables](https://github.com/rbrackma/kids-tada/settings/variables/actions) | Not set, **wf-1-tests** runs on every pull request and every push to `main`. `off` switches it off: its jobs show as *skipped*. **Actions → wf-1-tests → Run workflow** still runs everything. Details: [Test locally](docs/how-to/test-locally.md). |
 | `PAGES_DEMO` (Actions variable) | `true` | same page | Publishes the site and its demos to GitHub Pages ([Publish the demo](docs/how-to/publish-the-demo.md)). |
 | `PAGES_BASE` (Actions variable) | `/` | same page | The site's base path: `/` on its own domain, `/kids-tada/` when unset. In Git Bash, set it with `printf '/' \| gh variable set PAGES_BASE`: as an argument, `/` turns into a Windows folder. |
@@ -496,7 +495,7 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 | Rulesets on `main` | `main`: changes through a pull request (no approval needed), no force push, no deletion | [Settings → Rules](https://github.com/rbrackma/kids-tada/settings/rules) | No required checks yet: a red check doesn't block a merge, so it has to be read. |
 | Security | secret scanning and push protection, Dependabot alerts, private vulnerability reporting: on | [Settings → Advanced Security](https://github.com/rbrackma/kids-tada/settings/security_analysis) | GitHub refuses a push that contains a known kind of key. |
 | Default workflow permissions | read-only; workflows cannot approve pull requests | [Settings → Actions → General](https://github.com/rbrackma/kids-tada/settings/actions) | Each workflow asks for what it needs in its own `permissions:` block (the image build: `contents: write` for the version tag, `packages: write`). See [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md). |
-| Container images (GHCR packages) | private (an anonymous pull is refused); made by `kids-tada-private` | each package's **Package settings** | This repository needs **Write** on each of them before its first build ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md), step C). The NAS needs `docker login ghcr.io` with a classic token to pull; [Set up CI on GitHub](docs/how-to/setup-ci-on-github.md) explains making them public instead. |
+| Container images (GHCR packages) | **public** since 2027-01-01 (all 11 checked without a login); made by this repository | each package's **Package settings** | Anyone can pull them, and Watchtower needs no login. The packages from `kids-tada-private` were deleted first, so no old version became public ([ADR-0059](docs/adr/0059-open-sourcing-kids-tada.md), step C). |
 | GitHub Pages | on, source GitHub Actions, custom domain `kidstada.fr` (verified), HTTPS enforced: <https://kidstada.fr> | [Settings → Pages](https://github.com/rbrackma/kids-tada/settings/pages) | The domain is at IONOS: its `A` and `AAAA` entries lead to GitHub, its mail entries stay at IONOS. The `rbrackma.github.io/kids-tada/` address leads there too. |
 | Features | Issues on, Projects on, Wiki off, Discussions on (since 2026-12-25) | [Settings → General → Features](https://github.com/rbrackma/kids-tada/settings) | [Discussions](https://github.com/rbrackma/kids-tada/discussions) is where families talk to each other; the strip at the top of kidstada.fr leads there. It has GitHub's own categories. Bugs go to Issues. |
 | About box | topics `kiosk`, `family`, `chores`, `google-tasks`, `pronote`, `self-hosted`; website `https://kidstada.fr` | the ⚙️ next to **About** on the repository's front page | What people see first on GitHub. |
@@ -507,8 +506,7 @@ requests, is the private `kids-tada-private`. Whoever changes one of these
 ### Continuous Integration
 
 The tests run on GitHub for every pull request and every push to `main`; `python scripts/check.py` runs the same ones locally. The image build
-below is switched off until this repository may write to the packages
-([How this GitHub repository is configured](#how-this-github-repository-is-configured)).
+below runs on every push to `main` that touches the app.
 
 [`.github/workflows/wf-2-build-and-publish.yml`](.github/workflows/wf-2-build-and-publish.yml) · [workflow runs ↗](https://github.com/rbrackma/kids-tada/actions/workflows/wf-2-build-and-publish.yml)
 builds and publishes eight images to GitHub Container Registry on every push to `main`
@@ -543,8 +541,7 @@ adds or removes many tests.
 third-party images, not something this repo builds or publishes. Every image above is named exactly
 like the container that runs it — see [ADR-0042](docs/adr/0042-image-names-follow-container-names.md).
 Each release lists all of them.) The packages are
-still **private** — see the how-to above for making them public, which is what lets anyone
-`docker compose pull` without a `docker login`. Until then, [build from source](#running-it).
+**public**: anyone can `docker compose pull` them without a `docker login`.
 
 ### What it costs to run
 
