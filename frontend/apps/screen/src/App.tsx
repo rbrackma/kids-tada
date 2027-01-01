@@ -25,7 +25,7 @@ import { CACHE_PREFIX } from './cachePrefix'
 import { guideUrl } from './ConnectionCard'
 import { OWN_SCREEN, childrenOf, ownKey } from './ownScreen'
 import { API } from './api'
-import { schoolHoliday, type Holiday } from './schoolHolidays'
+import { HOLIDAY_RETURN_DAYS, schoolHoliday, type Holiday } from './schoolHolidays'
 
 // ─── Reward unit icon (admin-configurable: coin/star/heart/poop or custom emoji) ────────────────
 //
@@ -1141,7 +1141,11 @@ function lessonTime(iso: string, locale: string): string {
 
 function nextSchoolDayLabel(isoDate: string | null, locale: string): string {
   if (!isoDate) return ''
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString(locale, { weekday: 'long' })
+  // Seen ahead during the holidays: "lundi" alone would read as next Monday.
+  const far = daysUntil(isoDate) > HOLIDAY_RETURN_DAYS
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString(
+    locale, far ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long' },
+  )
 }
 
 function LessonChip({ lesson }: { lesson: LessonItem }) {
@@ -1234,20 +1238,44 @@ const OFFLINE_EXPORT_GUIDE_URL = 'https://github.com/rbrackma/kids-tada/blob/mai
 // During school holidays (ADR-0061) the whole school area is this one small line, so the
 // holidays don't fill the screen with a timetable two weeks away. The full date without the
 // year: "lundi" alone would read as tomorrow, and no year keeps screenshots valid.
-// Below it, a hint: going away? The kiosk can come too (the offline pack). ▸ opens a QR code
+// Below it, what the school has already put online for the way back, and a tap to see it: the
+// school area then opens as on a school day, until a second tap or HOLIDAY_PEEK_MS.
+// Last, a hint: going away? The kiosk can come too (the offline pack). ▸ opens a QR code
 // to the guide, for the parent's phone.
-function HolidayLine({ holiday }: { holiday: Holiday }) {
+const HOLIDAY_PEEK_MS = 5 * 60_000
+
+function HolidayLine({ holiday, homeworkCount, gradeCount, schoolOpen, onToggleSchool }: {
+  holiday: Holiday; homeworkCount: number; gradeCount: number
+  schoolOpen: boolean; onToggleSchool: () => void
+}) {
   const t = useT()
   const locale = useLocale()
   const [open, setOpen] = useState(false)
   const day = holiday.returnDate
     ? new Date(`${holiday.returnDate}T00:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
     : ''
+  const news = [
+    t(holiday.returnDate ? 'kiosk.timetable.holidayTimetableReady' : 'kiosk.timetable.holidayTimetableNotYet'),
+    ...(homeworkCount > 0 ? [t('kiosk.timetable.holidayHomework', { count: homeworkCount })] : []),
+    ...(gradeCount > 0 ? [t('kiosk.timetable.holidayGrades', { count: gradeCount })] : []),
+  ].join(' · ')
+  const somethingToSee = holiday.returnDate !== null || homeworkCount > 0 || gradeCount > 0
   return (
     <div className="px-3 py-1 rounded-xl bg-white/10 text-white/80 text-sm">
       <div className="font-semibold">
         🏖️ {day ? t('kiosk.timetable.holidaysUntil', { day }) : t('kiosk.timetable.holidays')}
       </div>
+      {somethingToSee ? (
+        <button
+          onClick={onToggleSchool}
+          aria-expanded={schoolOpen}
+          className="block w-full my-1 px-2 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-left text-white"
+        >
+          🏫 {news} <span className="inline-block px-1.5 rounded-full bg-white/15">{schoolOpen ? '▾' : '▸'}</span>
+        </button>
+      ) : (
+        <div className="text-xs text-white/70">🏫 {news}</div>
+      )}
       <button
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
@@ -1844,6 +1872,9 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
     hasLessonToday: (timetable.today ?? []).some(l => !l.canceled),
     nextSchoolDayDate: timetable.nextSchoolDayDate ?? null,
   })
+  // During holidays the school area is hidden until someone taps the line to look ahead.
+  const [schoolOpen, setSchoolOpen] = useState(false)
+  const schoolHidden = holiday !== null && !schoolOpen
   // How many days ahead this child has chosen to reveal. null = "whatever the
   // backend's base horizon is" — the reveal is a per-session choice, not a
   // setting, so tomorrow's homework is what greets them each day.
@@ -2226,11 +2257,11 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
 
   // ── Homework and tasks, told apart (ADR-0087) ──
   const { box: areas, layout: roomFor } = useAreaLayout()
-  const hasSchool = holiday
+  const hasSchool = schoolHidden
     ? documents.enabled && documents.items.length > 0
     : timetable.enabled || homework.enabled || (grades.enabled && grades.items.length > 0)
       || (documents.enabled && documents.items.length > 0)
-  const layout = roomFor === 'tabs' && (holiday || !homework.enabled) ? 'stacked' : roomFor
+  const layout = roomFor === 'tabs' && (schoolHidden || !homework.enabled) ? 'stacked' : roomFor
   const left: Record<Area, number> = {
     homework: homeworkDue(homework).length,
     tasks: tasks.filter(task => !task.completed).length + bonuses.length,
@@ -2238,6 +2269,16 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
   // Until someone taps a button: homework while some is left or a new grade or scan waits, then the tasks.
   const [chosenArea, setChosenArea] = useState<Area | null>(null)
   useEffect(() => { setChosenArea(null) }, [today])
+  const toggleSchool = () => {
+    setSchoolOpen(!schoolOpen)
+    setChosenArea(schoolOpen ? null : 'homework') // with tabs, the tasks would hide what was asked for
+  }
+  // Never left open on the wall: the holidays come back by themselves.
+  useEffect(() => {
+    if (!schoolOpen) return
+    const id = window.setTimeout(() => { setSchoolOpen(false); setChosenArea(null) }, HOLIDAY_PEEK_MS)
+    return () => window.clearTimeout(id)
+  }, [schoolOpen])
   const shownArea = chosenArea ?? (left.homework + grades.items.length + documents.items.length > 0 ? 'homework' : 'tasks')
   const areaClass = (area: Area) => layout === 'tabs' && shownArea !== area ? 'hidden' : 'flex'
 
@@ -2312,26 +2353,33 @@ function ChildPanel({ childId, name, bg, accent, coinPool, onCoinsChange, superH
           homework/timetable configured, or both simply empty right now) still
           has to open this area, since grades otherwise have nowhere to render. */}
       {/* School holidays (ADR-0061): one small line instead of grades, timetable and homework,
-          until 3 days before school restarts. Scanned documents aren't school: they stay. */}
-      {holiday && <HolidayLine holiday={holiday} />}
+          until 3 days before school restarts; a tap on it shows them early. Scanned documents aren't school: they stay. */}
+      {holiday && (
+        <HolidayLine
+          holiday={holiday}
+          homeworkCount={homework.enabled ? homework.items.filter(i => !i.done).length + homework.availableBeyond : 0}
+          gradeCount={grades.enabled ? grades.items.length : 0}
+          schoolOpen={schoolOpen} onToggleSchool={toggleSchool}
+        />
+      )}
       <div ref={areas} className={`flex-1 min-h-0 flex gap-3 ${layout === 'side' ? 'flex-row' : 'flex-col'}`}>
       {hasSchool && layout === 'tabs' && <AreaTabs shown={shownArea} left={left} onShow={setChosenArea} />}
       {hasSchool && (
         <div className={`${areaClass('homework')} flex-1 min-h-0 min-w-0 flex-col gap-2 rounded-2xl bg-white/10 p-2`}>
-          {!holiday && homework.enabled && layout !== 'tabs' && <AreaTitle left={left.homework}>{t('kiosk.homework.title')}</AreaTitle>}
+          {!schoolHidden && homework.enabled && layout !== 'tabs' && <AreaTitle left={left.homework}>{t('kiosk.homework.title')}</AreaTitle>}
         <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
           {/* Grades sit above even the timetable (ADR-0028) — the very top of
               the screen, since a new good grade is a moment worth seeing
               first. No persistent empty state: it only ever mounts while
               there is something new to celebrate. */}
-          {!holiday && grades.enabled && grades.items.length > 0 && (
+          {!schoolHidden && grades.enabled && grades.items.length > 0 && (
             <GradesStrip grades={grades} onAcknowledge={handleAcknowledgeGrade} />
           )}
           {/* Timetable sits above homework — it answers "what do I need this
               morning/tonight" (ADR-0026), which is a faster, more
               time-pressured question than homework. */}
-          {!holiday && timetable.enabled && <TimetableStrip timetable={timetable} />}
-          {!holiday && homework.enabled && (
+          {!schoolHidden && timetable.enabled && <TimetableStrip timetable={timetable} />}
+          {!schoolHidden && homework.enabled && (
             // Little height: before the grades and the timetable, or it would be out of sight (ADR-0087).
             <div className={layout === 'stacked' ? '' : 'order-first'}>
               <HomeworkStrip

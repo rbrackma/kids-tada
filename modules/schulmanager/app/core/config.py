@@ -33,7 +33,8 @@ class SchulmanagerChildConfig:
     # Empty means "the only student on the account".
     student: str = ""
     # Only needed when one login belongs to several schools (Schulmanager then
-    # answers with a list of accounts instead of logging in).
+    # answers with a list of accounts instead of logging in). Holds the picked account's id,
+    # which the login sends as userId.
     institution_id: int | None = None
     grade_scale: str = "noten"
 

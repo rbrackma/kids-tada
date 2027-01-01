@@ -23,7 +23,7 @@ it mattered until school restarted.
    Germany can have different holidays.
 2. **During holidays the school area is one small line:** `🏖️ Vacances · reprise mardi 5 janvier`,
    with the full date, or just `🏖️ Vacances` when school is beyond the lookahead. The timetable,
-   homework and new grades are hidden.
+   homework and new grades are hidden. *Since 2027-01-01, a tap shows them: see below.*
 3. **Everything comes back 3 days before school restarts:** the timetable, homework due on the
    first day back, and any grade that arrived during the holidays (it waited, unacknowledged).
 4. **What isn't school stays:** chores, bonuses, rewards, screen time, and scanned documents
@@ -33,6 +33,22 @@ it mattered until school restarted.
 
 The rule is `schoolHoliday()` in `frontend/apps/screen/src/schoolHolidays.ts`. It reads only
 the timetable already on the kiosk, so nothing new is fetched or cached.
+
+## Addition, 2027-01-01: looking ahead during the holidays
+
+A family that set the school module up during the holidays couldn't tell whether it worked, nor
+whether the timetable for the first day back was already online.
+
+- Under the holiday line, one small button says what has arrived:
+  `🏫 emploi du temps arrivé · 2 devoirs · 1 nouvelle note ▸`. With no lesson in the next 21 days it
+  says the timetable isn't there yet.
+- A tap opens the school area as on a school day. A second tap closes it, and it closes by itself
+  after 5 minutes, so the wall goes back to the holidays.
+- While it's open, a first day back more than 3 days away is shown with its full date.
+- Homework is only known 8 days ahead (ADR-0023), so earlier in long holidays the line doesn't
+  mention it.
+
+Nothing new is fetched or cached.
 
 ## Verification
 

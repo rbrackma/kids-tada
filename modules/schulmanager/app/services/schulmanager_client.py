@@ -21,9 +21,11 @@ client tries both:
   of the site's JavaScript; when that fails, ``"0000000000"`` is sent, which
   the newer integration reports as accepted.
 
-The token lasts about an hour, and a 401 on ``/api/calls`` triggers one fresh
-login. Nothing here writes to Schulmanager: it has no "homework done" state,
-so a tick on the kiosk stays in this module's own database.
+The token lasts 45 minutes. A refused token is answered with HTTP 200 and a
+401 *inside* the results (seen on the real server, January 2027), not with an
+HTTP 401; either one triggers one fresh login. Nothing here writes to
+Schulmanager: it has no "homework done" state, so a tick on the kiosk stays in
+this module's own database.
 """
 
 import hashlib
@@ -103,9 +105,15 @@ class SchulmanagerClient:
             "emailOrUsername": self.email,
             "password": self._password,
             "mobileApp": False,
-            "institutionId": self.institution_id,
+            "institutionId": None,
+            **self._picked_account(),
             **extra,
         }
+
+    def _picked_account(self) -> dict:
+        """The id picked from `multipleAccounts` is an account's, not a school's: the web app
+        sends it back as userId, and sends no userId when nothing was picked."""
+        return {} if self.institution_id is None else {"userId": self.institution_id}
 
     def _post_login(self, body: dict) -> httpx.Response:
         return self._http.post(f"{self.base_url}/api/login", json=body)
@@ -156,7 +164,8 @@ class SchulmanagerClient:
             json={
                 "emailOrUsername": self.email,
                 "mobileApp": False,
-                "institutionId": self.institution_id,
+                "institutionId": None,
+                **self._picked_account(),
             },
         )
         if response.status_code >= 400:
@@ -248,8 +257,8 @@ class SchulmanagerClient:
         if not self.logged_in:
             self.login()
         response = self._post_calls(requests)
-        if response.status_code == 401:
-            # The token lasts about an hour; one fresh login, then give up.
+        if _token_refused(response):
+            # The token lasts 45 minutes; one fresh login, then give up.
             self.login()
             response = self._post_calls(requests)
         if response.status_code >= 400:
@@ -330,6 +339,18 @@ class SchulmanagerClient:
                 },
             ]
         )
+
+
+def _token_refused(response: httpx.Response) -> bool:
+    """A 401 on the whole batch or on any call in it: the web app logs in again on either."""
+    if response.status_code == 401:
+        return True
+    if response.status_code >= 400:
+        return False
+    results = response.json().get("results")
+    return isinstance(results, list) and any(
+        isinstance(result, dict) and result.get("status") == 401 for result in results
+    )
 
 
 def _first_name(student: dict) -> str:
